@@ -77,6 +77,19 @@ sealed interface UnoCommand {
         val nowLogicalMs: Long
     ) : UnoCommand
 
+    data class PlayDiscardAll(
+        val playerId: PlayerId,
+        val discardAllEntry: SecretCardSlotEntry,
+        val extraMatchingEntries: List<SecretCardSlotEntry>,
+        val nowLogicalMs: Long
+    ) : UnoCommand
+
+    data class ChooseColorRouletteColor(
+        val playerId: PlayerId,
+        val chosenColor: UnoCardColor,
+        val nowLogicalMs: Long
+    ) : UnoCommand
+
     data class RequestDrawFromPile(
         val playerId: PlayerId,
         val nowLogicalMs: Long
@@ -124,7 +137,8 @@ sealed interface UnoCommand {
         val targetPlayerId: PlayerId,
         val slotRefs: List<DeckSlotRef>,
         val sealedHandCiphertext: ByteArray,
-        val nowLogicalMs: Long
+        val nowLogicalMs: Long,
+        val matchedCardEntry: SecretCardSlotEntry? = null
     ) : UnoCommand {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -133,7 +147,8 @@ sealed interface UnoCommand {
                 targetPlayerId == other.targetPlayerId &&
                 slotRefs == other.slotRefs &&
                 sealedHandCiphertext.contentEquals(other.sealedHandCiphertext) &&
-                nowLogicalMs == other.nowLogicalMs
+                nowLogicalMs == other.nowLogicalMs &&
+                matchedCardEntry == other.matchedCardEntry
         }
 
         override fun hashCode(): Int {
@@ -142,6 +157,7 @@ sealed interface UnoCommand {
             r = 31 * r + slotRefs.hashCode()
             r = 31 * r + sealedHandCiphertext.contentHashCode()
             r = 31 * r + nowLogicalMs.hashCode()
+            r = 31 * r + (matchedCardEntry?.hashCode() ?: 0)
             return r
         }
     }
@@ -233,11 +249,12 @@ sealed interface UnoCommand {
 }
 
 /**
- * کدگذار باینری قطعی (Big-Endian) برای تمام ۱۸ فرمان بازی «اونو» با جادوی یکتای `JBUN`.
+ * کدگذار باینری قطعی (Big-Endian) برای فرمان‌های بازی «اونو» با جادوی `JBUN` (نسخه ۲ با سازگاری کامل با نسخه ۱).
  */
 object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
     override val gameId: String = UnoConstants.GAME_ID
-    override val schemaVersion: Int = 1
+    const val MIN_SUPPORTED_VERSION: Int = 1
+    override val schemaVersion: Int = 2
 
     const val MAGIC: Int = 0x4A42554E // "JBUN"
 
@@ -259,13 +276,21 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
     private const val TYPE_ADVANCE_NEXT_ROUND: Byte = 16
     private const val TYPE_EXPIRE_TURN_TIMER: Byte = 17
     private const val TYPE_CANCEL_DEALER_UNAVAILABLE: Byte = 18
+    private const val TYPE_PLAY_DISCARD_ALL: Byte = 19
+    private const val TYPE_CHOOSE_ROULETTE_COLOR: Byte = 20
 
     private const val MAX_LIST: Int = 512
 
-    override fun encodePayload(command: UnoCommand): ByteArray {
+    override fun encodePayload(command: UnoCommand): ByteArray =
+        encodePayloadWithVersion(command, schemaVersion)
+
+    fun encodePayloadWithVersion(command: UnoCommand, version: Int): ByteArray {
+        if (version !in MIN_SUPPORTED_VERSION..schemaVersion) {
+            throw PayloadEnvelopeCodecException("Unsupported JBUN encoding version: $version")
+        }
         val w = GameBinaryWriter()
         w.writeInt(MAGIC)
-        w.writeInt(schemaVersion)
+        w.writeInt(version)
         when (command) {
             is UnoCommand.CommitInitialDeal -> {
                 w.writeByte(TYPE_COMMIT_INITIAL_DEAL)
@@ -300,6 +325,26 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
                 if (command.chosenWildColor != null) w.writeString(command.chosenWildColor.wireCode)
                 w.writeBoolean(command.swapTargetPlayerId != null)
                 if (command.swapTargetPlayerId != null) w.writeString(command.swapTargetPlayerId.value)
+                w.writeLong(command.nowLogicalMs)
+            }
+            is UnoCommand.PlayDiscardAll -> {
+                if (version < 2) {
+                    throw PayloadEnvelopeCodecException("PlayDiscardAll requires JBUN v2")
+                }
+                w.writeByte(TYPE_PLAY_DISCARD_ALL)
+                w.writeString(command.playerId.value)
+                writeSlotEntry(w, command.discardAllEntry)
+                w.writeInt(command.extraMatchingEntries.size)
+                command.extraMatchingEntries.forEach { writeSlotEntry(w, it) }
+                w.writeLong(command.nowLogicalMs)
+            }
+            is UnoCommand.ChooseColorRouletteColor -> {
+                if (version < 2) {
+                    throw PayloadEnvelopeCodecException("ChooseColorRouletteColor requires JBUN v2")
+                }
+                w.writeByte(TYPE_CHOOSE_ROULETTE_COLOR)
+                w.writeString(command.playerId.value)
+                w.writeString(command.chosenColor.wireCode)
                 w.writeLong(command.nowLogicalMs)
             }
             is UnoCommand.RequestDrawFromPile -> {
@@ -346,12 +391,21 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
                 w.writeLong(command.nowLogicalMs)
             }
             is UnoCommand.FulfillSealedDraw -> {
+                if (version < 2 && command.matchedCardEntry != null) {
+                    throw PayloadEnvelopeCodecException("matchedCardEntry requires JBUN v2")
+                }
                 w.writeByte(TYPE_FULFILL_SEALED_DRAW)
                 w.writeInt(command.drawSeq)
                 w.writeString(command.targetPlayerId.value)
                 writeSlotRefList(w, command.slotRefs)
                 w.writeBytes(command.sealedHandCiphertext)
                 w.writeLong(command.nowLogicalMs)
+                if (version >= 2) {
+                    w.writeBoolean(command.matchedCardEntry != null)
+                    if (command.matchedCardEntry != null) {
+                        writeSlotEntry(w, command.matchedCardEntry)
+                    }
+                }
             }
             is UnoCommand.CommitDeckReshuffle -> {
                 w.writeByte(TYPE_COMMIT_RESHUFFLE)
@@ -409,10 +463,13 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
             throw PayloadEnvelopeCodecException("Invalid JBUN magic: 0x${magic.toString(16)}")
         }
         val version = r.readInt()
-        if (version != schemaVersion) {
+        if (version !in MIN_SUPPORTED_VERSION..schemaVersion) {
             throw PayloadEnvelopeCodecException("Unsupported JBUN version: $version")
         }
         val type = r.readByte()
+        if ((type == TYPE_PLAY_DISCARD_ALL || type == TYPE_CHOOSE_ROULETTE_COLOR) && version < 2) {
+            throw PayloadEnvelopeCodecException("JBUN v2 opcode $type received with schemaVersion=$version")
+        }
         val cmd: UnoCommand = when (type) {
             TYPE_COMMIT_INITIAL_DEAL -> {
                 val roundIndex = r.readInt()
@@ -459,6 +516,19 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
                 val now = r.readLong()
                 UnoCommand.PlayCard(pid, entry, color, target, now)
             }
+            TYPE_PLAY_DISCARD_ALL -> {
+                val pid = PlayerId(r.readString())
+                val discardAllEntry = readSlotEntry(r)
+                val extraCount = r.readInt().also { checkCount(it, 0, MAX_LIST) }
+                val extras = List(extraCount) { readSlotEntry(r) }
+                val now = r.readLong()
+                UnoCommand.PlayDiscardAll(pid, discardAllEntry, extras, now)
+            }
+            TYPE_CHOOSE_ROULETTE_COLOR -> UnoCommand.ChooseColorRouletteColor(
+                playerId = PlayerId(r.readString()),
+                chosenColor = parseColorSafe(r.readString()),
+                nowLogicalMs = r.readLong()
+            )
             TYPE_REQUEST_DRAW -> UnoCommand.RequestDrawFromPile(PlayerId(r.readString()), r.readLong())
             TYPE_PASS_AFTER_DRAW -> UnoCommand.PassAfterDraw(PlayerId(r.readString()), r.readLong())
             TYPE_ACCEPT_PENDING_PENALTY -> UnoCommand.AcceptPendingPenalty(PlayerId(r.readString()), r.readLong())
@@ -477,13 +547,22 @@ object UnoBinaryCodec : GameCommandCodec<UnoCommand> {
                 targetPlayerId = PlayerId(r.readString()),
                 nowLogicalMs = r.readLong()
             )
-            TYPE_FULFILL_SEALED_DRAW -> UnoCommand.FulfillSealedDraw(
-                drawSeq = r.readInt(),
-                targetPlayerId = PlayerId(r.readString()),
-                slotRefs = readSlotRefList(r),
-                sealedHandCiphertext = r.readBytes(),
-                nowLogicalMs = r.readLong()
-            )
+            TYPE_FULFILL_SEALED_DRAW -> {
+                val drawSeq = r.readInt()
+                val targetPlayerId = PlayerId(r.readString())
+                val slotRefs = readSlotRefList(r)
+                val sealedCiphertext = r.readBytes()
+                val now = r.readLong()
+                val matchedEntry = if (version >= 2 && r.readBoolean()) readSlotEntry(r) else null
+                UnoCommand.FulfillSealedDraw(
+                    drawSeq = drawSeq,
+                    targetPlayerId = targetPlayerId,
+                    slotRefs = slotRefs,
+                    sealedHandCiphertext = sealedCiphertext,
+                    nowLogicalMs = now,
+                    matchedCardEntry = matchedEntry
+                )
+            }
             TYPE_COMMIT_RESHUFFLE -> UnoCommand.CommitDeckReshuffle(
                 newDeckEpoch = r.readInt(),
                 recycledDiscardSlots = readSlotRefList(r),

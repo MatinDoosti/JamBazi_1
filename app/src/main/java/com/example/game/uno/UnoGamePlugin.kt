@@ -34,34 +34,34 @@ class UnoGamePlugin : EngineBackedGamePlugin<UnoMatchState, UnoCommand> {
         configSchemaVersion = 1,
         stateSchemaVersion = 1,
         titleFa = "اونو",
-        shortDescriptionFa = "بازی کارتی پرهیجان با قوانین کلاسیک و دورهمی (انباشتن +۲/+۴، قانون ۷-۰، فریاد «تک کارت!» و چالش بلوف +۴) با محرمانگی کامل دست بازیکنان روی HPKE.",
+        shortDescriptionFa = "بازی کارتی پرهیجان با ۵ حالت کلاسیک، دورهمی، فلیپ (دوطرفه)، بی‌رحم (No Mercy) و آل وایلد (تمام‌وحشی) با محرمانگی کامل دست بازیکنان روی HPKE.",
         category = GameCategory.CARD,
         cardImageRes = R.drawable.img_uno_game_1797435012738,
         playerLimit = PlayerLimitSpec(
             minPlayers = UnoConstants.MIN_PLAYERS,
             maxPlayers = UnoConstants.MAX_PLAYERS,
-            modeRestrictionsFa = "۲ تا ۶ بازیکن با دسته‌کارت ۱۰۸تایی استاندارد؛ ۷ تا ۱۰ بازیکن به‌طور خودکار با دسته‌کارت دوبل ۲۱۶تایی."
+            modeRestrictionsFa = "۲ تا ۱۰ بازیکن با محرمانگی HPKE (دسته‌کارت ۱۰۸ تا ۱۱۲تایی استاندارد برای ۲–۶ نفر و دوبل برای ۷–۱۰ نفر)."
         ),
         guide = GameGuideFa(
-            summaryFa = "در آغاز هر راند به هر بازیکن ۷ کارت محرمانه و مهروموم‌شده با HPKE داده می‌شود. هر نوبت یک کارت هم‌رنگ یا هم‌عدد/هم‌نماد با کارت رویی وسط میز بازی کنید.",
-            objectiveFa = "نخستین بازیکنی که تمام کارت‌های دست خود را خالی کند برنده راند می‌شود و جمع امتیاز کارت‌های باقی‌مانده رقبا را می‌گیرد تا به امتیاز هدف (مثلاً ۲۵۰) برسد.",
+            summaryFa = "در آغاز هر راند به هر بازیکن ۷ کارت محرمانه و مهروموم‌شده با HPKE داده می‌شود. علاوه بر اونو کلاسیک و دورهمی، می‌توانید حالت‌های فلیپ (دوطرفه)، بی‌رحم (No Mercy) و آل وایلد (تمام‌وحشی) را نیز تجربه کنید.",
+            objectiveFa = "نخستین بازیکنی که تمام کارت‌های دست خود را خالی کند (یا در حالت بی‌رحم آخرین بازمانده باشد) برنده راند می‌شود و تا رسیدن به امتیاز هدف پیش می‌رود.",
             basicRulesFa = listOf(
                 "کارت‌های دست هر بازیکن صرفاً برای کلید HPKE همان گوشی رمزگشایی می‌شوند و حتی در حافظه SQLite هم متن‌ساده ذخیره نمی‌شوند.",
-                "در حالت «دورهمی / انباشتی» می‌توانید روی +۲ کارت +۲ (یا +۴ با تنظیم دلخواه) بیندازید، پرش را پاس بدهید و قانون تعویض/چرخش دست «۷-۰» را فعال کنید.",
-                "در حالت «کلاسیک»، انباشتن فعال نیست و هنگام بازی +۴ وحشی، نفر بعدی می‌تواند بلوف زننده را به چالش بکشد (اگر کارت هم‌رنگ قبلی داشته، خودش ۴ یا ۶ کارت جریمه می‌شود وگرنه چالش‌گر ۶ کارت می‌کشد!).",
-                "هنگامی که به ۱ یا ۲ کارت می‌رسید دکمه «تک کارت!» را بزنید؛ اگر فراموش کنید، رقبا قبل از نوبت بعدی مچتان را می‌گیرند (+۲ جریمه).",
-                "در بازی ۲ نفره، کارت «تغییر جهت» (Reverse) دقیقاً مانند «پرش» عمل کرده و نوبت را به خودتان برمی‌گرداند."
+                "در حالت «اونو فلیپ (دوطرفه)» هر کارت دو رو دارد: سمت روشن (+۱ و +۲ وحشی) و سمت تاریک (+۵، پرش همه و بکش تا رنگ)؛ کارت برگرداندن کل میز و دست‌ها را می‌چرخاند.",
+                "در حالت «اونو بی‌رحم (No Mercy)» قانون حذف ۲۵+ کارت، انباشتن صعودی (+۲/+۴/+۶/+۱۰)، تخلیه هم‌رنگ، رولت رنگ و قانون اجباری ۷-۰ فعال است.",
+                "در حالت «اونو آل وایلد (تمام‌وحشی)» همه کارت‌ها وحشی هستند و بدون نیاز به تطبیق یا انتخاب رنگ بازی می‌شوند؛ شامل پرش ۲ نفر، +۲ هدفمند و تعویض اجباری دست.",
+                "هنگامی که به ۱ یا ۲ کارت می‌رسید دکمه «تک کارت!» را بزنید؛ اگر فراموش کنید، رقبا قبل از نوبت بعدی مچتان را می‌گیرند (+۲ جریمه)."
             ),
-            howPlayersParticipateFa = "در نوبت خود کارت مجاز را لمس کنید (برای کارت‌های وحشی رنگ را برگزینید) یا یک کارت از دسته بکشید. هنگام داشتن ۱ کارت، سریعاً دکمه «تک کارت!» را بزنید.",
-            winConditionFa = "اولین کسی که به امتیاز هدف برسد (یا تک‌راند را ببرد) قهرمان مسابقه اونو خواهد بود.",
+            howPlayersParticipateFa = "در نوبت خود کارت مجاز را لمس کنید (برای کارت‌های وحشی رنگ یا هدف را برگزینید) یا یک کارت از دسته بکشید.",
+            winConditionFa = "اولین کسی که به امتیاز هدف برسد (یا تک‌راند را ببرد / آخرین بازمانده در بی‌رحم باشد) قهرمان مسابقه اونو خواهد بود.",
             playerCountExplanationFa = "مناسب برای ۲ تا ۱۰ بازیکن روی یک اتاق آفلاین بدون اینترنت."
         ),
         settingSpecs = listOf(
             GameSettingSpec(
                 key = UnoConstants.KEY_MODE,
                 titleFa = "حالت بازی اونو",
-                whatItDoesFa = "بین قوانین دورهمی/انباشتی و قوانین رسمی کلاسیک انتخاب می‌کند.",
-                gameplayEffectFa = "حالت دورهمی امکان انباشتن +۲/+۴ و قوانین ۷-۰ را باز می‌گذارد.",
+                whatItDoesFa = "بین ۵ حالت دورهمی، کلاسیک، فلیپ (دوطرفه)، بی‌رحم (No Mercy) و آل وایلد انتخاب می‌کند.",
+                gameplayEffectFa = "هر حالت دسته کارت و قوانین ویژه خود را روی موتور HPKE و تعهد SHA-256 اجرا می‌کند.",
                 recommendedValueFa = "اونو دورهمی (انباشتی)",
                 constraintsFa = "۲ تا ۱۰ بازیکن.",
                 controlType = SettingControlType.SingleChoice(
@@ -101,12 +101,27 @@ class UnoGamePlugin : EngineBackedGamePlugin<UnoMatchState, UnoCommand> {
                 )
             ),
             GameSettingSpec(
+                key = UnoConstants.KEY_MERCY_LIMIT,
+                titleFa = "سقف کارت حذف (حالت بی‌رحم)",
+                whatItDoesFa = "حداکثر کارت مجاز در دست پیش از حذف خودکار بازیکن در حالت No Mercy.",
+                gameplayEffectFa = "اگر تعداد کارت‌های بازیکن به این حد برسد بلافاصله از راند حذف می‌شود.",
+                recommendedValueFa = "۲۵ کارت (استاندارد)",
+                constraintsFa = "۲۰، ۲۵ یا ۳۰ کارت در حالت اونو بی‌رحم.",
+                controlType = SettingControlType.SingleChoice(
+                    options = listOf(
+                        SettingOptionFa("20", "۲۰ کارت"),
+                        SettingOptionFa("25", "۲۵ کارت"),
+                        SettingOptionFa("30", "۳۰ کارت")
+                    )
+                )
+            ),
+            GameSettingSpec(
                 key = UnoConstants.KEY_SEVEN_ZERO,
-                titleFa = "قانون ۷-۰ (حالت دورهمی)",
+                titleFa = "قانون ۷-۰ (دورهمی / بی‌رحم)",
                 whatItDoesFa = "بازی کردن کارت ۷ دست را با بازیکن دلخواه عوض می‌کند و کارت ۰ همه دست‌ها را می‌چرخاند.",
-                gameplayEffectFa = "انتقال دست به‌طور کامل با رمزنگاری HPKE انجام می‌شود.",
-                recommendedValueFa = "خاموش (دلخواه)",
-                constraintsFa = "فقط در حالت دورهمی اعمال می‌شود.",
+                gameplayEffectFa = "انتقال دست به‌طور کامل با رمزنگاری HPKE انجام می‌شود (در حالت بی‌رحم همیشه فعال است).",
+                recommendedValueFa = "خاموش (در دورهمی)",
+                constraintsFa = "در دورهمی اختیاری و در بی‌رحم اجباری است.",
                 controlType = SettingControlType.Toggle(onLabelFa = "فعال", offLabelFa = "غیرفعال")
             ),
             GameSettingSpec(
@@ -134,7 +149,7 @@ class UnoGamePlugin : EngineBackedGamePlugin<UnoMatchState, UnoCommand> {
 
     override val descriptor: GamePluginDescriptor = metadata.toPluginDescriptor(
         titleEn = "UNO",
-        descriptionEn = "Classic and Party Stacking (7-0, +2/+4 stacking, Wild+4 bluff challenge) card game powered by reusable HPKE deck/hand confidentiality.",
+        descriptionEn = "Classic, Party Stacking, UNO Flip, No Mercy, and All Wild powered by reusable HPKE deck/hand confidentiality.",
         commandSchemaVersion = UnoBinaryCodec.schemaVersion,
         requiresPrivateSealing = true
     )
@@ -171,8 +186,17 @@ class UnoGamePlugin : EngineBackedGamePlugin<UnoMatchState, UnoCommand> {
         } else {
             UnoConstants.DEFAULT_TURN_TIMER_SEC
         }
+        val safeMercy = if (parsed.mercyHandLimit in UnoConstants.ALLOWED_MERCY_LIMITS) {
+            parsed.mercyHandLimit
+        } else {
+            UnoConstants.DEFAULT_MERCY_LIMIT
+        }
         return UnoStateMachine(
-            rawConfig = parsed.copy(targetWinScore = safeTarget, turnTimerSeconds = safeTimer),
+            rawConfig = parsed.copy(
+                targetWinScore = safeTarget,
+                turnTimerSeconds = safeTimer,
+                mercyHandLimit = safeMercy
+            ),
             initialParticipants = participants,
             matchSeed = matchSeed
         )

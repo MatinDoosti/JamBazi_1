@@ -117,7 +117,9 @@ fun LiveSessionScreen(
     onCatchForgotUno: (PlayerId) -> Unit = {},
     onChallengeWildDrawFour: () -> Unit = {},
     onDeclineWildDrawFourChallenge: () -> Unit = {},
-    onAdvanceUnoAfterRoundResults: () -> Unit = {}
+    onAdvanceUnoAfterRoundResults: () -> Unit = {},
+    onPlayUnoDiscardAll: (DeckSlotRef) -> Unit = {},
+    onChooseUnoColorRouletteColor: (UnoCardColor) -> Unit = {}
 ) {
     val snapshot = uiState.liveSnapshot
 
@@ -244,6 +246,8 @@ fun LiveSessionScreen(
                     onProposeEarlyTermination = onProposeEarlyTermination,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
+                    onPlayDiscardAll = onPlayUnoDiscardAll,
+                    onChooseColorRouletteColor = onChooseUnoColorRouletteColor,
                     modifier = modifier
                 )
             }

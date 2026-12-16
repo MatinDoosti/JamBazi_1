@@ -1,5 +1,22 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.11.2-phase11c] — فاز ۱۱C: نسخه‌های ویژه «اونو» (اونو فلیپ، اونو بی‌رحم و اونو آل وایلد)
+
+### افزوده‌شده و ارتقایافته
+- **موتور و کدگذار `JBUN` v2 برای سه نسخه محبوب «اونو» (`com.example.game.uno.*`):**
+  - **`FLIP` (اونو فلیپ / دوطرفه — ۱۱۲/۲۲۴ کارت):** کدگذاری دووجهی روشن/تیره (`"FLIP|light|dark"`) با حفظ کامل تعهد `SHA-256` و محرمانگی SQLite؛ سمت روشن (`RED/BLUE/YELLOW/GREEN` + `+۱/Flip/WildDrawTwo`) و سمت تیره (`PINK/TEAL/ORANGE/PURPLE` + `+۵/SkipEveryone/WildDrawColor`).
+  - **`NO_MERCY` (اونو بی‌رحم — ۱۴۴/۲۸۸ کارت):** حد ترحم قابل پیکربندی (`۲۰ / ۲۵ / ۳۰` کارت) با حذف خودکار بازیکن و پیروزی «آخرین نفر ایستاده»، انباشتن `+۲ -> +۴ -> +۶ -> +۱۰`، `PlayDiscardAll` (کد فرمان ۱۹)، `WildReverseDrawFour` و `WildColorRoulette` (کد فرمان ۲۰).
+  - **`ALL_WILD` (اونو آل وایلد / تمام‌وحشی — ۱۱۲/۲۲۴ کارت):** بازی مستقیم کارت‌های وحشی بدون انتخاب رنگ، `WildSkipTwo`، `WildTargetedDrawTwo` و `WildForcedSwap` با بازمهروموم‌کردن دست‌ها روی HPKE.
+  - حفظ ۱۰۰٪ سازگاری عقب‌رو کدگذار `JBUN` نسخه ۱ و تمام قواعد پیشین `CLASSIC` / `PARTY_STACKING`.
+- **اتصال کنترلر نشست زنده و رابط کاربری متل (`LiveSessionRuntimeController.kt`, `JamBaziSessionManager.kt`, `SessionViewModel.kt`, `Color.kt`, `com.example.ui.uno.*`):**
+  - افزودن توکن‌های رنگی سمت تیره در `Color.kt` (`UnoPink*`, `UnoTeal*`, `UnoOrange*`, `UnoPurple*`, `UnoFlipDarkArena*`)، انتخاب ۵ حالت و حد ترحم در `UnoSettingsSheet`، نشان سمت روشن/تیره و پیش‌نمای پشت کارت در `FLIP`، پالت تاریک در انتخاب‌گر رنگ، نشان حد ترحم و بازیکن حذف‌شده + نوار فوری `ColorRoulette` و `PlayDiscardAll` در `NO_MERCY`، و دیالوگ هدف برای `TargetedDrawTwo` / `ForcedSwap`.
+- **۱۱ آزمون جدید در ۳ مجموعه (مجموع ۲۵۱ آزمون موفق در ۶۰ مجموعه، ۰ هشدار کامپایل، حجم APK دیباگ `24,921,501` بایت):**
+  - `UnoVariantsStateMachineAndCryptoTest` (۵ آزمون)، `UnoVariantsSqliteAndTcpIntegrationTest` (۲ آزمون شامل بازرسی بایت‌به‌بایت SQLite در `NO_MERCY` و خوشه ۳ گره‌ای TCP واقعی `FLIP` + `ALL_WILD`) و `UnoVariantsUiRobolectricTest` (۴ آزمون Compose Robolectric).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `FEATURES.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۲+)
+- بازی‌های کارتی و گروهی آینده (هفت خبیث / ۱۱ برگ، چهاربرگ، خفاشی، یوگی) و تغییر ماژول‌های `carddeck`، Raft، امنیت یا ۴ بازی دیگر.
+
 ## [0.11.1-phase11b] — فاز ۱۱B: اتصال نشست زنده، رابط کاربری متل فارسی RTL و ۴ مجموعه آزمون جامع «اونو»
 
 ### افزوده‌شده و متصل‌شده

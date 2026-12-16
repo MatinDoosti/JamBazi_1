@@ -164,6 +164,10 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("declineWildDrawFourChallenge not implemented"))
     suspend fun advanceUnoAfterRoundResults(): Result<Unit> =
         Result.failure(UnsupportedOperationException("advanceUnoAfterRoundResults not implemented"))
+    suspend fun playUnoDiscardAll(slotRef: DeckSlotRef): Result<Unit> =
+        Result.failure(UnsupportedOperationException("playUnoDiscardAll not implemented"))
+    suspend fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor): Result<Unit> =
+        Result.failure(UnsupportedOperationException("chooseUnoColorRouletteColor not implemented"))
     suspend fun completeMatchReturnToLobby(gameId: String? = null): Result<Unit>
 
     suspend fun proposeOrCastEarlyTermination(
@@ -520,6 +524,14 @@ class JamBaziSessionManager(
 
     override suspend fun advanceUnoAfterRoundResults(): Result<Unit> =
         activeController?.advanceUnoAfterRoundResults()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun playUnoDiscardAll(slotRef: DeckSlotRef): Result<Unit> =
+        activeController?.playUnoDiscardAll(slotRef)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor): Result<Unit> =
+        activeController?.chooseUnoColorRouletteColor(chosenColor)?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

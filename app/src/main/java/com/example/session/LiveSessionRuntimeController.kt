@@ -781,6 +781,53 @@ class LiveSessionRuntimeController(
         Result.success(actionId)
     }
 
+    suspend fun playUnoDiscardAll(slotRef: DeckSlotRef): Result<ActionId> = onActor {
+        val uno = stateMachine?.activeGameStateAs(UnoMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «اونو» وجود ندارد."))
+        val roomId = activeRoomId
+            ?: return@onActor Result.failure(IllegalStateException("اتاق فعالی وجود ندارد."))
+        val opened = UnoDealGenerator.openLocalHand(
+            roomId = roomId,
+            matchState = uno,
+            localPlayerId = localPlayerId,
+            localHpkeKeyPair = localHpkeKeyPair,
+            sealerHook = hpkeSealerHook
+        ).getOrElse { return@onActor Result.failure(it) }
+        cachedLocalUnoHand = opened.cards
+        val mainEntry = opened.cards.firstOrNull { it.slotRef == slotRef }
+            ?: return@onActor Result.failure(IllegalStateException("این کارت در دست رمزنگاری‌شده شما یافت نشد."))
+        val matchingColor = mainEntry.card.color
+        val extras = opened.cards
+            .filter { it.slotRef != slotRef && it.card.color == matchingColor }
+            .map { it.toSecretEntry() }
+        val cmd = UnoCommand.PlayDiscardAll(
+            playerId = localPlayerId,
+            discardAllEntry = mainEntry.toSecretEntry(),
+            extraMatchingEntries = extras,
+            nowLogicalMs = maxOf(uno.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "uno-discard-all-${uno.matchId}-r${uno.roundIndex}-t${uno.turnCounter}-${slotRef.deckEpoch}_${slotRef.slotIndex}"
+        )
+        enqueueCommandOnActor(actionId, UnoBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor): Result<ActionId> = onActor {
+        val uno = stateMachine?.activeGameStateAs(UnoMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «اونو» وجود ندارد."))
+        val cmd = UnoCommand.ChooseColorRouletteColor(
+            playerId = localPlayerId,
+            chosenColor = chosenColor,
+            nowLogicalMs = maxOf(uno.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("uno-roulette-${uno.matchId}-r${uno.roundIndex}-t${uno.turnCounter}")
+        enqueueCommandOnActor(actionId, UnoBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
     suspend fun drawUnoCard(): Result<ActionId> = onActor {
         val uno = stateMachine?.activeGameStateAs(UnoMatchState::class.java)
             ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «اونو» وجود ندارد."))
@@ -2599,7 +2646,8 @@ class LiveSessionRuntimeController(
                     verifiedHpkeKeys = verifiedHpkePublicKeys,
                     nowLogicalMs = maxOf(uno.lastEventLogicalMs + 1L, nowMs),
                     sealerHook = hpkeSealerHook,
-                    random = securityRandom
+                    random = securityRandom,
+                    mode = uno.config.mode
                 ).onSuccess { generated ->
                     val res = node.proposeCommand(
                         actionId = dealActionId,
@@ -2623,6 +2671,7 @@ class LiveSessionRuntimeController(
             val mySlotRefs = uno.handSlotRefsByPlayer[localPlayerId].orEmpty()
             val handKey = buildString {
                 append(uno.matchId).append(":r").append(uno.roundIndex)
+                append(":side").append(uno.activeFlipSide.wireCode)
                 append(":i").append(localPlayerId in uno.sealedInitialHandsByPlayer)
                 append(":d").append(uno.drawDeliveries.size)
                 append(":t").append(uno.transferDeliveries.size)
@@ -2730,7 +2779,7 @@ class LiveSessionRuntimeController(
             val pendingDraw = uno.pendingDrawRequest
             if (pendingDraw != null) {
                 val epoch = uno.currentEpoch ?: return
-                if (epoch.remainingDrawSlots < pendingDraw.count) {
+                if (UnoDealGenerator.needsReshuffleForPendingDraw(uno, entriesBySlotRef)) {
                     val reshuffleActionId = ActionId(
                         "uno-reshuffle-${uno.matchId}-r${uno.roundIndex}-e${epoch.deckEpoch + 1}"
                     )

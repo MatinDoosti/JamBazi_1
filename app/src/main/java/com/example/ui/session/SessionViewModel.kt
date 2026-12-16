@@ -799,6 +799,24 @@ class SessionViewModel(
         }
     }
 
+    fun playUnoDiscardAll(slotRef: DeckSlotRef) {
+        viewModelScope.launch {
+            val res = sessionGateway.playUnoDiscardAll(slotRef)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor) {
+        viewModelScope.launch {
+            val res = sessionGateway.chooseUnoColorRouletteColor(chosenColor)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
     fun startMatch() {
         viewModelScope.launch {
             val res = sessionGateway.startGame()

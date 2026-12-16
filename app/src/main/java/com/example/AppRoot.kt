@@ -224,7 +224,9 @@ fun AppRoot(
                     onCatchForgotUno = resolvedSessionViewModel::catchForgotUno,
                     onChallengeWildDrawFour = resolvedSessionViewModel::challengeWildDrawFour,
                     onDeclineWildDrawFourChallenge = resolvedSessionViewModel::declineWildDrawFourChallenge,
-                    onAdvanceUnoAfterRoundResults = resolvedSessionViewModel::advanceUnoAfterRoundResults
+                    onAdvanceUnoAfterRoundResults = resolvedSessionViewModel::advanceUnoAfterRoundResults,
+                    onPlayUnoDiscardAll = resolvedSessionViewModel::playUnoDiscardAll,
+                    onChooseUnoColorRouletteColor = resolvedSessionViewModel::chooseUnoColorRouletteColor
                 )
             }
         }

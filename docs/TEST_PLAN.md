@@ -1,6 +1,6 @@
 # برنامه آزمون «جمع‌بازی» (TEST_PLAN)
 
-## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۱۱B (JVM و Robolectric — مجموع ۲۴۰ آزمون در ۵۷ مجموعه)
+## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۱۱C (JVM و Robolectric — مجموع ۲۵۱ آزمون در ۶۰ مجموعه)
 
 | دسته آزمون | کلاس آزمون | موارد تحت پوشش | وضعیت |
 |---|---|---|---|
@@ -61,6 +61,9 @@
 | محرمانگی SQLite و بازیابی کرش «اونو» (فاز ۱۱B) | `UnoSqliteConfidentialityAndRecoveryRobolectricTest` | تأیید دارایی `R.drawable.img_uno_game_1797435012738` و ثبت ۵ بازی کاتالوگ؛ بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `RaftLogDatabase` برای اثبات صفر بایت متن ساده کارت‌های مخفی بازیکنان/دسته پیش از افشا؛ بستن و بازگشایی SQLite میانه بازی (پس از کشیدن کارت و پیش از تصمیم) و ادامه راند تا اتمام و افشا (۲ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | یکپارچه ۳ گره‌ای «اونو» روی TCP واقعی `127.0.0.1` (فاز ۱۱B) | `UnoLoopbackTcpIntegrationTest` | ۳ گره زنده `LiveSessionRuntimeController` روی TCP واقعی `127.0.0.1` با امنیت فاز ۵ (X25519 + SAS + AEAD) و HPKE؛ پیوستن، تأیید هویت، اجرای راند «اسم فامیل» سپس تغییر بازی به «اونو» در همان اتاق، قرعه خودکار HPKE، بازی و کشیدن کارت و رأی پایان زودهنگام تا `CompleteMatch` و همگرایی هر ۳ گره (۱ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | UI کاتالوگ ۵ بازی، تنظیمات و گیم‌پلی زنده متل «اونو» (فاز ۱۱B) | `UnoUiRobolectricTest` | نمایش ۵ بازی در `HomeScreen` و ناوبری به جزئیات/ساخت اتاق؛ تغییر بازی به «اونو» در لابی و ذخیره `UnoSettingsSheet` (هدف ۵۰۰، تایمر ۲۰s، قانون ۷-۰)؛ نوار حریفان + «مچ‌گیری تک‌کارت!» + دکمه «تک کارت!» + انتخاب رنگ وحشی + تعویض ۷ + نوار تصمیم کارت کشیده‌شده + بج جریمه و دیالوگ چالش +۴ + نتایج نهایی با تایید `SHA-256` (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| نسخه‌های ویژه «اونو»، دوطرفه `FLIP`، بی‌رحم و تمام‌وحشی + `JBUN` v2 (فاز ۱۱C) | `UnoVariantsStateMachineAndCryptoTest` | بازه بازیکنان و دسته‌های ۱۱۲/۲۲۴ و ۱۴۴/۲۸۸؛ تغییر سمت روشن/تیره و `SkipEveryone`/`WildDrawColor` در `FLIP`؛ حذف با رسیدن به حد ترحم، انباشتن +۲/+۴/+۶/+۱۰، `PlayDiscardAll`، `WildReverseDrawFour` و `WildColorRoulette` در `NO_MERCY`؛ بازی بدون انتخاب رنگ، `SkipTwo`، `TargetedDrawTwo` و `ForcedSwap` در `ALL_WILD`؛ رفت‌وبرگشت `JBUN` v2 و سازگاری با v1 (۵ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| محرمانگی SQLite «اونو بی‌رحم» و خوشه ۳ گره‌ای `FLIP`/`ALL_WILD` روی TCP (فاز ۱۱C) | `UnoVariantsSqliteAndTcpIntegrationTest` | بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `RaftLogDatabase` برای اثبات صفر بایت متن ساده در `NO_MERCY` و بازیابی کامل پس از کرش؛ خوشه ۳ گره‌ای `LiveSessionRuntimeController` روی TCP واقعی `127.0.0.1` برای اجرای زنده `FLIP` و `ALL_WILD` (از جمله `WildForcedSwap` با HPKE) تا همگرایی هر ۳ گره (۲ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| UI کاتالوگ، تنظیمات ۵ حالت و صفحات زنده نسخه‌های ویژه «اونو» (فاز ۱۱C) | `UnoVariantsUiRobolectricTest` | انتخاب ۵ حالت و حد ترحم (`۲۰/۲۵/۳۰`) در `UnoSettingsSheet`؛ نشان سمت روشن/تیره و انتخاب‌گر رنگ ۴ رنگ تاریک در `FLIP`؛ نشان حد ترحم، برچسب بازیکن حذف‌شده، `PlayDiscardAll` و نوار فوری `ColorRoulette` در `NO_MERCY`؛ بازی مستقیم کارت وحشی و دیالوگ‌های `TargetedDrawTwo` / `ForcedSwap` در `ALL_WILD` (۴ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 
 ## ۲. بررسی ساخت و تحلیل ایستا
 

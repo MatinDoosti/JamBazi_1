@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,17 +59,35 @@ import com.example.ui.theme.UnoBlueTintLight
 import com.example.ui.theme.UnoBlueVivid
 import com.example.ui.theme.UnoCardIvoryRim
 import com.example.ui.theme.UnoCardOnColor
+import com.example.ui.theme.UnoFlipDarkArenaBack
+import com.example.ui.theme.UnoFlipDarkArenaRim
 import com.example.ui.theme.UnoGreenDeep
 import com.example.ui.theme.UnoGreenTintDark
 import com.example.ui.theme.UnoGreenTintLight
 import com.example.ui.theme.UnoGreenVivid
 import com.example.ui.theme.UnoObsidianBack
 import com.example.ui.theme.UnoObsidianCard
+import com.example.ui.theme.UnoOrangeDeep
+import com.example.ui.theme.UnoOrangeTintDark
+import com.example.ui.theme.UnoOrangeTintLight
+import com.example.ui.theme.UnoOrangeVivid
 import com.example.ui.theme.UnoPenaltyCrimson
+import com.example.ui.theme.UnoPinkDeep
+import com.example.ui.theme.UnoPinkTintDark
+import com.example.ui.theme.UnoPinkTintLight
+import com.example.ui.theme.UnoPinkVivid
+import com.example.ui.theme.UnoPurpleDeep
+import com.example.ui.theme.UnoPurpleTintDark
+import com.example.ui.theme.UnoPurpleTintLight
+import com.example.ui.theme.UnoPurpleVivid
 import com.example.ui.theme.UnoRedDeep
 import com.example.ui.theme.UnoRedTintDark
 import com.example.ui.theme.UnoRedTintLight
 import com.example.ui.theme.UnoRedVivid
+import com.example.ui.theme.UnoTealDeep
+import com.example.ui.theme.UnoTealTintDark
+import com.example.ui.theme.UnoTealTintLight
+import com.example.ui.theme.UnoTealVivid
 import com.example.ui.theme.UnoYellowDeep
 import com.example.ui.theme.UnoYellowInk
 import com.example.ui.theme.UnoYellowTintDark
@@ -111,6 +130,30 @@ internal fun unoColorStyle(color: UnoCardColor?): UnoVisualStyle {
                 onFill = UnoCardOnColor,
                 softTint = if (isDark) UnoGreenTintDark else UnoGreenTintLight
             )
+            UnoCardColor.PINK -> UnoVisualStyle(
+                fill = UnoPinkVivid,
+                deepBorder = UnoPinkDeep,
+                onFill = UnoCardOnColor,
+                softTint = if (isDark) UnoPinkTintDark else UnoPinkTintLight
+            )
+            UnoCardColor.TEAL -> UnoVisualStyle(
+                fill = UnoTealVivid,
+                deepBorder = UnoTealDeep,
+                onFill = UnoCardOnColor,
+                softTint = if (isDark) UnoTealTintDark else UnoTealTintLight
+            )
+            UnoCardColor.ORANGE -> UnoVisualStyle(
+                fill = UnoOrangeVivid,
+                deepBorder = UnoOrangeDeep,
+                onFill = UnoCardOnColor,
+                softTint = if (isDark) UnoOrangeTintDark else UnoOrangeTintLight
+            )
+            UnoCardColor.PURPLE -> UnoVisualStyle(
+                fill = UnoPurpleVivid,
+                deepBorder = UnoPurpleDeep,
+                onFill = UnoCardOnColor,
+                softTint = if (isDark) UnoPurpleTintDark else UnoPurpleTintLight
+            )
             UnoCardColor.WILD, null -> UnoVisualStyle(
                 fill = UnoObsidianCard,
                 deepBorder = UnoObsidianBack,
@@ -128,6 +171,8 @@ internal fun MattelUnoCardFace(
     isDimmed: Boolean = false,
     cardWidth: Dp = 78.dp,
     cardHeight: Dp = 114.dp,
+    oppositeSideCard: UnoCard? = null,
+    isDarkFlipSide: Boolean = false,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -136,15 +181,20 @@ internal fun MattelUnoCardFace(
     val cardAlpha = if (isDimmed) 0.56f else 1f
     val outerBorder = if (isPlayable) {
         BorderStroke(2.5.dp, UnoCardIvoryRim)
+    } else if (isDarkFlipSide) {
+        BorderStroke(1.5.dp, UnoFlipDarkArenaRim.copy(alpha = 0.7f))
     } else {
         BorderStroke(1.5.dp, style.deepBorder)
     }
 
     val badgeText = card.value.shortBadge
-    val centerFontSize = when (card.value) {
-        UnoCardValue.DRAW_TWO, UnoCardValue.WILD_DRAW_FOUR -> 22.sp
+    val centerFontSize = when {
+        badgeText.length >= 4 -> 15.sp
+        badgeText.length == 3 -> 17.sp
+        badgeText.length == 2 -> 22.sp
         else -> 26.sp
     }
+    val cornerFontSize = if (badgeText.length >= 3) 9.sp else 11.sp
 
     val cardContent: @Composable () -> Unit = {
         Box(
@@ -154,7 +204,7 @@ internal fun MattelUnoCardFace(
                 .padding(5.dp)
                 .border(
                     width = 1.5.dp,
-                    color = UnoCardIvoryRim.copy(alpha = 0.85f),
+                    color = if (isDarkFlipSide) UnoFlipDarkArenaRim.copy(alpha = 0.85f) else UnoCardIvoryRim.copy(alpha = 0.85f),
                     shape = RoundedCornerShape(12.dp)
                 )
                 .padding(5.dp)
@@ -163,11 +213,32 @@ internal fun MattelUnoCardFace(
             Text(
                 text = badgeText,
                 style = MaterialTheme.typography.labelMedium,
+                fontSize = cornerFontSize,
                 fontWeight = FontWeight.ExtraBold,
                 color = style.onFill,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.TopStart)
             )
+
+            // پیش‌نمایش سمت مقابل کارت در حالت فلیپ (فقط برای دست خود بازیکن)
+            if (oppositeSideCard != null) {
+                val oppStyle = unoColorStyle(oppositeSideCard.color)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = oppStyle.fill,
+                    border = BorderStroke(1.dp, UnoCardIvoryRim.copy(alpha = 0.9f)),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    Text(
+                        text = oppositeSideCard.value.shortBadge,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = oppStyle.onFill,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                    )
+                }
+            }
 
             // مدال بیضی مرکزی الهام‌گرفته از Mattel UNO
             Box(
@@ -179,6 +250,8 @@ internal fun MattelUnoCardFace(
                     .background(
                         if (card.value.isWild) {
                             UnoObsidianBack
+                        } else if (isDarkFlipSide) {
+                            UnoFlipDarkArenaBack.copy(alpha = 0.35f)
                         } else {
                             UnoCardIvoryRim.copy(alpha = 0.24f)
                         }
@@ -192,9 +265,10 @@ internal fun MattelUnoCardFace(
             ) {
                 if (card.value.isWild) {
                     UnoWildQuadrantsMiniBadge(
+                        isDarkSide = isDarkFlipSide || card.color.isDarkColor,
                         modifier = Modifier
                             .fillMaxSize()
-                            .alpha(0.32f)
+                            .alpha(0.35f)
                     )
                 }
                 Column(
@@ -214,7 +288,7 @@ internal fun MattelUnoCardFace(
                         Text(
                             text = card.value.titleFa,
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = style.onFill,
                             maxLines = 1,
@@ -228,6 +302,7 @@ internal fun MattelUnoCardFace(
             Text(
                 text = badgeText,
                 style = MaterialTheme.typography.labelMedium,
+                fontSize = cornerFontSize,
                 fontWeight = FontWeight.ExtraBold,
                 color = style.onFill,
                 maxLines = 1,
@@ -275,17 +350,22 @@ internal fun MattelUnoCardBack(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     cardWidth: Dp = 96.dp,
-    cardHeight: Dp = 136.dp
+    cardHeight: Dp = 136.dp,
+    isDarkFlipSide: Boolean = false
 ) {
+    val backBg = if (isDarkFlipSide) UnoFlipDarkArenaBack else UnoObsidianBack
+    val rimColor = if (isDarkFlipSide) UnoFlipDarkArenaRim else UnoCardIvoryRim
+    val ovalBg = if (isDarkFlipSide) UnoPurpleVivid else UnoRedVivid
+    val ovalBorder = if (isDarkFlipSide) UnoTealVivid else UnoYellowVivid
     Box(modifier = Modifier.size(width = cardWidth, height = cardHeight)) {
         Surface(
             onClick = onClick,
             enabled = enabled,
             shape = RoundedCornerShape(16.dp),
-            color = UnoObsidianBack,
+            color = backBg,
             border = BorderStroke(
                 width = if (enabled) 2.5.dp else 1.5.dp,
-                color = if (enabled) UnoYellowVivid else UnoCardIvoryRim.copy(alpha = 0.6f)
+                color = if (enabled) ovalBorder else rimColor.copy(alpha = 0.6f)
             ),
             shadowElevation = if (enabled) 6.dp else 2.dp,
             modifier = modifier.fillMaxSize()
@@ -296,7 +376,7 @@ internal fun MattelUnoCardBack(
                     .padding(6.dp)
                     .border(
                         width = 1.5.dp,
-                        color = UnoCardIvoryRim.copy(alpha = 0.8f),
+                        color = rimColor.copy(alpha = 0.8f),
                         shape = RoundedCornerShape(12.dp)
                     )
             ) {
@@ -306,19 +386,19 @@ internal fun MattelUnoCardBack(
                         .size(width = cardWidth * 0.75f, height = cardHeight * 0.37f)
                         .rotate(-18f)
                         .clip(RoundedCornerShape(50))
-                        .background(UnoRedVivid)
-                        .border(1.5.dp, UnoYellowVivid, RoundedCornerShape(50)),
+                        .background(ovalBg)
+                        .border(1.5.dp, ovalBorder, RoundedCornerShape(50)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "اونو",
+                        text = if (isDarkFlipSide) "تاریک" else "اونو",
                         style = if (cardHeight < 110.dp) {
                             MaterialTheme.typography.titleSmall
                         } else {
                             MaterialTheme.typography.titleMedium
                         },
                         fontWeight = FontWeight.Black,
-                        color = UnoYellowVivid,
+                        color = if (isDarkFlipSide) UnoCardOnColor else UnoYellowVivid,
                         modifier = Modifier.rotate(18f)
                     )
                 }
@@ -380,15 +460,22 @@ internal fun MattelUnoCardBack(
 }
 
 @Composable
-internal fun UnoWildQuadrantsMiniBadge(modifier: Modifier = Modifier) {
+internal fun UnoWildQuadrantsMiniBadge(
+    isDarkSide: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val c1 = if (isDarkSide) UnoPinkVivid else UnoRedVivid
+    val c2 = if (isDarkSide) UnoTealVivid else UnoBlueVivid
+    val c3 = if (isDarkSide) UnoOrangeVivid else UnoYellowVivid
+    val c4 = if (isDarkSide) UnoPurpleVivid else UnoGreenVivid
     Column(modifier = modifier) {
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Box(modifier = Modifier.weight(1f).fillMaxSize().background(UnoRedVivid))
-            Box(modifier = Modifier.weight(1f).fillMaxSize().background(UnoBlueVivid))
+            Box(modifier = Modifier.weight(1f).fillMaxSize().background(c1))
+            Box(modifier = Modifier.weight(1f).fillMaxSize().background(c2))
         }
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Box(modifier = Modifier.weight(1f).fillMaxSize().background(UnoYellowVivid))
-            Box(modifier = Modifier.weight(1f).fillMaxSize().background(UnoGreenVivid))
+            Box(modifier = Modifier.weight(1f).fillMaxSize().background(c3))
+            Box(modifier = Modifier.weight(1f).fillMaxSize().background(c4))
         }
     }
 }
@@ -397,6 +484,7 @@ internal fun UnoWildQuadrantsMiniBadge(modifier: Modifier = Modifier) {
 internal fun UnoWildColorPickerDialog(
     title: String,
     subtitle: String,
+    colors: List<UnoCardColor> = UnoCardColor.PLAYABLE_COLORS,
     onSelectColor: (UnoCardColor) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -409,6 +497,7 @@ internal fun UnoWildColorPickerDialog(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 UnoColorGridSelector(
                     testTagPrefix = "uno_wild_color",
+                    colors = colors,
                     onSelectColor = onSelectColor
                 )
             }
@@ -428,12 +517,10 @@ internal fun UnoWildColorPickerDialog(
 @Composable
 internal fun UnoColorGridSelector(
     testTagPrefix: String,
+    colors: List<UnoCardColor> = UnoCardColor.PLAYABLE_COLORS,
     onSelectColor: (UnoCardColor) -> Unit
 ) {
-    val rows = listOf(
-        listOf(UnoCardColor.RED, UnoCardColor.BLUE),
-        listOf(UnoCardColor.YELLOW, UnoCardColor.GREEN)
-    )
+    val rows = remember(colors) { colors.chunked(2) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { pair ->
             Row(
@@ -467,7 +554,12 @@ internal fun UnoColorGridSelector(
 }
 
 @Composable
-internal fun UnoSevenSwapTargetDialog(
+internal fun UnoTargetPlayerDialog(
+    dialogTestTag: String,
+    itemTagPrefix: String,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
     candidates: List<RoomParticipant>,
     handCountsByPlayer: Map<PlayerId, Int>,
     onSelectTarget: (PlayerId) -> Unit,
@@ -475,13 +567,13 @@ internal fun UnoSevenSwapTargetDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("uno_seven_swap_dialog"),
-        icon = { Icon(Icons.Filled.SwapHoriz, contentDescription = null) },
-        title = { Text("قانون ۷: تعویض دست", style = MaterialTheme.typography.titleMedium) },
+        modifier = Modifier.testTag(dialogTestTag),
+        icon = { Icon(icon, contentDescription = null) },
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "انتخاب کنید دست فعلی‌تان با کدام بازیکن جابه‌جا شود:",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall
                 )
                 candidates.forEach { p ->
@@ -491,7 +583,7 @@ internal fun UnoSevenSwapTargetDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
-                            .testTag("uno_swap_target_${p.playerId.value}"),
+                            .testTag("${itemTagPrefix}_${p.playerId.value}"),
                         colors = CardDefaults.elevatedCardColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                         )
@@ -526,6 +618,26 @@ internal fun UnoSevenSwapTargetDialog(
                 Text("انصراف")
             }
         }
+    )
+}
+
+@Composable
+internal fun UnoSevenSwapTargetDialog(
+    candidates: List<RoomParticipant>,
+    handCountsByPlayer: Map<PlayerId, Int>,
+    onSelectTarget: (PlayerId) -> Unit,
+    onDismiss: () -> Unit
+) {
+    UnoTargetPlayerDialog(
+        dialogTestTag = "uno_seven_swap_dialog",
+        itemTagPrefix = "uno_swap_target",
+        title = "قانون ۷: تعویض دست",
+        subtitle = "انتخاب کنید دست فعلی‌تان با کدام بازیکن جابه‌جا شود:",
+        icon = Icons.Filled.SwapHoriz,
+        candidates = candidates,
+        handCountsByPlayer = handCountsByPlayer,
+        onSelectTarget = onSelectTarget,
+        onDismiss = onDismiss
     )
 }
 

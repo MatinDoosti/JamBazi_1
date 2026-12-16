@@ -166,8 +166,8 @@ fun UnoSettingsSheet(
                                     FilterChip(
                                         selected = selected,
                                         onClick = {
-                                            config = if (mode == UnoMode.CLASSIC) {
-                                                config.copy(
+                                            config = when (mode) {
+                                                UnoMode.CLASSIC -> config.copy(
                                                     mode = mode,
                                                     allowStackPlus2 = false,
                                                     allowStackPlus4OnPlus4 = false,
@@ -175,12 +175,19 @@ fun UnoSettingsSheet(
                                                     allowStackSkip = false,
                                                     enableSevenZeroRule = false
                                                 )
-                                            } else {
-                                                config.copy(
+                                                UnoMode.PARTY_STACKING -> config.copy(
                                                     mode = mode,
                                                     allowStackPlus2 = true,
                                                     allowStackPlus4OnPlus4 = true
                                                 )
+                                                UnoMode.NO_MERCY -> config.copy(
+                                                    mode = mode,
+                                                    allowStackPlus2 = true,
+                                                    allowStackPlus4OnPlus4 = true,
+                                                    allowStackPlus4OnPlus2 = true,
+                                                    enableSevenZeroRule = true
+                                                )
+                                                UnoMode.FLIP, UnoMode.ALL_WILD -> config.copy(mode = mode)
                                             }
                                         },
                                         leadingIcon = if (selected) {
@@ -323,108 +330,169 @@ fun UnoSettingsSheet(
                     }
                 }
 
-                // ۴. قوانین انباشتن و ۷-۰ (حالت دورهمی)
-                item(key = "uno_party_rules_card") {
-                    val isParty = config.mode == UnoMode.PARTY_STACKING
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
+                // ۳ب. سقف کارت حذف (فقط در حالت بی‌رحم / No Mercy)
+                if (config.mode == UnoMode.NO_MERCY) {
+                    item(key = "uno_mercy_limit_card") {
+                        ElevatedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .testTag("uno_mercy_limit_card"),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Tune,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "حد حذف بی‌رحمی (Mercy Rule)",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
                                 Text(
-                                    text = "قوانین انباشتن و کارت‌های ویژه",
-                                    style = MaterialTheme.typography.titleMedium
+                                    text = "اگر تعداد کارت‌های دست بازیکن به این سقف برسد، بلافاصله از راند حذف می‌شود (قانون ۷-۰ و انباشتن صعودی +۲/+۴/+۶/+۱۰ نیز فعال است).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(20, 25, 30).forEach { limit ->
+                                        val selected = config.mercyHandLimit == limit
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { config = config.copy(mercyHandLimit = limit) },
+                                            label = { Text("${PersianDigits.format(limit)} کارت") },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("uno_mercy_chip_$limit")
+                                        )
+                                    }
+                                }
                             }
-
-                            UnoToggleRow(
-                                title = "انباشتن +۲ روی +۲",
-                                subtitle = "انتقال و تجمیع جریمه +۲ به بازیکن بعدی",
-                                checked = isParty && config.allowStackPlus2,
-                                enabled = isParty,
-                                onCheckedChange = { config = config.copy(allowStackPlus2 = it) },
-                                testTag = "uno_toggle_stack_plus2"
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            UnoToggleRow(
-                                title = "انباشتن +۴ روی +۴",
-                                subtitle = "پاسخ به +۴ وحشی با یک +۴ دیگر",
-                                checked = isParty && config.allowStackPlus4OnPlus4,
-                                enabled = isParty,
-                                onCheckedChange = { config = config.copy(allowStackPlus4OnPlus4 = it) },
-                                testTag = "uno_toggle_stack_plus4_on_plus4"
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            UnoToggleRow(
-                                title = "انباشتن +۴ روی +۲",
-                                subtitle = "تشدید جریمه +۲ با کارت +۴ وحشی",
-                                checked = isParty && config.allowStackPlus4OnPlus2,
-                                enabled = isParty,
-                                onCheckedChange = { config = config.copy(allowStackPlus4OnPlus2 = it) },
-                                testTag = "uno_toggle_stack_plus4_on_plus2"
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            UnoToggleRow(
-                                title = "رد کردن پرش (Skip Pass-Along)",
-                                subtitle = "دفع اثر کارت پرش با انداختن یک پرش دیگر",
-                                checked = isParty && config.allowStackSkip,
-                                enabled = isParty,
-                                onCheckedChange = { config = config.copy(allowStackSkip = it) },
-                                testTag = "uno_toggle_stack_skip"
-                            )
                         }
                     }
                 }
 
-                // ۴ب. قانون ۷-۰ در کارت مستقل برای دسترسی سریع
-                item(key = "uno_seven_zero_card") {
-                    val isParty = config.mode == UnoMode.PARTY_STACKING
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            UnoToggleRow(
-                                title = "قانون ۷-۰ (تعویض و چرخش دست)",
-                                subtitle = "کارت ۷ تعویض دست با یک بازیکن؛ کارت ۰ چرخش تمام دست‌ها در جهت بازی",
-                                checked = isParty && config.enableSevenZeroRule,
-                                enabled = isParty,
-                                onCheckedChange = { config = config.copy(enableSevenZeroRule = it) },
-                                testTag = "uno_toggle_seven_zero"
+                // ۴. قوانین انباشتن و ۷-۰ (حالت دورهمی / کلاسیک)
+                if (config.mode == UnoMode.PARTY_STACKING || config.mode == UnoMode.CLASSIC) {
+                    item(key = "uno_party_rules_card") {
+                        val isParty = config.mode == UnoMode.PARTY_STACKING
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
                             )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Tune,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "قوانین انباشتن و کارت‌های ویژه",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+
+                                UnoToggleRow(
+                                    title = "انباشتن +۲ روی +۲",
+                                    subtitle = "انتقال و تجمیع جریمه +۲ به بازیکن بعدی",
+                                    checked = isParty && config.allowStackPlus2,
+                                    enabled = isParty,
+                                    onCheckedChange = { config = config.copy(allowStackPlus2 = it) },
+                                    testTag = "uno_toggle_stack_plus2"
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                UnoToggleRow(
+                                    title = "انباشتن +۴ روی +۴",
+                                    subtitle = "پاسخ به +۴ وحشی با یک +۴ دیگر",
+                                    checked = isParty && config.allowStackPlus4OnPlus4,
+                                    enabled = isParty,
+                                    onCheckedChange = { config = config.copy(allowStackPlus4OnPlus4 = it) },
+                                    testTag = "uno_toggle_stack_plus4_on_plus4"
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                UnoToggleRow(
+                                    title = "انباشتن +۴ روی +۲",
+                                    subtitle = "تشدید جریمه +۲ با کارت +۴ وحشی",
+                                    checked = isParty && config.allowStackPlus4OnPlus2,
+                                    enabled = isParty,
+                                    onCheckedChange = { config = config.copy(allowStackPlus4OnPlus2 = it) },
+                                    testTag = "uno_toggle_stack_plus4_on_plus2"
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                UnoToggleRow(
+                                    title = "رد کردن پرش (Skip Pass-Along)",
+                                    subtitle = "دفع اثر کارت پرش با انداختن یک پرش دیگر",
+                                    checked = isParty && config.allowStackSkip,
+                                    enabled = isParty,
+                                    onCheckedChange = { config = config.copy(allowStackSkip = it) },
+                                    testTag = "uno_toggle_stack_skip"
+                                )
+                            }
+                        }
+                    }
+
+                    // ۴ب. قانون ۷-۰ در کارت مستقل برای دسترسی سریع
+                    item(key = "uno_seven_zero_card") {
+                        val isParty = config.mode == UnoMode.PARTY_STACKING
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                UnoToggleRow(
+                                    title = "قانون ۷-۰ (تعویض و چرخش دست)",
+                                    subtitle = "کارت ۷ تعویض دست با یک بازیکن؛ کارت ۰ چرخش تمام دست‌ها در جهت بازی",
+                                    checked = isParty && config.enableSevenZeroRule,
+                                    enabled = isParty,
+                                    onCheckedChange = { config = config.copy(enableSevenZeroRule = it) },
+                                    testTag = "uno_toggle_seven_zero"
+                                )
+                            }
                         }
                     }
                 }
 
                 // ۵. قوانین «تک کارت!» و چالش +۴
                 item(key = "uno_security_rules_card") {
+                    val supportsWd4Challenge = config.mode == UnoMode.CLASSIC || config.mode == UnoMode.PARTY_STACKING
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
@@ -448,7 +516,7 @@ fun UnoSettingsSheet(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "تک کارت و چالش بلوف +۴",
+                                    text = if (supportsWd4Challenge) "تک کارت و چالش بلوف +۴" else "قانون «تک کارت!»",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                             }
@@ -461,16 +529,19 @@ fun UnoSettingsSheet(
                                 onCheckedChange = { config = config.copy(enforceUnoCallout = it) },
                                 testTag = "uno_toggle_enforce_uno"
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                            UnoToggleRow(
-                                title = "چالش بلوف +۴ وحشی",
-                                subtitle = "راستی‌آزمایی رمزنگاری دست زننده +۴؛ در صورت بلوف +۴/+۶ جریمه می‌گیرد وگرنه چالش‌گر +۶ می‌کشد.",
-                                checked = config.allowWildDrawFourChallenge,
-                                enabled = true,
-                                onCheckedChange = { config = config.copy(allowWildDrawFourChallenge = it) },
-                                testTag = "uno_toggle_wd4_challenge"
-                            )
+                            if (supportsWd4Challenge) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                                UnoToggleRow(
+                                    title = "چالش بلوف +۴ وحشی",
+                                    subtitle = "راستی‌آزمایی رمزنگاری دست زننده +۴؛ در صورت بلوف +۴/+۶ جریمه می‌گیرد وگرنه چالش‌گر +۶ می‌کشد.",
+                                    checked = config.allowWildDrawFourChallenge,
+                                    enabled = true,
+                                    onCheckedChange = { config = config.copy(allowWildDrawFourChallenge = it) },
+                                    testTag = "uno_toggle_wd4_challenge"
+                                )
+                            }
                         }
                     }
                 }

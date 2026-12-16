@@ -99,3 +99,28 @@ val UnoCardIvoryRim = Color(0xFFFFFDF8)
 val UnoCardOnColor = Color(0xFFFFFFFF)
 val UnoPenaltyCrimson = Color(0xFFD32F2F)
 
+// پالت سمت تاریک اونو فلیپ (UNO Flip Dark Side)
+val UnoPinkVivid = Color(0xFFE91E63)
+val UnoPinkDeep = Color(0xFFAD1457)
+val UnoPinkTintLight = Color(0xFFFCE4EC)
+val UnoPinkTintDark = Color(0xFF441226)
+
+val UnoTealVivid = Color(0xFF00897B)
+val UnoTealDeep = Color(0xFF005B4F)
+val UnoTealTintLight = Color(0xFFE0F2F1)
+val UnoTealTintDark = Color(0xFF0B3532)
+
+val UnoOrangeVivid = Color(0xFFEF6C00)
+val UnoOrangeDeep = Color(0xFFB53D00)
+val UnoOrangeTintLight = Color(0xFFFFF3E0)
+val UnoOrangeTintDark = Color(0xFF452108)
+
+val UnoPurpleVivid = Color(0xFF7B1FA2)
+val UnoPurpleDeep = Color(0xFF4A148C)
+val UnoPurpleTintLight = Color(0xFFF3E5F5)
+val UnoPurpleTintDark = Color(0xFF2B123F)
+
+val UnoFlipDarkArenaBack = Color(0xFF1A102E)
+val UnoFlipDarkArenaRim = Color(0xFFE1BEE7)
+
+

@@ -44,18 +44,23 @@ object UnoDealGenerator {
         verifiedHpkeKeys: Map<PlayerId, HpkePublicKey>,
         nowLogicalMs: Long,
         sealerHook: HiddenStateSealerHook,
-        random: SecurityRandom
+        random: SecurityRandom,
+        mode: UnoMode = UnoMode.PARTY_STACKING
     ): Result<UnoGeneratedInitialDeal> {
         if (seatOrder.size !in UnoConstants.MIN_PLAYERS..UnoConstants.MAX_PLAYERS) {
             return Result.failure(IllegalArgumentException("Invalid UNO player count: ${seatOrder.size}"))
         }
         val context = deckContext(roomId, matchId, roundIndex)
         val doubleDeck = seatOrder.size >= UnoConstants.DOUBLE_DECK_THRESHOLD_PLAYERS
-        val deckCodes = UnoCard.generateDeckCodes(doubleDeck = doubleDeck)
         val handAllocation = seatOrder.associateWith { UnoConstants.INITIAL_HAND_SIZE }
         val openingSlotIdx = seatOrder.size * UnoConstants.INITIAL_HAND_SIZE
 
-        repeat(32) {
+        repeat(48) {
+            val deckCodes = UnoCard.generateDeckCodesForMode(
+                mode = mode,
+                doubleDeck = doubleDeck,
+                random = random
+            )
             val sealedPkg = CardDeckHpkeEngine.shuffleAndSealDeckEpoch(
                 context = context,
                 deckEpoch = 1,
@@ -68,9 +73,26 @@ object UnoDealGenerator {
             ).getOrElse { return Result.failure(it) }
 
             val openingEntry = sealedPkg.dealerSecretBundle.entries[openingSlotIdx]
-            val openingCard = UnoCard.fromCode(openingEntry.cardCode)
-            // قانون رسمی اونو: کارت ابتدایی نباید +۴ وحشی باشد
-            if (openingCard.value != UnoCardValue.WILD_DRAW_FOUR) {
+            val openingCard = UnoCard.fromCode(openingEntry.cardCode, UnoFlipSide.LIGHT)
+            val disallowedOpening = when (mode) {
+                UnoMode.ALL_WILD -> openingCard.value in setOf(
+                    UnoCardValue.WILD_DRAW_FOUR,
+                    UnoCardValue.WILD_DRAW_TWO,
+                    UnoCardValue.WILD_TARGETED_DRAW_TWO,
+                    UnoCardValue.WILD_FORCED_SWAP
+                )
+                else -> openingCard.value in setOf(
+                    UnoCardValue.WILD_DRAW_FOUR,
+                    UnoCardValue.WILD_DRAW_TWO,
+                    UnoCardValue.WILD_DRAW_COLOR,
+                    UnoCardValue.WILD_REVERSE_DRAW_FOUR,
+                    UnoCardValue.WILD_DRAW_SIX,
+                    UnoCardValue.WILD_DRAW_TEN,
+                    UnoCardValue.WILD_COLOR_ROULETTE,
+                    UnoCardValue.DRAW_FOUR
+                )
+            }
+            if (!disallowedOpening) {
                 val initialHandSlots = LinkedHashMap<PlayerId, List<DeckSlotRef>>(seatOrder.size)
                 var cursor = 0
                 for (pid in seatOrder.sortedBy { it.value }) {
@@ -101,7 +123,7 @@ object UnoDealGenerator {
                 )
             }
         }
-        return Result.failure(IllegalStateException("Failed to draw non-WD4 opening card after 32 shuffles"))
+        return Result.failure(IllegalStateException("Failed to draw valid opening card after 48 shuffles"))
     }
 
     fun openLocalHand(
@@ -157,10 +179,17 @@ object UnoDealGenerator {
         val activeRefs = matchState.handSlotRefsByPlayer[localPlayerId].orEmpty()
         val resolvedCards = activeRefs.mapNotNull { ref ->
             val secret = knownEntries[ref] ?: return@mapNotNull null
+            val card = UnoCard.fromCode(secret.cardCode, matchState.activeFlipSide)
+            val flipPair = UnoCard.parseFlipPair(secret.cardCode)
+            val opposite = flipPair?.let {
+                if (matchState.activeFlipSide == UnoFlipSide.DARK) it.first else it.second
+            }
             UnoLocalCardEntry(
                 slotRef = ref,
-                card = UnoCard.fromCode(secret.cardCode),
-                salt = secret.salt
+                card = card,
+                salt = secret.salt,
+                oppositeSideCard = opposite,
+                rawSlotCode = secret.cardCode
             )
         }
         return Result.success(UnoLocalHandView(roundIndex = matchState.roundIndex, cards = resolvedCards))
@@ -227,8 +256,7 @@ object UnoDealGenerator {
                     ?: return Result.failure(IllegalStateException("Missing secret card for $ref"))
             }
         } else {
-            // حالت اضطراری بسیار نادر وقتی همه کارت‌ها در دست بازیکنان است
-            UnoCard.generateDeckCodes(doubleDeck = false)
+            UnoCard.generateDeckCodesForMode(matchState.config.mode, doubleDeck = false, random = random)
         }
 
         val sealedPkg = CardDeckHpkeEngine.shuffleAndSealDeckEpoch(
@@ -257,6 +285,26 @@ object UnoDealGenerator {
         )
     }
 
+    fun needsReshuffleForPendingDraw(
+        matchState: UnoMatchState,
+        entriesBySlotRef: Map<DeckSlotRef, SecretCardSlotEntry>
+    ): Boolean {
+        val req = matchState.pendingDrawRequest ?: return false
+        val epoch = matchState.currentEpoch ?: return false
+        val targetColor = req.drawUntilColor ?: return epoch.remainingDrawSlots < req.count
+        var found = false
+        for (slotIdx in epoch.nextDrawCursor until epoch.totalSlots) {
+            val entry = entriesBySlotRef[DeckSlotRef(epoch.deckEpoch, slotIdx)] ?: continue
+            val card = UnoCard.fromCode(entry.cardCode, matchState.activeFlipSide)
+            if (card.color == targetColor) {
+                found = true
+                break
+            }
+        }
+        if (found) return false
+        return matchState.discardPileSlots.size > 1
+    }
+
     fun fulfillPendingDraw(
         roomId: RoomId,
         matchState: UnoMatchState,
@@ -269,25 +317,65 @@ object UnoDealGenerator {
             ?: return Result.failure(IllegalStateException("No pending UNO draw request"))
         val epoch = matchState.currentEpoch
             ?: return Result.failure(IllegalStateException("No current UNO deck epoch"))
-        if (epoch.remainingDrawSlots < req.count) {
-            return Result.failure(IllegalStateException("Insufficient draw slots (${epoch.remainingDrawSlots} < ${req.count}); reshuffle first"))
-        }
         val recipientKey = verifiedHpkeKeys[req.targetPlayerId]
             ?: return Result.failure(IllegalStateException("Missing HPKE key for ${req.targetPlayerId.value}"))
-
-        val refs = (epoch.nextDrawCursor until epoch.nextDrawCursor + req.count).map { slotIdx ->
-            DeckSlotRef(epoch.deckEpoch, slotIdx)
-        }
-        val secretEntries = refs.map { ref ->
-            entriesBySlotRef[ref]
-                ?: return Result.failure(IllegalStateException("Missing dealer secret entry for $ref"))
-        }
         val context = deckContext(roomId, matchState.matchId, matchState.roundIndex)
+
+        val targetColor = req.drawUntilColor
+        if (targetColor == null) {
+            if (epoch.remainingDrawSlots < req.count) {
+                return Result.failure(
+                    IllegalStateException("Insufficient draw slots (${epoch.remainingDrawSlots} < ${req.count}); reshuffle first")
+                )
+            }
+            val refs = (epoch.nextDrawCursor until epoch.nextDrawCursor + req.count).map { slotIdx ->
+                DeckSlotRef(epoch.deckEpoch, slotIdx)
+            }
+            val secretEntries = refs.map { ref ->
+                entriesBySlotRef[ref]
+                    ?: return Result.failure(IllegalStateException("Missing dealer secret entry for $ref"))
+            }
+            val ciphertext = CardDeckHpkeEngine.sealDrawEntriesForPlayer(
+                context = context,
+                drawSeq = req.drawSeq,
+                targetPlayerId = req.targetPlayerId,
+                entries = secretEntries,
+                recipientHpkeKey = recipientKey,
+                sealerHook = sealerHook
+            ).getOrElse { return Result.failure(it) }
+
+            return Result.success(
+                UnoCommand.FulfillSealedDraw(
+                    drawSeq = req.drawSeq,
+                    targetPlayerId = req.targetPlayerId,
+                    slotRefs = refs,
+                    sealedHandCiphertext = ciphertext,
+                    nowLogicalMs = nowLogicalMs,
+                    matchedCardEntry = null
+                )
+            )
+        }
+
+        // کشیدن تا یافتن رنگ هدف (برای Wild Draw Color یا Color Roulette)
+        val collected = mutableListOf<SecretCardSlotEntry>()
+        var matchedEntry: SecretCardSlotEntry? = null
+        for (slotIdx in epoch.nextDrawCursor until epoch.totalSlots) {
+            val ref = DeckSlotRef(epoch.deckEpoch, slotIdx)
+            val entry = entriesBySlotRef[ref]
+                ?: return Result.failure(IllegalStateException("Missing dealer secret entry for $ref"))
+            collected += entry
+            val card = UnoCard.fromCode(entry.cardCode, matchState.activeFlipSide)
+            if (card.color == targetColor) {
+                matchedEntry = entry
+                break
+            }
+        }
+        val refs = collected.map { it.slotRef }
         val ciphertext = CardDeckHpkeEngine.sealDrawEntriesForPlayer(
             context = context,
             drawSeq = req.drawSeq,
             targetPlayerId = req.targetPlayerId,
-            entries = secretEntries,
+            entries = collected,
             recipientHpkeKey = recipientKey,
             sealerHook = sealerHook
         ).getOrElse { return Result.failure(it) }
@@ -298,7 +386,8 @@ object UnoDealGenerator {
                 targetPlayerId = req.targetPlayerId,
                 slotRefs = refs,
                 sealedHandCiphertext = ciphertext,
-                nowLogicalMs = nowLogicalMs
+                nowLogicalMs = nowLogicalMs,
+                matchedCardEntry = matchedEntry
             )
         )
     }
@@ -371,6 +460,7 @@ object UnoDealGenerator {
         val map = LinkedHashMap<PlayerId, List<SecretCardSlotEntry>>()
         for ((pid, refs) in matchState.handSlotRefsByPlayer.entries.sortedBy { it.key.value }) {
             if (refs.isEmpty()) continue
+            if (pid == matchState.pendingRoundWinnerId || pid in matchState.eliminatedPlayerIds) continue
             map[pid] = refs.map { ref ->
                 entriesBySlotRef[ref]
                     ?: return Result.failure(IllegalStateException("Missing dealer entry for $ref"))
