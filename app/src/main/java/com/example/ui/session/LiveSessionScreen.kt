@@ -1,0 +1,417 @@
+package com.example.ui.session
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.core.gameapi.DefaultGameRegistry
+import com.example.core.gameapi.GameMetadata
+import com.example.game.codenames.CodenamesConfig
+import com.example.game.codenames.CodenamesPhase
+import com.example.game.codenames.CodenamesTeamRole
+import com.example.game.dotsandboxes.BoardEdge
+import com.example.game.dotsandboxes.DotsAndBoxesConfig
+import com.example.game.dotsandboxes.DotsAndBoxesPhase
+import com.example.game.esmfamil.EsmFamilConfig
+import com.example.game.esmfamil.EsmFamilRoundPhase
+import com.example.game.spy.SpyConfig
+import com.example.game.spy.SpyRoundPhase
+import com.example.governance.PlayerId
+import com.example.governance.RoomPhase
+import com.example.security.PeerId
+import com.example.ui.codenames.CodenamesBoardScreen
+import com.example.ui.codenames.CodenamesDealingPendingScreen
+import com.example.ui.codenames.CodenamesSettingsSheet
+import com.example.ui.codenames.CodenamesTeamSetupScreen
+import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
+import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
+import com.example.ui.dotsandboxes.DotsAndBoxesSettingsSheet
+import com.example.ui.esmfamil.EsmFamilReviewAndScoringScreen
+import com.example.ui.esmfamil.EsmFamilScoreboardScreen
+import com.example.ui.esmfamil.EsmFamilSettingsSheet
+import com.example.ui.esmfamil.EsmFamilWritingScreen
+import com.example.ui.spy.SpyDealingPendingScreen
+import com.example.ui.spy.SpyDiscussionScreen
+import com.example.ui.spy.SpyRoleRevealScreen
+import com.example.ui.spy.SpyRoundRevealAndResultsScreen
+import com.example.ui.spy.SpySettingsSheet
+import com.example.ui.spy.SpyVotingAndGuessScreen
+
+/**
+ * مسیریاب واکنش‌گرا و یکپارچه نشست زنده (لابی چندبازی، تنظیمات هر بازی، گیم‌پلی زنده «اسم فامیل»، «نقطه و خط» و «جاسوس»، و دیالوگ‌های امنیتی SAS/KEY_MISMATCH).
+ * هیچ وضعیت مرجعی در UI ساخته نمی‌شود؛ همه تصمیم‌ها مستقیماً از `uiState.liveSnapshot` خوانده می‌شوند.
+ */
+@Composable
+fun LiveSessionScreen(
+    uiState: SessionScreenUiState,
+    onConfirmPeerSas: (PeerId) -> Unit,
+    onRejectPeerSas: (PeerId) -> Unit,
+    onDismissSecurityAlert: () -> Unit,
+    onToggleReady: () -> Unit,
+    onOpenEsmFamilSettings: () -> Unit,
+    onCloseEsmFamilSettings: () -> Unit,
+    onSaveEsmFamilConfig: (EsmFamilConfig) -> Unit,
+    onStartMatch: () -> Unit,
+    onKickPlayer: (PlayerId) -> Unit,
+    onTransferHost: (PlayerId) -> Unit,
+    onDraftChanged: (String, String) -> Unit,
+    onPressStop: () -> Unit,
+    onSetWordScore: (PlayerId, String, Int) -> Unit,
+    onApproveScores: () -> Unit,
+    onNextRound: () -> Unit,
+    onReturnToLobby: () -> Unit,
+    onProposeEarlyTermination: () -> Unit,
+    onCastEarlyTerminationVote: (Boolean) -> Unit,
+    onLeaveRoomGracefully: () -> Unit,
+    modifier: Modifier = Modifier,
+    availableGames: List<GameMetadata> = DefaultGameRegistry.create().catalogGames(),
+    onSelectLobbyGame: (String) -> Unit = {},
+    onSaveDotsAndBoxesConfig: (DotsAndBoxesConfig) -> Unit = {},
+    onClaimDotsAndBoxesEdge: (BoardEdge) -> Unit = {},
+    onSaveSpyConfig: (SpyConfig) -> Unit = {},
+    onAcknowledgeSpyRoleSeen: () -> Unit = {},
+    onStartSpyAccusationVote: (PlayerId) -> Unit = {},
+    onCastSpyVote: (PlayerId?) -> Unit = {},
+    onSubmitSpyLocationGuess: (String) -> Unit = {},
+    onSheriffShoot: (PlayerId) -> Unit = {},
+    onSubmitMrWhiteWordGuess: (String) -> Unit = {},
+    onAdvanceSpyAfterRoundReveal: () -> Unit = {},
+    onSaveCodenamesConfig: (CodenamesConfig) -> Unit = {},
+    onAssignCodenamesRole: (PlayerId, CodenamesTeamRole) -> Unit = { _, _ -> },
+    onAutoAssignCodenamesTeams: () -> Unit = {},
+    onLockCodenamesTeamsAndDeal: () -> Unit = {},
+    onSubmitCodenamesClue: (String, Int) -> Unit = { _, _ -> },
+    onToggleCodenamesCardSuggestion: (Int) -> Unit = {},
+    onConfirmCodenamesCardGuess: (Int) -> Unit = {},
+    onEndCodenamesGuessTurn: () -> Unit = {}
+) {
+    val snapshot = uiState.liveSnapshot
+
+    if (snapshot == null) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets.safeDrawing
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .testTag("live_session_connecting_state"),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator()
+                    Text("در حال آماده‌سازی نشست آفلاین...", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = onLeaveRoomGracefully) {
+                        Text("بازگشت به صفحه اصلی")
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val room = snapshot.roomState
+    val esmState = snapshot.activeEsmFamilState
+    val dotsState = snapshot.activeDotsAndBoxesState
+    val spyState = snapshot.activeSpyState
+    val codenamesState = snapshot.activeCodenamesState
+
+    if (uiState.showCodenamesSettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            CodenamesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { CodenamesConfig() }
+        }
+        CodenamesSettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(2),
+            onSave = onSaveCodenamesConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (uiState.showSpySettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            SpyConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { SpyConfig() }
+        }
+        SpySettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(3),
+            onSave = onSaveSpyConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (uiState.showDotsAndBoxesSettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            DotsAndBoxesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { DotsAndBoxesConfig() }
+        }
+        DotsAndBoxesSettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(2),
+            onSave = onSaveDotsAndBoxesConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (uiState.showEsmFamilSettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            EsmFamilConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { EsmFamilConfig() }
+        }
+        EsmFamilSettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(2),
+            onSave = onSaveEsmFamilConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && codenamesState != null) {
+        when (codenamesState.phase) {
+            CodenamesPhase.TEAM_SETUP -> {
+                CodenamesTeamSetupScreen(
+                    snapshot = snapshot,
+                    cnState = codenamesState,
+                    errorFa = uiState.effectiveErrorFa,
+                    onAssignRole = onAssignCodenamesRole,
+                    onAutoAssignTeams = onAutoAssignCodenamesTeams,
+                    onLockTeamsAndDeal = onLockCodenamesTeamsAndDeal,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            CodenamesPhase.DEALING_PENDING -> {
+                CodenamesDealingPendingScreen(
+                    snapshot = snapshot,
+                    cnState = codenamesState,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            CodenamesPhase.SPYMASTER_CLUE,
+            CodenamesPhase.OPERATIVE_GUESS,
+            CodenamesPhase.MATCH_FINISHED -> {
+                CodenamesBoardScreen(
+                    snapshot = snapshot,
+                    cnState = codenamesState,
+                    errorFa = uiState.effectiveErrorFa,
+                    onSubmitClue = onSubmitCodenamesClue,
+                    onToggleSuggestion = onToggleCodenamesCardSuggestion,
+                    onConfirmGuess = onConfirmCodenamesCardGuess,
+                    onEndGuessTurn = onEndCodenamesGuessTurn,
+                    onReturnToLobby = onReturnToLobby,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+        }
+    } else if (room.phase == RoomPhase.IN_MATCH && spyState != null) {
+        when (spyState.phase) {
+            SpyRoundPhase.DEALING_PENDING -> {
+                SpyDealingPendingScreen(
+                    snapshot = snapshot,
+                    spyState = spyState,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            SpyRoundPhase.ROLE_REVEAL -> {
+                SpyRoleRevealScreen(
+                    snapshot = snapshot,
+                    spyState = spyState,
+                    onAcknowledgeRoleSeen = onAcknowledgeSpyRoleSeen,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            SpyRoundPhase.DISCUSSION -> {
+                SpyDiscussionScreen(
+                    snapshot = snapshot,
+                    spyState = spyState,
+                    onStartAccusationVote = onStartSpyAccusationVote,
+                    onSubmitVoluntarySpyGuess = onSubmitSpyLocationGuess,
+                    onSheriffShoot = onSheriffShoot,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            SpyRoundPhase.VOTING,
+            SpyRoundPhase.FINAL_VOTING,
+            SpyRoundPhase.SPY_GUESS -> {
+                SpyVotingAndGuessScreen(
+                    snapshot = snapshot,
+                    spyState = spyState,
+                    onCastVote = onCastSpyVote,
+                    onSubmitLastChanceGuess = onSubmitSpyLocationGuess,
+                    onSubmitMrWhiteWordGuess = onSubmitMrWhiteWordGuess,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            SpyRoundPhase.ROUND_REVEAL,
+            SpyRoundPhase.MATCH_FINISHED -> {
+                SpyRoundRevealAndResultsScreen(
+                    snapshot = snapshot,
+                    spyState = spyState,
+                    onNextRound = onAdvanceSpyAfterRoundReveal,
+                    onReturnToLobby = onReturnToLobby,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+        }
+    } else if (room.phase == RoomPhase.IN_MATCH && dotsState != null) {
+        when (dotsState.phase) {
+            DotsAndBoxesPhase.PLAYING -> {
+                DotsAndBoxesGameplayScreen(
+                    snapshot = snapshot,
+                    dbState = dotsState,
+                    onClaimEdge = onClaimDotsAndBoxesEdge,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            DotsAndBoxesPhase.MATCH_FINISHED -> {
+                DotsAndBoxesResultsScreen(
+                    snapshot = snapshot,
+                    dbState = dotsState,
+                    onReturnToLobby = onReturnToLobby,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+        }
+    } else if (room.phase == RoomPhase.IN_MATCH && esmState != null) {
+        when (esmState.phase) {
+            EsmFamilRoundPhase.WRITING,
+            EsmFamilRoundPhase.LOCKED_COLLECTING -> {
+                EsmFamilWritingScreen(
+                    snapshot = snapshot,
+                    esmState = esmState,
+                    onDraftChanged = onDraftChanged,
+                    onPressStop = onPressStop,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            EsmFamilRoundPhase.REVIEW_AND_SCORING -> {
+                EsmFamilReviewAndScoringScreen(
+                    snapshot = snapshot,
+                    esmState = esmState,
+                    onSetWordScore = onSetWordScore,
+                    onApproveScores = onApproveScores,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            EsmFamilRoundPhase.ROUND_RESULTS,
+            EsmFamilRoundPhase.MATCH_FINISHED -> {
+                EsmFamilScoreboardScreen(
+                    snapshot = snapshot,
+                    esmState = esmState,
+                    onNextRound = onNextRound,
+                    onReturnToLobby = onReturnToLobby,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            else -> {
+                MatchStartingPlaceholder(modifier = modifier)
+            }
+        }
+    } else if (room.phase == RoomPhase.IN_MATCH) {
+        MatchStartingPlaceholder(modifier = modifier)
+    } else {
+        RoomLobbyScreen(
+            snapshot = snapshot,
+            errorFa = uiState.effectiveErrorFa,
+            statusMessageFa = uiState.statusMessageFa,
+            onToggleReady = onToggleReady,
+            onOpenGameSettings = onOpenEsmFamilSettings,
+            onStartMatch = onStartMatch,
+            onKickPlayer = onKickPlayer,
+            onTransferHost = onTransferHost,
+            onRequestLeaveRoom = onLeaveRoomGracefully,
+            availableGames = availableGames,
+            onSelectGame = onSelectLobbyGame,
+            modifier = modifier
+        )
+    }
+
+    // دیالوگ امنیتی SAS ۶ رقمی فارسی (بالاتر از همه صفحات نشست نمایش داده می‌شود)
+    val firstPendingSas = snapshot.pendingSasVerifications.firstOrNull()
+    if (firstPendingSas != null) {
+        PendingSasVerificationDialog(
+            pending = firstPendingSas,
+            onConfirm = onConfirmPeerSas,
+            onReject = onRejectPeerSas
+        )
+    }
+
+    // هشدار قرمز تغییر کلید (KEY_MISMATCH) یا رد امنیتی
+    val securityAlert = snapshot.lastSecurityAlert
+    if (securityAlert != null) {
+        KeyMismatchSecurityAlertDialog(
+            alert = securityAlert,
+            onDismiss = onDismissSecurityAlert
+        )
+    }
+}
+
+@Composable
+private fun MatchStartingPlaceholder(modifier: Modifier = Modifier) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets.safeDrawing
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .testTag("match_starting_state"),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CircularProgressIndicator()
+                Text("در حال شروع مسابقه...", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}

@@ -1,0 +1,1218 @@
+package com.example.game.uno
+
+import com.example.game.carddeck.CardDeckCommitment
+import com.example.game.carddeck.CardDeckContext
+import com.example.game.carddeck.DeckSlotRef
+import com.example.game.core.GameParticipantSnapshot
+import com.example.game.core.GameSessionContext
+import com.example.game.core.GameSessionStateMachine
+import com.example.game.core.GameTransitionOutcome
+import com.example.game.core.PlayerMatchStanding
+import com.example.governance.ParticipantStatus
+import com.example.governance.PlayerId
+import com.example.raft.model.ActionId
+
+/**
+ * ماشین وضعیت قطعی، خالص و مقاوم در برابر دستکاری برای بازی «اونو» (UNO)
+ * با پشتیبانی از حالت‌های `PARTY_STACKING` (انباشتی + ۷-۰) و `CLASSIC`، چالش +۴ وحشی و تعهد رمزنگاری‌شده هر کارت.
+ */
+class UnoStateMachine(
+    rawConfig: UnoConfig,
+    initialParticipants: List<GameParticipantSnapshot>,
+    matchSeed: ByteArray
+) : GameSessionStateMachine<UnoMatchState, UnoCommand> {
+
+    override val gameId: String = UnoConstants.GAME_ID
+
+    private val appliedActionIds = LinkedHashSet<ActionId>()
+    private val initialSortedActive: List<PlayerId> = initialParticipants
+        .filter { it.isActive }
+        .sortedWith(compareBy({ it.joinOrder }, { it.playerId.value }))
+        .map { it.playerId }
+
+    private val matchId: String = buildMatchId(matchSeed)
+
+    private var _state: UnoMatchState = UnoMatchState(
+        matchId = matchId,
+        config = rawConfig,
+        roundIndex = 1,
+        phase = UnoPhase.DEALING_PENDING,
+        seatOrder = initialSortedActive,
+        activePlayerIds = initialSortedActive.toSet(),
+        cumulativeScores = initialSortedActive.associateWith { 0 },
+        standings = computeStandings(initialSortedActive.associateWith { 0 }, initialSortedActive)
+    )
+
+    override val state: UnoMatchState
+        get() = _state
+
+    override val isMatchFinished: Boolean
+        get() = _state.phase == UnoPhase.MATCH_FINISHED
+
+    override val finalStandings: List<PlayerMatchStanding>
+        get() = _state.standings
+
+    override fun applyCommand(
+        context: GameSessionContext,
+        actionId: ActionId,
+        command: UnoCommand
+    ): GameTransitionOutcome {
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("DUPLICATE_ACTION_IDEMPOTENT")
+        }
+
+        val outcome = when (command) {
+            is UnoCommand.CommitInitialDeal -> applyCommitInitialDeal(context, command)
+            is UnoCommand.ChooseOpeningWildColor -> applyChooseOpeningWildColor(command)
+            is UnoCommand.PlayCard -> applyPlayCard(context, command)
+            is UnoCommand.RequestDrawFromPile -> applyRequestDrawFromPile(command)
+            is UnoCommand.PassAfterDraw -> applyPassAfterDraw(command)
+            is UnoCommand.AcceptPendingPenalty -> applyAcceptPendingPenalty(command)
+            is UnoCommand.ChallengeWildDrawFour -> applyChallengeWildDrawFour(command)
+            is UnoCommand.DeclineWildDrawFourChallenge -> applyDeclineWildDrawFourChallenge(command)
+            is UnoCommand.ResolveWildDrawFourChallenge -> applyResolveWildDrawFourChallenge(context, command)
+            is UnoCommand.CallUno -> applyCallUno(command)
+            is UnoCommand.CatchForgotUno -> applyCatchForgotUno(command)
+            is UnoCommand.FulfillSealedDraw -> applyFulfillSealedDraw(command)
+            is UnoCommand.CommitDeckReshuffle -> applyCommitDeckReshuffle(context, command)
+            is UnoCommand.FulfillHandTransfer -> applyFulfillHandTransfer(command)
+            is UnoCommand.CommitRoundReveal -> applyCommitRoundReveal(context, command)
+            is UnoCommand.AdvanceToNextRound -> applyAdvanceToNextRound(command)
+            is UnoCommand.ExpireTurnTimer -> applyExpireTurnTimer(command)
+            is UnoCommand.CancelRoundDealerUnavailable -> applyCancelDealerUnavailable(command)
+        }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
+    }
+
+    override fun onParticipantStatusChanged(
+        context: GameSessionContext,
+        playerId: PlayerId,
+        newStatus: ParticipantStatus
+    ): GameTransitionOutcome? {
+        if (newStatus != ParticipantStatus.LEFT && newStatus != ParticipantStatus.KICKED) {
+            return null
+        }
+        val current = _state
+        if (playerId !in current.activePlayerIds) return null
+
+        val remainingActive = current.activePlayerIds - playerId
+        val remainingSeats = current.seatOrder.filter { it != playerId }
+        val reclaimedSlots = current.handSlotRefsByPlayer[playerId].orEmpty()
+
+        val updatedHands = current.handSlotRefsByPlayer.toMutableMap().apply { remove(playerId) }
+        val updatedCounts = current.handCountsByPlayer.toMutableMap().apply { remove(playerId) }
+        val updatedDiscard = if (reclaimedSlots.isNotEmpty() && current.discardPileSlots.isNotEmpty()) {
+            // قرار دادن کارت‌های بازیکن خارج‌شده زیر کارت رویی دسته دورریز
+            val top = current.discardPileSlots.last()
+            current.discardPileSlots.dropLast(1) + reclaimedSlots + top
+        } else {
+            current.discardPileSlots
+        }
+
+        val dealerBecameUnavailable = current.dealerPlayerId == playerId && current.phase != UnoPhase.MATCH_FINISHED
+
+        if (remainingSeats.size < UnoConstants.MIN_PLAYERS && current.phase != UnoPhase.MATCH_FINISHED) {
+            val soleWinner = remainingSeats.firstOrNull()
+            val updatedScores = current.cumulativeScores.toMutableMap()
+            val standings = computeStandings(updatedScores, current.seatOrder)
+            _state = current.copy(
+                seatOrder = remainingSeats,
+                activePlayerIds = remainingActive,
+                dealerUnavailable = dealerBecameUnavailable,
+                handSlotRefsByPlayer = updatedHands,
+                handCountsByPlayer = updatedCounts,
+                discardPileSlots = updatedDiscard,
+                pendingDrawRequest = null,
+                pendingHandTransfer = null,
+                pendingWildDrawFourChallenge = null,
+                drawnPlayableChoice = null,
+                pendingDrawCount = 0,
+                pendingDrawCardValue = null,
+                pendingSkipPassActive = false,
+                phase = UnoPhase.MATCH_FINISHED,
+                standings = standings,
+                completedRounds = if (soleWinner != null) {
+                    current.completedRounds + UnoRoundScoreBreakdown(
+                        roundIndex = current.roundIndex,
+                        winnerPlayerId = soleWinner,
+                        pointsAwarded = 0,
+                        opponentRemainingPoints = emptyMap(),
+                        revealedRemainingHands = emptyMap(),
+                        finishReasonFa = "خروج سایر بازیکنان از اتاق"
+                    )
+                } else {
+                    current.completedRounds
+                },
+                lastActionBannerFa = "تعداد بازیکنان فعال کمتر از حد نصاب شد و مسابقه پایان یافت."
+            )
+            return GameTransitionOutcome.Applied("UNO_MATCH_ENDED_INSUFFICIENT_PLAYERS")
+        }
+
+        val nextTurn = if (current.currentTurnPlayerId == playerId) {
+            nextSeatAfterRemoval(current.seatOrder, remainingSeats, playerId, current.playDirection)
+        } else {
+            current.currentTurnPlayerId
+        }
+        val clearedDrawReq = if (current.pendingDrawRequest?.targetPlayerId == playerId) null else current.pendingDrawRequest
+        val clearedChoice = if (current.drawnPlayableChoice?.playerId == playerId) null else current.drawnPlayableChoice
+        val clearedChallenge = if (
+            current.pendingWildDrawFourChallenge?.offenderPlayerId == playerId ||
+            current.pendingWildDrawFourChallenge?.challengerPlayerId == playerId
+        ) null else current.pendingWildDrawFourChallenge
+
+        _state = current.copy(
+            seatOrder = remainingSeats,
+            activePlayerIds = remainingActive,
+            dealerUnavailable = dealerBecameUnavailable,
+            handSlotRefsByPlayer = updatedHands,
+            handCountsByPlayer = updatedCounts,
+            discardPileSlots = updatedDiscard,
+            currentTurnPlayerId = nextTurn,
+            pendingDrawRequest = clearedDrawReq,
+            drawnPlayableChoice = clearedChoice,
+            pendingWildDrawFourChallenge = clearedChallenge,
+            unoCalledPlayers = current.unoCalledPlayers - playerId,
+            unoVulnerablePlayerId = if (current.unoVulnerablePlayerId == playerId) null else current.unoVulnerablePlayerId,
+            lastActionBannerFa = "یک بازیکن از بازی خارج شد و کارت‌هایش به دسته بازگشت."
+        )
+        return GameTransitionOutcome.Applied("UNO_PLAYER_REMOVED_CLEANLY")
+    }
+
+    override fun onEarlyTermination(context: GameSessionContext): GameTransitionOutcome {
+        val current = _state
+        if (current.phase == UnoPhase.MATCH_FINISHED) {
+            return GameTransitionOutcome.Applied("UNO_ALREADY_FINISHED")
+        }
+        _state = current.copy(
+            phase = UnoPhase.MATCH_FINISHED,
+            pendingDrawRequest = null,
+            pendingHandTransfer = null,
+            pendingWildDrawFourChallenge = null,
+            drawnPlayableChoice = null,
+            standings = computeStandings(current.cumulativeScores, current.seatOrder),
+            lastActionBannerFa = "مسابقه با رأی بازیکنان زودتر به پایان رسید."
+        )
+        return GameTransitionOutcome.Applied("UNO_EARLY_TERMINATION")
+    }
+
+    // -------------------------------------------------------------------------
+    // Command Handlers
+    // -------------------------------------------------------------------------
+
+    private fun applyCommitInitialDeal(
+        context: GameSessionContext,
+        cmd: UnoCommand.CommitInitialDeal
+    ): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.DEALING_PENDING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_DEALING_PENDING")
+        }
+        if (cmd.roundIndex != current.roundIndex) {
+            return GameTransitionOutcome.Rejected("UNO_ROUND_MISMATCH")
+        }
+        if (cmd.seatOrder.size < UnoConstants.MIN_PLAYERS || cmd.seatOrder.toSet() != current.activePlayerIds) {
+            return GameTransitionOutcome.Rejected("UNO_SEAT_ORDER_MISMATCH")
+        }
+        if (cmd.dealerPlayerId !in current.activePlayerIds) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_DEALER")
+        }
+        if (cmd.slotCommitments.isEmpty() || cmd.dealerSealedDeckEnvelope.isEmpty()) {
+            return GameTransitionOutcome.Rejected("UNO_EMPTY_COMMITMENTS")
+        }
+        if (cmd.sealedInitialHandsByPlayer.keys != current.activePlayerIds ||
+            cmd.initialHandSlotsByPlayer.keys != current.activePlayerIds
+        ) {
+            return GameTransitionOutcome.Rejected("UNO_HAND_MAP_MISMATCH")
+        }
+        val expectedCommitment = cmd.slotCommitments.getOrNull(cmd.openingCardEntry.slotIndex)
+            ?: return GameTransitionOutcome.Rejected("UNO_OPENING_SLOT_OOB")
+        val deckCtx = CardDeckContext(context.roomId, gameId, current.matchId, cmd.roundIndex)
+        if (!CardDeckCommitment.verifySlotCommitment(
+                expectedHash = expectedCommitment,
+                context = deckCtx,
+                deckEpoch = cmd.openingCardEntry.deckEpoch,
+                slotIndex = cmd.openingCardEntry.slotIndex,
+                cardCode = cmd.openingCardEntry.cardCode,
+                salt = cmd.openingCardEntry.salt
+            )
+        ) {
+            return GameTransitionOutcome.Rejected("UNO_OPENING_CARD_COMMITMENT_INVALID")
+        }
+
+        val openingCard = runCatching { UnoCard.fromCode(cmd.openingCardEntry.cardCode) }.getOrNull()
+            ?: return GameTransitionOutcome.Rejected("UNO_INVALID_OPENING_CARD")
+        if (openingCard.value == UnoCardValue.WILD_DRAW_FOUR) {
+            return GameTransitionOutcome.Rejected("UNO_OPENING_CANNOT_BE_WD4")
+        }
+
+        val epochState = UnoDeckEpochState(
+            deckEpoch = 1,
+            slotCommitments = cmd.slotCommitments,
+            fullDeckCommitmentHash = cmd.fullDeckCommitmentHash,
+            dealerSealedDeckEnvelope = cmd.dealerSealedDeckEnvelope,
+            totalSlots = cmd.slotCommitments.size,
+            nextDrawCursor = cmd.initialDrawCursor
+        )
+        val counts = cmd.initialHandSlotsByPlayer.mapValues { it.value.size }
+        val seats = cmd.seatOrder
+        var direction = UnoPlayDirection.CLOCKWISE
+        var nextTurn = seats.first()
+        var phase = UnoPhase.PLAYING
+        var activeColor: UnoCardColor? = openingCard.color
+        var pendingDrawCount = 0
+        var pendingDrawValue: UnoCardValue? = null
+        var banner = "راند ${cmd.roundIndex} آغاز شد • کارت اول: ${openingCard.displayTitleFa()}"
+
+        when (openingCard.value) {
+            UnoCardValue.WILD -> {
+                phase = UnoPhase.OPENING_WILD_COLOR
+                activeColor = null
+                banner = "کارت اول تغییر رنگ است؛ بازیکن اول رنگ شروع را انتخاب کند."
+            }
+            UnoCardValue.SKIP -> {
+                nextTurn = seats[1 % seats.size]
+                banner = "کارت اول پرش است؛ نوبت اول رد شد."
+            }
+            UnoCardValue.REVERSE -> {
+                direction = UnoPlayDirection.COUNTER_CLOCKWISE
+                nextTurn = if (seats.size == 2) seats[1] else seats.last()
+                banner = "کارت اول تغییر جهت است!"
+            }
+            UnoCardValue.DRAW_TWO -> {
+                pendingDrawCount = 2
+                pendingDrawValue = UnoCardValue.DRAW_TWO
+                banner = "کارت اول +۲ است!"
+            }
+            else -> Unit
+        }
+
+        _state = current.copy(
+            phase = phase,
+            seatOrder = seats,
+            dealerPlayerId = cmd.dealerPlayerId,
+            dealerUnavailable = false,
+            currentEpoch = epochState,
+            historicalEpochs = emptyMap(),
+            sealedInitialHandsByPlayer = cmd.sealedInitialHandsByPlayer,
+            drawDeliveries = emptyList(),
+            transferDeliveries = emptyList(),
+            handSlotRefsByPlayer = cmd.initialHandSlotsByPlayer,
+            handCountsByPlayer = counts,
+            discardPileSlots = listOf(cmd.openingCardEntry.slotRef),
+            topDiscardCard = openingCard,
+            activeColor = activeColor,
+            playDirection = direction,
+            currentTurnPlayerId = nextTurn,
+            pendingDrawCount = pendingDrawCount,
+            pendingDrawCardValue = pendingDrawValue,
+            pendingSkipPassActive = false,
+            pendingDrawRequest = null,
+            pendingHandTransfer = null,
+            drawnPlayableChoice = null,
+            pendingWildDrawFourChallenge = null,
+            unoCalledPlayers = emptySet(),
+            unoVulnerablePlayerId = null,
+            pendingRoundWinnerId = null,
+            lastActionBannerFa = banner,
+            turnStartedAtLogicalMs = cmd.nowLogicalMs,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            turnCounter = 1,
+            nextDrawSeq = 1,
+            nextTransferSeq = 1,
+            nextChallengeSeq = 1
+        )
+        return GameTransitionOutcome.Applied("UNO_INITIAL_DEAL_COMMITTED")
+    }
+
+    private fun applyChooseOpeningWildColor(cmd: UnoCommand.ChooseOpeningWildColor): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.OPENING_WILD_COLOR) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_OPENING_WILD_COLOR")
+        }
+        if (cmd.playerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_YOUR_TURN")
+        }
+        if (cmd.chosenColor.isWildPlaceholder) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_WILD_COLOR")
+        }
+        _state = current.copy(
+            phase = UnoPhase.PLAYING,
+            activeColor = cmd.chosenColor,
+            turnStartedAtLogicalMs = cmd.nowLogicalMs,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            turnCounter = current.turnCounter + 1,
+            lastActionBannerFa = "رنگ شروع ${cmd.chosenColor.titleFa} انتخاب شد."
+        )
+        return GameTransitionOutcome.Applied("UNO_OPENING_COLOR_SET")
+    }
+
+    private fun applyPlayCard(context: GameSessionContext, cmd: UnoCommand.PlayCard): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
+            return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
+        }
+        if (cmd.playerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_YOUR_TURN")
+        }
+        val drawnChoice = current.drawnPlayableChoice
+        if (drawnChoice != null) {
+            if (drawnChoice.playerId != cmd.playerId || drawnChoice.drawnSlotRef != cmd.entry.slotRef) {
+                return GameTransitionOutcome.Rejected("UNO_MUST_PLAY_DRAWN_CARD_OR_PASS")
+            }
+        }
+        val currentHandSlots = current.handSlotRefsByPlayer[cmd.playerId]
+            ?: return GameTransitionOutcome.Rejected("UNO_PLAYER_NO_HAND")
+        if (cmd.entry.slotRef !in currentHandSlots) {
+            return GameTransitionOutcome.Rejected("UNO_CARD_NOT_IN_PLAYER_HAND")
+        }
+
+        val expectedHash = current.slotCommitmentFor(cmd.entry.slotRef)
+            ?: return GameTransitionOutcome.Rejected("UNO_UNKNOWN_CARD_SLOT")
+        val deckCtx = CardDeckContext(context.roomId, gameId, current.matchId, current.roundIndex)
+        if (!CardDeckCommitment.verifySlotCommitment(
+                expectedHash = expectedHash,
+                context = deckCtx,
+                deckEpoch = cmd.entry.deckEpoch,
+                slotIndex = cmd.entry.slotIndex,
+                cardCode = cmd.entry.cardCode,
+                salt = cmd.entry.salt
+            )
+        ) {
+            return GameTransitionOutcome.Rejected("UNO_FORGED_CARD_COMMITMENT")
+        }
+
+        val card = runCatching { UnoCard.fromCode(cmd.entry.cardCode) }.getOrNull()
+            ?: return GameTransitionOutcome.Rejected("UNO_INVALID_CARD_CODE")
+        if (!current.isPlayableCard(card)) {
+            return GameTransitionOutcome.Rejected("UNO_CARD_NOT_PLAYABLE")
+        }
+        if (card.value.isWild) {
+            val chosen = cmd.chosenWildColor
+            if (chosen == null || chosen.isWildPlaceholder) {
+                return GameTransitionOutcome.Rejected("UNO_WILD_COLOR_REQUIRED")
+            }
+        }
+
+        val updatedPlayerSlots = currentHandSlots.toMutableList().apply { remove(cmd.entry.slotRef) }
+        val updatedHandsMap = current.handSlotRefsByPlayer.toMutableMap()
+        updatedHandsMap[cmd.playerId] = updatedPlayerSlots
+
+        val updatedDiscard = current.discardPileSlots + cmd.entry.slotRef
+        val nextActiveColor = if (card.value.isWild) cmd.chosenWildColor!! else card.color
+
+        // بررسی پیروزی بازیکن در این راند (صفر شدن کارت‌ها)
+        if (updatedPlayerSlots.isEmpty()) {
+            val updatedCounts = updatedHandsMap.mapValues { it.value.size }
+            _state = current.copy(
+                phase = UnoPhase.ROUND_REVEAL_PENDING,
+                handSlotRefsByPlayer = updatedHandsMap,
+                handCountsByPlayer = updatedCounts,
+                discardPileSlots = updatedDiscard,
+                topDiscardCard = card,
+                activeColor = nextActiveColor,
+                pendingDrawCount = 0,
+                pendingDrawCardValue = null,
+                pendingSkipPassActive = false,
+                pendingDrawRequest = null,
+                pendingHandTransfer = null,
+                drawnPlayableChoice = null,
+                pendingWildDrawFourChallenge = null,
+                unoVulnerablePlayerId = null,
+                pendingRoundWinnerId = cmd.playerId,
+                lastEventLogicalMs = cmd.nowLogicalMs,
+                turnCounter = current.turnCounter + 1,
+                lastActionBannerFa = "تک‌دست تمام شد! برنده راند مشخص شد."
+            )
+            return GameTransitionOutcome.Applied("UNO_PLAYER_EMPTIED_HAND")
+        }
+
+        // بررسی قانون ۷-۰ در حالت دورهمی
+        var pendingTransfer: UnoPendingHandTransfer? = null
+        var nextTransferSeq = current.nextTransferSeq
+        var nextDirection = current.playDirection
+        var bannerSuffix = ""
+        val calledSet = current.unoCalledPlayers.toMutableSet()
+        if (updatedPlayerSlots.size > 1) {
+            calledSet.remove(cmd.playerId)
+        }
+
+        if (current.config.effectiveSevenZeroRule && current.seatOrder.size >= 2) {
+            if (card.value == UnoCardValue.SEVEN) {
+                val target = cmd.swapTargetPlayerId
+                if (target == null || target == cmd.playerId || target !in current.seatOrder) {
+                    return GameTransitionOutcome.Rejected("UNO_SEVEN_SWAP_TARGET_REQUIRED")
+                }
+                val mySlots = updatedHandsMap.getValue(cmd.playerId)
+                val targetSlots = updatedHandsMap.getValue(target)
+                updatedHandsMap[cmd.playerId] = targetSlots
+                updatedHandsMap[target] = mySlots
+                calledSet.remove(cmd.playerId)
+                calledSet.remove(target)
+                pendingTransfer = UnoPendingHandTransfer(
+                    transferSeq = nextTransferSeq++,
+                    recipientSlots = mapOf(cmd.playerId to targetSlots, target to mySlots),
+                    reasonFa = "تعویض دست با کارت ۷"
+                )
+                bannerSuffix = " • دست‌ها با کارت ۷ تعویض شدند!"
+            } else if (card.value == UnoCardValue.ZERO) {
+                val seats = current.seatOrder
+                val rotated = LinkedHashMap<PlayerId, List<DeckSlotRef>>(seats.size)
+                val n = seats.size
+                for (i in seats.indices) {
+                    val sourceIdx = ((i - nextDirection.step) % n + n) % n
+                    rotated[seats[i]] = updatedHandsMap.getValue(seats[sourceIdx])
+                }
+                for ((pid, newList) in rotated) {
+                    updatedHandsMap[pid] = newList
+                    calledSet.remove(pid)
+                }
+                pendingTransfer = UnoPendingHandTransfer(
+                    transferSeq = nextTransferSeq++,
+                    recipientSlots = rotated,
+                    reasonFa = "چرخش دست‌ها با کارت ۰"
+                )
+                bannerSuffix = " • تمام دست‌ها با کارت ۰ چرخیدند!"
+            }
+        }
+
+        val finalCounts = updatedHandsMap.mapValues { it.value.size }
+        val newVulnerable = if (
+            pendingTransfer == null &&
+            current.config.enforceUnoCallout &&
+            updatedPlayerSlots.size == 1 &&
+            cmd.playerId !in calledSet
+        ) {
+            cmd.playerId
+        } else {
+            null
+        }
+
+        var nextPendingDrawCount = current.pendingDrawCount
+        var nextPendingDrawValue = current.pendingDrawCardValue
+        var nextSkipPassActive = false
+        var nextChallenge: UnoWildDrawFourChallengeState? = null
+        var nextChallengeSeq = current.nextChallengeSeq
+        val nextTurn: PlayerId
+
+        when (card.value) {
+            UnoCardValue.REVERSE -> {
+                nextDirection = current.playDirection.reversed()
+                nextTurn = if (current.seatOrder.size == 2) {
+                    cmd.playerId
+                } else {
+                    nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 1)
+                }
+            }
+            UnoCardValue.SKIP -> {
+                if (current.config.effectiveStackSkip) {
+                    nextSkipPassActive = true
+                    nextTurn = nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 1)
+                } else {
+                    nextTurn = nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 2)
+                }
+            }
+            UnoCardValue.DRAW_TWO -> {
+                nextPendingDrawCount += 2
+                nextPendingDrawValue = UnoCardValue.DRAW_TWO
+                nextTurn = nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 1)
+            }
+            UnoCardValue.WILD_DRAW_FOUR -> {
+                val priorColor = current.activeColor ?: UnoCardColor.RED
+                val wasUnstacked = current.pendingDrawCount == 0
+                nextPendingDrawCount += 4
+                nextPendingDrawValue = UnoCardValue.WILD_DRAW_FOUR
+                nextTurn = nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 1)
+                if (wasUnstacked && current.config.allowWildDrawFourChallenge) {
+                    nextChallenge = UnoWildDrawFourChallengeState(
+                        challengeSeq = nextChallengeSeq++,
+                        offenderPlayerId = cmd.playerId,
+                        challengerPlayerId = nextTurn,
+                        priorActiveColor = priorColor,
+                        offenderHandSlotsAtPlay = updatedPlayerSlots
+                    )
+                }
+            }
+            else -> {
+                nextPendingDrawCount = 0
+                nextPendingDrawValue = null
+                nextTurn = nextSeat(current.seatOrder, cmd.playerId, nextDirection, steps = 1)
+            }
+        }
+
+        _state = current.copy(
+            handSlotRefsByPlayer = updatedHandsMap,
+            handCountsByPlayer = finalCounts,
+            discardPileSlots = updatedDiscard,
+            topDiscardCard = card,
+            activeColor = nextActiveColor,
+            playDirection = nextDirection,
+            currentTurnPlayerId = nextTurn,
+            pendingDrawCount = nextPendingDrawCount,
+            pendingDrawCardValue = nextPendingDrawValue,
+            pendingSkipPassActive = nextSkipPassActive,
+            pendingHandTransfer = pendingTransfer,
+            drawnPlayableChoice = null,
+            pendingWildDrawFourChallenge = nextChallenge,
+            unoCalledPlayers = calledSet,
+            unoVulnerablePlayerId = newVulnerable,
+            turnStartedAtLogicalMs = cmd.nowLogicalMs,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            turnCounter = current.turnCounter + 1,
+            nextTransferSeq = nextTransferSeq,
+            nextChallengeSeq = nextChallengeSeq,
+            lastActionBannerFa = "${card.displayTitleFa()} بازی شد$bannerSuffix"
+        )
+        return GameTransitionOutcome.Applied("UNO_CARD_PLAYED:${card.toCode()}")
+    }
+
+    private fun applyRequestDrawFromPile(cmd: UnoCommand.RequestDrawFromPile): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
+            return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
+        }
+        if (cmd.playerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_YOUR_TURN")
+        }
+        if (current.pendingDrawCount > 0 || current.pendingSkipPassActive || current.drawnPlayableChoice != null) {
+            return GameTransitionOutcome.Rejected("UNO_MUST_RESOLVE_PENDING_EFFECT_OR_PASS")
+        }
+
+        _state = current.copy(
+            pendingDrawRequest = UnoPendingDrawRequest(
+                drawSeq = current.nextDrawSeq,
+                targetPlayerId = cmd.playerId,
+                count = 1,
+                reason = UnoDrawReason.TURN_DRAW,
+                advanceTurnAfterFulfill = false,
+                nextTurnIsPlayableChoice = true
+            ),
+            unoVulnerablePlayerId = null,
+            nextDrawSeq = current.nextDrawSeq + 1,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "در حال کشیدن یک کارت از دسته..."
+        )
+        return GameTransitionOutcome.Applied("UNO_DRAW_REQUESTED")
+    }
+
+    private fun applyPassAfterDraw(cmd: UnoCommand.PassAfterDraw): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        val choice = current.drawnPlayableChoice
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_DRAWN_CARD_CHOICE")
+        if (cmd.playerId != choice.playerId || cmd.playerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_YOUR_TURN")
+        }
+        val nextTurn = nextSeat(current.seatOrder, cmd.playerId, current.playDirection, steps = 1)
+        _state = current.copy(
+            drawnPlayableChoice = null,
+            currentTurnPlayerId = nextTurn,
+            turnStartedAtLogicalMs = cmd.nowLogicalMs,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            turnCounter = current.turnCounter + 1,
+            lastActionBannerFa = "بازیکن کارت کشیده‌شده را نگه داشت و نوبت رد شد."
+        )
+        return GameTransitionOutcome.Applied("UNO_PASSED_AFTER_DRAW")
+    }
+
+    private fun applyAcceptPendingPenalty(cmd: UnoCommand.AcceptPendingPenalty): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
+            return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
+        }
+        if (cmd.playerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_YOUR_TURN")
+        }
+        if (current.pendingSkipPassActive) {
+            val nextTurn = nextSeat(current.seatOrder, cmd.playerId, current.playDirection, steps = 1)
+            _state = current.copy(
+                pendingSkipPassActive = false,
+                currentTurnPlayerId = nextTurn,
+                unoVulnerablePlayerId = null,
+                turnStartedAtLogicalMs = cmd.nowLogicalMs,
+                lastEventLogicalMs = cmd.nowLogicalMs,
+                turnCounter = current.turnCounter + 1,
+                lastActionBannerFa = "پرش اعمال شد و نوبت به نفر بعدی رفت."
+            )
+            return GameTransitionOutcome.Applied("UNO_SKIP_ACCEPTED")
+        }
+        if (current.pendingDrawCount <= 0) {
+            return GameTransitionOutcome.Rejected("UNO_NO_PENDING_PENALTY")
+        }
+
+        val count = current.pendingDrawCount
+        _state = current.copy(
+            pendingWildDrawFourChallenge = null,
+            pendingDrawCount = 0,
+            pendingDrawCardValue = null,
+            unoVulnerablePlayerId = null,
+            pendingDrawRequest = UnoPendingDrawRequest(
+                drawSeq = current.nextDrawSeq,
+                targetPlayerId = cmd.playerId,
+                count = count,
+                reason = UnoDrawReason.PENALTY_DRAW,
+                advanceTurnAfterFulfill = true,
+                nextTurnIsPlayableChoice = false
+            ),
+            nextDrawSeq = current.nextDrawSeq + 1,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "پذیرش +$count کارت جریمه..."
+        )
+        return GameTransitionOutcome.Applied("UNO_PENALTY_ACCEPTED:$count")
+    }
+
+    private fun applyChallengeWildDrawFour(cmd: UnoCommand.ChallengeWildDrawFour): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        val challenge = current.pendingWildDrawFourChallenge
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_ACTIVE_WD4_CHALLENGE")
+        if (cmd.challengerPlayerId != challenge.challengerPlayerId || challenge.challengeRequested) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_CHALLENGER")
+        }
+        _state = current.copy(
+            pendingWildDrawFourChallenge = challenge.copy(challengeRequested = true),
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "چالش بلوف +۴ وحشی ثبت شد؛ در حال بررسی رمزنگاری..."
+        )
+        return GameTransitionOutcome.Applied("UNO_WD4_CHALLENGE_REQUESTED")
+    }
+
+    private fun applyDeclineWildDrawFourChallenge(cmd: UnoCommand.DeclineWildDrawFourChallenge): GameTransitionOutcome {
+        val current = _state
+        val challenge = current.pendingWildDrawFourChallenge
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_ACTIVE_WD4_CHALLENGE")
+        if (cmd.challengerPlayerId != challenge.challengerPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_CHALLENGER")
+        }
+        return applyAcceptPendingPenalty(
+            UnoCommand.AcceptPendingPenalty(playerId = cmd.challengerPlayerId, nowLogicalMs = cmd.nowLogicalMs)
+        )
+    }
+
+    private fun applyResolveWildDrawFourChallenge(
+        context: GameSessionContext,
+        cmd: UnoCommand.ResolveWildDrawFourChallenge
+    ): GameTransitionOutcome {
+        val current = _state
+        val challenge = current.pendingWildDrawFourChallenge
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_ACTIVE_WD4_CHALLENGE")
+        if (!challenge.challengeRequested || cmd.challengeSeq != challenge.challengeSeq) {
+            return GameTransitionOutcome.Rejected("UNO_CHALLENGE_SEQ_MISMATCH")
+        }
+        val revealedRefs = cmd.offenderHandEntries.map { it.slotRef }
+        if (revealedRefs.size != challenge.offenderHandSlotsAtPlay.size ||
+            revealedRefs.toSet() != challenge.offenderHandSlotsAtPlay.toSet()
+        ) {
+            return GameTransitionOutcome.Rejected("UNO_CHALLENGE_SLOTS_MISMATCH")
+        }
+        val deckCtx = CardDeckContext(context.roomId, gameId, current.matchId, current.roundIndex)
+        for (entry in cmd.offenderHandEntries) {
+            val expectedHash = current.slotCommitmentFor(entry.slotRef)
+                ?: return GameTransitionOutcome.Rejected("UNO_UNKNOWN_CHALLENGE_SLOT")
+            if (!CardDeckCommitment.verifySlotCommitment(
+                    expectedHash = expectedHash,
+                    context = deckCtx,
+                    deckEpoch = entry.deckEpoch,
+                    slotIndex = entry.slotIndex,
+                    cardCode = entry.cardCode,
+                    salt = entry.salt
+                )
+            ) {
+                return GameTransitionOutcome.Rejected("UNO_FORGED_CHALLENGE_ENTRY")
+            }
+        }
+
+        val hadMatchingColor = cmd.offenderHandEntries.any {
+            UnoCard.fromCode(it.cardCode).color == challenge.priorActiveColor
+        }
+        val offenderPenalty = if (current.config.strictPartyChallengePenalty) 6 else 4
+
+        return if (hadMatchingColor) {
+            _state = current.copy(
+                pendingWildDrawFourChallenge = null,
+                pendingDrawCount = 0,
+                pendingDrawCardValue = null,
+                pendingDrawRequest = UnoPendingDrawRequest(
+                    drawSeq = current.nextDrawSeq,
+                    targetPlayerId = challenge.offenderPlayerId,
+                    count = offenderPenalty,
+                    reason = UnoDrawReason.WD4_CHALLENGE_OFFENDER,
+                    advanceTurnAfterFulfill = false,
+                    nextTurnIsPlayableChoice = false
+                ),
+                currentTurnPlayerId = challenge.challengerPlayerId,
+                nextDrawSeq = current.nextDrawSeq + 1,
+                turnStartedAtLogicalMs = cmd.nowLogicalMs,
+                lastEventLogicalMs = cmd.nowLogicalMs,
+                turnCounter = current.turnCounter + 1,
+                lastActionBannerFa = "بلوف +۴ لو رفت! زننده +$offenderPenalty کارت جریمه می‌کشد."
+            )
+            GameTransitionOutcome.Applied("UNO_WD4_BLUFF_CAUGHT")
+        } else {
+            _state = current.copy(
+                pendingWildDrawFourChallenge = null,
+                pendingDrawCount = 0,
+                pendingDrawCardValue = null,
+                pendingDrawRequest = UnoPendingDrawRequest(
+                    drawSeq = current.nextDrawSeq,
+                    targetPlayerId = challenge.challengerPlayerId,
+                    count = 6,
+                    reason = UnoDrawReason.WD4_CHALLENGE_FAILED,
+                    advanceTurnAfterFulfill = true,
+                    nextTurnIsPlayableChoice = false
+                ),
+                nextDrawSeq = current.nextDrawSeq + 1,
+                lastEventLogicalMs = cmd.nowLogicalMs,
+                lastActionBannerFa = "چالش اشتباه بود! چالش‌گر +۶ کارت جریمه می‌کشد."
+            )
+            GameTransitionOutcome.Applied("UNO_WD4_CHALLENGE_FAILED")
+        }
+    }
+
+    private fun applyCallUno(cmd: UnoCommand.CallUno): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_PLAYING")
+        }
+        val count = current.handCountsByPlayer[cmd.playerId] ?: 0
+        if (count !in 1..2) {
+            return GameTransitionOutcome.Rejected("UNO_CALL_ONLY_AT_1_OR_2_CARDS")
+        }
+        val newVulnerable = if (current.unoVulnerablePlayerId == cmd.playerId) null else current.unoVulnerablePlayerId
+        _state = current.copy(
+            unoCalledPlayers = current.unoCalledPlayers + cmd.playerId,
+            unoVulnerablePlayerId = newVulnerable,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "فریاد «تک کارت!» ثبت شد."
+        )
+        return GameTransitionOutcome.Applied("UNO_CALLED")
+    }
+
+    private fun applyCatchForgotUno(cmd: UnoCommand.CatchForgotUno): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.PLAYING || !current.config.enforceUnoCallout) {
+            return GameTransitionOutcome.Rejected("UNO_CATCH_DISABLED")
+        }
+        if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
+            return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
+        }
+        if (cmd.catcherPlayerId == cmd.targetPlayerId || cmd.catcherPlayerId !in current.activePlayerIds) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_CATCHER")
+        }
+        if (current.unoVulnerablePlayerId != cmd.targetPlayerId ||
+            current.handCountsByPlayer[cmd.targetPlayerId] != 1 ||
+            cmd.targetPlayerId in current.unoCalledPlayers
+        ) {
+            return GameTransitionOutcome.Rejected("UNO_TARGET_NOT_VULNERABLE")
+        }
+        _state = current.copy(
+            unoVulnerablePlayerId = null,
+            pendingDrawRequest = UnoPendingDrawRequest(
+                drawSeq = current.nextDrawSeq,
+                targetPlayerId = cmd.targetPlayerId,
+                count = 2,
+                reason = UnoDrawReason.FORGOT_UNO_PENALTY,
+                advanceTurnAfterFulfill = false,
+                nextTurnIsPlayableChoice = false
+            ),
+            nextDrawSeq = current.nextDrawSeq + 1,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "مچ‌گیری تک‌کارت! بازیکن جریمه +۲ می‌گیرد."
+        )
+        return GameTransitionOutcome.Applied("UNO_CAUGHT_FORGOT_UNO")
+    }
+
+    private fun applyFulfillSealedDraw(cmd: UnoCommand.FulfillSealedDraw): GameTransitionOutcome {
+        val current = _state
+        val req = current.pendingDrawRequest
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_PENDING_DRAW")
+        val epoch = current.currentEpoch
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_EPOCH")
+        if (cmd.drawSeq != req.drawSeq || cmd.targetPlayerId != req.targetPlayerId) {
+            return GameTransitionOutcome.Rejected("UNO_DRAW_REQUEST_MISMATCH")
+        }
+        if (cmd.slotRefs.size != req.count || cmd.sealedHandCiphertext.isEmpty()) {
+            return GameTransitionOutcome.Rejected("UNO_DRAW_SLOT_COUNT_MISMATCH")
+        }
+        val expectedRefs = (epoch.nextDrawCursor until epoch.nextDrawCursor + req.count).map {
+            DeckSlotRef(epoch.deckEpoch, it)
+        }
+        if (cmd.slotRefs != expectedRefs || epoch.remainingDrawSlots < req.count) {
+            return GameTransitionOutcome.Rejected("UNO_DRAW_SLOTS_OUT_OF_SYNC")
+        }
+
+        val updatedHands = current.handSlotRefsByPlayer.toMutableMap()
+        val updatedPlayerSlots = updatedHands[req.targetPlayerId].orEmpty() + cmd.slotRefs
+        updatedHands[req.targetPlayerId] = updatedPlayerSlots
+        val updatedCounts = updatedHands.mapValues { it.value.size }
+        val updatedEpoch = epoch.copy(nextDrawCursor = epoch.nextDrawCursor + req.count)
+        val delivery = UnoSealedDrawDelivery(
+            drawSeq = cmd.drawSeq,
+            targetPlayerId = cmd.targetPlayerId,
+            slotRefs = cmd.slotRefs,
+            sealedHandCiphertext = cmd.sealedHandCiphertext,
+            reason = req.reason
+        )
+        val nextChoice = if (req.nextTurnIsPlayableChoice) {
+            UnoDrawnPlayableChoice(req.targetPlayerId, cmd.slotRefs.single())
+        } else {
+            current.drawnPlayableChoice
+        }
+        val nextTurn = if (req.advanceTurnAfterFulfill && current.currentTurnPlayerId != null) {
+            nextSeat(current.seatOrder, current.currentTurnPlayerId, current.playDirection, steps = 1)
+        } else {
+            current.currentTurnPlayerId
+        }
+        val nextTurnCounter = if (req.advanceTurnAfterFulfill) current.turnCounter + 1 else current.turnCounter
+        val nextTurnStart = if (req.advanceTurnAfterFulfill) cmd.nowLogicalMs else current.turnStartedAtLogicalMs
+
+        _state = current.copy(
+            currentEpoch = updatedEpoch,
+            drawDeliveries = current.drawDeliveries + delivery,
+            handSlotRefsByPlayer = updatedHands,
+            handCountsByPlayer = updatedCounts,
+            pendingDrawRequest = null,
+            drawnPlayableChoice = nextChoice,
+            currentTurnPlayerId = nextTurn,
+            unoCalledPlayers = current.unoCalledPlayers - req.targetPlayerId,
+            turnCounter = nextTurnCounter,
+            turnStartedAtLogicalMs = nextTurnStart,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "${req.reason.titleFa} (${req.count} کارت)"
+        )
+        return GameTransitionOutcome.Applied("UNO_SEALED_DRAW_FULFILLED")
+    }
+
+    private fun applyCommitDeckReshuffle(
+        context: GameSessionContext,
+        cmd: UnoCommand.CommitDeckReshuffle
+    ): GameTransitionOutcome {
+        val current = _state
+        val oldEpoch = current.currentEpoch
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_EPOCH_TO_RESHUFFLE")
+        if (cmd.newDeckEpoch != oldEpoch.deckEpoch + 1) {
+            return GameTransitionOutcome.Rejected("UNO_INVALID_RESHUFFLE_EPOCH")
+        }
+        if (cmd.slotCommitments.isEmpty() || cmd.dealerSealedDeckEnvelope.isEmpty()) {
+            return GameTransitionOutcome.Rejected("UNO_EMPTY_RESHUFFLE")
+        }
+        val expectedRecycled = if (current.discardPileSlots.size > 1) {
+            current.discardPileSlots.dropLast(1)
+        } else {
+            emptyList()
+        }
+        if (cmd.recycledDiscardSlots != expectedRecycled) {
+            return GameTransitionOutcome.Rejected("UNO_RECYCLED_DISCARD_MISMATCH")
+        }
+        val newHistory = current.historicalEpochs.toMutableMap()
+        newHistory[oldEpoch.deckEpoch] = oldEpoch
+        val newEpochState = UnoDeckEpochState(
+            deckEpoch = cmd.newDeckEpoch,
+            slotCommitments = cmd.slotCommitments,
+            fullDeckCommitmentHash = cmd.fullDeckCommitmentHash,
+            dealerSealedDeckEnvelope = cmd.dealerSealedDeckEnvelope,
+            totalSlots = cmd.slotCommitments.size,
+            nextDrawCursor = 0
+        )
+        val retainedTopDiscard = current.discardPileSlots.lastOrNull()?.let { listOf(it) } ?: emptyList()
+        // هشدار: context برای سازگاری با امضای کلی استفاده شده است
+        check(context.roomId.value.isNotEmpty())
+        _state = current.copy(
+            currentEpoch = newEpochState,
+            historicalEpochs = newHistory,
+            discardPileSlots = retainedTopDiscard,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "کارت‌های دورریز بُر خوردند و دسته تازه آماده شد."
+        )
+        return GameTransitionOutcome.Applied("UNO_DECK_RESHUFFLED")
+    }
+
+    private fun applyFulfillHandTransfer(cmd: UnoCommand.FulfillHandTransfer): GameTransitionOutcome {
+        val current = _state
+        val pending = current.pendingHandTransfer
+            ?: return GameTransitionOutcome.Rejected("UNO_NO_PENDING_HAND_TRANSFER")
+        if (cmd.transferSeq != pending.transferSeq) {
+            return GameTransitionOutcome.Rejected("UNO_TRANSFER_SEQ_MISMATCH")
+        }
+        if (cmd.sealedHandsByPlayer.keys != pending.recipientSlots.keys) {
+            return GameTransitionOutcome.Rejected("UNO_TRANSFER_RECIPIENTS_MISMATCH")
+        }
+        _state = current.copy(
+            pendingHandTransfer = null,
+            transferDeliveries = current.transferDeliveries + UnoSealedTransferDelivery(
+                transferSeq = cmd.transferSeq,
+                sealedHandsByPlayer = cmd.sealedHandsByPlayer
+            ),
+            turnStartedAtLogicalMs = cmd.nowLogicalMs,
+            lastEventLogicalMs = cmd.nowLogicalMs
+        )
+        return GameTransitionOutcome.Applied("UNO_HAND_TRANSFER_FULFILLED")
+    }
+
+    private fun applyCommitRoundReveal(
+        context: GameSessionContext,
+        cmd: UnoCommand.CommitRoundReveal
+    ): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.ROUND_REVEAL_PENDING || cmd.roundIndex != current.roundIndex) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_AWAITING_ROUND_REVEAL")
+        }
+        val deckCtx = CardDeckContext(context.roomId, gameId, current.matchId, current.roundIndex)
+        val expectedRemainingPlayers = current.handSlotRefsByPlayer.filterValues { it.isNotEmpty() }.keys
+        if (cmd.remainingHandsByPlayer.keys != expectedRemainingPlayers) {
+            return GameTransitionOutcome.Rejected("UNO_REVEAL_PLAYERS_MISMATCH")
+        }
+
+        val revealedCardsByPlayer = LinkedHashMap<PlayerId, List<UnoCard>>()
+        val pointsByPlayer = LinkedHashMap<PlayerId, Int>()
+        var totalAwarded = 0
+
+        for ((pid, entries) in cmd.remainingHandsByPlayer) {
+            val expectedSlots = current.handSlotRefsByPlayer[pid].orEmpty()
+            if (entries.map { it.slotRef }.toSet() != expectedSlots.toSet() || entries.size != expectedSlots.size) {
+                return GameTransitionOutcome.Rejected("UNO_REVEAL_SLOT_SET_MISMATCH")
+            }
+            val cards = ArrayList<UnoCard>(entries.size)
+            var sum = 0
+            for (entry in entries) {
+                val expectedHash = current.slotCommitmentFor(entry.slotRef)
+                    ?: return GameTransitionOutcome.Rejected("UNO_UNKNOWN_REVEAL_SLOT")
+                if (!CardDeckCommitment.verifySlotCommitment(
+                        expectedHash = expectedHash,
+                        context = deckCtx,
+                        deckEpoch = entry.deckEpoch,
+                        slotIndex = entry.slotIndex,
+                        cardCode = entry.cardCode,
+                        salt = entry.salt
+                    )
+                ) {
+                    return GameTransitionOutcome.Rejected("UNO_FORGED_REVEAL_COMMITMENT")
+                }
+                val card = UnoCard.fromCode(entry.cardCode)
+                cards += card
+                sum += card.pointValue
+            }
+            revealedCardsByPlayer[pid] = cards
+            pointsByPlayer[pid] = sum
+            totalAwarded += sum
+        }
+
+        val winnerId = current.pendingRoundWinnerId
+        val newScores = current.cumulativeScores.toMutableMap()
+        if (winnerId != null) {
+            newScores[winnerId] = (newScores[winnerId] ?: 0) + totalAwarded
+        }
+        val winnerNewTotal = winnerId?.let { newScores[it] ?: 0 } ?: 0
+        val matchWon = current.config.targetWinScore == 0 || winnerNewTotal >= current.config.targetWinScore
+
+        val breakdown = UnoRoundScoreBreakdown(
+            roundIndex = current.roundIndex,
+            winnerPlayerId = winnerId,
+            pointsAwarded = totalAwarded,
+            opponentRemainingPoints = pointsByPlayer,
+            revealedRemainingHands = revealedCardsByPlayer,
+            finishReasonFa = "تکمیل راند ${current.roundIndex} با تخلیه کامل دست برنده"
+        )
+        val standings = computeStandings(newScores, current.seatOrder)
+
+        _state = current.copy(
+            phase = if (matchWon) UnoPhase.MATCH_FINISHED else UnoPhase.ROUND_RESULTS,
+            cumulativeScores = newScores,
+            completedRounds = current.completedRounds + breakdown,
+            standings = standings,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = if (matchWon) {
+                "مسابقه «اونو» با کسب $winnerNewTotal امتیاز به پایان رسید!"
+            } else {
+                "راند ${current.roundIndex} به پایان رسید (+$totalAwarded امتیاز)."
+            }
+        )
+        return GameTransitionOutcome.Applied("UNO_ROUND_REVEALED")
+    }
+
+    private fun applyAdvanceToNextRound(cmd: UnoCommand.AdvanceToNextRound): GameTransitionOutcome {
+        val current = _state
+        if (current.phase != UnoPhase.ROUND_RESULTS || cmd.completedRoundIndex != current.roundIndex) {
+            return GameTransitionOutcome.Rejected("UNO_NOT_IN_ROUND_RESULTS")
+        }
+        val nextRound = current.roundIndex + 1
+        val rotatedSeats = if (current.seatOrder.size > 1) {
+            current.seatOrder.drop(1) + current.seatOrder.first()
+        } else {
+            current.seatOrder
+        }
+        _state = current.copy(
+            roundIndex = nextRound,
+            phase = UnoPhase.DEALING_PENDING,
+            seatOrder = rotatedSeats,
+            currentEpoch = null,
+            historicalEpochs = emptyMap(),
+            sealedInitialHandsByPlayer = emptyMap(),
+            drawDeliveries = emptyList(),
+            transferDeliveries = emptyList(),
+            handSlotRefsByPlayer = emptyMap(),
+            handCountsByPlayer = emptyMap(),
+            discardPileSlots = emptyList(),
+            topDiscardCard = null,
+            activeColor = null,
+            playDirection = UnoPlayDirection.CLOCKWISE,
+            currentTurnPlayerId = null,
+            pendingDrawCount = 0,
+            pendingDrawCardValue = null,
+            pendingSkipPassActive = false,
+            pendingDrawRequest = null,
+            pendingHandTransfer = null,
+            drawnPlayableChoice = null,
+            pendingWildDrawFourChallenge = null,
+            unoCalledPlayers = emptySet(),
+            unoVulnerablePlayerId = null,
+            pendingRoundWinnerId = null,
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "آماده‌سازی راند $nextRound..."
+        )
+        return GameTransitionOutcome.Applied("UNO_ADVANCED_TO_ROUND:$nextRound")
+    }
+
+    private fun applyExpireTurnTimer(cmd: UnoCommand.ExpireTurnTimer): GameTransitionOutcome {
+        val current = _state
+        val timerMs = current.config.turnTimerMs ?: return GameTransitionOutcome.Rejected("UNO_TIMER_DISABLED")
+        if (cmd.expectedTurnCounter != current.turnCounter) {
+            return GameTransitionOutcome.Rejected("UNO_TURN_COUNTER_MISMATCH")
+        }
+        if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
+            return GameTransitionOutcome.Rejected("UNO_TIMER_PAUSED_DURING_DEAL")
+        }
+        if (cmd.nowLogicalMs < current.turnStartedAtLogicalMs + timerMs) {
+            return GameTransitionOutcome.Rejected("UNO_TIMER_NOT_EXPIRED")
+        }
+
+        return when (current.phase) {
+            UnoPhase.OPENING_WILD_COLOR -> {
+                val turnPlayer = current.currentTurnPlayerId
+                    ?: return GameTransitionOutcome.Rejected("UNO_NO_TURN_PLAYER")
+                applyChooseOpeningWildColor(
+                    UnoCommand.ChooseOpeningWildColor(turnPlayer, UnoCardColor.RED, cmd.nowLogicalMs)
+                )
+            }
+            UnoPhase.PLAYING -> {
+                val turnPlayer = current.currentTurnPlayerId
+                    ?: return GameTransitionOutcome.Rejected("UNO_NO_TURN_PLAYER")
+                when {
+                    current.drawnPlayableChoice != null ->
+                        applyPassAfterDraw(UnoCommand.PassAfterDraw(turnPlayer, cmd.nowLogicalMs))
+                    current.pendingSkipPassActive || current.pendingDrawCount > 0 ->
+                        applyAcceptPendingPenalty(UnoCommand.AcceptPendingPenalty(turnPlayer, cmd.nowLogicalMs))
+                    else ->
+                        applyRequestDrawFromPile(UnoCommand.RequestDrawFromPile(turnPlayer, cmd.nowLogicalMs))
+                }
+            }
+            else -> GameTransitionOutcome.Rejected("UNO_TIMER_NOT_APPLICABLE")
+        }
+    }
+
+    private fun applyCancelDealerUnavailable(cmd: UnoCommand.CancelRoundDealerUnavailable): GameTransitionOutcome {
+        val current = _state
+        if (cmd.roundIndex != current.roundIndex || !current.dealerUnavailable) {
+            return GameTransitionOutcome.Rejected("UNO_DEALER_STILL_AVAILABLE")
+        }
+        if (current.phase == UnoPhase.MATCH_FINISHED) {
+            return GameTransitionOutcome.Rejected("UNO_ALREADY_FINISHED")
+        }
+        _state = current.copy(
+            phase = UnoPhase.MATCH_FINISHED,
+            pendingDrawRequest = null,
+            pendingHandTransfer = null,
+            pendingWildDrawFourChallenge = null,
+            drawnPlayableChoice = null,
+            standings = computeStandings(current.cumulativeScores, current.seatOrder),
+            completedRounds = current.completedRounds + UnoRoundScoreBreakdown(
+                roundIndex = current.roundIndex,
+                winnerPlayerId = null,
+                pointsAwarded = 0,
+                opponentRemainingPoints = emptyMap(),
+                revealedRemainingHands = emptyMap(),
+                finishReasonFa = "خروج پخش‌کننده کارت‌ها پیش از تکمیل راند"
+            ),
+            lastEventLogicalMs = cmd.nowLogicalMs,
+            lastActionBannerFa = "پخش‌کننده از اتاق خارج شد؛ بازی با حفظ امتیازات قبلی پایان یافت."
+        )
+        return GameTransitionOutcome.Applied("UNO_CANCELLED_DEALER_UNAVAILABLE")
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private fun nextSeat(
+        seats: List<PlayerId>,
+        current: PlayerId,
+        direction: UnoPlayDirection,
+        steps: Int
+    ): PlayerId {
+        if (seats.isEmpty()) return current
+        val idx = seats.indexOf(current).let { if (it < 0) 0 else it }
+        val n = seats.size
+        val nextIdx = ((idx + direction.step * steps) % n + n) % n
+        return seats[nextIdx]
+    }
+
+    private fun nextSeatAfterRemoval(
+        oldSeats: List<PlayerId>,
+        remainingSeats: List<PlayerId>,
+        removed: PlayerId,
+        direction: UnoPlayDirection
+    ): PlayerId? {
+        if (remainingSeats.isEmpty()) return null
+        val oldIdx = oldSeats.indexOf(removed)
+        if (oldIdx < 0) return remainingSeats.first()
+        for (step in 1..oldSeats.size) {
+            val candidate = oldSeats[((oldIdx + direction.step * step) % oldSeats.size + oldSeats.size) % oldSeats.size]
+            if (candidate in remainingSeats) return candidate
+        }
+        return remainingSeats.first()
+    }
+
+    companion object {
+        fun buildMatchId(matchSeed: ByteArray): String {
+            val hex = matchSeed.take(8).joinToString("") { "%02x".format(it) }
+            return "uno-$hex"
+        }
+
+        fun computeStandings(
+            scores: Map<PlayerId, Int>,
+            players: List<PlayerId>
+        ): List<PlayerMatchStanding> {
+            val allIds = (scores.keys + players).distinct()
+            val sorted = allIds.sortedWith(
+                compareByDescending<PlayerId> { scores[it] ?: 0 }.thenBy { it.value }
+            )
+            val result = ArrayList<PlayerMatchStanding>(sorted.size)
+            var currentRank = 1
+            var prevScore: Int? = null
+            sorted.forEachIndexed { idx, pid ->
+                val sc = scores[pid] ?: 0
+                if (prevScore != null && sc < prevScore) {
+                    currentRank = idx + 1
+                }
+                prevScore = sc
+                result += PlayerMatchStanding(playerId = pid, totalScore = sc, rank = currentRank)
+            }
+            return result
+        }
+    }
+}

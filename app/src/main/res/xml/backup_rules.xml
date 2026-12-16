@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    سیاست پیش‌فرض STRICT_PRIVACY برای اندروید ۷ تا ۱۱ (API 24..30).
+    تمامی دامنه‌های ذخیره‌سازی برنامه از پشتیبان‌گیری خودکار (Auto Backup) مستثنا شده‌اند تا
+    داده‌های حساس بازی، پیش‌نویس‌های خصوصی، وضعیت مخفی، پایگاه‌داده و مواد امنیتی اتاق
+    هرگز به فضای ابری منتقل نشوند.
+    توجه: این سیاست جایگزین امنیت سیستم‌عامل نیست و در برابر دستگاه روت‌شده محافظت ایجاد نمی‌کند.
+-->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>

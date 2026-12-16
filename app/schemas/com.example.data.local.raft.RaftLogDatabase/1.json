@@ -1,0 +1,145 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "f4c1b2e9a3d74b1e8c6f2a90d1e5b7c3",
+    "entities": [
+      {
+        "tableName": "raft_hard_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singleton_id` INTEGER NOT NULL, `current_term` INTEGER NOT NULL, `voted_for` TEXT, `durable_commit_index` INTEGER NOT NULL, PRIMARY KEY(`singleton_id`))",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singleton_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentTerm",
+            "columnName": "current_term",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "votedFor",
+            "columnName": "voted_for",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "durableCommitIndex",
+            "columnName": "durable_commit_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singleton_id"
+          ]
+        }
+      },
+      {
+        "tableName": "raft_log_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`log_index` INTEGER NOT NULL, `term` INTEGER NOT NULL, `entry_type` TEXT NOT NULL, `action_id` TEXT, `encoded_envelope` BLOB NOT NULL, PRIMARY KEY(`log_index`))",
+        "fields": [
+          {
+            "fieldPath": "logIndex",
+            "columnName": "log_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "term",
+            "columnName": "term",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entryType",
+            "columnName": "entry_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actionId",
+            "columnName": "action_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "encodedEnvelope",
+            "columnName": "encoded_envelope",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "log_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_raft_log_entries_term",
+            "unique": false,
+            "columnNames": [
+              "term"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_raft_log_entries_term` ON `${TABLE_NAME}` (`term`)"
+          },
+          {
+            "name": "index_raft_log_entries_action_id",
+            "unique": false,
+            "columnNames": [
+              "action_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_raft_log_entries_action_id` ON `${TABLE_NAME}` (`action_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "raft_snapshot_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singleton_id` INTEGER NOT NULL, `last_included_index` INTEGER NOT NULL, `last_included_term` INTEGER NOT NULL, `configuration_placeholder` TEXT NOT NULL, PRIMARY KEY(`singleton_id`))",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singleton_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastIncludedIndex",
+            "columnName": "last_included_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastIncludedTerm",
+            "columnName": "last_included_term",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configurationPlaceholder",
+            "columnName": "configuration_placeholder",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singleton_id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f4c1b2e9a3d74b1e8c6f2a90d1e5b7c3')"
+    ]
+  }
+}

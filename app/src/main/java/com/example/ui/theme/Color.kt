@@ -1,0 +1,73 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// پالت رنگی گرم و مدرن الهام‌گرفته از لاجوردی ایرانی، فیروزه‌ای و زعفرانی
+val PersianIndigo = Color(0xFF1B2A4A)
+val PersianIndigoLight = Color(0xFF2D4373)
+val PersianIndigoDeep = Color(0xFF111C33)
+
+val PersianTurquoise = Color(0xFF0E8F8C)
+val PersianTurquoiseLight = Color(0xFF4FD1CD)
+val PersianTurquoiseContainer = Color(0xFFD2F4F2)
+val PersianTurquoiseDarkContainer = Color(0xFF0A4D4B)
+
+val SaffronGold = Color(0xFFE08E1B)
+val SaffronGoldLight = Color(0xFFFFCA6B)
+val SaffronGoldContainer = Color(0xFFFFECC9)
+val SaffronGoldDarkContainer = Color(0xFF5A3700)
+
+val CoralSpark = Color(0xFFD94F3D)
+val CoralSparkContainer = Color(0xFFFFDAD4)
+
+val WarmSandBackground = Color(0xFFF9F7F2)
+val WarmSurface = Color(0xFFFFFFFF)
+val WarmSurfaceVariant = Color(0xFFEEE9DF)
+val WarmOutline = Color(0xFFD4CCBE)
+val InkPrimary = Color(0xFF171E2E)
+val InkSecondary = Color(0xFF4D566A)
+
+val NightBackground = Color(0xFF0E1526)
+val NightSurface = Color(0xFF162038)
+val NightSurfaceVariant = Color(0xFF223050)
+val NightOutline = Color(0xFF3A4B70)
+val NightOnSurface = Color(0xFFF3F4F8)
+val NightOnSurfaceSecondary = Color(0xFFB7C2D9)
+
+// پالت کارت‌های کدنیمز (حالت روز و شب)
+val CodenamesRedDarkFill = Color(0xFFB71C1C)
+val CodenamesRedDarkTint = Color(0xFF4A1818)
+val CodenamesRedDarkAccent = Color(0xFFFF8A80)
+val CodenamesRedLightFill = Color(0xFFC62828)
+val CodenamesRedLightTint = Color(0xFFFFEBEE)
+val CodenamesRedLightAccent = Color(0xFFB71C1C)
+
+val CodenamesBlueDarkFill = Color(0xFF1565C0)
+val CodenamesBlueDarkTint = Color(0xFF142F4D)
+val CodenamesBlueDarkAccent = Color(0xFF82B1FF)
+val CodenamesBlueLightFill = Color(0xFF1565C0)
+val CodenamesBlueLightTint = Color(0xFFE3F2FD)
+val CodenamesBlueLightAccent = Color(0xFF0D47A1)
+
+val CodenamesGreenDarkFill = Color(0xFF2E7D32)
+val CodenamesGreenDarkTint = Color(0xFF163B1A)
+val CodenamesGreenDarkAccent = Color(0xFF81C784)
+val CodenamesGreenLightFill = Color(0xFF2E7D32)
+val CodenamesGreenLightTint = Color(0xFFE8F5E9)
+val CodenamesGreenLightAccent = Color(0xFF1B5E20)
+
+val CodenamesNeutralDarkFill = Color(0xFF6D5D4B)
+val CodenamesNeutralDarkOnFill = Color(0xFFFDF8F0)
+val CodenamesNeutralDarkTint = Color(0xFF332D26)
+val CodenamesNeutralLightFill = Color(0xFFD7CCC8)
+val CodenamesNeutralLightOnFill = Color(0xFF3E2723)
+val CodenamesNeutralLightTint = Color(0xFFEFEBE9)
+
+val CodenamesAssassinDarkFill = Color(0xFF181A1F)
+val CodenamesAssassinDarkOnFill = Color(0xFFFFB4AB)
+val CodenamesAssassinDarkTint = Color(0xFF2B2D33)
+val CodenamesAssassinLightFill = Color(0xFF263238)
+val CodenamesAssassinLightOnFill = Color(0xFFFFCDD2)
+val CodenamesAssassinLightTint = Color(0xFFECEFF1)
+val CodenamesCardOnSolid = Color(0xFFFFFFFF)
+

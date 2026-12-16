@@ -1,0 +1,6 @@
+{
+  "name": "جمع‌بازی",
+  "description": "مجموعه آفلاین بازی‌های دورهمی و گروهی فارسی با معماری ماژولار",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

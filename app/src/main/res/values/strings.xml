@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- هویت اصلی برنامه -->
+    <string name="app_name">جمع‌بازی</string>
+    <string name="app_tagline">بازی‌های دورهمی و آفلاین فارسی</string>
+    <string name="app_offline_badge">کاملاً آفلاین • تا ۱۲ بازیکن</string>
+
+    <!-- صفحه اصلی -->
+    <string name="home_hero_title">دور هم جمع شوید، بدون نیاز به اینترنت بازی کنید</string>
+    <string name="home_hero_subtitle">اتاق بسازید یا به دوستان خود بپیوندید؛ همه‌چیز در شبکه محلی شما اجرا می‌شود.</string>
+    <string name="home_action_create_room">ساخت اتاق</string>
+    <string name="home_action_create_room_subtitle">ایجاد اتاق جدید (بدون میزبان انسانی یا با میزبان بازیکن)</string>
+    <string name="home_action_join_room">پیوستن به اتاق</string>
+    <string name="home_action_join_room_subtitle">یافتن اتاق دوستان در نزدیکی یا با کد اتاق</string>
+    <string name="home_catalog_title">فهرست بازی‌ها</string>
+    <string name="home_catalog_count_format">%1$s بازی آماده</string>
+    <string name="home_catalog_empty_title">هنوز هیچ بازی فعالی اضافه نشده است</string>
+    <string name="home_catalog_empty_body">زیرساخت ماژولار «جمع‌بازی» آماده است. بازی‌های دورهمی مانند اسم فامیل، نقطه و خط، جاسوس و کدنیمز در فازهای بعدی به‌صورت مستقل اضافه می‌شوند.</string>
+    <string name="home_catalog_upcoming_chip">معماری پلاگین آماده است</string>
+    <string name="home_settings_cd">تنظیمات برنامه</string>
+    <string name="home_hero_image_cd">تصویر خوشامدگویی جمع‌بازی</string>
+
+    <!-- پیش‌نمایش‌های فاز ۱ (بدون پیاده‌سازی شبکه یا اتاق واقعی) -->
+    <string name="phase1_create_room_title">ساخت اتاق (در فازهای بعدی فعال می‌شود)</string>
+    <string name="phase1_create_room_body">در فاز اول صرفاً پوسته فارسی و قرارداد ماژولار بازی‌ها پیاده‌سازی شده است. ساخت اتاق واقعی با پشتیبانی از حداکثر ۱۲ بازیکن، حالت بدون میزبان انسانی (قفل آمادگی) و حالت میزبان بازیکن در فازهای آینده اضافه خواهد شد.</string>
+    <string name="phase1_join_room_title">پیوستن به اتاق (در فازهای بعدی فعال می‌شود)</string>
+    <string name="phase1_join_room_body">کشف خودکار اتاق در شبکه محلی، هات‌اسپات، اتصالات مستقیم آفلاین و تأیید امن هویت اتاق در فازهای بعدی شبکه و امنیت پیاده‌سازی خواهد شد.</string>
+    <string name="phase1_got_it">متوجه شدم</string>
+
+    <!-- صفحه تنظیمات -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_back_cd">بازگشت به صفحه اصلی</string>
+    <string name="settings_appearance_section">ظاهر برنامه</string>
+    <string name="settings_theme_label">پوسته نمایشی</string>
+    <string name="settings_theme_system">هماهنگ با گوشی</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_theme_dark">تیره</string>
+    <string name="settings_about_section">درباره جمع‌بازی</string>
+    <string name="settings_offline_info_title">عملکرد کاملاً آفلاین</string>
+    <string name="settings_offline_info_body">این برنامه برای نمایش فونت‌ها، تصاویر و اجرای بازی‌های دورهمی به اینترنت، ثبت‌نام یا حساب کاربری نیازی ندارد.</string>
+    <string name="settings_font_info_title">فونت فارسی محلی</string>
+    <string name="settings_font_info_body">فونت فارسی وزیرمتن به‌صورت محلی درون بسته برنامه قرار گرفته و چیدمان راست‌به‌چپ در تمام بخش‌ها فعال است.</string>
+    <string name="settings_version_title">نسخه و وضعیت توسعه</string>
+    <string name="settings_version_value">فاز ۷B — نسخه ۰٫۷٫۰ (شبکه محلی آفلاین و اسم فامیل زنده)</string>
+
+    <!-- صفحه جزئیات بازی (آماده برای پلاگین‌های آینده) -->
+    <string name="game_detail_back_cd">بازگشت</string>
+    <string name="game_detail_rules_title">معرفی و قوانین بازی</string>
+    <string name="game_detail_objective_label">هدف بازی</string>
+    <string name="game_detail_basic_rules_label">قوانین اصلی</string>
+    <string name="game_detail_participation_label">نحوه شرکت بازیکنان</string>
+    <string name="game_detail_win_condition_label">نحوه تعیین برنده</string>
+    <string name="game_detail_players_label">تعداد بازیکنان</string>
+    <string name="game_detail_settings_title">تنظیمات بازی</string>
+    <string name="game_detail_setting_default_prefix">مقدار پیشنهادی: %1$s</string>
+    <string name="game_detail_setting_impact_prefix">اثر بر روند بازی: %1$s</string>
+    <string name="game_detail_setting_constraint_prefix">محدودیت: %1$s</string>
+</resources>

@@ -1,0 +1,80 @@
+package com.example.core.gameapi
+
+/**
+ * نتیجه ثبت یک پلاگین در [GameRegistry].
+ */
+sealed interface PluginRegistrationResult {
+    data class Registered(val gameId: String) : PluginRegistrationResult
+    data class DuplicateId(val gameId: String) : PluginRegistrationResult
+    data class Rejected(
+        val gameId: String,
+        val errors: List<PluginVerificationError>
+    ) : PluginRegistrationResult
+}
+
+/**
+ * رجیستری مرکزی و اعتبارسنجی‌شده پلاگین‌های بازی.
+ * فقط پلاگین‌های معتبر را ثبت می‌کند و در فهرست عمومی ([catalogGames]) صرفاً بازی‌های آماده انتشار را نمایش می‌دهد.
+ */
+class GameRegistry(
+    private val verifier: PluginVerifier = PluginVerifier()
+) {
+    private val pluginsById = LinkedHashMap<String, GamePlugin>()
+
+    fun register(plugin: GamePlugin): PluginRegistrationResult {
+        val gameId = plugin.metadata.id
+        if (pluginsById.containsKey(gameId)) {
+            return PluginRegistrationResult.DuplicateId(gameId)
+        }
+
+        return when (val verification = verifier.verify(plugin)) {
+            is PluginVerificationResult.Valid -> {
+                pluginsById[gameId] = plugin
+                PluginRegistrationResult.Registered(gameId)
+            }
+            is PluginVerificationResult.Invalid -> {
+                PluginRegistrationResult.Rejected(gameId, verification.errors)
+            }
+        }
+    }
+
+    fun registerAll(plugins: Iterable<GamePlugin>): List<PluginRegistrationResult> {
+        return plugins.map(::register)
+    }
+
+    fun findById(gameId: String): GamePlugin? = pluginsById[gameId]
+
+    fun allVerifiedPlugins(): List<GamePlugin> = pluginsById.values.toList()
+
+    /**
+     * فهرست بازی‌های آماده نمایش برای کاربران نهایی.
+     * پلاگین‌های آزمایشی ([PluginReleaseStatus.TEST_ONLY]) و مخفی ([PluginReleaseStatus.EXPERIMENTAL_HIDDEN])
+     * هرگز در این فهرست ظاهر نمی‌شوند.
+     */
+    fun catalogGames(): List<GameMetadata> {
+        return pluginsById.values
+            .map { it.metadata }
+            .filter { it.releaseStatus == PluginReleaseStatus.PRODUCTION_READY }
+    }
+}
+
+/**
+ * سازنده رجیستری تولیدی برنامه.
+ * از فاز ۶ به بعد، پلاگین‌های آماده انتشار (نخستین بازی: «اسم فامیل») پس از عبور از [PluginVerifier]
+ * در فهرست عمومی کاتالوگ ثبت می‌شوند.
+ */
+object DefaultGameRegistry {
+    fun create(
+        drawableResourceValidator: DrawableResourceValidator? = null
+    ): GameRegistry {
+        val registry = GameRegistry(
+            PluginVerifier(drawableResourceValidator = drawableResourceValidator)
+        )
+        registry.register(com.example.game.esmfamil.EsmFamilGamePlugin())
+        registry.register(com.example.game.dotsandboxes.DotsAndBoxesGamePlugin())
+        registry.register(com.example.game.spy.SpyGamePlugin())
+        registry.register(com.example.game.codenames.CodenamesGamePlugin())
+        registry.register(com.example.game.uno.UnoGamePlugin())
+        return registry
+    }
+}
