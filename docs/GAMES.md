@@ -176,10 +176,51 @@
 
 ---
 
-## ۵. راهنمای افزودن بازی‌های آینده (فاز ۱۰+)
+## ۵. بازی واقعی چهارم: «کدنیمز» (`codenames` — Codenames — فاز ۱۰)
 
-برای افزودن بازی‌هایی مانند **اونو**، **۱۱ برگ**، **اسم رمز (کدنیمز)**، **خفاشی** یا **یوگی**:
-1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید.
+### ۵.۱ کاتالوگ، دو حالت کلاسیک و دوئت، و پیکربندی (`CodenamesGamePlugin`, `CodenamesWordCatalog`, `CodenamesConfig`)
+- ثبت‌شده در `DefaultGameRegistry.create()` با وضعیت `PRODUCTION_READY`، دسته‌بندی `GameCategory.STRATEGY`، تصویر محلی اختصاصی (`R.drawable.img_codenames_game_1797433966922`)، قابلیت‌های `PluginCapability.HIDDEN_INFORMATION` و `PluginCapability.TIMED_PHASES` و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()`.
+- از `PluginVerifier` برای تمامی تعداد بازیکنان `۲..۱۲` عبور کامل دارد (در حالت `AUTO` به‌طور خودکار برای `۲..۳` بازیکن روی `DUET_COOP` و برای `۴+` بازیکن روی `CLASSIC_TEAMS` تنظیم می‌شود).
+- **دو حالت رسمی بازی (`CodenamesMode`):**
+  1. **کلاسیک تیمی (`CLASSIC_TEAMS`، ۴ تا ۱۲ بازیکن):** صفحه ۵×۵ با ۲۵ کارت واژه فارسی (تیم آغازگر ۹ کارت، تیم دوم ۸ کارت، ۷ شهروند خنثی و ۱ قاتل مرگبار)؛ هر تیم حداقل ۱ سرگروه (`Spymaster`) و ۱ بازیکن (`Operative`) دارد.
+  2. **دوتایی همکاری (`DUET_COOP`، ۲ تا ۴ بازیکن):** دو نقشه کلید نامتقارن برای طرف الف و طرف ب با مجموع ۱۵ مأمور سبز (۳ مأمور مشترک و ۶ مأمور اختصاصی در هر سمت)، ۳ کارت قاتل در هر سمت، و سقف ژتون نوبت قابل انتخاب (`۷ / ۹ / ۱۱` ژتون).
+- **فهرست واژگان فارسی (`CodenamesWordCatalog`):** بیش از ۲۲۰ واژه تک‌کلمه‌ای استاندارد فارسی به‌همراه پشتیبانی از واژگان سفارشی (`cn_custom_words`) و نرمال‌سازی بدون تکرار.
+- **تنظیمات اعتبارسنجی‌شده (`CodenamesConfig`):** `cn_mode` (`AUTO` / `CLASSIC_TEAMS` / `DUET_COOP`)، تایمر اختیاری نوبت (`۰ / ۶۰ / ۹۰ / ۱۲۰` ثانیه)، کنترل سخت‌گیرانه زیررشته سرنخ (`cn_enforce_clue_check`) و ژتون‌های دوئت (`۷ / ۹ / ۱۱`).
+
+### ۵.۲ نقشه کلید HPKE، تعهد کارت‌به‌کارت `SHA-256` و کدگذار `JBCN`
+- **محرمانگی نقشه کلید (`CodenamesPrivateKeycard`):** نقشه رنگ ۲۵ کارت صرفاً با `HPKE (RFC 9180)` برای سرگروه‌ها (یا طرف‌های الف/ب در دوئت) مهروموم می‌شود؛ بازیکنان عادی تا پیش از کشف کارت یا پایان بازی هرگز رنگ‌های مخفی را نمی‌بینند و هیچ متن ساده‌ای در لاگ Raft یا SQLite ذخیره نمی‌شود.
+- **تعهد دوگانه کارت‌به‌کارت و کل صفحه:** در آغاز دور، ۲۵ تعهد مستقل `SHA-256` برای تک‌کارت‌ها (`cardCommitments` و در دوئت `duetSideBCardCommitments`) همراه با تعهد کل نقشه (`fullRevealCommitmentHash`) و بسته رمزنگاری‌شده پخش‌کننده ثبت می‌شود؛ هر کشف کارت با `RevealCardOutcome` و نمک اختصاصی خود به‌صورت زمان‌ثابت راستی‌آزمایی می‌شود.
+- **۱۳ فرمان باینری Big-Endian در `CodenamesBinaryCodec` (`JBCN` = `0x4A42434E`, `schemaVersion = 1` درون `JGM1`):**
+  `AssignTeamRole`, `AutoAssignTeams`, `LockTeamsToStartDeal`, `CommitCodenamesDeal`, `SubmitClue`, `ExpireClueTimer`, `ToggleCardSuggestion`, `ConfirmCardGuess`, `RevealCardOutcome`, `EndGuessTurn`, `ExpireGuessTimer`, `CommitFullBoardReveal`, `CancelRoundDealerUnavailable`.
+- **رابط کاربری فارسی RTL (`com.example.ui.codenames.*`):** `CodenamesTeamSetupScreen` (انتخاب تیم/نقش و تقسیم خودکار)، `CodenamesBoardScreen` (شبکه ۵×۵ واکنش‌گرا، علامت‌گذاری پیشنهاد هم‌تیمی‌ها، ثبت سرنخ و عدد تا `۹` یا `∞`، نمایش نقشه کلید برای سرگروه، شمارنده کارت‌های باقی‌مانده و نتایج نهایی) و `CodenamesSettingsSheet`.
+
+---
+
+## ۶. ماژول دسته‌کارت مخفی (`com.example.game.carddeck`) و هسته بازی پنجم: «اونو» (`uno` — فاز ۱۱A)
+
+### ۶.۱ زیرساخت قابل استفاده مجدد دسته‌کارت رمزنگاری‌شده (`carddeck` — `JBCD`)
+- طراحی‌شده برای اشتراک‌گذاری میان بازی‌های کارتی دارای دست پنهان («اونو»، «هفت خبیث»، «چهاربرگ»):
+  - **`DeckSlotRef` و `SecretCardSlotEntry`:** جداسازی مرجع عمومی اسلات `(deckEpoch, slotIndex)` از هویت واقعی کارت (`cardCode`) و نمک ۱۶..۶۴ بایتی مستقل هر اسلات.
+  - **`CardDeckContext` و `CardDeckCommitment`:** قید کانتکست به `(roomId, gameId, matchId, roundIndex)` با تعهد `SHA-256` هم برای تک‌اسلات (`JAMBAZI-DECK-SLOT-V1`) و هم برای کل دسته‌کارت در یک دوره (`JAMBAZI-DECK-FULL-V1`).
+  - **`CardDeckBinaryCodec` (`JBCD` = `0x4A424344`, نسخه ۱):** کدگذار باینری قطعی برای محموله دست بازیکن (`SealedCardHandPayload`) و بسته محرمانه پخش‌کننده (`DealerSecretDeckBundle`).
+  - **`CardDeckHpkeEngine` (`CardDeckSealerAndDealer.kt`):** بُر زدن بدون سوگیری (`DeckShuffleUtil` با Rejection Sampling)، مهروموم‌کردن دست اولیه بازیکنان و بسته پخش‌کننده روی HPKE، اجرای کشیدن کارت مهروموم‌شده (`draw`), بازچینی دسته‌کارت سوخته به دوره جدید (`epoch + 1`) و انتقال/چرخش دست‌ها (قانون ۷-۰) بدون افشای هیچ بایت متن ساده روی شبکه یا SQLite.
+
+### ۶.۲ هسته بازی پنجم: «اونو» (`com.example.game.uno.*` — فاز ۱۱A)
+- ثبت‌شده در `DefaultGameRegistry.create()` با وضعیت `PRODUCTION_READY`، دسته‌بندی `GameCategory.CARD`، تصویر محلی (`R.drawable.img_uno_game_1797435012738`)، قابلیت‌های `PluginCapability.HIDDEN_INFORMATION` و `PluginCapability.TIMED_PHASES` و `requiresPrivateSealing = true` (`UnoGamePlugin`).
+- **پشتیبانی از ۲ تا ۱۰ بازیکن (`UnoConstants` & `UnoConfig`):**
+  - برای ۲ تا ۶ بازیکن به‌طور خودکار با دسته‌کارت استاندارد ۱۰۸تایی و برای ۷ تا ۱۰ بازیکن با دسته‌کارت دوبل ۲۱۶تایی.
+  - دو حالت **`PARTY_STACKING` (دورهمی/انباشتی)** و **`CLASSIC` (رسمی)**: انباشتن اختیاری `+۲` روی `+۲`، `+۴` روی `+۴`/`+۲`، پرش زنجیره‌ای، قانون تعویض/چرخش دست `۷-۰`، چالش بلوف `+۴ وحشی` در حالت کلاسیک، فریاد «تک کارت!» و جریمه مچ‌گیری `+۲`، هدف قهرمانی (`تک‌دستی / ۱۰۰ / ۲۵۰ / ۵۰۰`) و تایمر اختیاری نوبت (`۰ / ۱۵ / ۲۰ / ۳۰` ثانیه).
+- **ماشین وضعیت قطعی و کدگذار `JBUN` (`UnoStateMachine`, `UnoDealGenerator`, `UnoBinaryCodec`):**
+  - **۱۸ فرمان باینری Big-Endian (`JBUN` = `0x4A42554E`, نسخه ۱ درون `JGM1`):** `CommitInitialDeal`, `ChooseOpeningWildColor`, `PlayCard`, `RequestDrawFromPile`, `PassAfterDraw`, `AcceptPendingPenalty`, `ChallengeWildDrawFour`, `DeclineWildDrawFourChallenge`, `ResolveWildDrawFourChallenge`, `CallUno`, `CatchForgotUno`, `FulfillSealedDraw`, `CommitDeckReshuffle`, `FulfillHandTransfer`, `CommitRoundReveal`, `AdvanceToNextRound`, `ExpireTurnTimer`, `CancelRoundDealerUnavailable`.
+  - راستی‌آزمایی زمان‌ثابت `SHA-256` هر کارت بازی‌شده در برابر `slotCommitments`، امتیازدهی استاندارد کارت‌های باقی‌مانده (`0..9`, `20` برای کنشی، `50` برای وحشی) و پایان راند با بازگشت تمیز به لابی.
+  - *وضعیت فاز ۱۱A:* هسته موتور بازی، کدگذار باینری، تولیدکننده قرعه HPKE و ثبت پلاگین در کاتالوگ تکمیل شده است؛ صفحات اختصاصی گیم‌پلی زنده و تنظیمات UI اونو در فاز ۱۱B متصل می‌شوند.
+
+---
+
+## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۱B+)
+
+برای افزودن بازی‌های بعدی مانند **هفت خبیث (۱۱ برگ)**، **چهاربرگ**، **خفاشی** یا **یوگی**:
+1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`CardDeckHpkeEngine` و `JBCD`) بازاستفاده کنید.
 2. کدگذار باینری Big-Endian (`GameCommandCodec`) با جادوی ۴ بایتی یکتا و ماشین وضعیت خالص (`GameSessionStateMachine`) را بدون وابستگی به ساعت سیستم یا Android بنویسید.
-3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1` و `HiddenStateCommitment`) را متصل کنید.
+3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید.
 4. پلاگین `EngineBackedGamePlugin` را در `DefaultGameRegistry.create()` ثبت و با `PluginVerifier`، آزمون‌های بازپخش SQLite، خوشه TCP واقعی و UI Compose راستی‌آزمایی کنید.

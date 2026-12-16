@@ -60,7 +60,10 @@ data class VersionedPayloadEnvelope(
 /**
  * خطای صریح رمزگشایی پاکت باینری (جادوی نامعتبر، نسخه ناشناخته یا بایت ناقص/مخدوش).
  */
-class PayloadEnvelopeCodecException(message: String) : IllegalArgumentException(message)
+class PayloadEnvelopeCodecException(
+    message: String,
+    cause: Throwable? = null
+) : IllegalArgumentException(message, cause)
 
 /**
  * کدگذار/رمزگشای باینری صریح و قطعی برای [VersionedPayloadEnvelope].

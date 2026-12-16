@@ -1,0 +1,82 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Warm dark background -->
+    <path
+        android:fillColor="#1A1625"
+        android:pathData="M0,0h320v180h-320z" />
+
+    <!-- Decorative radial glow -->
+    <path
+        android:fillColor="#2A2140"
+        android:pathData="M160,90m-110,0a110,110 0,1 1,220 0a110,110 0,1 1,-220 0" />
+
+    <!-- Blue card (left tilted) -->
+    <group
+        android:pivotX="115"
+        android:pivotY="95"
+        android:rotation="-14">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M78,34h74a10,10 0,0 1,10 10v102a10,10 0,0 1,-10 10h-74a10,10 0,0 1,-10 -10v-102a10,10 0,0 1,10 -10z" />
+        <path
+            android:fillColor="#1E88E5"
+            android:pathData="M83,40h64a6,6 0,0 1,6 6v98a6,6 0,0 1,-6 6h-64a6,6 0,0 1,-6 -6v-98a6,6 0,0 1,6 -6z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.22"
+            android:pathData="M115,95m-26,0a26,38 0,1 0,52 0a26,38 0,1 0,-52 0" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M107,92h16v6h-16zM112,87h6v16h-6z" />
+    </group>
+
+    <!-- Yellow card (right tilted) -->
+    <group
+        android:pivotX="205"
+        android:pivotY="95"
+        android:rotation="14">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M168,34h74a10,10 0,0 1,10 10v102a10,10 0,0 1,-10 10h-74a10,10 0,0 1,-10 -10v-102a10,10 0,0 1,10 -10z" />
+        <path
+            android:fillColor="#FBC02D"
+            android:pathData="M173,40h64a6,6 0,0 1,6 6v98a6,6 0,0 1,-6 6h-64a6,6 0,0 1,-6 -6v-98a6,6 0,0 1,6 -6z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.28"
+            android:pathData="M205,95m-26,0a26,38 0,1 0,52 0a26,38 0,1 0,-52 0" />
+        <path
+            android:fillColor="#1A1625"
+            android:pathData="M196,84h18v22h-18z" />
+    </group>
+
+    <!-- Center Red/Wild card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M120,24h80a12,12 0,0 1,12 12v108a12,12 0,0 1,-12 12h-80a12,12 0,0 1,-12 -12v-108a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M126,30h68a8,8 0,0 1,8 8v104a8,8 0,0 1,-8 8h-68a8,8 0,0 1,-8 -8v-104a8,8 0,0 1,8 -8z" />
+
+    <!-- Center oval + 4 color quadrants -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M160,90m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0" />
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M160,90L160,65A25,25 0,0 0,135 90Z" />
+    <path
+        android:fillColor="#1E88E5"
+        android:pathData="M160,90L185,90A25,25 0,0 0,160 65Z" />
+    <path
+        android:fillColor="#43A047"
+        android:pathData="M160,90L160,115A25,25 0,0 0,185 90Z" />
+    <path
+        android:fillColor="#FDD835"
+        android:pathData="M160,90L135,90A25,25 0,0 0,160 115Z" />
+
+</vector>

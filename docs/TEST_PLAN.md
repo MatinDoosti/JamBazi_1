@@ -1,6 +1,6 @@
 # برنامه آزمون «جمع‌بازی» (TEST_PLAN)
 
-## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۹٫۲ (JVM و Robolectric — مجموع ۲۱۵ آزمون در ۴۹ مجموعه)
+## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۱۱A (JVM و Robolectric — مجموع ۲۲۹ آزمون در ۵۳ مجموعه)
 
 | دسته آزمون | کلاس آزمون | موارد تحت پوشش | وضعیت |
 |---|---|---|---|
@@ -52,6 +52,11 @@
 | محرمانگی SQLite و بازیابی کرش حذف مرحله‌ای «مستر وایت» (فاز ۹٫۲) | `SpyVariantsSqliteRecoveryRobolectricTest` | بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `raft_log_entries` (`RaftLogDatabase`) برای اثبات صفر بایت متن ساده کلمه یا نقش پیش از `CommitRoundReveal` در حالت `MR_WHITE`؛ بستن و بازگشایی واقعی SQLite میانه حذف مرحله‌ای و اتمام تمیز با حدس درست مستر وایت (۱ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | یکپارچه ۴ گره‌ای حالت‌های جدید «جاسوس» روی TCP واقعی `127.0.0.1` (فاز ۹٫۲) | `SpyVariantsLoopbackTcpIntegrationTest` | ۴ گره زنده `LiveSessionRuntimeController` روی سوکت‌های TCP واقعی `127.0.0.1` با امنیت فاز ۵ و HPKE؛ اجرای کامل دور `BLACK_SPY` با شلیک موفق کلانتر و راند `MR_WHITE` با حذف مرحله‌ای و برد از طریق حدس نرمال‌شده فارسی و همگرایی هر ۴ گره (۲ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | UI حالت‌های «جاسوس»، هم‌شکلی ضدنشت و صفحه حدس مستر وایت (فاز ۹٫۲) | `SpyVariantsUiRobolectricTest` | انتخاب ۵ حالت و افزودن جفت کلمه مشابه سفارشی در `SpySettingsSheet`؛ اثبات هم‌شکلی ۱۰۰٪ کارت شهروند و جاسوس کور در `BLIND_SPY` بدون نشانه نشت؛ دکمه و دیالوگ شلیک کلانتر فقط برای کلانتر در `BLACK_SPY`؛ ثبت حدس کلمه فارسی در `MR_WHITE` و تفکیک نقش‌ها در صفحه افشا (۴ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| موتور «کدنیمز»، کدگذار `JBCN` و تعهد کارت‌به‌کارت (فاز ۱۰) | `CodenamesStateMachineAndCryptoTest` | اعتبارسنجی کاتالوگ ۲۲۰+ واژه فارسی و بازه ۲..۱۲ بازیکن در حالت‌های کلاسیک و دوئت؛ رفت‌وبرگشت `JBCN`؛ مهروموم نقشه کلید HPKE و رد افشای دستکاری‌شده؛ چرخه کامل کلاسیک (تیم‌بندی، سرنخ، پیشنهاد/حدس، کشف مأمور، شهروند و قاتل)، حالت همکاری دوئت (۱۵ مأمور سبز و ژتون‌های نوبت) و تایمر منطقی (۷ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| محرمانگی SQLite و بازیابی کرش «کدنیمز» (فاز ۱۰) | `CodenamesSqliteConfidentialityAndRecoveryRobolectricTest` | تأیید دارایی `R.drawable.img_codenames_game_1797433966922` و ثبت ۵ بازی کاتالوگ؛ ذخیره کلید HPKE در `AndroidKeyStoreIdentityStore`؛ بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `RaftLogDatabase` پیش از کشف کامل؛ بستن و بازگشایی SQLite میانه بازی و حفظ نقشه افشا (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| یکپارچه «کدنیمز» روی TCP واقعی `127.0.0.1` (فاز ۱۰) | `CodenamesLoopbackTcpIntegrationTest` | گره‌های زنده `LiveSessionRuntimeController` روی سوکت‌های TCP واقعی `127.0.0.1` با امنیت فاز ۵ و HPKE؛ اجرای کامل دور کلاسیک/دوئت تا پایان مسابقه و بازگشت تمیز به لابی (۱ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| UI کاتالوگ، تیم‌بندی و تخته ۵×۵ «کدنیمز» (فاز ۱۰) | `CodenamesUiRobolectricTest` | نمایش کارت‌های بازی در `HomeScreen` و ناوبری به جزئیات/ساخت اتاق؛ انتخاب «کدنیمز» و تنظیمات `CodenamesSettingsSheet` (دوئت، تایمر ۹۰s، واژه سفارشی)؛ تیم‌بندی، نمای کلید سرگروه، پیشنهاد/حدس کارت و صفحه پایان مسابقه (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| هم‌ترازسازی رجیستری ۵ بازی و رگرسیون لابی (فاز ۱۱A) | `GameRegistryTest`, `DotsAndBoxesAndGameSwitcherUiRobolectricTest`, `SpyUiRobolectricTest` | تأیید ثبت ۵ پلاگین `PRODUCTION_READY` (شامل `UnoGamePlugin` و تصویر `img_uno_game_1797435012738`) و چیدمان ۳ ستونی فشرده انتخاب‌گر بازی در `RoomLobbyScreen`؛ آزمون‌های اختصاصی گیم‌پلی و UI اونو به فاز ۱۱B موکول شده‌اند | اجرا در `./gradlew :app:testDebugUnitTest` |
 
 ## ۲. بررسی ساخت و تحلیل ایستا
 

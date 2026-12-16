@@ -129,9 +129,15 @@
   - تبادل احرازشده کلید عمومی HPKE (`HpkeKeyBindingAuth` درون `JBSM` `PeerHelloMetadata` / `JoinClusterRequest` روی کانال `JBS1` با نگهداری رمزنگاری‌شده کلید خصوصی در `AndroidKeyStoreIdentityStore`)، بازگردانی هم‌تراز `helloReceivedFromPeers` در SAS نامتقارن و محافظ هم‌زمانی تولید قرعه `proposedSpyDealActionIds` در `LiveSessionRuntimeController`.
   - `SpyGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_spy_game_1797365335240`)، `SpyLocationCatalog` (۳۲ مکان فارسی)، `SpyStateMachine` (`۳..۱۲` بازیکن، `DEALING_PENDING -> ROLE_REVEAL -> DISCUSSION -> VOTING/FINAL_VOTING -> SPY_GUESS -> ROUND_REVEAL -> MATCH_FINISHED`)، کدگذار `SpyBinaryCodec` (`JBSP` = `0x4A425350`) و رابط کاربری فارسی RTL (`SpySettingsSheet` و `SpyGameplayAndRevealScreens`).
 
-## ۳. قرارداد معماری پایدار برای فاز ۱۰+ (افزودن بازی‌های جدید)
+- **پلاگین چهارم «کدنیمز» و حالت‌های کلاسیک/دوئت (فاز ۱۰ — `com.example.game.codenames.*`, `com.example.ui.codenames.*`):**
+  - `CodenamesGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_codenames_game_1797433966922`)، `CodenamesWordCatalog` (۲۲۰+ واژه فارسی + واژگان سفارشی)، `CodenamesStateMachine` (`CLASSIC_TEAMS` برای ۴..۱۲ نفر و `DUET_COOP` برای ۲..۴ نفر)، کدگذار `CodenamesBinaryCodec` (`JBCN` = `0x4A42434E`, ۱۳ فرمان)، مهروموم نقشه کلید با HPKE و تعهد `SHA-256` کارت‌به‌کارت، به همراه صفحات Compose (`CodenamesTeamSetupScreen`, `CodenamesBoardScreen`, `CodenamesSettingsSheet`).
+- **ماژول دسته‌کارت مخفی مشترک و هسته پلاگین پنجم «اونو» (فاز ۱۱A — `com.example.game.carddeck.*`, `com.example.game.uno.*`):**
+  - `com.example.game.carddeck.*`: موتور قابل استفاده مجدد `CardDeckHpkeEngine`، تعهد اسلات‌به‌اسلات و کل دسته `CardDeckCommitment` (`SHA-256`) و کدگذار باینری `CardDeckBinaryCodec` (`JBCD` = `0x4A424344`) برای بازی‌های کارتی مخفی.
+  - `com.example.game.uno.*`: `UnoGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_uno_game_1797435012738`)، `UnoStateMachine`، `UnoDealGenerator` و `UnoBinaryCodec` (`JBUN` = `0x4A42554E`, ۱۸ فرمان) برای ۲ تا ۱۰ بازیکن (۱۰۸/۲۱۶ کارت، حالت‌های `PARTY_STACKING` و `CLASSIC`)؛ به‌همراه چیدمان ۳ ستونی فشرده انتخاب‌گر ۵+ بازی در `RoomLobbyScreen`.
 
-تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۹ پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای افزودن بازی‌های آینده محفوظ می‌مانند:
+## ۳. قرارداد معماری پایدار برای فاز ۱۱B+ (تکمیل UI اونو و افزودن بازی‌های جدید)
+
+تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۱۱A پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای فاز ۱۱B و افزودن بازی‌های آینده محفوظ می‌مانند:
 
 ### ۳.۱ دو حالت اداره اتاق (Governance Modes)
 - **حالت الف (بدون میزبان انسانی — Mode A):** هماهنگ‌کننده فنی به‌طور نامرئی انتخاب می‌شود. برای جلوگیری از تعارض تنظیمات لابی از سازوکار **قفل آمادگی (Ready-Lock)** استفاده می‌شود: هر تغییر تاییدشده (committed) در تنظیمات لابی (از جمله تغییر بازی انتخاب‌شده)، وضعیت «آماده» همه بازیکنان را بازنشانی می‌کند و شروع مسابقه مستلزم دستیابی مجدد به شرط آمادگی است.
@@ -144,7 +150,7 @@
 ### ۳.۳ اجماع، پایداری، امنیت و گسترش بازی‌ها
 - **الگوریتم اجماع (فازهای ۳ و ۴):** Raft استاندارد مطابق مقاله Ongaro & Ousterhout شامل §5.4.1، §5.4.2 (`NO_OP`)، §4.1–4.2، §3.10 (Leadership Transfer)، §6.2 (CheckQuorum) و §9.6 (PreVote).
 - **زمان‌بندی‌های هم‌تراز:** `heartbeat = 1s`، `CheckQuorum / minElectionTimeout = 4s`، بازه `electionTimeout = 4.0s..6.5s`، و `checkpoint = 5s`.
-- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۹):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
-- **حریم خصوصی سخت‌گیرانه (`STRICT_PRIVACY`):** تفکیک ۴ لایه داده (عمومی اجماعی، خصوصی بازیکن، پیش‌نویس محلی ۴ مرحله‌ای برای «اسم فامیل»، و محرمانه بازی مبتنی بر خط‌لوله `HPKE` + تعهد `SHA-256` در `HiddenStateDistribution.kt`).
-- **امنیت محلی (فازهای ۵ و ۹؛ `docs/SECURITY.md`):** کلید هویت و جفت‌کلید HPKE دستگاه در `AndroidKeyStore` (`ECDSA P-256` سخت‌افزاری، `Ed25519` و `HPKE_X25519` پیچیده‌شده با کلید اصلی AEAD)، دست‌دادن X25519 + HKDF-SHA256 + SAS، کانال E2E `AES-256-GCM` (`JBS1`) و بسته‌بندی `HPKE` (`Google Tink 1.16.0` / `JBH1`).
-- **انتقال آفلاین، چندبازی و رابط کاربری زنده (فازهای ۷A تا ۹):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و سه بازی واقعی «اسم فامیل»، «نقطه و خط» و «جاسوس» تکمیل شده‌اند؛ در فاز ۱۰+ افزودن بازی‌های جدید (اونو، ۱۱ برگ، کدنیمز، خفاشی، یوگی) صرفاً از طریق قرارداد `EngineBackedGamePlugin` و بازاستفاده از `HiddenStateDistribution` انجام می‌شود.
+- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۱۱A):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
+- **حریم خصوصی سخت‌گیرانه (`STRICT_PRIVACY`):** تفکیک ۴ لایه داده (عمومی اجماعی، خصوصی بازیکن، پیش‌نویس محلی ۴ مرحله‌ای برای «اسم فامیل»، و محرمانه بازی مبتنی بر خط‌لوله `HPKE` + تعهد `SHA-256` در `HiddenStateDistribution.kt` و `CardDeckHpkeEngine`).
+- **امنیت محلی (فازهای ۵ و ۹؛ `docs/SECURITY.md`):** کلید هویت و جفت‌کلید HPKE دستگاه در `AndroidKeyStore` (`ECDSA P-256` سخت‌افزاری، `Ed25519` و `HPKE_X25519` پیچیده‌شده با کلید اصلی AEAD)، دست‌دادن X25519 + HKDF-SHA256 + SAS، کانال E2E `AES-256-GCM` (`JBS1`) و بسته‌بندی `HPKE` (`Google Tink 1.16.0` / `JBH1` و `JBCD`).
+- **انتقال آفلاین، چندبازی و کاتالوگ ۵ بازی (فازهای ۷A تا ۱۱A):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و ۵ بازی ثبت‌شده در کاتالوگ («اسم فامیل»، «نقطه و خط»، «جاسوس»، «کدنیمز» و هسته «اونو») آماده هستند؛ در فاز ۱۱B رابط کاربری زنده «اونو» متصل می‌شود و بازی‌های کارتی بعدی (هفت خبیث / ۱۱ برگ، چهاربرگ، خفاشی، یوگی) با بازاستفاده از `EngineBackedGamePlugin` و `carddeck` اضافه می‌شوند.

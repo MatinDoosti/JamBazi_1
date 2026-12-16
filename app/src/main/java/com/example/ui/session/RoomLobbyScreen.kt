@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.gameapi.GameMetadata
@@ -344,26 +345,26 @@ fun RoomLobbyScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (availableGames.size > 1) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("lobby_game_switcher"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
                                         text = "انتخاب بازی در همین اتاق (بدون قطع اتصال)",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        availableGames.chunked(2).forEach { rowGames ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        availableGames.chunked(3).forEach { rowGames ->
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 rowGames.forEach { game ->
                                                     val isSelected = game.id == selectedGameId
@@ -372,7 +373,7 @@ fun RoomLobbyScreen(
                                                         enabled = canEditSettings && !isSelected,
                                                         modifier = Modifier
                                                             .weight(1f)
-                                                            .heightIn(min = 56.dp)
+                                                            .heightIn(min = 48.dp)
                                                             .testTag("lobby_select_game_${game.id}"),
                                                         shape = MaterialTheme.shapes.medium,
                                                         colors = CardDefaults.outlinedCardColors(
@@ -394,12 +395,14 @@ fun RoomLobbyScreen(
                                                         Column(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(1.dp)
                                                         ) {
                                                             Text(
                                                                 text = game.titleFa,
-                                                                style = MaterialTheme.typography.titleSmall,
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                                 color = if (isSelected) {
                                                                     MaterialTheme.colorScheme.onPrimaryContainer
                                                                 } else {
@@ -409,12 +412,14 @@ fun RoomLobbyScreen(
                                                             Text(
                                                                 text = "${PersianDigits.format(game.playerLimit.minPlayers)} تا ${PersianDigits.format(game.playerLimit.maxPlayers)} نفر",
                                                                 style = MaterialTheme.typography.labelSmall,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                                             )
                                                         }
                                                     }
                                                 }
-                                                if (rowGames.size == 1) {
+                                                repeat(3 - rowGames.size) {
                                                     Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }

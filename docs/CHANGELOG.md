@@ -1,5 +1,29 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.11.0-phase11a] — فاز ۱۱A: ماژول دسته‌کارت مخفی مشترک (`carddeck`) و هسته بازی پنجم («اونو» / UNO)
+
+### افزوده‌شده و اصلاح‌شده
+- **ماژول قابل استفاده مجدد دسته‌کارت مخفی (`com.example.game.carddeck.*`):**
+  - پیاده‌سازی `DeckSlotRef`، `SecretCardSlotEntry`، `CardDeckContext`، تعهد اسلات‌به‌اسلات و کل دسته `CardDeckCommitment` (`SHA-256`)، کدگذار باینری `CardDeckBinaryCodec` (`JBCD` = `0x4A424344`)، `DeckShuffleUtil` و `CardDeckHpkeEngine` روی `HPKE RFC 9180` برای دست اولیه، کشیدن کارت، بازچینی و انتقال/چرخش دست (۷-۰).
+- **هسته کامل و پلاگین بازی پنجم — «اونو» (`com.example.game.uno.*`):**
+  - `UnoModels.kt`، `UnoCommandsAndCodec.kt` (`JBUN` = `0x4A42554E` برای ۱۸ فرمان باینری)، `UnoDealGenerator.kt`، `UnoStateMachine.kt` و `UnoGamePlugin.kt` ثبت‌شده در `DefaultGameRegistry.create()` با تصویر برداری `res/drawable/img_uno_game_1797435012738.xml` (۲ تا ۱۰ بازیکن با دسته‌کارت خودکار ۱۰۸/۲۱۶ تایی، حالت‌های `PARTY_STACKING` و `CLASSIC`، انباشتن +۲/+۴/پرش، قانون ۷-۰، چالش بلوف +۴ و فریاد «تک کارت!»).
+- **بهینه‌سازی لابی چندبازی و تثبیت ساخت/آزمون (`RoomLobbyScreen.kt`، `VersionedPayloadEnvelope.kt`):**
+  - تبدیل انتخاب‌گر بازی در `RoomLobbyScreen` به شبکه ۳ ستونی فشرده (`48.dp`) برای جلوگیری از سرریز عمودی کارت لابی با ۵ تا ۹ بازی؛ افزودن `cause` اختیاری به `PayloadEnvelopeCodecException`، افزودن `.env.example` و هم‌ترازسازی آزمون‌های رجیستری ۵ بازی (`229/229` آزمون موفق در ۵۳ مجموعه در دو اجرای متوالی بدون هشدار کامپایل).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `SECURITY.md`، `FEATURES.md`، `ARCHITECTURE.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۱B+)
+- صفحات رابط کاربری زنده و شیت تنظیمات «اونو» و آزمون‌های اختصاصی UI/TCP/SQLite «اونو» (فاز ۱۱B) و بازی‌های کارتی بعدی (هفت خبیث، چهاربرگ، خفاشی، یوگی).
+
+## [0.10.0-phase10] — فاز ۱۰: پلاگین بازی چهارم («کدنیمز» / Codenames — کلاسیک تیمی و دوتایی دوئت)
+
+### افزوده‌شده
+- **پلاگین و موتور کامل «کدنیمز» (`com.example.game.codenames.*`):**
+  - `CodenamesWordCatalog.kt`: بیش از ۲۲۰ واژه تک‌کلمه‌ای فارسی به‌همراه مدیریت کلمات سفارشی.
+  - `CodenamesModels.kt`، `CodenamesCommandsAndCodec.kt` (`JBCN` = `0x4A42434E` برای ۱۳ فرمان + `CodenamesPrivateKeycardCodec` / `CodenamesFullRevealPayloadCodec` / `CodenamesDealerSecretBundleCodec`)، `CodenamesStateMachine.kt` و `CodenamesGamePlugin.kt` ثبت‌شده با `R.drawable.img_codenames_game_1797433966922`.
+  - پشتیبانی از **کلاسیک تیمی (`۴..۱۲` نفر)** و **دوتایی همکاری (`۲..۴` نفر با ۱۵ مأمور سبز و ۳ قاتل)** روی نقشه کلید مهروموم‌شده با HPKE و تعهد `SHA-256` کارت‌به‌کارت.
+- **رابط کاربری فارسی RTL (`com.example.ui.codenames.*`) و ۱۴ آزمون جدید (مجموع ۲۲۹ آزمون در ۵۳ مجموعه):**
+  - `CodenamesTeamSetupScreen.kt`، `CodenamesBoardScreen.kt` و `CodenamesSettingsSheet.kt`، همراه با `CodenamesStateMachineAndCryptoTest` (۷ آزمون)، `CodenamesSqliteConfidentialityAndRecoveryRobolectricTest` (۳ آزمون)، `CodenamesLoopbackTcpIntegrationTest` (۱ آزمون) و `CodenamesUiRobolectricTest` (۳ آزمون).
+
 ## [0.9.2-phase9.2] — فاز ۹٫۲: حالت‌های محبوب بازی «جاسوس» (جاسوس سیاه، جاسوس کور / هویت مخفی، مستر وایت)
 
 ### افزوده‌شده و ارتقایافته
