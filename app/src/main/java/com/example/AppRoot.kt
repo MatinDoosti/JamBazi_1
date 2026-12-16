@@ -212,7 +212,19 @@ fun AppRoot(
                     onSubmitCodenamesClue = resolvedSessionViewModel::submitCodenamesClue,
                     onToggleCodenamesCardSuggestion = resolvedSessionViewModel::toggleCodenamesCardSuggestion,
                     onConfirmCodenamesCardGuess = resolvedSessionViewModel::confirmCodenamesCardGuess,
-                    onEndCodenamesGuessTurn = resolvedSessionViewModel::endCodenamesGuessTurn
+                    onEndCodenamesGuessTurn = resolvedSessionViewModel::endCodenamesGuessTurn,
+                    onSaveUnoConfig = resolvedSessionViewModel::saveUnoConfig,
+                    onChooseOpeningUnoWildColor = resolvedSessionViewModel::chooseOpeningUnoWildColor,
+                    onPlayUnoCard = resolvedSessionViewModel::playUnoCard,
+                    onDrawUnoCard = resolvedSessionViewModel::drawUnoCard,
+                    onPlayDrawnUnoCard = resolvedSessionViewModel::playDrawnUnoCard,
+                    onPassAfterUnoDraw = resolvedSessionViewModel::passAfterUnoDraw,
+                    onAcceptUnoPenalty = resolvedSessionViewModel::acceptUnoPenalty,
+                    onCallUno = resolvedSessionViewModel::callUno,
+                    onCatchForgotUno = resolvedSessionViewModel::catchForgotUno,
+                    onChallengeWildDrawFour = resolvedSessionViewModel::challengeWildDrawFour,
+                    onDeclineWildDrawFourChallenge = resolvedSessionViewModel::declineWildDrawFourChallenge,
+                    onAdvanceUnoAfterRoundResults = resolvedSessionViewModel::advanceUnoAfterRoundResults
                 )
             }
         }

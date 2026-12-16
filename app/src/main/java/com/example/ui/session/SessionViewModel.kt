@@ -14,8 +14,12 @@ import com.example.game.dotsandboxes.DotsAndBoxesConfig
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
+import com.example.game.carddeck.DeckSlotRef
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
+import com.example.game.uno.UnoCardColor
+import com.example.game.uno.UnoConfig
+import com.example.game.uno.UnoConstants
 import com.example.governance.LobbySettings
 import com.example.governance.PlayerId
 import com.example.governance.RoomGovernanceConstants
@@ -64,6 +68,7 @@ data class SessionScreenUiState(
     val showDotsAndBoxesSettingsSheet: Boolean = false,
     val showSpySettingsSheet: Boolean = false,
     val showCodenamesSettingsSheet: Boolean = false,
+    val showUnoSettingsSheet: Boolean = false,
     val liveSnapshot: LiveSessionUiSnapshot? = null
 ) {
     val isInActiveSession: Boolean
@@ -349,6 +354,7 @@ class SessionViewModel(
                         showDotsAndBoxesSettingsSheet = false,
                         showSpySettingsSheet = false,
                         showCodenamesSettingsSheet = false,
+                        showUnoSettingsSheet = false,
                         localErrorFa = null,
                         statusMessageFa = "بازی اتاق به «$gameTitle» تغییر کرد."
                     )
@@ -371,7 +377,8 @@ class SessionViewModel(
                 showEsmFamilSettingsSheet = selectedGameId == EsmFamilConstants.GAME_ID,
                 showDotsAndBoxesSettingsSheet = selectedGameId == DotsAndBoxesConstants.GAME_ID,
                 showSpySettingsSheet = selectedGameId == SpyConstants.GAME_ID,
-                showCodenamesSettingsSheet = selectedGameId == CodenamesConstants.GAME_ID
+                showCodenamesSettingsSheet = selectedGameId == CodenamesConstants.GAME_ID,
+                showUnoSettingsSheet = selectedGameId == UnoConstants.GAME_ID
             )
         }
     }
@@ -382,7 +389,8 @@ class SessionViewModel(
                 showEsmFamilSettingsSheet = false,
                 showDotsAndBoxesSettingsSheet = false,
                 showSpySettingsSheet = false,
-                showCodenamesSettingsSheet = false
+                showCodenamesSettingsSheet = false,
+                showUnoSettingsSheet = false
             )
         }
     }
@@ -653,6 +661,144 @@ class SessionViewModel(
         }
     }
 
+    fun saveUnoConfig(config: UnoConfig) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = UnoConstants.GAME_ID,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updated = existingSettings.copy(
+            selectedGameId = UnoConstants.GAME_ID,
+            customOptions = config.toRawConfigMap()
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updated)
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        showEsmFamilSettingsSheet = false,
+                        showDotsAndBoxesSettingsSheet = false,
+                        showSpySettingsSheet = false,
+                        showCodenamesSettingsSheet = false,
+                        showUnoSettingsSheet = false,
+                        localErrorFa = null,
+                        statusMessageFa = "تنظیمات «اونو» در اتاق ثبت شد."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(localErrorFa = res.exceptionOrNull()?.message ?: "خطا در ذخیره تنظیمات اونو.")
+                }
+            }
+        }
+    }
+
+    fun chooseOpeningUnoWildColor(chosenColor: UnoCardColor) {
+        viewModelScope.launch {
+            val res = sessionGateway.chooseOpeningUnoWildColor(chosenColor)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playUnoCard(
+        slotRef: DeckSlotRef,
+        chosenWildColor: UnoCardColor? = null,
+        swapTargetPlayerId: PlayerId? = null
+    ) {
+        viewModelScope.launch {
+            val res = sessionGateway.playUnoCard(slotRef, chosenWildColor, swapTargetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun drawUnoCard() {
+        viewModelScope.launch {
+            val res = sessionGateway.drawUnoCard()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playDrawnUnoCard(
+        chosenWildColor: UnoCardColor? = null,
+        swapTargetPlayerId: PlayerId? = null
+    ) {
+        viewModelScope.launch {
+            val res = sessionGateway.playDrawnUnoCard(chosenWildColor, swapTargetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun passAfterUnoDraw() {
+        viewModelScope.launch {
+            val res = sessionGateway.passAfterUnoDraw()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun acceptUnoPenalty() {
+        viewModelScope.launch {
+            val res = sessionGateway.acceptUnoPenalty()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun callUno() {
+        viewModelScope.launch {
+            val res = sessionGateway.callUno()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun catchForgotUno(targetPlayerId: PlayerId) {
+        viewModelScope.launch {
+            val res = sessionGateway.catchForgotUno(targetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun challengeWildDrawFour() {
+        viewModelScope.launch {
+            val res = sessionGateway.challengeWildDrawFour()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun declineWildDrawFourChallenge() {
+        viewModelScope.launch {
+            val res = sessionGateway.declineWildDrawFourChallenge()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun advanceUnoAfterRoundResults() {
+        viewModelScope.launch {
+            val res = sessionGateway.advanceUnoAfterRoundResults()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
     fun startMatch() {
         viewModelScope.launch {
             val res = sessionGateway.startGame()
@@ -744,7 +890,8 @@ class SessionViewModel(
                     showEsmFamilSettingsSheet = false,
                     showDotsAndBoxesSettingsSheet = false,
                     showSpySettingsSheet = false,
-                    showCodenamesSettingsSheet = false
+                    showCodenamesSettingsSheet = false,
+                    showUnoSettingsSheet = false
                 )
             }
             sessionGateway.leaveRoomGracefully()

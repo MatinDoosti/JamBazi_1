@@ -1,5 +1,21 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.11.1-phase11b] — فاز ۱۱B: اتصال نشست زنده، رابط کاربری متل فارسی RTL و ۴ مجموعه آزمون جامع «اونو»
+
+### افزوده‌شده و متصل‌شده
+- **اتصال کامل نشست زنده و کنترلر Actor (`SessionModelsAndWire.kt`, `LiveSessionRuntimeController.kt`, `JamBaziSessionManager.kt`, `SessionViewModel.kt`, `RoomLobbyScreen.kt`, `LiveSessionScreen.kt`, `AppRoot.kt`):**
+  - پیاده‌سازی ارکستراسیون خودکار پخش‌کننده در `driveUnoLifecycleOnActor` برای قرعه اولیه HPKE پس از تأیید کلیدهای عمومی همتایان، برآورده‌سازی `FulfillSealedDraw` (تک‌کارت یا دسته‌ای) صرفاً برای گیرنده مجاز، بازبسته‌بندی `FulfillHandTransfer` برای قانون `۷-۰`، راستی‌آزمایی چالش بلوف `+۴ وحشی`، افشای پایان راند و انقضای تایمر منطقی نوبت در Raft، به‌همراه نگهداری دست رمزگشایی‌شده (`localUnoHand`) صرفاً در RAM و پاک‌سازی فوری هنگام پایان یا خروج.
+  - افزودن متدهای دروازه نشست و ViewModel برای تمام ۱۱ فرمان تعاملی بازیکن در «اونو» و نمایش خلاصه تنظیمات زنده + دکمه بازکردن شیت تنظیمات «اونو» در `RoomLobbyScreen`؛ همچنین افزودن `equals`/`hashCode` مبتنی بر محتوای `ByteArray` در `UnoMatchState`.
+- **رابط کاربری فارسی RTL با الهام از `UNO!` متل (`Color.kt` و `com.example.ui.uno.*`):**
+  - افزودن توکن‌های رنگی معنایی متل در `Color.kt` (`UnoRedVivid`، `UnoBlueVivid`، `UnoGreenVivid`، `UnoYellowVivid`، `UnoObsidianBack` و ... بدون هیچ کد رنگ خام در صفحات Compose).
+  - ایجاد `UnoSettingsSheet.kt`، `UnoCardVisuals.kt` (`MattelUnoCardFace` با بیضی کج کلاسیک و `MattelUnoCardBack` + نشان جریمه انباشته)، `UnoDialogsAndModals.kt` (انتخاب رنگ وحشی، انتخاب هدف تعویض ۷ و چالش بلوف `+۴`) و `UnoGameplayAndResultsScreens.kt` (نوار حریفان + «مچ‌گیری تک‌کارت!»، میدان مرکزی واکنش‌گرا، بادبزن دست محرمانه HPKE، دکمه «تک کارت!»، نتائج راند/مسابقه و تاییدیه `SHA-256`).
+- **۱۱ آزمون جدید در ۴ مجموعه (مجموع ۲۴۰ آزمون موفق در ۵۷ مجموعه، ۰ هشدار کامپایل، حجم APK دیباگ `24,872,349` بایت):**
+  - `UnoStateMachineAndCryptoTest` (۵ آزمون)، `UnoSqliteConfidentialityAndRecoveryRobolectricTest` (۲ آزمون با بازرسی بایت‌به‌بایت `raft_log_entries`)، `UnoLoopbackTcpIntegrationTest` (۱ آزمون سرتاسری ۳ گره‌ای روی TCP واقعی `127.0.0.1` + تغییر بازی از اسم فامیل به اونو) و `UnoUiRobolectricTest` (۳ آزمون Compose Robolectric).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `SECURITY.md`، `FEATURES.md`، `ARCHITECTURE.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۱C+)
+- نسخه‌های توسعه‌یافته اونو (`UNO Flip`، `UNO No Mercy` و `UNO All Wild` — موکول به فاز ۱۱C) و بازی‌های کارتی بعدی (هفت خبیث، چهاربرگ، خفاشی، یوگی).
+
 ## [0.11.0-phase11a] — فاز ۱۱A: ماژول دسته‌کارت مخفی مشترک (`carddeck`) و هسته بازی پنجم («اونو» / UNO)
 
 ### افزوده‌شده و اصلاح‌شده

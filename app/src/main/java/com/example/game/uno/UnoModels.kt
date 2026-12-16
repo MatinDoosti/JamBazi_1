@@ -430,6 +430,8 @@ data class UnoLocalCardEntry(
     }
 }
 
+typealias UnoLocalHandCard = UnoLocalCardEntry
+
 data class UnoLocalHandView(
     val roundIndex: Int,
     val cards: List<UnoLocalCardEntry>
@@ -521,4 +523,104 @@ data class UnoMatchState(
 
     fun hasPlayableCardForPlayer(hand: List<UnoCard>): Boolean =
         hand.any { isPlayableCard(it) }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is UnoMatchState) return false
+        if (matchId != other.matchId ||
+            config != other.config ||
+            roundIndex != other.roundIndex ||
+            phase != other.phase ||
+            seatOrder != other.seatOrder ||
+            activePlayerIds != other.activePlayerIds ||
+            dealerPlayerId != other.dealerPlayerId ||
+            dealerUnavailable != other.dealerUnavailable ||
+            currentEpoch != other.currentEpoch ||
+            historicalEpochs != other.historicalEpochs ||
+            drawDeliveries != other.drawDeliveries ||
+            transferDeliveries != other.transferDeliveries ||
+            handSlotRefsByPlayer != other.handSlotRefsByPlayer ||
+            handCountsByPlayer != other.handCountsByPlayer ||
+            discardPileSlots != other.discardPileSlots ||
+            topDiscardCard != other.topDiscardCard ||
+            activeColor != other.activeColor ||
+            playDirection != other.playDirection ||
+            currentTurnPlayerId != other.currentTurnPlayerId ||
+            pendingDrawCount != other.pendingDrawCount ||
+            pendingDrawCardValue != other.pendingDrawCardValue ||
+            pendingSkipPassActive != other.pendingSkipPassActive ||
+            pendingDrawRequest != other.pendingDrawRequest ||
+            pendingHandTransfer != other.pendingHandTransfer ||
+            drawnPlayableChoice != other.drawnPlayableChoice ||
+            pendingWildDrawFourChallenge != other.pendingWildDrawFourChallenge ||
+            unoCalledPlayers != other.unoCalledPlayers ||
+            unoVulnerablePlayerId != other.unoVulnerablePlayerId ||
+            pendingRoundWinnerId != other.pendingRoundWinnerId ||
+            lastActionBannerFa != other.lastActionBannerFa ||
+            turnStartedAtLogicalMs != other.turnStartedAtLogicalMs ||
+            lastEventLogicalMs != other.lastEventLogicalMs ||
+            turnCounter != other.turnCounter ||
+            nextDrawSeq != other.nextDrawSeq ||
+            nextTransferSeq != other.nextTransferSeq ||
+            nextChallengeSeq != other.nextChallengeSeq ||
+            cumulativeScores != other.cumulativeScores ||
+            completedRounds != other.completedRounds ||
+            standings != other.standings
+        ) {
+            return false
+        }
+        if (sealedInitialHandsByPlayer.size != other.sealedInitialHandsByPlayer.size) return false
+        for ((k, v) in sealedInitialHandsByPlayer) {
+            val ov = other.sealedInitialHandsByPlayer[k] ?: return false
+            if (!v.contentEquals(ov)) return false
+        }
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var r = matchId.hashCode()
+        r = 31 * r + config.hashCode()
+        r = 31 * r + roundIndex
+        r = 31 * r + phase.hashCode()
+        r = 31 * r + seatOrder.hashCode()
+        r = 31 * r + activePlayerIds.hashCode()
+        r = 31 * r + (dealerPlayerId?.hashCode() ?: 0)
+        r = 31 * r + dealerUnavailable.hashCode()
+        r = 31 * r + (currentEpoch?.hashCode() ?: 0)
+        r = 31 * r + historicalEpochs.hashCode()
+        for ((k, v) in sealedInitialHandsByPlayer.entries.sortedBy { it.key.value }) {
+            r = 31 * r + k.hashCode()
+            r = 31 * r + v.contentHashCode()
+        }
+        r = 31 * r + drawDeliveries.hashCode()
+        r = 31 * r + transferDeliveries.hashCode()
+        r = 31 * r + handSlotRefsByPlayer.hashCode()
+        r = 31 * r + handCountsByPlayer.hashCode()
+        r = 31 * r + discardPileSlots.hashCode()
+        r = 31 * r + (topDiscardCard?.hashCode() ?: 0)
+        r = 31 * r + (activeColor?.hashCode() ?: 0)
+        r = 31 * r + playDirection.hashCode()
+        r = 31 * r + (currentTurnPlayerId?.hashCode() ?: 0)
+        r = 31 * r + pendingDrawCount
+        r = 31 * r + (pendingDrawCardValue?.hashCode() ?: 0)
+        r = 31 * r + pendingSkipPassActive.hashCode()
+        r = 31 * r + (pendingDrawRequest?.hashCode() ?: 0)
+        r = 31 * r + (pendingHandTransfer?.hashCode() ?: 0)
+        r = 31 * r + (drawnPlayableChoice?.hashCode() ?: 0)
+        r = 31 * r + (pendingWildDrawFourChallenge?.hashCode() ?: 0)
+        r = 31 * r + unoCalledPlayers.hashCode()
+        r = 31 * r + (unoVulnerablePlayerId?.hashCode() ?: 0)
+        r = 31 * r + (pendingRoundWinnerId?.hashCode() ?: 0)
+        r = 31 * r + (lastActionBannerFa?.hashCode() ?: 0)
+        r = 31 * r + turnStartedAtLogicalMs.hashCode()
+        r = 31 * r + lastEventLogicalMs.hashCode()
+        r = 31 * r + turnCounter
+        r = 31 * r + nextDrawSeq
+        r = 31 * r + nextTransferSeq
+        r = 31 * r + nextChallengeSeq
+        r = 31 * r + cumulativeScores.hashCode()
+        r = 31 * r + completedRounds.hashCode()
+        r = 31 * r + standings.hashCode()
+        return r
+    }
 }

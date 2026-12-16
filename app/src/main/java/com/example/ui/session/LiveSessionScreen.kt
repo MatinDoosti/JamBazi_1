@@ -30,6 +30,10 @@ import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilRoundPhase
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyRoundPhase
+import com.example.game.carddeck.DeckSlotRef
+import com.example.game.uno.UnoCardColor
+import com.example.game.uno.UnoConfig
+import com.example.game.uno.UnoPhase
 import com.example.governance.PlayerId
 import com.example.governance.RoomPhase
 import com.example.security.PeerId
@@ -50,6 +54,10 @@ import com.example.ui.spy.SpyRoleRevealScreen
 import com.example.ui.spy.SpyRoundRevealAndResultsScreen
 import com.example.ui.spy.SpySettingsSheet
 import com.example.ui.spy.SpyVotingAndGuessScreen
+import com.example.ui.uno.UnoDealingPendingScreen
+import com.example.ui.uno.UnoGameplayScreen
+import com.example.ui.uno.UnoResultsScreen
+import com.example.ui.uno.UnoSettingsSheet
 
 /**
  * مسیریاب واکنش‌گرا و یکپارچه نشست زنده (لابی چندبازی، تنظیمات هر بازی، گیم‌پلی زنده «اسم فامیل»، «نقطه و خط» و «جاسوس»، و دیالوگ‌های امنیتی SAS/KEY_MISMATCH).
@@ -97,7 +105,19 @@ fun LiveSessionScreen(
     onSubmitCodenamesClue: (String, Int) -> Unit = { _, _ -> },
     onToggleCodenamesCardSuggestion: (Int) -> Unit = {},
     onConfirmCodenamesCardGuess: (Int) -> Unit = {},
-    onEndCodenamesGuessTurn: () -> Unit = {}
+    onEndCodenamesGuessTurn: () -> Unit = {},
+    onSaveUnoConfig: (UnoConfig) -> Unit = {},
+    onChooseOpeningUnoWildColor: (UnoCardColor) -> Unit = {},
+    onPlayUnoCard: (DeckSlotRef, UnoCardColor?, PlayerId?) -> Unit = { _, _, _ -> },
+    onDrawUnoCard: () -> Unit = {},
+    onPlayDrawnUnoCard: (UnoCardColor?, PlayerId?) -> Unit = { _, _ -> },
+    onPassAfterUnoDraw: () -> Unit = {},
+    onAcceptUnoPenalty: () -> Unit = {},
+    onCallUno: () -> Unit = {},
+    onCatchForgotUno: (PlayerId) -> Unit = {},
+    onChallengeWildDrawFour: () -> Unit = {},
+    onDeclineWildDrawFourChallenge: () -> Unit = {},
+    onAdvanceUnoAfterRoundResults: () -> Unit = {}
 ) {
     val snapshot = uiState.liveSnapshot
 
@@ -133,8 +153,21 @@ fun LiveSessionScreen(
     val dotsState = snapshot.activeDotsAndBoxesState
     val spyState = snapshot.activeSpyState
     val codenamesState = snapshot.activeCodenamesState
+    val unoState = snapshot.activeUnoState
 
-    if (uiState.showCodenamesSettingsSheet && room.phase == RoomPhase.LOBBY) {
+    if (uiState.showUnoSettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            UnoConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { UnoConfig() }
+        }
+        UnoSettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(2),
+            onSave = onSaveUnoConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (uiState.showCodenamesSettingsSheet && room.phase == RoomPhase.LOBBY) {
         val currentConfig = remember(room.settings?.customOptions) {
             CodenamesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
                 .getOrElse { CodenamesConfig() }
@@ -182,6 +215,51 @@ fun LiveSessionScreen(
             onDismiss = onCloseEsmFamilSettings,
             modifier = modifier
         )
+    } else if (room.phase == RoomPhase.IN_MATCH && unoState != null) {
+        when (unoState.phase) {
+            UnoPhase.DEALING_PENDING -> {
+                UnoDealingPendingScreen(
+                    unoState = unoState,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            UnoPhase.OPENING_WILD_COLOR,
+            UnoPhase.PLAYING,
+            UnoPhase.ROUND_REVEAL_PENDING -> {
+                UnoGameplayScreen(
+                    snapshot = snapshot,
+                    unoState = unoState,
+                    errorFa = uiState.effectiveErrorFa,
+                    onChooseOpeningWildColor = onChooseOpeningUnoWildColor,
+                    onPlayCard = onPlayUnoCard,
+                    onDrawCard = onDrawUnoCard,
+                    onPlayDrawnCard = onPlayDrawnUnoCard,
+                    onPassAfterDraw = onPassAfterUnoDraw,
+                    onAcceptPenalty = onAcceptUnoPenalty,
+                    onCallUno = onCallUno,
+                    onCatchForgotUno = onCatchForgotUno,
+                    onChallengeWildDrawFour = onChallengeWildDrawFour,
+                    onDeclineWildDrawFourChallenge = onDeclineWildDrawFourChallenge,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            UnoPhase.ROUND_RESULTS,
+            UnoPhase.MATCH_FINISHED -> {
+                UnoResultsScreen(
+                    snapshot = snapshot,
+                    unoState = unoState,
+                    onAdvanceNextRound = onAdvanceUnoAfterRoundResults,
+                    onReturnToLobby = onReturnToLobby,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+        }
     } else if (room.phase == RoomPhase.IN_MATCH && codenamesState != null) {
         when (codenamesState.phase) {
             CodenamesPhase.TEAM_SETUP -> {

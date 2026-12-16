@@ -87,6 +87,8 @@ import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
+import com.example.game.uno.UnoConfig
+import com.example.game.uno.UnoConstants
 import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
 import com.example.governance.ReadyLockState
@@ -144,6 +146,10 @@ fun RoomLobbyScreen(
     val codenamesConfig = remember(room.settings?.customOptions, selectedGameId) {
         CodenamesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
             .getOrElse { CodenamesConfig() }
+    }
+    val unoConfig = remember(room.settings?.customOptions, selectedGameId) {
+        UnoConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+            .getOrElse { UnoConfig() }
     }
     val effectiveGameMinPlayers = when (selectedGameId) {
         SpyConstants.GAME_ID -> spyConfig.resolvedVariantMode.minPlayers
@@ -431,6 +437,7 @@ fun RoomLobbyScreen(
                             val isDotsAndBoxes = selectedGameId == DotsAndBoxesConstants.GAME_ID
                             val isSpy = selectedGameId == SpyConstants.GAME_ID
                             val isCodenames = selectedGameId == CodenamesConstants.GAME_ID
+                            val isUno = selectedGameId == UnoConstants.GAME_ID
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -439,6 +446,7 @@ fun RoomLobbyScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "بازی انتخاب‌شده: ${selectedGameMeta?.titleFa ?: when {
+                                            isUno -> "اونو"
                                             isCodenames -> "کدنیمز"
                                             isSpy -> "جاسوس"
                                             isDotsAndBoxes -> "نقطه و خط"
@@ -447,6 +455,29 @@ fun RoomLobbyScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     when {
+                                        isUno -> {
+                                            val scoreText = if (unoConfig.targetWinScore == 0) {
+                                                "تک‌دستی"
+                                            } else {
+                                                "هدف ${PersianDigits.format(unoConfig.targetWinScore)} امتیاز"
+                                            }
+                                            val timerText = if (unoConfig.turnTimerSeconds > 0) {
+                                                "تایمر ${PersianDigits.format(unoConfig.turnTimerSeconds)} ثانیه"
+                                            } else {
+                                                "بدون تایمر"
+                                            }
+                                            val deckText = if (activeParticipants.size >= UnoConstants.DOUBLE_DECK_THRESHOLD_PLAYERS) {
+                                                "دسته دوبل (۲۱۶ کارت)"
+                                            } else {
+                                                "دسته ۱۰۸ کارتی"
+                                            }
+                                            Text(
+                                                text = "حالت «${unoConfig.mode.titleFa}» • $scoreText • $timerText • $deckText",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_uno_summary")
+                                            )
+                                        }
                                         isCodenames -> {
                                             val resolvedMode = codenamesConfig.resolveModeForPlayerCount(activeParticipants.size)
                                             val timerText = if (codenamesConfig.turnTimerSeconds > 0) {
@@ -512,6 +543,7 @@ fun RoomLobbyScreen(
                                         .heightIn(min = 48.dp)
                                         .testTag(
                                             when {
+                                                isUno -> "open_uno_settings_button"
                                                 isCodenames -> "open_codenames_settings_button"
                                                 isSpy -> "open_spy_settings_button"
                                                 isDotsAndBoxes -> "open_dots_and_boxes_settings_button"

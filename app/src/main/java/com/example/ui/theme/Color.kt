@@ -71,3 +71,31 @@ val CodenamesAssassinLightOnFill = Color(0xFFFFCDD2)
 val CodenamesAssassinLightTint = Color(0xFFECEFF1)
 val CodenamesCardOnSolid = Color(0xFFFFFFFF)
 
+// پالت کارت‌های اونو (الهام‌گرفته از Mattel UNO برای حالت روز و شب)
+val UnoRedVivid = Color(0xFFE52521)
+val UnoRedDeep = Color(0xFFB71C1C)
+val UnoRedTintLight = Color(0xFFFFEBEE)
+val UnoRedTintDark = Color(0xFF4A1515)
+
+val UnoBlueVivid = Color(0xFF1976D2)
+val UnoBlueDeep = Color(0xFF0D47A1)
+val UnoBlueTintLight = Color(0xFFE3F2FD)
+val UnoBlueTintDark = Color(0xFF102A43)
+
+val UnoYellowVivid = Color(0xFFFBC02D)
+val UnoYellowDeep = Color(0xFFE6A100)
+val UnoYellowInk = Color(0xFF1C1917)
+val UnoYellowTintLight = Color(0xFFFFF8E1)
+val UnoYellowTintDark = Color(0xFF423308)
+
+val UnoGreenVivid = Color(0xFF2E9B47)
+val UnoGreenDeep = Color(0xFF1B5E20)
+val UnoGreenTintLight = Color(0xFFE8F5E9)
+val UnoGreenTintDark = Color(0xFF12361A)
+
+val UnoObsidianCard = Color(0xFF1A1D24)
+val UnoObsidianBack = Color(0xFF12151C)
+val UnoCardIvoryRim = Color(0xFFFFFDF8)
+val UnoCardOnColor = Color(0xFFFFFFFF)
+val UnoPenaltyCrimson = Color(0xFFD32F2F)
+

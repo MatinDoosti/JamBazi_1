@@ -2,10 +2,15 @@
 
 ## اشکالات باز (Open Bugs)
 
-- در پایان فاز ۱۱A هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت APK مستقل یا آزمون‌های خودکار (`229/229` در ۵۳ مجموعه و دو اجرای متوالی بدون هشدار کامپایل) وجود ندارد (اتصال صفحات اختصاصی گیم‌پلی UI و آزمون‌های اختصاصی بازی «اونو» طبق برنامه به فاز ۱۱B واگذار شده است).
+- در پایان فاز ۱۱B هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت APK مستقل (`24,872,349` بایت) یا آزمون‌های خودکار (`240/240` در ۵۷ مجموعه و دو اجرای متوالی بدون هشدار کامپایل) وجود ندارد.
 
-## اشکالات برطرف‌شده در فازهای ۳ تا ۱۱A
+## اشکالات برطرف‌شده در فازهای ۳ تا ۱۱B
 
+- **چیدمان نمای فشرده، معناشناسی بج جریمه، اسکرول سوییچ `۷-۰` و برابری `ByteArray` در «اونو» (فاز ۱۱B):**
+  1. با افزودن پیاده‌سازی دقیق `equals`/`hashCode` مبتنی بر محتوا در `UnoMatchState` برای فیلدهای `ByteArray`، ارزیابی برابری وضعیت در Compose و آزمون‌های بازیابی کرش SQLite دقیق شد.
+  2. در `UnoSettingsSheet` ردیف `uno_toggle_seven_zero` در آیتم `LazyColumn` مجزا قرار گرفت و در `UnoGameplayAndResultsScreens` برای میدان مرکزی `BoxWithConstraints` + اسکرول عمودی + ارتقای نوار تصمیم فوری (`uno_opening_color_picker` و `uno_drawn_choice_bar`) بالای کارت‌ها در ارتفاع فشرده اعمال شد، و همچنین لیست نتایج برچسب `uno_results_list` دریافت کرد تا تمام المان‌ها در نمای پیش‌فرض `320×470dp` Robolectric دسترس‌پذیر و آزمایش‌پذیر باشند.
+  3. در `MattelUnoCardBack` نشان جریمه `uno_pending_penalty_badge` بیرون از درخت ادغام‌شده `Surface(onClick = ...)` (`uno_draw_pile_button`) و درون `Box` بیرونی قرار گرفت تا هم ظاهر گوشه کارت تمیزتر شود و هم در درخت معناشناسی ادغام‌شده قابل یافتن و کلیک باشد.
+  4. برای عبور Property کش آفلاین Maven Robolectric به پردازه‌های worker گرادل هنگام اجرا، از `JAVA_TOOL_OPTIONS="-Dmaven.repo.local=/home/appuser/.m2/repository"` استفاده شد.
 - **فشرده‌سازی انتخاب‌گر ۵+ بازی در `RoomLobbyScreen`، تکمیل سازنده `PayloadEnvelopeCodecException` و دارایی «اونو» (فاز ۱۱A):** افزودن بازی پنجم («اونو») با چیدمان دو ستونه قبلی (`chunked(2)`، ۳ ردیف بلند) باعث می‌شد کارت `lobby_selected_game_card` از ارتفاع نمای پیش‌فرض Robolectric بزرگ‌تر شده و خلاصه/هشدار ظرفیت بازیکن در `DotsAndBoxesAndGameSwitcherUiRobolectricTest` و `SpyUiRobolectricTest` بیرون از کادر بیفتد؛ با تغییر انتخاب‌گر به شبکه ۳ ستونی فشرده (`chunked(3)` با حداقل ارتفاع استاندارد `48.dp` و حاشیه فشرده) هر ۵ بازی (و بازی‌های ۶ تا ۹ آینده) به‌راحتی در کادر جا می‌گیرند. همچنین پارامتر اختیاری `cause: Throwable? = null` به `PayloadEnvelopeCodecException` و دارایی برداری `img_uno_game_1797435012738.xml` همراه با به‌روزرسانی شمارنده کاتالوگ (`5`) در آزمون‌های رجیستری اضافه شدند.
 - **هم‌راستاسازی فیلد `ConfigValidationResult.errorsFa` و حفظ سازگاری `toRawConfigMap()` در حالت کلاسیک (فاز ۹٫۲):** در `LiveSessionRuntimeController.startGame` به‌جای `errorsFa` به خطاهای اعتبارسنجی ارجاع نادرست داده شده بود که اصلاح شد؛ همچنین در `SpyConfig.toRawConfigMap()` مقدار `variantMode.wireCode` (به‌جای `resolvedVariantMode`) سریال‌سازی شد تا فراخوانی‌های قدیمی `SpyConfig(showLocationRoles = true)` پس از رفت‌وبرگشت با `fromRawConfigMap` برابری کامل خود را حفظ کنند و هم‌زمان `resolvedVariantMode` به `CLASSIC_ROLES` نگاشت شود.
 

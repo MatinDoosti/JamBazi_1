@@ -1,6 +1,6 @@
 # برنامه آزمون «جمع‌بازی» (TEST_PLAN)
 
-## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۱۱A (JVM و Robolectric — مجموع ۲۲۹ آزمون در ۵۳ مجموعه)
+## ۱. آزمون‌های خودکار اجراشده در فازهای ۱ تا ۱۱B (JVM و Robolectric — مجموع ۲۴۰ آزمون در ۵۷ مجموعه)
 
 | دسته آزمون | کلاس آزمون | موارد تحت پوشش | وضعیت |
 |---|---|---|---|
@@ -56,7 +56,11 @@
 | محرمانگی SQLite و بازیابی کرش «کدنیمز» (فاز ۱۰) | `CodenamesSqliteConfidentialityAndRecoveryRobolectricTest` | تأیید دارایی `R.drawable.img_codenames_game_1797433966922` و ثبت ۵ بازی کاتالوگ؛ ذخیره کلید HPKE در `AndroidKeyStoreIdentityStore`؛ بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `RaftLogDatabase` پیش از کشف کامل؛ بستن و بازگشایی SQLite میانه بازی و حفظ نقشه افشا (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | یکپارچه «کدنیمز» روی TCP واقعی `127.0.0.1` (فاز ۱۰) | `CodenamesLoopbackTcpIntegrationTest` | گره‌های زنده `LiveSessionRuntimeController` روی سوکت‌های TCP واقعی `127.0.0.1` با امنیت فاز ۵ و HPKE؛ اجرای کامل دور کلاسیک/دوئت تا پایان مسابقه و بازگشت تمیز به لابی (۱ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 | UI کاتالوگ، تیم‌بندی و تخته ۵×۵ «کدنیمز» (فاز ۱۰) | `CodenamesUiRobolectricTest` | نمایش کارت‌های بازی در `HomeScreen` و ناوبری به جزئیات/ساخت اتاق؛ انتخاب «کدنیمز» و تنظیمات `CodenamesSettingsSheet` (دوئت، تایمر ۹۰s، واژه سفارشی)؛ تیم‌بندی، نمای کلید سرگروه، پیشنهاد/حدس کارت و صفحه پایان مسابقه (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
-| هم‌ترازسازی رجیستری ۵ بازی و رگرسیون لابی (فاز ۱۱A) | `GameRegistryTest`, `DotsAndBoxesAndGameSwitcherUiRobolectricTest`, `SpyUiRobolectricTest` | تأیید ثبت ۵ پلاگین `PRODUCTION_READY` (شامل `UnoGamePlugin` و تصویر `img_uno_game_1797435012738`) و چیدمان ۳ ستونی فشرده انتخاب‌گر بازی در `RoomLobbyScreen`؛ آزمون‌های اختصاصی گیم‌پلی و UI اونو به فاز ۱۱B موکول شده‌اند | اجرا در `./gradlew :app:testDebugUnitTest` |
+| هم‌ترازسازی رجیستری ۵ بازی و رگرسیون لابی (فاز ۱۱A) | `GameRegistryTest`, `DotsAndBoxesAndGameSwitcherUiRobolectricTest`, `SpyUiRobolectricTest` | تأیید ثبت ۵ پلاگین `PRODUCTION_READY` (شامل `UnoGamePlugin` و تصویر `img_uno_game_1797435012738`) و چیدمان ۳ ستونی فشرده انتخاب‌گر بازی در `RoomLobbyScreen` | اجرا در `./gradlew :app:testDebugUnitTest` |
+| موتور «اونو»، دسته‌کارت HPKE (`JBCD`) و کدگذار `JBUN` (فاز ۱۱B) | `UnoStateMachineAndCryptoTest` | اعتبارسنجی دسته ۱۰۸تایی (`۲..۶` نفر) و ۲۱۶تایی (`۷..۱۰` نفر)، رد رمزگشایی با کلید دیگر بازیکن، بازی نوبتی و تغییر جهت، انباشتن +۲/+۴/پرش، قانون ۷-۰ (تعویض و چرخش)، چالش بلوف +۴، فریاد/مچ‌گیری «تک کارت!»، امتیازدهی، رتبه‌بندی مسابقه‌ای و رفت‌وبرگشت `JBUN` (`18` فرمان) (۵ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| محرمانگی SQLite و بازیابی کرش «اونو» (فاز ۱۱B) | `UnoSqliteConfidentialityAndRecoveryRobolectricTest` | تأیید دارایی `R.drawable.img_uno_game_1797435012738` و ثبت ۵ بازی کاتالوگ؛ بازرسی بایت‌به‌بایت ستون `encoded_envelope` در `RaftLogDatabase` برای اثبات صفر بایت متن ساده کارت‌های مخفی بازیکنان/دسته پیش از افشا؛ بستن و بازگشایی SQLite میانه بازی (پس از کشیدن کارت و پیش از تصمیم) و ادامه راند تا اتمام و افشا (۲ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| یکپارچه ۳ گره‌ای «اونو» روی TCP واقعی `127.0.0.1` (فاز ۱۱B) | `UnoLoopbackTcpIntegrationTest` | ۳ گره زنده `LiveSessionRuntimeController` روی TCP واقعی `127.0.0.1` با امنیت فاز ۵ (X25519 + SAS + AEAD) و HPKE؛ پیوستن، تأیید هویت، اجرای راند «اسم فامیل» سپس تغییر بازی به «اونو» در همان اتاق، قرعه خودکار HPKE، بازی و کشیدن کارت و رأی پایان زودهنگام تا `CompleteMatch` و همگرایی هر ۳ گره (۱ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
+| UI کاتالوگ ۵ بازی، تنظیمات و گیم‌پلی زنده متل «اونو» (فاز ۱۱B) | `UnoUiRobolectricTest` | نمایش ۵ بازی در `HomeScreen` و ناوبری به جزئیات/ساخت اتاق؛ تغییر بازی به «اونو» در لابی و ذخیره `UnoSettingsSheet` (هدف ۵۰۰، تایمر ۲۰s، قانون ۷-۰)؛ نوار حریفان + «مچ‌گیری تک‌کارت!» + دکمه «تک کارت!» + انتخاب رنگ وحشی + تعویض ۷ + نوار تصمیم کارت کشیده‌شده + بج جریمه و دیالوگ چالش +۴ + نتایج نهایی با تایید `SHA-256` (۳ آزمون) | اجرا در `./gradlew :app:testDebugUnitTest` |
 
 ## ۲. بررسی ساخت و تحلیل ایستا
 

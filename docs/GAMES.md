@@ -213,13 +213,16 @@
 - **ماشین وضعیت قطعی و کدگذار `JBUN` (`UnoStateMachine`, `UnoDealGenerator`, `UnoBinaryCodec`):**
   - **۱۸ فرمان باینری Big-Endian (`JBUN` = `0x4A42554E`, نسخه ۱ درون `JGM1`):** `CommitInitialDeal`, `ChooseOpeningWildColor`, `PlayCard`, `RequestDrawFromPile`, `PassAfterDraw`, `AcceptPendingPenalty`, `ChallengeWildDrawFour`, `DeclineWildDrawFourChallenge`, `ResolveWildDrawFourChallenge`, `CallUno`, `CatchForgotUno`, `FulfillSealedDraw`, `CommitDeckReshuffle`, `FulfillHandTransfer`, `CommitRoundReveal`, `AdvanceToNextRound`, `ExpireTurnTimer`, `CancelRoundDealerUnavailable`.
   - راستی‌آزمایی زمان‌ثابت `SHA-256` هر کارت بازی‌شده در برابر `slotCommitments`، امتیازدهی استاندارد کارت‌های باقی‌مانده (`0..9`, `20` برای کنشی، `50` برای وحشی) و پایان راند با بازگشت تمیز به لابی.
-  - *وضعیت فاز ۱۱A:* هسته موتور بازی، کدگذار باینری، تولیدکننده قرعه HPKE و ثبت پلاگین در کاتالوگ تکمیل شده است؛ صفحات اختصاصی گیم‌پلی زنده و تنظیمات UI اونو در فاز ۱۱B متصل می‌شوند.
+  - **اتصال زنده نشست و رابط کاربری فارسی RTL با الهام از متل (فاز ۱۱B — `LiveSessionRuntimeController` و `com.example.ui.uno.*`):**
+    - ارکستراسیون خودکار پخش‌کننده در نشست زنده (`driveUnoLifecycleOnActor`): توزیع اولیه مهروموم‌شده با HPKE پس از تأیید کلید عمومی همتایان، برآورده‌سازی تک‌کارت یا دسته‌ای `FulfillSealedDraw` صرفاً برای گیرنده، بازبسته‌بندی `FulfillHandTransfer` در قانون `۷-۰`، راستی‌آزمایی چالش بلوف `+۴ وحشی`، افشای پایان راند و انقضای خودکار تایمر منطقی نوبت در Raft، به‌همراه نگهداری دست رمزگشایی‌شده (`localUnoHand`) صرفاً در RAM و پاک‌سازی فوری در پایان/خروج.
+    - توکن‌های رنگی معنایی متل در `Color.kt` (قرمز، آبی، سبز، زرد، مشکی وحشی، حاشیه عاجی و رینگ رنگ فعال میز — بدون هیچ کد رنگ خام در صفحات) و شیت تنظیمات `UnoSettingsSheet` (حالت `PARTY_STACKING`/`CLASSIC`، امتیاز هدف `تک‌دستی / ۱۰۰ / ۲۵۰ / ۵۰۰`، تایمر نوبت و سوییچ‌های قواعد اختیاری).
+    - صفحات زنده گیم‌پلی و نتایج (`UnoGameplayAndResultsScreens.kt`, `UnoCardVisuals.kt`, `UnoDialogsAndModals.kt`): نوار حریفان با شمارش پشت کارت و دکمه «مچ‌گیری تک‌کارت!»، میدان مرکزی واکنش‌گرا (`BoxWithConstraints` + انیمیشن رینگ رنگ فعال + دسته کشیدن با نشان جریمه انباشته + کارت دورریز + نوار تصمیم فوری کارت کشیده‌شده)، بادبزن کارت‌های رمزگشایی‌شده HPKE، دیالوگ‌های انتخاب رنگ وحشی / هدف تعویض ۷ / چالش بلوف `+۴` و جدول رتبه‌بندی با افشای تأییدشده `SHA-256`.
 
 ---
 
-## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۱B+)
+## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۱C+)
 
-برای افزودن بازی‌های بعدی مانند **هفت خبیث (۱۱ برگ)**، **چهاربرگ**، **خفاشی** یا **یوگی**:
+برای افزودن نسخه‌های توسعه‌یافته اونو در فاز ۱۱C (**UNO Flip**، **UNO No Mercy**، **UNO All Wild**) و بازی‌های کارتی/گروهی بعدی (**هفت خبیث / ۱۱ برگ**، **چهاربرگ**، **خفاشی**، **یوگی**):
 1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`CardDeckHpkeEngine` و `JBCD`) بازاستفاده کنید.
 2. کدگذار باینری Big-Endian (`GameCommandCodec`) با جادوی ۴ بایتی یکتا و ماشین وضعیت خالص (`GameSessionStateMachine`) را بدون وابستگی به ساعت سیستم یا Android بنویسید.
 3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید.
