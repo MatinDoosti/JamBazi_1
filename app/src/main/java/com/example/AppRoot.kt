@@ -236,7 +236,11 @@ fun AppRoot(
                     onAcceptHaftKhabisPenalty = resolvedSessionViewModel::acceptHaftKhabisPenalty,
                     onCallHaftKhabisSingleCard = resolvedSessionViewModel::callHaftKhabisSingleCard,
                     onCatchForgotHaftKhabisSingleCard = resolvedSessionViewModel::catchForgotHaftKhabisSingleCard,
-                    onAdvanceHaftKhabisAfterRoundResults = resolvedSessionViewModel::advanceHaftKhabisAfterRoundResults
+                    onAdvanceHaftKhabisAfterRoundResults = resolvedSessionViewModel::advanceHaftKhabisAfterRoundResults,
+                    onSaveChaharBargConfig = resolvedSessionViewModel::saveChaharBargConfig,
+                    onExposeChaharBargRoubazCard = resolvedSessionViewModel::exposeChaharBargRoubazCard,
+                    onPlayChaharBargCard = resolvedSessionViewModel::playChaharBargCard,
+                    onAdvanceChaharBargAfterHandResults = resolvedSessionViewModel::advanceChaharBargAfterHandResults
                 )
             }
         }

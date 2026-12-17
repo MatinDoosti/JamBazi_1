@@ -33,6 +33,12 @@ import com.example.game.spy.SpyRoundPhase
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.carddeck.SecretCardSlotEntry
+import com.example.game.chaharbarg.ChaharBargBinaryCodec
+import com.example.game.chaharbarg.ChaharBargCommand
+import com.example.game.chaharbarg.ChaharBargDealGenerator
+import com.example.game.chaharbarg.ChaharBargLocalCardEntry
+import com.example.game.chaharbarg.ChaharBargMatchState
+import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.haftkhabis.HaftKhabisBinaryCodec
 import com.example.game.haftkhabis.HaftKhabisCommand
 import com.example.game.haftkhabis.HaftKhabisDealGenerator
@@ -236,6 +242,10 @@ class LiveSessionRuntimeController(
     private val haftKhabisDealerSecretEntries = LinkedHashMap<String, MutableMap<DeckSlotRef, SecretCardSlotEntry>>()
     private var cachedLocalHaftKhabisHandKey: String? = null
     private var cachedLocalHaftKhabisHand: List<HaftKhabisLocalCardEntry> = emptyList()
+    private val proposedChaharBargDealActionIds = HashSet<ActionId>()
+    private val chaharBargDealerSecretEntries = LinkedHashMap<String, MutableMap<DeckSlotRef, SecretCardSlotEntry>>()
+    private var cachedLocalChaharBargHandKey: String? = null
+    private var cachedLocalChaharBargHand: List<ChaharBargLocalCardEntry> = emptyList()
     private var extraSecurityRejectionsCount: Long = 0L
 
     private var eventCollectorJob: Job? = null
@@ -1171,6 +1181,93 @@ class LiveSessionRuntimeController(
         Result.success(actionId)
     }
 
+    suspend fun exposeChaharBargRoubazCard(slotRef: DeckSlotRef): Result<ActionId> = onActor {
+        val cb = stateMachine?.activeGameStateAs(ChaharBargMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «چهاربرگ / پاسور» وجود ندارد."))
+        val roomId = activeRoomId
+            ?: return@onActor Result.failure(IllegalStateException("اتاق فعالی وجود ندارد."))
+        var cardEntry = cachedLocalChaharBargHand.firstOrNull { it.slotRef == slotRef }
+        if (cardEntry == null) {
+            val opened = ChaharBargDealGenerator.openLocalHand(
+                roomId = roomId,
+                matchState = cb,
+                localPlayerId = localPlayerId,
+                localHpkeKeyPair = localHpkeKeyPair,
+                sealerHook = hpkeSealerHook
+            ).getOrNull()
+            if (opened != null) {
+                cachedLocalChaharBargHand = opened.cards
+                cardEntry = opened.cards.firstOrNull { it.slotRef == slotRef }
+            }
+        }
+        val resolvedEntry = cardEntry
+            ?: return@onActor Result.failure(IllegalStateException("این کارت در دست رمزنگاری‌شده شما یافت نشد."))
+        val cmd = ChaharBargCommand.ExposeRoubazCard(
+            playerId = localPlayerId,
+            waveIndex = cb.currentWaveIndex,
+            entry = resolvedEntry.toSecretEntry(),
+            nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "cb-roubaz-${cb.matchId}-h${cb.handIndex}-w${cb.currentWaveIndex}-${localPlayerId.value.take(16)}"
+        )
+        enqueueCommandOnActor(actionId, ChaharBargBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun playChaharBargCard(
+        slotRef: DeckSlotRef,
+        capturedTableSlotRefs: List<DeckSlotRef> = emptyList()
+    ): Result<ActionId> = onActor {
+        val cb = stateMachine?.activeGameStateAs(ChaharBargMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «چهاربرگ / پاسور» وجود ندارد."))
+        val roomId = activeRoomId
+            ?: return@onActor Result.failure(IllegalStateException("اتاق فعالی وجود ندارد."))
+        var cardEntry = cachedLocalChaharBargHand.firstOrNull { it.slotRef == slotRef }
+        if (cardEntry == null) {
+            val opened = ChaharBargDealGenerator.openLocalHand(
+                roomId = roomId,
+                matchState = cb,
+                localPlayerId = localPlayerId,
+                localHpkeKeyPair = localHpkeKeyPair,
+                sealerHook = hpkeSealerHook
+            ).getOrNull()
+            if (opened != null) {
+                cachedLocalChaharBargHand = opened.cards
+                cardEntry = opened.cards.firstOrNull { it.slotRef == slotRef }
+            }
+        }
+        val resolvedEntry = cardEntry
+            ?: return@onActor Result.failure(IllegalStateException("این کارت در دست رمزنگاری‌شده شما یافت نشد."))
+        val cmd = ChaharBargCommand.PlayCard(
+            playerId = localPlayerId,
+            entry = resolvedEntry.toSecretEntry(),
+            capturedTableSlotRefs = capturedTableSlotRefs,
+            nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "cb-play-${cb.matchId}-h${cb.handIndex}-t${cb.turnCounter}-${slotRef.deckEpoch}_${slotRef.slotIndex}"
+        )
+        enqueueCommandOnActor(actionId, ChaharBargBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun advanceChaharBargAfterHandResults(): Result<ActionId> = onActor {
+        val cb = stateMachine?.activeGameStateAs(ChaharBargMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «چهاربرگ / پاسور» وجود ندارد."))
+        val cmd = ChaharBargCommand.AdvanceToNextHand(
+            actorPlayerId = localPlayerId,
+            completedHandIndex = cb.handIndex,
+            nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("cb-adv-${cb.matchId}-h${cb.handIndex}")
+        enqueueCommandOnActor(actionId, ChaharBargBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
     suspend fun updateLocalDraft(category: String, value: String): Boolean = onActor {
         val updated = localDraftController.updateAnswer(category, value)
         if (updated) publishSnapshot()
@@ -1349,6 +1446,9 @@ class LiveSessionRuntimeController(
                 haftKhabisDealerSecretEntries.clear()
                 cachedLocalHaftKhabisHand = emptyList()
                 cachedLocalHaftKhabisHandKey = null
+                chaharBargDealerSecretEntries.clear()
+                cachedLocalChaharBargHand = emptyList()
+                cachedLocalChaharBargHandKey = null
                 securityManager.closeAllAndZeroize()
                 publishSnapshot()
             }
@@ -1489,6 +1589,7 @@ class LiveSessionRuntimeController(
             driveCodenamesLifecycleOnActor(node)
             driveUnoLifecycleOnActor(node)
             driveHaftKhabisLifecycleOnActor(node)
+            driveChaharBargLifecycleOnActor(node)
             flushPendingForwardsOnActor()
             maybeGossipPeerDirectoryOnActor(node)
         }
@@ -1660,6 +1761,7 @@ class LiveSessionRuntimeController(
                     driveCodenamesLifecycleOnActor(it)
                     driveUnoLifecycleOnActor(it)
                     driveHaftKhabisLifecycleOnActor(it)
+                    driveChaharBargLifecycleOnActor(it)
                 }
             }
             is EncryptedSessionMessage.PeerHelloMetadata -> {
@@ -2274,6 +2376,52 @@ class LiveSessionRuntimeController(
                         )
                     )
                 )
+            }
+        }
+
+        val cb = stateMachine?.activeGameStateAs(ChaharBargMatchState::class.java)
+        val cbTimerMs = cb?.config?.turnTimerMs
+        val cbRoomId = activeRoomId
+        if (cb != null &&
+            cbTimerMs != null &&
+            cbRoomId != null &&
+            cb.dealerPlayerId == localPlayerId &&
+            (cb.phase == ChaharBargPhase.WAVE_ROUBAZ_EXPOSE || cb.phase == ChaharBargPhase.PLAYING)
+        ) {
+            val startedAt = if (cb.phase == ChaharBargPhase.WAVE_ROUBAZ_EXPOSE) {
+                cb.phaseStartedAtLogicalMs
+            } else {
+                cb.turnStartedAtLogicalMs
+            }
+            if (nowMs >= startedAt + cbTimerMs) {
+                val actionId = ActionId(
+                    "cb-timeout-${cb.matchId}-h${cb.handIndex}-w${cb.currentWaveIndex}-t${cb.turnCounter}"
+                )
+                if (!node.stateMachine.isActionApplied(actionId) && actionId !in pendingForwards) {
+                    val bundleKey = "${cb.matchId}:h${cb.handIndex}"
+                    val entries = chaharBargDealerSecretEntries[bundleKey]
+                        ?: ChaharBargDealGenerator.openDealerSlotEntries(
+                            roomId = cbRoomId,
+                            matchState = cb,
+                            dealerPlayerId = localPlayerId,
+                            dealerHpkeKeyPair = localHpkeKeyPair,
+                            sealerHook = hpkeSealerHook
+                        ).getOrNull()?.toMutableMap()?.also {
+                            chaharBargDealerSecretEntries[bundleKey] = it
+                        }
+                    if (entries != null) {
+                        ChaharBargDealGenerator.buildAutoTimeoutCommand(
+                            matchState = cb,
+                            entriesBySlotRef = entries,
+                            nowLogicalMs = nowMs
+                        ).onSuccess { timeoutCmd ->
+                            node.proposeCommand(
+                                actionId = actionId,
+                                envelope = ChaharBargBinaryCodec.encodeToEnvelope(timeoutCmd)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -3353,12 +3501,164 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        val cb = stateMachine?.activeGameStateAs(ChaharBargMatchState::class.java)
+        if (cb == null || room.phase != RoomPhase.IN_MATCH) {
+            cachedLocalChaharBargHand = emptyList()
+            cachedLocalChaharBargHandKey = null
+            chaharBargDealerSecretEntries.clear()
+            return
+        }
+
+        val nowMs = clock.nowMs()
+
+        // ۱. توزیع اولیه دست ۵۲ برگی مهروموم‌شده HPKE در آغاز هر دست توسط رهبر فنی
+        if (cb.phase == ChaharBargPhase.HAND_DEAL_PENDING &&
+            node.role == RaftRole.LEADER &&
+            node.noOpCommittedInCurrentTerm
+        ) {
+            val activeIds = cb.activePlayerIds
+            val allKeysVerified = activeIds.isNotEmpty() && activeIds.all { it in verifiedHpkePublicKeys }
+            val dealActionId = ActionId("cb-deal-${cb.matchId}-h${cb.handIndex}")
+            if (allKeysVerified &&
+                dealActionId !in proposedChaharBargDealActionIds &&
+                !node.stateMachine.isActionApplied(dealActionId) &&
+                dealActionId !in pendingForwards
+            ) {
+                val starter = cb.startingPlayerId ?: cb.seatOrder.firstOrNull() ?: localPlayerId
+                ChaharBargDealGenerator.generateAndSealHandDeal(
+                    roomId = roomId,
+                    matchId = cb.matchId,
+                    handIndex = cb.handIndex,
+                    seatOrder = cb.seatOrder,
+                    dealerPlayerId = localPlayerId,
+                    startingPlayerId = starter,
+                    verifiedHpkeKeys = verifiedHpkePublicKeys,
+                    nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, nowMs),
+                    sealerHook = hpkeSealerHook,
+                    random = securityRandom
+                ).onSuccess { generated ->
+                    val res = node.proposeCommand(
+                        actionId = dealActionId,
+                        envelope = ChaharBargBinaryCodec.encodeToEnvelope(generated.command)
+                    )
+                    if (res is ProposalResult.Accepted || res is ProposalResult.DuplicateActionId) {
+                        proposedChaharBargDealActionIds += dealActionId
+                        chaharBargDealerSecretEntries["${cb.matchId}:h${cb.handIndex}"] =
+                            generated.dealerBundle.entries.associateBy { it.slotRef }.toMutableMap()
+                    }
+                }.onFailure { err ->
+                    lastErrorFa = "خطا در آماده‌سازی رمزنگاری «چهاربرگ»: ${err.message}"
+                }
+            }
+        }
+
+        // ۲. گشودن محلی کارت‌های دست بازیکن فقط در RAM با کلید خصوصی HPKE دستگاه خودی
+        if (cb.phase in setOf(ChaharBargPhase.WAVE_ROUBAZ_EXPOSE, ChaharBargPhase.PLAYING) &&
+            localPlayerId in cb.activePlayerIds
+        ) {
+            val mySlotRefs = cb.handSlotRefsByPlayer[localPlayerId].orEmpty()
+            val handKey = buildString {
+                append(cb.matchId).append(":h").append(cb.handIndex)
+                append(":w").append(cb.currentWaveIndex)
+                append(":i").append(localPlayerId in cb.sealedInitialHandsByPlayer)
+                append(":wd").append(cb.waveDeliveries.size)
+                append(":s")
+                mySlotRefs.forEach { ref ->
+                    append(ref.deckEpoch).append('.').append(ref.slotIndex).append(',')
+                }
+            }
+            if (cachedLocalChaharBargHandKey != handKey) {
+                ChaharBargDealGenerator.openLocalHand(
+                    roomId = roomId,
+                    matchState = cb,
+                    localPlayerId = localPlayerId,
+                    localHpkeKeyPair = localHpkeKeyPair,
+                    sealerHook = hpkeSealerHook
+                ).onSuccess { view ->
+                    cachedLocalChaharBargHandKey = handKey
+                    cachedLocalChaharBargHand = view.cards
+                }
+            }
+        } else {
+            cachedLocalChaharBargHand = emptyList()
+            cachedLocalChaharBargHandKey = null
+            if (cb.phase == ChaharBargPhase.MATCH_FINISHED) {
+                chaharBargDealerSecretEntries.clear()
+            }
+        }
+
+        // ۳. لغو ایمن در صورت خروج پیش از موعد پخش‌کننده
+        if (cb.dealerUnavailable &&
+            cb.phase != ChaharBargPhase.MATCH_FINISHED &&
+            node.role == RaftRole.LEADER
+        ) {
+            val cancelId = ActionId("cb-cancel-dealer-${cb.matchId}-h${cb.handIndex}")
+            if (!node.stateMachine.isActionApplied(cancelId) && cancelId !in pendingForwards) {
+                node.proposeCommand(
+                    actionId = cancelId,
+                    envelope = ChaharBargBinaryCodec.encodeToEnvelope(
+                        ChaharBargCommand.CancelHandDealerUnavailable(
+                            handIndex = cb.handIndex,
+                            nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, nowMs)
+                        )
+                    )
+                )
+            }
+            return
+        }
+
+        // ۴. پخش مهروموم‌شده موج بعدی هنگام خالی‌شدن دست بازیکنان در موج فعلی
+        if (cb.phase == ChaharBargPhase.WAVE_DEAL_PENDING && cb.dealerPlayerId == localPlayerId) {
+            val bundleKey = "${cb.matchId}:h${cb.handIndex}"
+            val entriesBySlotRef = chaharBargDealerSecretEntries[bundleKey]
+                ?: ChaharBargDealGenerator.openDealerSlotEntries(
+                    roomId = roomId,
+                    matchState = cb,
+                    dealerPlayerId = localPlayerId,
+                    dealerHpkeKeyPair = localHpkeKeyPair,
+                    sealerHook = hpkeSealerHook
+                ).getOrNull()?.toMutableMap()?.also {
+                    chaharBargDealerSecretEntries[bundleKey] = it
+                }
+                ?: return
+
+            val nextWave = cb.currentWaveIndex + 1
+            val waveActionId = ActionId("cb-wave-${cb.matchId}-h${cb.handIndex}-w$nextWave")
+            if (!node.stateMachine.isActionApplied(waveActionId) && waveActionId !in pendingForwards) {
+                ChaharBargDealGenerator.sealNextWaveDeal(
+                    roomId = roomId,
+                    matchState = cb,
+                    entriesBySlotRef = entriesBySlotRef,
+                    verifiedHpkeKeys = verifiedHpkePublicKeys,
+                    nowLogicalMs = maxOf(cb.lastEventLogicalMs + 1L, nowMs),
+                    sealerHook = hpkeSealerHook
+                ).onSuccess { cmd ->
+                    enqueueCommandOnActor(waveActionId, ChaharBargBinaryCodec.encodeToEnvelope(cmd))
+                }.onFailure { err ->
+                    lastErrorFa = "خطا در پخش موج $nextWave چهاربرگ: ${err.message}"
+                }
+            }
+        }
+    }
+
     private fun currentHaftKhabisState(): HaftKhabisMatchState? {
         val sm = stateMachine ?: return null
         return if (sm.activeGameId != null) {
             sm.activeGameStateAs(HaftKhabisMatchState::class.java)
         } else {
             sm.lastCompletedGameStateAs(HaftKhabisMatchState::class.java)
+        }
+    }
+
+    private fun currentChaharBargState(): ChaharBargMatchState? {
+        val sm = stateMachine ?: return null
+        return if (sm.activeGameId != null) {
+            sm.activeGameStateAs(ChaharBargMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(ChaharBargMatchState::class.java)
         }
     }
 
@@ -3410,6 +3710,8 @@ class LiveSessionRuntimeController(
             localUnoHand = cachedLocalUnoHand,
             activeHaftKhabisState = currentHaftKhabisState(),
             localHaftKhabisHand = cachedLocalHaftKhabisHand,
+            activeChaharBargState = currentChaharBargState(),
+            localChaharBargHand = cachedLocalChaharBargHand,
             verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
             localDraftSnapshot = localDraftController.snapshot(),
             technicalRaftLeaderId = raftNode?.leaderId,

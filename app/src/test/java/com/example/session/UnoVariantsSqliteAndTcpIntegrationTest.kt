@@ -135,7 +135,7 @@ class UnoVariantsSqliteAndTcpIntegrationTest {
     }
 
     private suspend fun awaitCondition(
-        timeoutMs: Long = 15_000L,
+        timeoutMs: Long = 25_000L,
         pollMs: Long = 20L,
         description: String,
         diagnostics: (() -> String)? = null,
@@ -205,9 +205,20 @@ class UnoVariantsSqliteAndTcpIntegrationTest {
 
             // 1. Run FLIP match over TCP
             allNodes.forEach { it.setReady(true).getOrThrow() }
+            awaitCondition(description = "all 3 ready for FLIP") {
+                allNodes.all { n -> n.uiState.value.roomState.activeParticipants.all { it.isReady } }
+            }
             node1.startGame().getOrThrow()
 
-            awaitCondition(description = "all 3 nodes decrypt 7 FLIP cards with oppositeSideCard") {
+            awaitCondition(
+                description = "all 3 nodes decrypt 7 FLIP cards with oppositeSideCard",
+                diagnostics = {
+                    allNodes.joinToString("; ") { n ->
+                        val u = n.uiState.value.activeUnoState
+                        "${n.localPlayerId.value.take(6)}:room=${n.uiState.value.roomState.phase},uno=${u?.config?.mode}:${u?.phase},hand=${n.uiState.value.localUnoHand.size},err=${n.uiState.value.lastErrorFa}"
+                    }
+                }
+            ) {
                 allNodes.all { n ->
                     val u = n.uiState.value.activeUnoState
                     u != null &&

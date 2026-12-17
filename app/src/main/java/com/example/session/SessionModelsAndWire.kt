@@ -1,6 +1,8 @@
 package com.example.session
 
 import android.os.SystemClock
+import com.example.game.chaharbarg.ChaharBargLocalCardEntry
+import com.example.game.chaharbarg.ChaharBargMatchState
 import com.example.game.codenames.CodenamesMatchState
 import com.example.game.codenames.CodenamesPrivateKeycard
 import com.example.game.core.LocalPrivateDraftSnapshot
@@ -124,6 +126,8 @@ data class LiveSessionUiSnapshot(
     val localUnoHand: List<UnoLocalCardEntry> = emptyList(),
     val activeHaftKhabisState: HaftKhabisMatchState? = null,
     val localHaftKhabisHand: List<HaftKhabisLocalCardEntry> = emptyList(),
+    val activeChaharBargState: ChaharBargMatchState? = null,
+    val localChaharBargHand: List<ChaharBargLocalCardEntry> = emptyList(),
     val verifiedHpkeKeyCount: Int = 0,
     val localDraftSnapshot: LocalPrivateDraftSnapshot? = null,
     val technicalRaftLeaderId: RaftNodeId? = null,

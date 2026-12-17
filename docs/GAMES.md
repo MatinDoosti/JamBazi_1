@@ -247,11 +247,31 @@
   - ۱۱ فرمان باینری Big-Endian شامل `CommitInitialDeal`، `ChooseOpeningSuit`، `PlayCard`، `RequestDrawFromPile`، `PassAfterDraw`، `AcceptPendingPenalty`، `CallSingleCard`، `CatchForgotSingleCard`، `FulfillSealedDraw`، `CommitDeckReshuffle`، `CommitRoundReveal`، `AdvanceToNextRound`، `ExpireTurnTimer` و `CancelRoundDealerUnavailable`.
   - اتصال کامل به `LiveSessionRuntimeController` (`driveHaftKhabisLifecycleOnActor`) با نگهداری دست محرمانه (`localHaftKhabisHand`) صرفاً در RAM و پاک‌سازی آن در پایان/لابی، به‌همراه صفحات `HaftKhabisSettingsSheet`، `HaftKhabisGameplayScreen` (میز نمدی فیروزه‌ای-زمردی، نوار حریفان + مچ‌گیری تک‌کارت، دیالوگ خال سرباز و هدف کارت ۲، نوار تصمیم کارت کشیده‌شده) و `HaftKhabisResultsScreen` (نشان ۲× سرباز و تاییدیه `SHA-256`).
 
+### ۶.۵ بازی هفتم: «چهاربرگ / پاسور» (`chahar_barg` — فاز ۱۳)
+- **بازاستفاده مستقیم از زیرساخت مشترک کارت (`StandardPlayingCard`، `PlayingCardVisuals` و `CardDeckHpkeEngine` / `JBCD`):**
+  - بدون تکرار مدل کارت یا منطق رمزنگاری؛ دسته‌کارت استاندارد ۵۲ برگی، تعهد `SHA-256` اسلات‌به‌اسلات (`JAMBAZI-DECK-SLOT-V1` و `JAMBAZI-DECK-FULL-V1`) و کانتکست مجزا برای هر دست و هر موج (`ChaharBargDealGenerator`).
+- **ثبت پلاگین هفتم (`ChaharBargGamePlugin` و `ChaharBargStateMachine`):**
+  - ثبت‌شده در `DefaultGameRegistry.create()` با وضعیت `PRODUCTION_READY`، دسته‌بندی `GameCategory.CARD`، تصویر محلی (`R.drawable.img_chahar_barg_1797504497974`)، `requiresPrivateSealing = true` و قابلیت‌های `HIDDEN_INFORMATION` و `TIMED_PHASES`.
+  - **۲، ۳ یا ۴ بازیکن (تیمی ۲ به ۲ ضربدری):**
+    - ۲ نفره: ۶ موج ۴کارتی برای هر بازیکن؛ ۳ نفره: ۴ موج ۴کارتی؛ ۴ نفره: ۳ موج ۴کارتی در دو تیم روبه‌رو (`TEAM_A`: صندلی‌های ۱ و ۳، `TEAM_B`: صندلی‌های ۲ و ۴).
+    - در آغاز هر دست، ۴ کارت **بدون سرباز** روی زمین باز می‌شوند (هر سرباز هنگام چیدمان اولیه به دسته بازمی‌گردد و با کارت غیرسرباز بعدی جایگزین می‌شود).
+  - **سه حالت رسمی و قوانین جمع ۱۱ (`ChaharBargMode` و `ChaharBargCaptureRules`):**
+    - **`CLASSIC_62` (کلاسیک ۶۲ امتیازی):** هدف ۶۲ امتیاز با توقف خودکار ثبت «سور» پس از رسیدن امتیاز بازیکن/تیم به ۵۰+ (`SUR_DISABLE_THRESHOLD_62 = 50`).
+    - **`COMPETITIVE_104` (رقابتی ۱۰۴ امتیازی):** مسابقه چنددستی تا ۱۰۴ امتیاز بدون توقف سور پیش از پایان.
+    - **`OPEN_FACE` (چهاربرگ روباز):** فاز `WAVE_ROUBAZ_EXPOSE` در آغاز هر موج برای رو کردن اجباری ۱ کارت از ۴ کارت دست هر بازیکن روی میز پیش از شروع بازی آن موج.
+    - **جمع‌کردن و انداختن:** کارت‌های عددی (`A=1` تا `10`) زیرمجموعه‌هایی با مجموع دقیق `11` را برمی‌دارند (با گزینه اختیاری سقف ۳ کارت زمین)، بی‌بی (`Q`) فقط بی‌بی و شاه (`K`) فقط شاه را می‌زند، و سرباز (`J`) تمامی کارت‌های عددی و سرباز روی زمین را جارو می‌کند ولی هرگز بی‌بی/شاه را برنمی‌دارد.
+    - **سور (`+5` / گزینه اختیاری `+10` سرباز):** خالی‌کردن کامل زمین پیش از نوبت آخر دست؛ هرگز با نوبت آخر دست یا پس از رسیدن به ۵۰ در حالت ۶۲ یا (در حالت پیش‌فرض) با سرباز ثبت نمی‌شود. باقی‌مانده زمین در پایان نوبت آخر بدون سور به آخرین جمع‌کننده (`lastCapturerScorerKey`) می‌رسد.
+  - **۲۰ امتیاز رسمی هر دست (`ChaharBargScorerHandBreakdown`):**
+    - بیشترین گشنیز/خاج (`+7` — **در بازی ۳ نفره در صورت تساوی دو بازیکن در بیشترین خاج، تمام ۷ امتیاز به نفر سوم می‌رسد**)، `۱۰ خشت` (`+3`)، `۲ خاج` (`+2`)، هر `آس` (`+1`) و هر `سرباز` (`+1`).
+- **کدگذار باینری `JBCB` (`0x4A424342`, نسخه ۱ درون `JGM1`) و رابط کاربری فارسی RTL (`com.example.ui.chaharbarg.*`):**
+  - ۷ فرمان باینری Big-Endian (`CommitHandDeal`، `CommitWaveDeal`، `ExposeRoubazCard`، `PlayCard`، `ExpireTurnTimer`، `AdvanceToNextHand`، `CancelHandDealerUnavailable`).
+  - ارکستراسیون کامل موج‌به‌موج در `LiveSessionRuntimeController` (`driveChaharBargLifecycleOnActor`) با نگهداری دست رمزگشایی‌شده (`localChaharBargHand`) صرفاً در RAM و پاک‌سازی فوری آن در پایان/لابی؛ به‌همراه `ChaharBargSettingsSheet`، `ChaharBargGameplayScreen` (میز نمدی با انتخاب چندکارت زمین + خط‌نشان جمع ۱۱، نوار حریفان/تیم ۲ به ۲، بج کارت روباز و نشان سور) و `ChaharBargResultsAndDialogs` (جدول تفکیک ۲۰ امتیاز + سور و رتبه‌بندی مسابقه‌ای).
+
 ---
 
-## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۳+)
+## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۴+)
 
-برای افزودن بازی‌های کارتی و گروهی بعدی در فازهای آینده (**چهاربرگ / پاسور**، **خفاشی**، **یوگی**):
+برای افزودن بازی‌های کارتی و گروهی بعدی در فازهای آینده (**خفاشی / Biss 20** در فاز ۱۴ و **یوگی** در فاز ۱۵):
 1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`StandardPlayingCard`، `CardDeckHpkeEngine` و `JBCD`) و قطعات بصری `com.example.ui.carddeck.PlayingCardVisuals` بازاستفاده کنید.
 2. کدگذار باینری Big-Endian (`GameCommandCodec`) با جادوی ۴ بایتی یکتا و ماشین وضعیت خالص (`GameSessionStateMachine`) را بدون وابستگی به ساعت سیستم یا Android بنویسید.
 3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید.

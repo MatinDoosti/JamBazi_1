@@ -16,6 +16,8 @@ import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
+import com.example.game.chaharbarg.ChaharBargConfig
+import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.haftkhabis.HaftKhabisConfig
 import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.spy.SpyConfig
@@ -73,6 +75,7 @@ data class SessionScreenUiState(
     val showCodenamesSettingsSheet: Boolean = false,
     val showUnoSettingsSheet: Boolean = false,
     val showHaftKhabisSettingsSheet: Boolean = false,
+    val showChaharBargSettingsSheet: Boolean = false,
     val liveSnapshot: LiveSessionUiSnapshot? = null
 ) {
     val isInActiveSession: Boolean
@@ -360,6 +363,7 @@ class SessionViewModel(
                         showCodenamesSettingsSheet = false,
                         showUnoSettingsSheet = false,
                         showHaftKhabisSettingsSheet = false,
+                        showChaharBargSettingsSheet = false,
                         localErrorFa = null,
                         statusMessageFa = "بازی اتاق به «$gameTitle» تغییر کرد."
                     )
@@ -384,7 +388,8 @@ class SessionViewModel(
                 showSpySettingsSheet = selectedGameId == SpyConstants.GAME_ID,
                 showCodenamesSettingsSheet = selectedGameId == CodenamesConstants.GAME_ID,
                 showUnoSettingsSheet = selectedGameId == UnoConstants.GAME_ID,
-                showHaftKhabisSettingsSheet = selectedGameId == HaftKhabisConstants.GAME_ID
+                showHaftKhabisSettingsSheet = selectedGameId == HaftKhabisConstants.GAME_ID,
+                showChaharBargSettingsSheet = selectedGameId == ChaharBargConstants.GAME_ID
             )
         }
     }
@@ -397,7 +402,8 @@ class SessionViewModel(
                 showSpySettingsSheet = false,
                 showCodenamesSettingsSheet = false,
                 showUnoSettingsSheet = false,
-                showHaftKhabisSettingsSheet = false
+                showHaftKhabisSettingsSheet = false,
+                showChaharBargSettingsSheet = false
             )
         }
     }
@@ -939,6 +945,70 @@ class SessionViewModel(
     fun advanceHaftKhabisAfterRoundResults() {
         viewModelScope.launch {
             val res = sessionGateway.advanceHaftKhabisAfterRoundResults()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun saveChaharBargConfig(config: ChaharBargConfig) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = ChaharBargConstants.GAME_ID,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updated = existingSettings.copy(
+            selectedGameId = ChaharBargConstants.GAME_ID,
+            customOptions = config.toRawConfigMap()
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updated)
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        showEsmFamilSettingsSheet = false,
+                        showDotsAndBoxesSettingsSheet = false,
+                        showSpySettingsSheet = false,
+                        showCodenamesSettingsSheet = false,
+                        showUnoSettingsSheet = false,
+                        showHaftKhabisSettingsSheet = false,
+                        showChaharBargSettingsSheet = false,
+                        localErrorFa = null,
+                        statusMessageFa = "تنظیمات «چهاربرگ / پاسور» در اتاق ثبت شد."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(localErrorFa = res.exceptionOrNull()?.message ?: "خطا در ذخیره تنظیمات چهاربرگ.")
+                }
+            }
+        }
+    }
+
+    fun exposeChaharBargRoubazCard(slotRef: DeckSlotRef) {
+        viewModelScope.launch {
+            val res = sessionGateway.exposeChaharBargRoubazCard(slotRef)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playChaharBargCard(
+        slotRef: DeckSlotRef,
+        capturedTableSlotRefs: List<DeckSlotRef> = emptyList()
+    ) {
+        viewModelScope.launch {
+            val res = sessionGateway.playChaharBargCard(slotRef, capturedTableSlotRefs)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun advanceChaharBargAfterHandResults() {
+        viewModelScope.launch {
+            val res = sessionGateway.advanceChaharBargAfterHandResults()
             if (res.isFailure) {
                 _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
             }

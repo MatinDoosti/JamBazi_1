@@ -192,6 +192,14 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("catchForgotHaftKhabisSingleCard not implemented"))
     suspend fun advanceHaftKhabisAfterRoundResults(): Result<Unit> =
         Result.failure(UnsupportedOperationException("advanceHaftKhabisAfterRoundResults not implemented"))
+    suspend fun exposeChaharBargRoubazCard(slotRef: DeckSlotRef): Result<Unit> =
+        Result.failure(UnsupportedOperationException("exposeChaharBargRoubazCard not implemented"))
+    suspend fun playChaharBargCard(
+        slotRef: DeckSlotRef,
+        capturedTableSlotRefs: List<DeckSlotRef> = emptyList()
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("playChaharBargCard not implemented"))
+    suspend fun advanceChaharBargAfterHandResults(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("advanceChaharBargAfterHandResults not implemented"))
     suspend fun completeMatchReturnToLobby(gameId: String? = null): Result<Unit>
 
     suspend fun proposeOrCastEarlyTermination(
@@ -599,6 +607,21 @@ class JamBaziSessionManager(
 
     override suspend fun advanceHaftKhabisAfterRoundResults(): Result<Unit> =
         activeController?.advanceHaftKhabisAfterRoundResults()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun exposeChaharBargRoubazCard(slotRef: DeckSlotRef): Result<Unit> =
+        activeController?.exposeChaharBargRoubazCard(slotRef)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun playChaharBargCard(
+        slotRef: DeckSlotRef,
+        capturedTableSlotRefs: List<DeckSlotRef>
+    ): Result<Unit> =
+        activeController?.playChaharBargCard(slotRef, capturedTableSlotRefs)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun advanceChaharBargAfterHandResults(): Result<Unit> =
+        activeController?.advanceChaharBargAfterHandResults()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

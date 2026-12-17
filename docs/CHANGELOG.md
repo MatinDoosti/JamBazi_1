@@ -1,5 +1,20 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.13.0-phase13] — فاز ۱۳: پلاگین بازی هفتم («چهاربرگ / پاسور» — کلاسیک ۶۲، رقابتی ۱۰۴ و روباز)
+
+### افزوده‌شده و متصل‌شده
+- **پلاگین و موتور کامل بازی هفتم — «چهاربرگ / پاسور» (`com.example.game.chaharbarg.*`):**
+  - بازاستفاده مستقیم از `StandardPlayingCard` و `CardDeckHpkeEngine` (`JBCD`) در کنار `ChaharBargModels.kt`، `ChaharBargCommandsAndCodec.kt` (`JBCB` = `0x4A424342` برای ۷ فرمان باینری Big-Endian)، `ChaharBargDealGenerator.kt`، `ChaharBargStateMachine.kt` و `ChaharBargGamePlugin.kt` ثبت‌شده در `DefaultGameRegistry.create()` با تصویر اختصاصی `res/drawable/img_chahar_barg_1797504497974.jpg`.
+  - پشتیبانی کامل از `۲، ۳ یا ۴` بازیکن (حالت تیمی ۲ به ۲ ضربدری برای صندلی‌های ۱ و ۳ در برابر ۲ و ۴)، پخش ۴ کارت اولیه میز **بدون سرباز**، پخش موج‌به‌موج ۴کارتی با `HPKE (RFC 9180)` (`۶` موج دو نفره / `۴` موج سه نفره / `۳` موج چهار نفره)، سه حالت `CLASSIC_62` (توقف سور از امتیاز ۵۰+)، `COMPETITIVE_104` و `OPEN_FACE` (چهاربرگ روباز با فاز `WAVE_ROUBAZ_EXPOSE`)، قوانین کامل جمع ۱۱، بی‌بی/شاه، جاروی سرباز، سقف اختیاری ۳ کارت، سور `+۵` (و اختیاری `+۱۰` سرباز) و امتیازدهی ۲۰ امتیازی (از جمله انتقال ۷ امتیاز خاج به نفر سوم هنگام تساوی دو نفر در بازی ۳ نفره).
+- **اتصال کنترلر نشست زنده و رابط کاربری فارسی RTL (`LiveSessionRuntimeController.kt`, `JamBaziSessionManager.kt`, `SessionViewModel.kt`, `RoomLobbyScreen.kt`, `LiveSessionScreen.kt`, `AppRoot.kt`, `Color.kt`, `com.example.ui.chaharbarg.*`):**
+  - پیاده‌سازی `driveChaharBargLifecycleOnActor` برای قرعه اولیه بدون سرباز، پخش خودکار موج‌های ۲..۶ با HPKE، انقضای تایمر منطقی و نگهداری دست محرمانه (`localChaharBargHand`) صرفاً در RAM با پاک‌سازی در پایان/لابی؛ به‌همراه `ChaharBargSettingsSheet`، `ChaharBargGameplayScreen` (بازاستفاده از `PlayingCardVisuals`، برجسته‌سازی جمع ۱۱ و نشان سور/روباز) و `ChaharBargResultsAndDialogs`.
+- **۱۲ آزمون جدید در ۴ مجموعه (مجموع ۲۷۳ آزمون موفق در ۶۸ مجموعه، ۰ هشدار کامپایل، حجم APK دیباگ `27,323,482` بایت):**
+  - `ChaharBargStateMachineAndCryptoTest` (۶ آزمون)، `ChaharBargSqliteConfidentialityAndRecoveryRobolectricTest` (۲ آزمون با بازرسی بایت‌به‌بایت `raft_log_entries`)، `ChaharBargLoopbackTcpIntegrationTest` (۱ آزمون سرتاسری ۴ گره‌ای ۲ به ۲ روی TCP واقعی `127.0.0.1` برای کل ۳ موج / ۴۸ حرکت / ۵۲ کارت) و `ChaharBargUiRobolectricTest` (۳ آزمون Compose Robolectric).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `SECURITY.md`، `FEATURES.md`، `ARCHITECTURE.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۴+)
+- بازی هشتم (**خفاشی / Biss 20**) و بازی نهم (**یوگی**) و تغییر در ماژول‌های `CardDeckHpkeEngine`، Raft، امنیت یا ۶ بازی پیشین.
+
 ## [0.12.0-phase12] — فاز ۱۲: ماژول مشترک دسته‌کارت ۵۲ برگی و بازی ششم («هفت خبیث» / Haft Khabis)
 
 ### افزوده‌شده و متصل‌شده

@@ -32,6 +32,8 @@ import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyRoundPhase
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
+import com.example.game.chaharbarg.ChaharBargConfig
+import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.haftkhabis.HaftKhabisConfig
 import com.example.game.haftkhabis.HaftKhabisPhase
 import com.example.game.uno.UnoCardColor
@@ -40,6 +42,10 @@ import com.example.game.uno.UnoPhase
 import com.example.governance.PlayerId
 import com.example.governance.RoomPhase
 import com.example.security.PeerId
+import com.example.ui.chaharbarg.ChaharBargDealingPendingScreen
+import com.example.ui.chaharbarg.ChaharBargGameplayScreen
+import com.example.ui.chaharbarg.ChaharBargResultsScreen
+import com.example.ui.chaharbarg.ChaharBargSettingsSheet
 import com.example.ui.codenames.CodenamesBoardScreen
 import com.example.ui.codenames.CodenamesDealingPendingScreen
 import com.example.ui.codenames.CodenamesSettingsSheet
@@ -136,7 +142,11 @@ fun LiveSessionScreen(
     onAcceptHaftKhabisPenalty: () -> Unit = {},
     onCallHaftKhabisSingleCard: () -> Unit = {},
     onCatchForgotHaftKhabisSingleCard: (PlayerId) -> Unit = {},
-    onAdvanceHaftKhabisAfterRoundResults: () -> Unit = {}
+    onAdvanceHaftKhabisAfterRoundResults: () -> Unit = {},
+    onSaveChaharBargConfig: (ChaharBargConfig) -> Unit = {},
+    onExposeChaharBargRoubazCard: (DeckSlotRef) -> Unit = {},
+    onPlayChaharBargCard: (DeckSlotRef, List<DeckSlotRef>) -> Unit = { _, _ -> },
+    onAdvanceChaharBargAfterHandResults: () -> Unit = {}
 ) {
     val snapshot = uiState.liveSnapshot
 
@@ -174,8 +184,21 @@ fun LiveSessionScreen(
     val codenamesState = snapshot.activeCodenamesState
     val unoState = snapshot.activeUnoState
     val hkState = snapshot.activeHaftKhabisState
+    val cbState = snapshot.activeChaharBargState
 
-    if (uiState.showHaftKhabisSettingsSheet && room.phase == RoomPhase.LOBBY) {
+    if (uiState.showChaharBargSettingsSheet && room.phase == RoomPhase.LOBBY) {
+        val currentConfig = remember(room.settings?.customOptions) {
+            ChaharBargConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                .getOrElse { ChaharBargConfig() }
+        }
+        ChaharBargSettingsSheet(
+            initialConfig = currentConfig,
+            playerCountForValidation = room.activeParticipants.size.coerceAtLeast(2),
+            onSave = onSaveChaharBargConfig,
+            onDismiss = onCloseEsmFamilSettings,
+            modifier = modifier
+        )
+    } else if (uiState.showHaftKhabisSettingsSheet && room.phase == RoomPhase.LOBBY) {
         val currentConfig = remember(room.settings?.customOptions) {
             HaftKhabisConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
                 .getOrElse { HaftKhabisConfig() }
@@ -247,6 +270,43 @@ fun LiveSessionScreen(
             onDismiss = onCloseEsmFamilSettings,
             modifier = modifier
         )
+    } else if (room.phase == RoomPhase.IN_MATCH && cbState != null) {
+        when (cbState.phase) {
+            ChaharBargPhase.HAND_DEAL_PENDING -> {
+                ChaharBargDealingPendingScreen(
+                    cbState = cbState,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            ChaharBargPhase.WAVE_ROUBAZ_EXPOSE,
+            ChaharBargPhase.PLAYING,
+            ChaharBargPhase.WAVE_DEAL_PENDING -> {
+                ChaharBargGameplayScreen(
+                    snapshot = snapshot,
+                    cbState = cbState,
+                    errorFa = uiState.effectiveErrorFa,
+                    onExposeRoubazCard = onExposeChaharBargRoubazCard,
+                    onPlayCard = onPlayChaharBargCard,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+            ChaharBargPhase.HAND_RESULTS,
+            ChaharBargPhase.MATCH_FINISHED -> {
+                ChaharBargResultsScreen(
+                    snapshot = snapshot,
+                    cbState = cbState,
+                    onAdvanceNextHand = onAdvanceChaharBargAfterHandResults,
+                    onReturnToLobby = onReturnToLobby,
+                    onCastEarlyTerminationVote = onCastEarlyTerminationVote,
+                    onRequestLeaveRoom = onLeaveRoomGracefully,
+                    modifier = modifier
+                )
+            }
+        }
     } else if (room.phase == RoomPhase.IN_MATCH && hkState != null) {
         when (hkState.phase) {
             HaftKhabisPhase.DEALING_PENDING -> {

@@ -140,10 +140,12 @@
 - **ماژول دسته‌کارت استاندارد ۵۲ برگی و پلاگین ششم «هفت خبیث» (فاز ۱۲ — `com.example.game.carddeck.StandardPlayingCard`, `com.example.ui.carddeck.PlayingCardVisuals`, `com.example.game.haftkhabis.*`, `com.example.ui.haftkhabis.*`):**
   - `StandardPlayingCard.kt` و `PlayingCardVisuals.kt`: قرارداد مشترک ۵۲ کارتی (`PlayingSuit`/`PlayingRank`/`standardDeck52`/`doubleDeck104`) برای بازاستفاده مستقیم در «هفت خبیث» (فاز ۱۲) و «چهاربرگ» (فاز ۱۳).
   - `HaftKhabisGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_haft_khabis_game_1797499963161`), `HaftKhabisStateMachine`, `HaftKhabisDealGenerator`, `HaftKhabisBinaryCodec` (`JBHK` = `0x4A42484B`) برای `۲..۱۰` بازیکن، ۶ کارت ویژه (`7/8/10/A/J/2`)، ضریب `2×` پایان با سرباز، فریاد «تک کارت!»، اتصال `driveHaftKhabisLifecycleOnActor` با نگهداری دست محرمانه صرفاً در RAM و صفحات فارسی RTL (`HaftKhabisSettingsSheet`، `HaftKhabisGameplayScreen`، `HaftKhabisResultsScreen`).
+- **پلاگین هفتم «چهاربرگ / پاسور» (فاز ۱۳ — `com.example.game.chaharbarg.*` و `com.example.ui.chaharbarg.*`):**
+  - `ChaharBargGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_chahar_barg_1797504497974`، بازاستفاده مستقیم از `StandardPlayingCard` و `PlayingCardVisuals` و `CardDeckHpkeEngine`)، `ChaharBargStateMachine`، `ChaharBargDealGenerator`، `ChaharBargBinaryCodec` (`JBCB` = `0x4A424342`، ۷ فرمان) برای ۲، ۳ یا ۴ بازیکن (تیمی ۲ به ۲ ضربدری)، حالت‌های `CLASSIC_62`، `COMPETITIVE_104` و `OPEN_FACE` (چهاربرگ روباز)، جمع ۱۱، سور و امتیازدهی ۲۰ امتیازی (از جمله انتقال ۷ امتیاز خاج در تساوی ۳ نفره)، اتصال `driveChaharBargLifecycleOnActor` و صفحات فارسی RTL (`ChaharBargSettingsSheet`، `ChaharBargGameplayScreen`، `ChaharBargResultsAndDialogs`).
 
-## ۳. قرارداد معماری پایدار برای فاز ۱۳+ (بازی هفتم «چهاربرگ» و بازی‌های آینده)
+## ۳. قرارداد معماری پایدار برای فاز ۱۴+ (بازی هشتم «خفاشی» و بازی‌های آینده)
 
-تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۱۲ پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای فاز ۱۳ و افزودن بازی‌های آینده محفوظ می‌مانند:
+تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۱۳ پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای فاز ۱۴ و افزودن بازی‌های آینده محفوظ می‌مانند:
 
 ### ۳.۱ دو حالت اداره اتاق (Governance Modes)
 - **حالت الف (بدون میزبان انسانی — Mode A):** هماهنگ‌کننده فنی به‌طور نامرئی انتخاب می‌شود. برای جلوگیری از تعارض تنظیمات لابی از سازوکار **قفل آمادگی (Ready-Lock)** استفاده می‌شود: هر تغییر تاییدشده (committed) در تنظیمات لابی (از جمله تغییر بازی انتخاب‌شده)، وضعیت «آماده» همه بازیکنان را بازنشانی می‌کند و شروع مسابقه مستلزم دستیابی مجدد به شرط آمادگی است.
@@ -156,7 +158,7 @@
 ### ۳.۳ اجماع، پایداری، امنیت و گسترش بازی‌ها
 - **الگوریتم اجماع (فازهای ۳ و ۴):** Raft استاندارد مطابق مقاله Ongaro & Ousterhout شامل §5.4.1، §5.4.2 (`NO_OP`)، §4.1–4.2، §3.10 (Leadership Transfer)، §6.2 (CheckQuorum) و §9.6 (PreVote).
 - **زمان‌بندی‌های هم‌تراز:** `heartbeat = 1s`، `CheckQuorum / minElectionTimeout = 4s`، بازه `electionTimeout = 4.0s..6.5s`، و `checkpoint = 5s`.
-- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۱۲):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
+- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۱۳):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
 - **حریم خصوصی سخت‌گیرانه (`STRICT_PRIVACY`):** تفکیک ۴ لایه داده (عمومی اجماعی، خصوصی بازیکن، پیش‌نویس محلی ۴ مرحله‌ای برای «اسم فامیل»، و محرمانه بازی مبتنی بر خط‌لوله `HPKE` + تعهد `SHA-256` در `HiddenStateDistribution.kt` و `CardDeckHpkeEngine`).
 - **امنیت محلی (فازهای ۵ و ۹؛ `docs/SECURITY.md`):** کلید هویت و جفت‌کلید HPKE دستگاه در `AndroidKeyStore` (`ECDSA P-256` سخت‌افزاری، `Ed25519` و `HPKE_X25519` پیچیده‌شده با کلید اصلی AEAD)، دست‌دادن X25519 + HKDF-SHA256 + SAS، کانال E2E `AES-256-GCM` (`JBS1`) و بسته‌بندی `HPKE` (`Google Tink 1.16.0` / `JBH1` و `JBCD`).
-- **انتقال آفلاین، چندبازی و کاتالوگ کامل ۶ بازی (فازهای ۷A تا ۱۲):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و ۶ بازی کامل با گیم‌پلی زنده فارسی RTL («اسم فامیل»، «نقطه و خط»، «جاسوس»، «کدنیمز»، «اونو» با ۵ حالت، و «هفت خبیث») آماده هستند؛ در فاز ۱۳ بازی هفتم **چهاربرگ / پاسور** (با بازاستفاده مستقیم از ماژول ۵۲ برگی مشترک) و پس از آن بازی‌های بعدی (خفاشی، یوگی) اضافه می‌شوند.
+- **انتقال آفلاین، چندبازی و کاتالوگ کامل ۷ بازی (فازهای ۷A تا ۱۳):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و ۷ بازی کامل با گیم‌پلی زنده فارسی RTL («اسم فامیل»، «نقطه و خط»، «جاسوس»، «کدنیمز»، «اونو» با ۵ حالت، «هفت خبیث»، و «چهاربرگ / پاسور») آماده هستند؛ در فاز ۱۴ بازی هشتم **خفاشی (Biss 20)** و پس از آن بازی نهم **یوگی** اضافه می‌شوند.

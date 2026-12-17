@@ -141,3 +141,12 @@ val HaftKhabisFeltSurfaceDark = Color(0xFF0D2D2E)
 val HaftKhabisFeltBorderDark = Color(0xFF4FD1CD)
 val HaftKhabisPenaltyRed = Color(0xFFD32F2F)
 
+// پالت میز زمردی بازی «چهاربرگ / پاسور»
+val ChaharBargFeltSurfaceLight = Color(0xFFE2F3EA)
+val ChaharBargFeltBorderLight = Color(0xFF147A53)
+val ChaharBargFeltSurfaceDark = Color(0xFF0C2B1E)
+val ChaharBargFeltBorderDark = Color(0xFF4CD49A)
+val ChaharBargSurEmerald = Color(0xFF15803D)
+val ChaharBargCaptureTeal = Color(0xFF0E8F8C)
+
+
