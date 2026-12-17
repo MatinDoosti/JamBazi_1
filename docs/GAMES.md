@@ -229,12 +229,30 @@
   3. **اونو آل وایلد / تمام‌وحشی (`ALL_WILD` — ۲ تا ۱۰ بازیکن، دسته ۱۱۲ یا ۲۲۴ تایی):**
      - تمام کارت‌های دسته‌کارت وحشی هستند و بدون تطبیق رنگ و بدون بازشدن دیالوگ رنگ قابل بازی مستقیم‌اند؛ شامل `Wild`، `WildSkip`، **`WildSkipTwo`** (ردکردن دو بازیکن فعال بعدی)، `WildReverse`، `WildDrawTwo`، `WildDrawFour`، **`WildTargetedDrawTwo`** (انتخاب هر حریف فعال برای کشیدن ۲ کارت) و **`WildForcedSwap`** (انتخاب هر حریف فعال و تعویض اجباری تمام دست‌ها از طریق بازمهروموم‌کردن HPKE).
 
+### ۶.۴ ماژول مشترک دسته‌کارت استاندارد ۵۲ برگی و بازی ششم: «هفت خبیث» (`haft_khabis` — فاز ۱۲)
+- **ماژول قابل استفاده مجدد دسته‌کارت استاندارد ۵۲ برگی (`StandardPlayingCard.kt` در `carddeck` و `PlayingCardVisuals.kt` در `ui.carddeck`):**
+  - تعریف خال‌های چهارگانه فارسی (`HEARTS` دل ♥، `DIAMONDS` خشت ♦، `SPADES` پیک ♠، `CLUBS` گشنیز/خاج ♣) و رتبه‌های `ACE..KING` با کدگذاری کانونیکال (`H_A`، `D_10`، `S_J`، `C_7`)، سازنده‌های `standardDeck52()` و `doubleDeck104()` سازگار با تعهد اسلات `SHA-256` در `CardDeckHpkeEngine` و قطعات بصری لمسی کارت‌ها برای اشتراک‌گذاری مستقیم با بازی «چهاربرگ» در فاز ۱۳.
+- **ثبت پلاگین ششم (`HaftKhabisGamePlugin` و `HaftKhabisStateMachine`):**
+  - ثبت‌شده در `DefaultGameRegistry.create()` با وضعیت `PRODUCTION_READY`، دسته‌بندی `GameCategory.CARD`، تصویر محلی (`R.drawable.img_haft_khabis_game_1797499963161`)، `supportsHiddenState = true`، `requiresPrivateSealing = true` و پشتیبانی از `۲..۱۰` بازیکن (به‌صورت خودکار ۱ دسته ۵۲ کارتی برای `۲..۵` بازیکن و ۲ دسته ۱۰۴ کارتی برای `۶..۱۰` بازیکن).
+  - **۶ کارت ویژه ایرانی و قواعد رسمی:**
+    - `۷` (۷ خبیث): جریمه انباشتی `+۲` با قابلیت روی‌هم‌انباشتن (`۷` روی `۷` -> `+۴/+۶/+۸`) تا پذیرش یا بازی ۷ بعدی.
+    - `۸` (جایزه نوبت): اعطای یک نوبت اضافه پیوسته به بازی‌کننده (اگر ۸ آخرین کارت باشد راند همان‌جا تمام می‌شود).
+    - `۱۰` (برعکس): معکوس‌شدن جهت گردش میز (و پرش نوبت در بازی ۲ نفره).
+    - `A` (آس / پرش): رد کردن نوبت بازیکن فعال بعدی.
+    - `J` (سرباز — وحشی در تمام اوقات + **ضریب ۲× جریمه**): بازی روی هر کارتی برای تغییر خال فعال میز؛ و در صورت پایان‌دادن راند با کارت سرباز، امتیاز منفی باقی‌مانده تمام حریفان **۲ برابر** محاسبه می‌شود (`jackFinishMultiplierApplied`).
+    - `۲` (هدف دلخواه `+۱` — قابل تنظیم): انتخاب هر حریف فعال برای کشیدن ۱ کارت مهروموم‌شده با `HPKE` بدون از دست رفتن نوبت بازی‌کننده.
+  - **فریاد «تک کارت!» و امتیاز منفی تجمعی (`۲..۱۰` = مقدار عددی، `Q`=`3`، `K`=`4`، `A`=`11`، `J`=`20`):**
+    - حالت‌های `STANDARD_IRANIAN` (تک‌دستی یا چنددستی) و `NEGATIVE_POINTS` با سقف جریمه قابل انتخاب (`۰ / ۱۰۰ / ۱۵۰ / ۲۰۰`)؛ بازیکن با کمترین مجموع امتیاز منفی برنده مسابقه است.
+- **کدگذار باینری `JBHK` (`0x4A42484B`, نسخه ۱ درون `JGM1`) و رابط کاربری فارسی RTL (`com.example.ui.haftkhabis.*`):**
+  - ۱۱ فرمان باینری Big-Endian شامل `CommitInitialDeal`، `ChooseOpeningSuit`، `PlayCard`، `RequestDrawFromPile`، `PassAfterDraw`، `AcceptPendingPenalty`، `CallSingleCard`، `CatchForgotSingleCard`، `FulfillSealedDraw`، `CommitDeckReshuffle`، `CommitRoundReveal`، `AdvanceToNextRound`، `ExpireTurnTimer` و `CancelRoundDealerUnavailable`.
+  - اتصال کامل به `LiveSessionRuntimeController` (`driveHaftKhabisLifecycleOnActor`) با نگهداری دست محرمانه (`localHaftKhabisHand`) صرفاً در RAM و پاک‌سازی آن در پایان/لابی، به‌همراه صفحات `HaftKhabisSettingsSheet`، `HaftKhabisGameplayScreen` (میز نمدی فیروزه‌ای-زمردی، نوار حریفان + مچ‌گیری تک‌کارت، دیالوگ خال سرباز و هدف کارت ۲، نوار تصمیم کارت کشیده‌شده) و `HaftKhabisResultsScreen` (نشان ۲× سرباز و تاییدیه `SHA-256`).
+
 ---
 
-## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۲+)
+## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۳+)
 
-برای افزودن بازی‌های کارتی و گروهی بعدی در فازهای آینده (**هفت خبیث / ۱۱ برگ**، **چهاربرگ**، **خفاشی**، **یوگی**):
-1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`CardDeckHpkeEngine` و `JBCD`) بازاستفاده کنید.
+برای افزودن بازی‌های کارتی و گروهی بعدی در فازهای آینده (**چهاربرگ / پاسور**، **خفاشی**، **یوگی**):
+1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`StandardPlayingCard`، `CardDeckHpkeEngine` و `JBCD`) و قطعات بصری `com.example.ui.carddeck.PlayingCardVisuals` بازاستفاده کنید.
 2. کدگذار باینری Big-Endian (`GameCommandCodec`) با جادوی ۴ بایتی یکتا و ماشین وضعیت خالص (`GameSessionStateMachine`) را بدون وابستگی به ساعت سیستم یا Android بنویسید.
 3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید.
 4. پلاگین `EngineBackedGamePlugin` را در `DefaultGameRegistry.create()` ثبت و با `PluginVerifier`، آزمون‌های بازپخش SQLite، خوشه TCP واقعی و UI Compose راستی‌آزمایی کنید.

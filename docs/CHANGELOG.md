@@ -1,5 +1,22 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.12.0-phase12] — فاز ۱۲: ماژول مشترک دسته‌کارت ۵۲ برگی و بازی ششم («هفت خبیث» / Haft Khabis)
+
+### افزوده‌شده و متصل‌شده
+- **ماژول قابل استفاده مجدد دسته‌کارت استاندارد ۵۲ برگی (`StandardPlayingCard.kt` در `com.example.game.carddeck` و `PlayingCardVisuals.kt` در `com.example.ui.carddeck`):**
+  - مدل کامل خال‌های چهارگانه (`دل / خشت / پیک / گشنیز`)، رتبه‌های `آس..شاه`، کدگذاری کانونیکال و سازنده‌های ۵۲ و ۱۰۴ کارتی برای اشتراک‌گذاری با بازی هفتم («چهاربرگ») در فاز ۱۳، همراه با کارت‌های لمسی و توکن‌های رنگی معنایی در `Color.kt`.
+- **پلاگین و موتور کامل بازی ششم — «هفت خبیث» (`com.example.game.haftkhabis.*`):**
+  - `HaftKhabisModels.kt`، `HaftKhabisCommandsAndCodec.kt` (`JBHK` = `0x4A42484B`)، `HaftKhabisDealGenerator.kt`، `HaftKhabisStateMachine.kt` و `HaftKhabisGamePlugin.kt` ثبت‌شده در `DefaultGameRegistry.create()` با تصویر اختصاصی `res/drawable/img_haft_khabis_game_1797499963161.jpg`.
+  - پشتیبانی کامل از `۲..۱۰` بازیکن (۱ یا ۲ دسته‌کارت خودکار)، هر ۶ کارت ویژه (`7` انباشتی +۲/+۴/+۶، `8` نوبت جایزه، `10` برعکس، `A` پرش، `J` تغییر خال وحشی + **ضریب ۲× جریمه پایانی**، `2` جریمه هدفمند `+۱`)، فریاد و مچ‌گیری «تک کارت!»، بازچینی دوره دسته، تایمر منطقی نوبت و مهروموم کامل با `HPKE (RFC 9180)` + تعهد `SHA-256`.
+- **اتصال کنترلر نشست زنده و رابط کاربری فارسی RTL (`LiveSessionRuntimeController.kt`, `JamBaziSessionManager.kt`, `SessionViewModel.kt`, `RoomLobbyScreen.kt`, `LiveSessionScreen.kt`, `AppRoot.kt`, `com.example.ui.haftkhabis.*`):**
+  - پیاده‌سازی `driveHaftKhabisLifecycleOnActor` برای قرعه اولیه HPKE، برآورده‌سازی تک‌کارت/دسته‌ای کشیدن کارت و بازچینی، انقضای تایمر منطقی نوبت و نگهداری دست رمزگشایی‌شده صرفاً در RAM؛ همراه با `HaftKhabisSettingsSheet`، `HaftKhabisGameplayScreen` (میز نمدی، دیالوگ‌های خال سرباز و هدف کارت ۲، نوار تصمیم فوری) و `HaftKhabisResultsScreen` (نشان ۲× سرباز و تاییدیه `SHA-256`).
+- **۱۰ آزمون جدید در ۴ مجموعه (مجموع ۲۶۱ آزمون موفق در ۶۴ مجموعه، ۰ هشدار کامپایل، حجم APK دیباگ `26,230,374` بایت):**
+  - `HaftKhabisStateMachineAndCryptoTest` (۴ آزمون)، `HaftKhabisSqliteConfidentialityAndRecoveryRobolectricTest` (۲ آزمون با بازرسی بایت‌به‌بایت `raft_log_entries`)، `HaftKhabisLoopbackTcpIntegrationTest` (۱ آزمون سرتاسری ۳ گره‌ای روی TCP واقعی `127.0.0.1`) و `HaftKhabisUiRobolectricTest` (۳ آزمون Compose Robolectric).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `SECURITY.md`، `FEATURES.md`، `ARCHITECTURE.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۳+)
+- بازی هفتم («چهاربرگ / پاسور») و بازی‌های بعدی («خفاشی»، «یوگی») و تغییر ماژول‌های `CardDeckHpkeEngine`، Raft، امنیت یا ۵ بازی قبلی.
+
 ## [0.11.2-phase11c] — فاز ۱۱C: نسخه‌های ویژه «اونو» (اونو فلیپ، اونو بی‌رحم و اونو آل وایلد)
 
 ### افزوده‌شده و ارتقایافته

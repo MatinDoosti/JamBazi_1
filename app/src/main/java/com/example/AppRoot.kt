@@ -226,7 +226,17 @@ fun AppRoot(
                     onDeclineWildDrawFourChallenge = resolvedSessionViewModel::declineWildDrawFourChallenge,
                     onAdvanceUnoAfterRoundResults = resolvedSessionViewModel::advanceUnoAfterRoundResults,
                     onPlayUnoDiscardAll = resolvedSessionViewModel::playUnoDiscardAll,
-                    onChooseUnoColorRouletteColor = resolvedSessionViewModel::chooseUnoColorRouletteColor
+                    onChooseUnoColorRouletteColor = resolvedSessionViewModel::chooseUnoColorRouletteColor,
+                    onSaveHaftKhabisConfig = resolvedSessionViewModel::saveHaftKhabisConfig,
+                    onChooseOpeningHaftKhabisSuit = resolvedSessionViewModel::chooseOpeningHaftKhabisSuit,
+                    onPlayHaftKhabisCard = resolvedSessionViewModel::playHaftKhabisCard,
+                    onDrawHaftKhabisCard = resolvedSessionViewModel::drawHaftKhabisCard,
+                    onPlayDrawnHaftKhabisCard = resolvedSessionViewModel::playDrawnHaftKhabisCard,
+                    onPassAfterHaftKhabisDraw = resolvedSessionViewModel::passAfterHaftKhabisDraw,
+                    onAcceptHaftKhabisPenalty = resolvedSessionViewModel::acceptHaftKhabisPenalty,
+                    onCallHaftKhabisSingleCard = resolvedSessionViewModel::callHaftKhabisSingleCard,
+                    onCatchForgotHaftKhabisSingleCard = resolvedSessionViewModel::catchForgotHaftKhabisSingleCard,
+                    onAdvanceHaftKhabisAfterRoundResults = resolvedSessionViewModel::advanceHaftKhabisAfterRoundResults
                 )
             }
         }

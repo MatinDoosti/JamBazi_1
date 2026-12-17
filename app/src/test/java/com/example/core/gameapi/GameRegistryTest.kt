@@ -15,8 +15,8 @@ class GameRegistryTest {
         assertTrue(emptyRegistry.catalogGames().isEmpty())
 
         val prodRegistry = DefaultGameRegistry.create()
-        assertEquals(5, prodRegistry.allVerifiedPlugins().size)
-        assertEquals(5, prodRegistry.catalogGames().size)
+        assertEquals(6, prodRegistry.allVerifiedPlugins().size)
+        assertEquals(6, prodRegistry.catalogGames().size)
         val byId = prodRegistry.catalogGames().associateBy { it.id }
         val esmFamil = requireNotNull(byId["esm_famil"])
         assertEquals("اسم فامیل", esmFamil.titleFa)
@@ -36,6 +36,10 @@ class GameRegistryTest {
         assertEquals("اونو", uno.titleFa)
         assertEquals(PluginReleaseStatus.PRODUCTION_READY, uno.releaseStatus)
         assertTrue(PluginCapability.HIDDEN_INFORMATION in uno.capabilities)
+        val haftKhabis = requireNotNull(byId["haft_khabis"])
+        assertEquals("هفت خبیث", haftKhabis.titleFa)
+        assertEquals(PluginReleaseStatus.PRODUCTION_READY, haftKhabis.releaseStatus)
+        assertTrue(PluginCapability.HIDDEN_INFORMATION in haftKhabis.capabilities)
     }
 
     @Test

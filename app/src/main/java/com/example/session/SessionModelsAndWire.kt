@@ -6,6 +6,8 @@ import com.example.game.codenames.CodenamesPrivateKeycard
 import com.example.game.core.LocalPrivateDraftSnapshot
 import com.example.game.dotsandboxes.DotsAndBoxesMatchState
 import com.example.game.esmfamil.EsmFamilMatchState
+import com.example.game.haftkhabis.HaftKhabisLocalCardEntry
+import com.example.game.haftkhabis.HaftKhabisMatchState
 import com.example.game.spy.SpyMatchState
 import com.example.game.spy.SpyPrivateRoleCard
 import com.example.game.uno.UnoLocalCardEntry
@@ -120,6 +122,8 @@ data class LiveSessionUiSnapshot(
     val localCodenamesKeycard: CodenamesPrivateKeycard? = null,
     val activeUnoState: UnoMatchState? = null,
     val localUnoHand: List<UnoLocalCardEntry> = emptyList(),
+    val activeHaftKhabisState: HaftKhabisMatchState? = null,
+    val localHaftKhabisHand: List<HaftKhabisLocalCardEntry> = emptyList(),
     val verifiedHpkeKeyCount: Int = 0,
     val localDraftSnapshot: LocalPrivateDraftSnapshot? = null,
     val technicalRaftLeaderId: RaftNodeId? = null,

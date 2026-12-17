@@ -15,6 +15,9 @@ import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
 import com.example.game.carddeck.DeckSlotRef
+import com.example.game.carddeck.PlayingSuit
+import com.example.game.haftkhabis.HaftKhabisConfig
+import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
 import com.example.game.uno.UnoCardColor
@@ -69,6 +72,7 @@ data class SessionScreenUiState(
     val showSpySettingsSheet: Boolean = false,
     val showCodenamesSettingsSheet: Boolean = false,
     val showUnoSettingsSheet: Boolean = false,
+    val showHaftKhabisSettingsSheet: Boolean = false,
     val liveSnapshot: LiveSessionUiSnapshot? = null
 ) {
     val isInActiveSession: Boolean
@@ -355,6 +359,7 @@ class SessionViewModel(
                         showSpySettingsSheet = false,
                         showCodenamesSettingsSheet = false,
                         showUnoSettingsSheet = false,
+                        showHaftKhabisSettingsSheet = false,
                         localErrorFa = null,
                         statusMessageFa = "بازی اتاق به «$gameTitle» تغییر کرد."
                     )
@@ -378,7 +383,8 @@ class SessionViewModel(
                 showDotsAndBoxesSettingsSheet = selectedGameId == DotsAndBoxesConstants.GAME_ID,
                 showSpySettingsSheet = selectedGameId == SpyConstants.GAME_ID,
                 showCodenamesSettingsSheet = selectedGameId == CodenamesConstants.GAME_ID,
-                showUnoSettingsSheet = selectedGameId == UnoConstants.GAME_ID
+                showUnoSettingsSheet = selectedGameId == UnoConstants.GAME_ID,
+                showHaftKhabisSettingsSheet = selectedGameId == HaftKhabisConstants.GAME_ID
             )
         }
     }
@@ -390,7 +396,8 @@ class SessionViewModel(
                 showDotsAndBoxesSettingsSheet = false,
                 showSpySettingsSheet = false,
                 showCodenamesSettingsSheet = false,
-                showUnoSettingsSheet = false
+                showUnoSettingsSheet = false,
+                showHaftKhabisSettingsSheet = false
             )
         }
     }
@@ -817,6 +824,127 @@ class SessionViewModel(
         }
     }
 
+    fun saveHaftKhabisConfig(config: HaftKhabisConfig) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = HaftKhabisConstants.GAME_ID,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updated = existingSettings.copy(
+            selectedGameId = HaftKhabisConstants.GAME_ID,
+            customOptions = config.toRawConfigMap()
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updated)
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        showEsmFamilSettingsSheet = false,
+                        showDotsAndBoxesSettingsSheet = false,
+                        showSpySettingsSheet = false,
+                        showCodenamesSettingsSheet = false,
+                        showUnoSettingsSheet = false,
+                        showHaftKhabisSettingsSheet = false,
+                        localErrorFa = null,
+                        statusMessageFa = "تنظیمات «هفت خبیث» در اتاق ثبت شد."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(localErrorFa = res.exceptionOrNull()?.message ?: "خطا در ذخیره تنظیمات هفت خبیث.")
+                }
+            }
+        }
+    }
+
+    fun chooseOpeningHaftKhabisSuit(chosenSuit: PlayingSuit) {
+        viewModelScope.launch {
+            val res = sessionGateway.chooseOpeningHaftKhabisSuit(chosenSuit)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playHaftKhabisCard(
+        slotRef: DeckSlotRef,
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ) {
+        viewModelScope.launch {
+            val res = sessionGateway.playHaftKhabisCard(slotRef, chosenWildSuit, penaltyTargetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun drawHaftKhabisCard() {
+        viewModelScope.launch {
+            val res = sessionGateway.drawHaftKhabisCard()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playDrawnHaftKhabisCard(
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ) {
+        viewModelScope.launch {
+            val res = sessionGateway.playDrawnHaftKhabisCard(chosenWildSuit, penaltyTargetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun passAfterHaftKhabisDraw() {
+        viewModelScope.launch {
+            val res = sessionGateway.passAfterHaftKhabisDraw()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun acceptHaftKhabisPenalty() {
+        viewModelScope.launch {
+            val res = sessionGateway.acceptHaftKhabisPenalty()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun callHaftKhabisSingleCard() {
+        viewModelScope.launch {
+            val res = sessionGateway.callHaftKhabisSingleCard()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun catchForgotHaftKhabisSingleCard(targetPlayerId: PlayerId) {
+        viewModelScope.launch {
+            val res = sessionGateway.catchForgotHaftKhabisSingleCard(targetPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun advanceHaftKhabisAfterRoundResults() {
+        viewModelScope.launch {
+            val res = sessionGateway.advanceHaftKhabisAfterRoundResults()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
     fun startMatch() {
         viewModelScope.launch {
             val res = sessionGateway.startGame()
@@ -909,7 +1037,8 @@ class SessionViewModel(
                     showDotsAndBoxesSettingsSheet = false,
                     showSpySettingsSheet = false,
                     showCodenamesSettingsSheet = false,
-                    showUnoSettingsSheet = false
+                    showUnoSettingsSheet = false,
+                    showHaftKhabisSettingsSheet = false
                 )
             }
             sessionGateway.leaveRoomGracefully()

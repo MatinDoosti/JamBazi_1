@@ -85,6 +85,8 @@ import com.example.game.dotsandboxes.DotsAndBoxesConfig
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
+import com.example.game.haftkhabis.HaftKhabisConfig
+import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
 import com.example.game.uno.UnoConfig
@@ -150,6 +152,10 @@ fun RoomLobbyScreen(
     val unoConfig = remember(room.settings?.customOptions, selectedGameId) {
         UnoConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
             .getOrElse { UnoConfig() }
+    }
+    val hkConfig = remember(room.settings?.customOptions, selectedGameId) {
+        HaftKhabisConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+            .getOrElse { HaftKhabisConfig() }
     }
     val effectiveGameMinPlayers = when (selectedGameId) {
         SpyConstants.GAME_ID -> spyConfig.resolvedVariantMode.minPlayers
@@ -438,6 +444,7 @@ fun RoomLobbyScreen(
                             val isSpy = selectedGameId == SpyConstants.GAME_ID
                             val isCodenames = selectedGameId == CodenamesConstants.GAME_ID
                             val isUno = selectedGameId == UnoConstants.GAME_ID
+                            val isHaftKhabis = selectedGameId == HaftKhabisConstants.GAME_ID
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -446,6 +453,7 @@ fun RoomLobbyScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "بازی انتخاب‌شده: ${selectedGameMeta?.titleFa ?: when {
+                                            isHaftKhabis -> "هفت خبیث"
                                             isUno -> "اونو"
                                             isCodenames -> "کدنیمز"
                                             isSpy -> "جاسوس"
@@ -455,6 +463,29 @@ fun RoomLobbyScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     when {
+                                        isHaftKhabis -> {
+                                            val scoreText = if (hkConfig.penaltyLimit == 0) {
+                                                "تک‌دستی"
+                                            } else {
+                                                "سقف ${PersianDigits.format(hkConfig.penaltyLimit)} امتیاز منفی"
+                                            }
+                                            val timerText = if (hkConfig.turnTimerSeconds > 0) {
+                                                "تایمر ${PersianDigits.format(hkConfig.turnTimerSeconds)} ثانیه"
+                                            } else {
+                                                "بدون تایمر"
+                                            }
+                                            val deckText = if (activeParticipants.size >= HaftKhabisConstants.DOUBLE_DECK_THRESHOLD_PLAYERS) {
+                                                "دسته دوبل (۱۰۴ برگ)"
+                                            } else {
+                                                "دسته ۵۲ برگی"
+                                            }
+                                            Text(
+                                                text = "حالت «${hkConfig.mode.titleFa}» • $scoreText • $timerText • $deckText",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_haft_khabis_summary")
+                                            )
+                                        }
                                         isUno -> {
                                             val scoreText = if (unoConfig.targetWinScore == 0) {
                                                 "تک‌دستی"
@@ -543,6 +574,7 @@ fun RoomLobbyScreen(
                                         .heightIn(min = 48.dp)
                                         .testTag(
                                             when {
+                                                isHaftKhabis -> "open_haft_khabis_settings_button"
                                                 isUno -> "open_uno_settings_button"
                                                 isCodenames -> "open_codenames_settings_button"
                                                 isSpy -> "open_spy_settings_button"

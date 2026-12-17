@@ -16,6 +16,7 @@ val SaffronGold = Color(0xFFE08E1B)
 val SaffronGoldLight = Color(0xFFFFCA6B)
 val SaffronGoldContainer = Color(0xFFFFECC9)
 val SaffronGoldDarkContainer = Color(0xFF5A3700)
+val SaffronGoldInkFallback = Color(0xFF1C1917)
 
 val CoralSpark = Color(0xFFD94F3D)
 val CoralSparkContainer = Color(0xFFFFDAD4)
@@ -123,4 +124,20 @@ val UnoPurpleTintDark = Color(0xFF2B123F)
 val UnoFlipDarkArenaBack = Color(0xFF1A102E)
 val UnoFlipDarkArenaRim = Color(0xFFE1BEE7)
 
+// پالت کارت‌های استاندارد ۵۲ برگی و میز بازی «هفت خبیث»
+val PlayingCardIvoryFace = Color(0xFFFFFDF7)
+val PlayingCardIvoryRim = Color(0xFFE3DAC9)
+val PlayingCardRedSuit = Color(0xFFC62828)
+val PlayingCardBlackSuit = Color(0xFF1A2233)
+val PlayingCardGoldHighlight = Color(0xFFE08E1B)
+val PlayingCardBackIndigo = Color(0xFF1B2A4A)
+val PlayingCardBackIndigoInner = Color(0xFF283E6B)
+val PlayingCardBackGoldTrim = Color(0xFFFFCA6B)
+val PlayingCardBadgeSurface = Color(0xFFF3ECE0)
+
+val HaftKhabisFeltSurfaceLight = Color(0xFFE4F4F1)
+val HaftKhabisFeltBorderLight = Color(0xFF0E8F8C)
+val HaftKhabisFeltSurfaceDark = Color(0xFF0D2D2E)
+val HaftKhabisFeltBorderDark = Color(0xFF4FD1CD)
+val HaftKhabisPenaltyRed = Color(0xFFD32F2F)
 

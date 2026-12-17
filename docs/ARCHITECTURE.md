@@ -134,13 +134,16 @@
 - **ماژول دسته‌کارت مخفی مشترک و هسته پلاگین پنجم «اونو» (فاز ۱۱A — `com.example.game.carddeck.*`, `com.example.game.uno.*`):**
   - `com.example.game.carddeck.*`: موتور قابل استفاده مجدد `CardDeckHpkeEngine`، تعهد اسلات‌به‌اسلات و کل دسته `CardDeckCommitment` (`SHA-256`) و کدگذار باینری `CardDeckBinaryCodec` (`JBCD` = `0x4A424344`) برای بازی‌های کارتی مخفی.
   - `com.example.game.uno.*`: `UnoGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_uno_game_1797435012738`)، `UnoStateMachine`، `UnoDealGenerator` و `UnoBinaryCodec` (`JBUN` = `0x4A42554E`, ۱۸ فرمان) برای ۲ تا ۱۰ بازیکن (۱۰۸/۲۱۶ کارت، حالت‌های `PARTY_STACKING` و `CLASSIC`)؛ به‌همراه چیدمان ۳ ستونی فشرده انتخاب‌گر ۵+ بازی در `RoomLobbyScreen`.
-- **اتصال نشست زنده و رابط کاربری فارسی RTL بازی «اونو» (فاز ۱۱B — `LiveSessionRuntimeController`, `SessionViewModel`, `com.example.ui.uno.*`):**
-  - اتصال کامل `UnoGamePlugin` به `LiveSessionRuntimeController` (`driveUnoLifecycleOnActor` و ۱۱ اکشن بازیکن با نگهداری دست محرمانه در RAM)، `JamBaziSessionManager`، `SessionViewModel`، `RoomLobbyScreen` (کارت خلاصه تنظیمات اونو و شیت تنظیمات)، `LiveSessionScreen` و `AppRoot`.
-  - پیاده‌سازی رابط کاربری با الهام از `UNO!` متل با توکن‌های رنگی معنایی در `Color.kt` (`UnoSettingsSheet`، `UnoCardVisuals`، `UnoDialogsAndModals` و `UnoGameplayAndResultsScreens`).
+- **اتصال نشست زنده و رابط کاربری فارسی RTL بازی «اونو» (فاز ۱۱B و ۱۱C — `LiveSessionRuntimeController`, `SessionViewModel`, `com.example.ui.uno.*`):**
+  - اتصال کامل `UnoGamePlugin` به `LiveSessionRuntimeController` (`driveUnoLifecycleOnActor` و نگهداری دست محرمانه در RAM)، `JamBaziSessionManager`، `SessionViewModel`، `RoomLobbyScreen`، `LiveSessionScreen` و `AppRoot`.
+  - پیاده‌سازی رابط کاربری با الهام از `UNO!` متل با توکن‌های رنگی معنایی در `Color.kt` (`UnoSettingsSheet`، `UnoCardVisuals`، `UnoDialogsAndModals` و `UnoGameplayAndResultsScreens`) و نسخه‌های `FLIP`، `NO_MERCY` و `ALL_WILD` روی کدگذار `JBUN` v2.
+- **ماژول دسته‌کارت استاندارد ۵۲ برگی و پلاگین ششم «هفت خبیث» (فاز ۱۲ — `com.example.game.carddeck.StandardPlayingCard`, `com.example.ui.carddeck.PlayingCardVisuals`, `com.example.game.haftkhabis.*`, `com.example.ui.haftkhabis.*`):**
+  - `StandardPlayingCard.kt` و `PlayingCardVisuals.kt`: قرارداد مشترک ۵۲ کارتی (`PlayingSuit`/`PlayingRank`/`standardDeck52`/`doubleDeck104`) برای بازاستفاده مستقیم در «هفت خبیث» (فاز ۱۲) و «چهاربرگ» (فاز ۱۳).
+  - `HaftKhabisGamePlugin` (ثبت‌شده در `DefaultGameRegistry.create()` با تصویر `R.drawable.img_haft_khabis_game_1797499963161`), `HaftKhabisStateMachine`, `HaftKhabisDealGenerator`, `HaftKhabisBinaryCodec` (`JBHK` = `0x4A42484B`) برای `۲..۱۰` بازیکن، ۶ کارت ویژه (`7/8/10/A/J/2`)، ضریب `2×` پایان با سرباز، فریاد «تک کارت!»، اتصال `driveHaftKhabisLifecycleOnActor` با نگهداری دست محرمانه صرفاً در RAM و صفحات فارسی RTL (`HaftKhabisSettingsSheet`، `HaftKhabisGameplayScreen`، `HaftKhabisResultsScreen`).
 
-## ۳. قرارداد معماری پایدار برای فاز ۱۱C+ (نسخه‌های توسعه‌یافته اونو و بازی‌های آینده)
+## ۳. قرارداد معماری پایدار برای فاز ۱۳+ (بازی هفتم «چهاربرگ» و بازی‌های آینده)
 
-تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۱۱B پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای فاز ۱۱C و افزودن بازی‌های آینده محفوظ می‌مانند:
+تصمیم‌های مصوب فاز ۰ هم‌اکنون در کد تولیدی فازهای ۱ تا ۱۲ پیاده‌سازی شده‌اند و به‌عنوان قرارداد پایدار برای فاز ۱۳ و افزودن بازی‌های آینده محفوظ می‌مانند:
 
 ### ۳.۱ دو حالت اداره اتاق (Governance Modes)
 - **حالت الف (بدون میزبان انسانی — Mode A):** هماهنگ‌کننده فنی به‌طور نامرئی انتخاب می‌شود. برای جلوگیری از تعارض تنظیمات لابی از سازوکار **قفل آمادگی (Ready-Lock)** استفاده می‌شود: هر تغییر تاییدشده (committed) در تنظیمات لابی (از جمله تغییر بازی انتخاب‌شده)، وضعیت «آماده» همه بازیکنان را بازنشانی می‌کند و شروع مسابقه مستلزم دستیابی مجدد به شرط آمادگی است.
@@ -153,7 +156,7 @@
 ### ۳.۳ اجماع، پایداری، امنیت و گسترش بازی‌ها
 - **الگوریتم اجماع (فازهای ۳ و ۴):** Raft استاندارد مطابق مقاله Ongaro & Ousterhout شامل §5.4.1، §5.4.2 (`NO_OP`)، §4.1–4.2، §3.10 (Leadership Transfer)، §6.2 (CheckQuorum) و §9.6 (PreVote).
 - **زمان‌بندی‌های هم‌تراز:** `heartbeat = 1s`، `CheckQuorum / minElectionTimeout = 4s`، بازه `electionTimeout = 4.0s..6.5s`، و `checkpoint = 5s`.
-- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۱۱B):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
+- **ذخیره‌سازی دوام‌پذیر (فازهای ۲ تا ۱۲):** SQLite با Room در حالت `WAL` و `PRAGMA synchronous = FULL` برای وضعیت پایدار و DataStore برای تنظیمات سبک کاربر.
 - **حریم خصوصی سخت‌گیرانه (`STRICT_PRIVACY`):** تفکیک ۴ لایه داده (عمومی اجماعی، خصوصی بازیکن، پیش‌نویس محلی ۴ مرحله‌ای برای «اسم فامیل»، و محرمانه بازی مبتنی بر خط‌لوله `HPKE` + تعهد `SHA-256` در `HiddenStateDistribution.kt` و `CardDeckHpkeEngine`).
 - **امنیت محلی (فازهای ۵ و ۹؛ `docs/SECURITY.md`):** کلید هویت و جفت‌کلید HPKE دستگاه در `AndroidKeyStore` (`ECDSA P-256` سخت‌افزاری، `Ed25519` و `HPKE_X25519` پیچیده‌شده با کلید اصلی AEAD)، دست‌دادن X25519 + HKDF-SHA256 + SAS، کانال E2E `AES-256-GCM` (`JBS1`) و بسته‌بندی `HPKE` (`Google Tink 1.16.0` / `JBH1` و `JBCD`).
-- **انتقال آفلاین، چندبازی و کاتالوگ کامل ۵ بازی (فازهای ۷A تا ۱۱B):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و ۵ بازی کامل با گیم‌پلی زنده فارسی RTL («اسم فامیل»، «نقطه و خط»، «جاسوس»، «کدنیمز» و «اونو») آماده هستند؛ در فاز ۱۱C نسخه‌های محبوب **UNO Flip**، **UNO No Mercy** و **UNO All Wild** و پس از آن بازی‌های کارتی/گروهی بعدی (هفت خبیث / ۱۱ برگ، چهاربرگ، خفاشی، یوگی) اضافه می‌شوند.
+- **انتقال آفلاین، چندبازی و کاتالوگ کامل ۶ بازی (فازهای ۷A تا ۱۲):** شبکه واقعی آفلاین، اتصال تولیدی `JamBaziSessionManager`، تغییر بازی درون همان اتاق و ۶ بازی کامل با گیم‌پلی زنده فارسی RTL («اسم فامیل»، «نقطه و خط»، «جاسوس»، «کدنیمز»، «اونو» با ۵ حالت، و «هفت خبیث») آماده هستند؛ در فاز ۱۳ بازی هفتم **چهاربرگ / پاسور** (با بازاستفاده مستقیم از ماژول ۵۲ برگی مشترک) و پس از آن بازی‌های بعدی (خفاشی، یوگی) اضافه می‌شوند.

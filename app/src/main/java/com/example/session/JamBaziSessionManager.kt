@@ -8,6 +8,7 @@ import com.example.data.local.raft.RaftLogDatabase
 import com.example.data.local.raft.RoomRaftStorage
 import com.example.data.security.AndroidKeyStoreIdentityStore
 import com.example.game.carddeck.DeckSlotRef
+import com.example.game.carddeck.PlayingSuit
 import com.example.game.codenames.CodenamesTeamRole
 import com.example.game.dotsandboxes.BoardEdge
 import com.example.game.esmfamil.EsmFamilConstants
@@ -168,6 +169,29 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("playUnoDiscardAll not implemented"))
     suspend fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor): Result<Unit> =
         Result.failure(UnsupportedOperationException("chooseUnoColorRouletteColor not implemented"))
+    suspend fun chooseOpeningHaftKhabisSuit(chosenSuit: PlayingSuit): Result<Unit> =
+        Result.failure(UnsupportedOperationException("chooseOpeningHaftKhabisSuit not implemented"))
+    suspend fun playHaftKhabisCard(
+        slotRef: DeckSlotRef,
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("playHaftKhabisCard not implemented"))
+    suspend fun drawHaftKhabisCard(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("drawHaftKhabisCard not implemented"))
+    suspend fun playDrawnHaftKhabisCard(
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("playDrawnHaftKhabisCard not implemented"))
+    suspend fun passAfterHaftKhabisDraw(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("passAfterHaftKhabisDraw not implemented"))
+    suspend fun acceptHaftKhabisPenalty(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("acceptHaftKhabisPenalty not implemented"))
+    suspend fun callHaftKhabisSingleCard(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("callHaftKhabisSingleCard not implemented"))
+    suspend fun catchForgotHaftKhabisSingleCard(targetPlayerId: PlayerId): Result<Unit> =
+        Result.failure(UnsupportedOperationException("catchForgotHaftKhabisSingleCard not implemented"))
+    suspend fun advanceHaftKhabisAfterRoundResults(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("advanceHaftKhabisAfterRoundResults not implemented"))
     suspend fun completeMatchReturnToLobby(gameId: String? = null): Result<Unit>
 
     suspend fun proposeOrCastEarlyTermination(
@@ -532,6 +556,49 @@ class JamBaziSessionManager(
 
     override suspend fun chooseUnoColorRouletteColor(chosenColor: UnoCardColor): Result<Unit> =
         activeController?.chooseUnoColorRouletteColor(chosenColor)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun chooseOpeningHaftKhabisSuit(chosenSuit: PlayingSuit): Result<Unit> =
+        activeController?.chooseOpeningHaftKhabisSuit(chosenSuit)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun playHaftKhabisCard(
+        slotRef: DeckSlotRef,
+        chosenWildSuit: PlayingSuit?,
+        penaltyTargetPlayerId: PlayerId?
+    ): Result<Unit> =
+        activeController?.playHaftKhabisCard(slotRef, chosenWildSuit, penaltyTargetPlayerId)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun drawHaftKhabisCard(): Result<Unit> =
+        activeController?.drawHaftKhabisCard()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun playDrawnHaftKhabisCard(
+        chosenWildSuit: PlayingSuit?,
+        penaltyTargetPlayerId: PlayerId?
+    ): Result<Unit> =
+        activeController?.playDrawnHaftKhabisCard(chosenWildSuit, penaltyTargetPlayerId)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun passAfterHaftKhabisDraw(): Result<Unit> =
+        activeController?.passAfterHaftKhabisDraw()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun acceptHaftKhabisPenalty(): Result<Unit> =
+        activeController?.acceptHaftKhabisPenalty()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun callHaftKhabisSingleCard(): Result<Unit> =
+        activeController?.callHaftKhabisSingleCard()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun catchForgotHaftKhabisSingleCard(targetPlayerId: PlayerId): Result<Unit> =
+        activeController?.catchForgotHaftKhabisSingleCard(targetPlayerId)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun advanceHaftKhabisAfterRoundResults(): Result<Unit> =
+        activeController?.advanceHaftKhabisAfterRoundResults()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

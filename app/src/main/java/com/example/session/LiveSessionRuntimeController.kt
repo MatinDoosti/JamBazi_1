@@ -31,7 +31,14 @@ import com.example.game.spy.SpyPrivateRoleCard
 import com.example.game.spy.SpyRoundDealGenerator
 import com.example.game.spy.SpyRoundPhase
 import com.example.game.carddeck.DeckSlotRef
+import com.example.game.carddeck.PlayingSuit
 import com.example.game.carddeck.SecretCardSlotEntry
+import com.example.game.haftkhabis.HaftKhabisBinaryCodec
+import com.example.game.haftkhabis.HaftKhabisCommand
+import com.example.game.haftkhabis.HaftKhabisDealGenerator
+import com.example.game.haftkhabis.HaftKhabisLocalCardEntry
+import com.example.game.haftkhabis.HaftKhabisMatchState
+import com.example.game.haftkhabis.HaftKhabisPhase
 import com.example.game.uno.UnoBinaryCodec
 import com.example.game.uno.UnoCardColor
 import com.example.game.uno.UnoCommand
@@ -225,6 +232,10 @@ class LiveSessionRuntimeController(
     private val unoDealerSecretEntries = LinkedHashMap<String, MutableMap<DeckSlotRef, SecretCardSlotEntry>>()
     private var cachedLocalUnoHandKey: String? = null
     private var cachedLocalUnoHand: List<UnoLocalCardEntry> = emptyList()
+    private val proposedHaftKhabisDealActionIds = HashSet<ActionId>()
+    private val haftKhabisDealerSecretEntries = LinkedHashMap<String, MutableMap<DeckSlotRef, SecretCardSlotEntry>>()
+    private var cachedLocalHaftKhabisHandKey: String? = null
+    private var cachedLocalHaftKhabisHand: List<HaftKhabisLocalCardEntry> = emptyList()
     private var extraSecurityRejectionsCount: Long = 0L
 
     private var eventCollectorJob: Job? = null
@@ -979,6 +990,187 @@ class LiveSessionRuntimeController(
         Result.success(actionId)
     }
 
+    suspend fun chooseOpeningHaftKhabisSuit(chosenSuit: PlayingSuit): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.ChooseOpeningSuit(
+            playerId = localPlayerId,
+            chosenSuit = chosenSuit,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("hk-open-suit-${hk.matchId}-r${hk.roundIndex}")
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun playHaftKhabisCard(
+        slotRef: DeckSlotRef,
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val roomId = activeRoomId
+            ?: return@onActor Result.failure(IllegalStateException("اتاق فعالی وجود ندارد."))
+        var cardEntry = cachedLocalHaftKhabisHand.firstOrNull { it.slotRef == slotRef }
+        if (cardEntry == null) {
+            val opened = HaftKhabisDealGenerator.openLocalHand(
+                roomId = roomId,
+                matchState = hk,
+                localPlayerId = localPlayerId,
+                localHpkeKeyPair = localHpkeKeyPair,
+                sealerHook = hpkeSealerHook
+            ).getOrNull()
+            if (opened != null) {
+                cachedLocalHaftKhabisHand = opened.cards
+                cardEntry = opened.cards.firstOrNull { it.slotRef == slotRef }
+            }
+        }
+        val resolvedEntry = cardEntry
+            ?: return@onActor Result.failure(IllegalStateException("این کارت در دست رمزنگاری‌شده شما یافت نشد."))
+        val cmd = HaftKhabisCommand.PlayCard(
+            playerId = localPlayerId,
+            entry = resolvedEntry.toSecretEntry(),
+            chosenWildSuit = chosenWildSuit,
+            penaltyTargetPlayerId = penaltyTargetPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "hk-play-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${slotRef.deckEpoch}_${slotRef.slotIndex}"
+        )
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun drawHaftKhabisCard(): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.RequestDrawFromPile(
+            playerId = localPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "hk-draw-req-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${localPlayerId.value.take(16)}"
+        )
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun playDrawnHaftKhabisCard(
+        chosenWildSuit: PlayingSuit? = null,
+        penaltyTargetPlayerId: PlayerId? = null
+    ): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val choice = hk.drawnPlayableChoice
+            ?: return@onActor Result.failure(IllegalStateException("کارت کشیده‌شده‌ای در انتظار انتخاب نیست."))
+        val roomId = activeRoomId
+            ?: return@onActor Result.failure(IllegalStateException("اتاق فعالی وجود ندارد."))
+        var cardEntry = cachedLocalHaftKhabisHand.firstOrNull { it.slotRef == choice.drawnSlotRef }
+        if (cardEntry == null) {
+            val opened = HaftKhabisDealGenerator.openLocalHand(
+                roomId = roomId,
+                matchState = hk,
+                localPlayerId = localPlayerId,
+                localHpkeKeyPair = localHpkeKeyPair,
+                sealerHook = hpkeSealerHook
+            ).getOrNull()
+            if (opened != null) {
+                cachedLocalHaftKhabisHand = opened.cards
+                cardEntry = opened.cards.firstOrNull { it.slotRef == choice.drawnSlotRef }
+            }
+        }
+        val resolvedEntry = cardEntry
+            ?: return@onActor Result.failure(IllegalStateException("کارت کشیده‌شده در دست شما رمزگشایی نشده است."))
+        val cmd = HaftKhabisCommand.PlayCard(
+            playerId = localPlayerId,
+            entry = resolvedEntry.toSecretEntry(),
+            chosenWildSuit = chosenWildSuit,
+            penaltyTargetPlayerId = penaltyTargetPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "hk-play-drawn-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${choice.drawnSlotRef.deckEpoch}_${choice.drawnSlotRef.slotIndex}"
+        )
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun passAfterHaftKhabisDraw(): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.PassAfterDraw(
+            playerId = localPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "hk-pass-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${localPlayerId.value.take(16)}"
+        )
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun acceptHaftKhabisPenalty(): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.AcceptPendingPenalty(
+            playerId = localPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "hk-accept-pen-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${localPlayerId.value.take(16)}"
+        )
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun callHaftKhabisSingleCard(): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.CallSingleCard(
+            playerId = localPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = nextActionId("hk-call")
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun catchForgotHaftKhabisSingleCard(targetPlayerId: PlayerId): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.CatchForgotSingleCard(
+            catcherPlayerId = localPlayerId,
+            targetPlayerId = targetPlayerId,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = nextActionId("hk-catch")
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun advanceHaftKhabisAfterRoundResults(): Result<ActionId> = onActor {
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «هفت خبیث» وجود ندارد."))
+        val cmd = HaftKhabisCommand.AdvanceToNextRound(
+            actorPlayerId = localPlayerId,
+            completedRoundIndex = hk.roundIndex,
+            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("hk-adv-${hk.matchId}-r${hk.roundIndex}")
+        enqueueCommandOnActor(actionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
     suspend fun updateLocalDraft(category: String, value: String): Boolean = onActor {
         val updated = localDraftController.updateAnswer(category, value)
         if (updated) publishSnapshot()
@@ -1154,6 +1346,9 @@ class LiveSessionRuntimeController(
                 unoDealerSecretEntries.clear()
                 cachedLocalUnoHand = emptyList()
                 cachedLocalUnoHandKey = null
+                haftKhabisDealerSecretEntries.clear()
+                cachedLocalHaftKhabisHand = emptyList()
+                cachedLocalHaftKhabisHandKey = null
                 securityManager.closeAllAndZeroize()
                 publishSnapshot()
             }
@@ -1293,6 +1488,7 @@ class LiveSessionRuntimeController(
             driveSpyLifecycleOnActor(node)
             driveCodenamesLifecycleOnActor(node)
             driveUnoLifecycleOnActor(node)
+            driveHaftKhabisLifecycleOnActor(node)
             flushPendingForwardsOnActor()
             maybeGossipPeerDirectoryOnActor(node)
         }
@@ -1463,6 +1659,7 @@ class LiveSessionRuntimeController(
                     driveSpyLifecycleOnActor(it)
                     driveCodenamesLifecycleOnActor(it)
                     driveUnoLifecycleOnActor(it)
+                    driveHaftKhabisLifecycleOnActor(it)
                 }
             }
             is EncryptedSessionMessage.PeerHelloMetadata -> {
@@ -2051,6 +2248,28 @@ class LiveSessionRuntimeController(
                     envelope = UnoBinaryCodec.encodeToEnvelope(
                         UnoCommand.ExpireTurnTimer(
                             expectedTurnCounter = uno.turnCounter,
+                            nowLogicalMs = nowMs
+                        )
+                    )
+                )
+            }
+        }
+
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+        val hkTimerMs = hk?.config?.turnTimerMs
+        if (hk != null &&
+            hkTimerMs != null &&
+            (hk.phase == HaftKhabisPhase.OPENING_SUIT_PICK || hk.phase == HaftKhabisPhase.PLAYING) &&
+            hk.pendingDrawRequest == null &&
+            nowMs >= hk.turnStartedAtLogicalMs + hkTimerMs
+        ) {
+            val actionId = ActionId("hk-timeout-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}")
+            if (!node.stateMachine.isActionApplied(actionId)) {
+                node.proposeCommand(
+                    actionId = actionId,
+                    envelope = HaftKhabisBinaryCodec.encodeToEnvelope(
+                        HaftKhabisCommand.ExpireTurnTimer(
+                            expectedTurnCounter = hk.turnCounter,
                             nowLogicalMs = nowMs
                         )
                     )
@@ -2871,6 +3090,216 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun driveHaftKhabisLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        val hk = stateMachine?.activeGameStateAs(HaftKhabisMatchState::class.java)
+        if (hk == null || room.phase != RoomPhase.IN_MATCH) {
+            cachedLocalHaftKhabisHand = emptyList()
+            cachedLocalHaftKhabisHandKey = null
+            haftKhabisDealerSecretEntries.clear()
+            return
+        }
+
+        val nowMs = clock.nowMs()
+
+        // ۱. توزیع اولیه دسته‌کارت مهروموم‌شده HPKE در آغاز هر راند توسط رهبر فنی
+        if (hk.phase == HaftKhabisPhase.DEALING_PENDING &&
+            node.role == RaftRole.LEADER &&
+            node.noOpCommittedInCurrentTerm
+        ) {
+            val activeIds = hk.activePlayerIds
+            val allKeysVerified = activeIds.isNotEmpty() && activeIds.all { it in verifiedHpkePublicKeys }
+            val dealActionId = ActionId("hk-deal-${hk.matchId}-r${hk.roundIndex}")
+            if (allKeysVerified &&
+                dealActionId !in proposedHaftKhabisDealActionIds &&
+                !node.stateMachine.isActionApplied(dealActionId) &&
+                dealActionId !in pendingForwards
+            ) {
+                HaftKhabisDealGenerator.generateAndSealRoundDeal(
+                    roomId = roomId,
+                    matchId = hk.matchId,
+                    roundIndex = hk.roundIndex,
+                    seatOrder = hk.seatOrder,
+                    dealerPlayerId = localPlayerId,
+                    verifiedHpkeKeys = verifiedHpkePublicKeys,
+                    nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, nowMs),
+                    sealerHook = hpkeSealerHook,
+                    random = securityRandom
+                ).onSuccess { generated ->
+                    val res = node.proposeCommand(
+                        actionId = dealActionId,
+                        envelope = HaftKhabisBinaryCodec.encodeToEnvelope(generated.command)
+                    )
+                    if (res is ProposalResult.Accepted || res is ProposalResult.DuplicateActionId) {
+                        proposedHaftKhabisDealActionIds += dealActionId
+                        haftKhabisDealerSecretEntries["${hk.matchId}:r${hk.roundIndex}"] =
+                            generated.dealerBundle.entries.associateBy { it.slotRef }.toMutableMap()
+                    }
+                }.onFailure { err ->
+                    lastErrorFa = "خطا در آماده‌سازی رمزنگاری «هفت خبیث»: ${err.message}"
+                }
+            }
+        }
+
+        // ۲. گشودن محلی کارت‌های دست بازیکن فقط در RAM با کلید خصوصی HPKE دستگاه خودی
+        if (hk.phase in setOf(HaftKhabisPhase.OPENING_SUIT_PICK, HaftKhabisPhase.PLAYING) &&
+            localPlayerId in hk.activePlayerIds
+        ) {
+            val mySlotRefs = hk.handSlotRefsByPlayer[localPlayerId].orEmpty()
+            val handKey = buildString {
+                append(hk.matchId).append(":r").append(hk.roundIndex)
+                append(":i").append(localPlayerId in hk.sealedInitialHandsByPlayer)
+                append(":d").append(hk.drawDeliveries.size)
+                append(":s")
+                mySlotRefs.forEach { ref ->
+                    append(ref.deckEpoch).append('.').append(ref.slotIndex).append(',')
+                }
+            }
+            if (cachedLocalHaftKhabisHandKey != handKey) {
+                HaftKhabisDealGenerator.openLocalHand(
+                    roomId = roomId,
+                    matchState = hk,
+                    localPlayerId = localPlayerId,
+                    localHpkeKeyPair = localHpkeKeyPair,
+                    sealerHook = hpkeSealerHook
+                ).onSuccess { view ->
+                    cachedLocalHaftKhabisHandKey = handKey
+                    cachedLocalHaftKhabisHand = view.cards
+                }
+            }
+        } else {
+            cachedLocalHaftKhabisHand = emptyList()
+            cachedLocalHaftKhabisHandKey = null
+            if (hk.phase == HaftKhabisPhase.MATCH_FINISHED) {
+                haftKhabisDealerSecretEntries.clear()
+            }
+        }
+
+        // ۳. لغو ایمن در صورت خروج پیش از موعد پخش‌کننده
+        if (hk.dealerUnavailable &&
+            hk.phase != HaftKhabisPhase.MATCH_FINISHED &&
+            node.role == RaftRole.LEADER
+        ) {
+            val cancelId = ActionId("hk-cancel-dealer-${hk.matchId}-r${hk.roundIndex}")
+            if (!node.stateMachine.isActionApplied(cancelId) && cancelId !in pendingForwards) {
+                node.proposeCommand(
+                    actionId = cancelId,
+                    envelope = HaftKhabisBinaryCodec.encodeToEnvelope(
+                        HaftKhabisCommand.CancelRoundDealerUnavailable(
+                            roundIndex = hk.roundIndex,
+                            nowLogicalMs = maxOf(hk.lastEventLogicalMs + 1L, nowMs)
+                        )
+                    )
+                )
+            }
+            return
+        }
+
+        // ۴. عملیات رمزنگاری پخش‌کننده (کشیدن، جریمه ۲/۷، بازبُر زدن و افشای پایان راند)
+        if (hk.dealerPlayerId == localPlayerId) {
+            val needsDraw = hk.pendingDrawRequest != null
+            val needsReveal = hk.phase == HaftKhabisPhase.ROUND_REVEAL_PENDING
+            if (!needsDraw && !needsReveal) return
+
+            val bundleKey = "${hk.matchId}:r${hk.roundIndex}"
+            val currentEpochFirstRef = hk.currentEpoch?.let { DeckSlotRef(it.deckEpoch, 0) }
+            val existingMap = haftKhabisDealerSecretEntries[bundleKey]
+            val entriesBySlotRef = if (existingMap != null &&
+                (currentEpochFirstRef == null || currentEpochFirstRef in existingMap)
+            ) {
+                existingMap
+            } else {
+                HaftKhabisDealGenerator.openAllDealerSlotEntries(
+                    roomId = roomId,
+                    matchState = hk,
+                    dealerPlayerId = localPlayerId,
+                    dealerHpkeKeyPair = localHpkeKeyPair,
+                    sealerHook = hpkeSealerHook
+                ).getOrNull()?.toMutableMap()?.also {
+                    haftKhabisDealerSecretEntries[bundleKey] = it
+                }
+            } ?: return
+
+            val eventTime = maxOf(hk.lastEventLogicalMs + 1L, nowMs)
+
+            val pendingDraw = hk.pendingDrawRequest
+            if (pendingDraw != null) {
+                val epoch = hk.currentEpoch ?: return
+                if (HaftKhabisDealGenerator.needsReshuffleForPendingDraw(hk)) {
+                    val reshuffleActionId = ActionId(
+                        "hk-reshuffle-${hk.matchId}-r${hk.roundIndex}-e${epoch.deckEpoch + 1}"
+                    )
+                    if (!node.stateMachine.isActionApplied(reshuffleActionId) &&
+                        reshuffleActionId !in pendingForwards
+                    ) {
+                        HaftKhabisDealGenerator.prepareDeckReshuffle(
+                            roomId = roomId,
+                            matchState = hk,
+                            entriesBySlotRef = entriesBySlotRef,
+                            dealerPlayerId = localPlayerId,
+                            verifiedHpkeKeys = verifiedHpkePublicKeys,
+                            nowLogicalMs = eventTime,
+                            sealerHook = hpkeSealerHook,
+                            random = securityRandom
+                        ).onSuccess { reshuffled ->
+                            reshuffled.dealerBundle.entries.forEach { entry ->
+                                entriesBySlotRef[entry.slotRef] = entry
+                            }
+                            enqueueCommandOnActor(
+                                reshuffleActionId,
+                                HaftKhabisBinaryCodec.encodeToEnvelope(reshuffled.command)
+                            )
+                        }.onFailure { err ->
+                            lastErrorFa = "خطا در بُر زدن مجدد دسته هفت خبیث: ${err.message}"
+                        }
+                    }
+                } else {
+                    val drawActionId = ActionId(
+                        "hk-draw-fulfill-${hk.matchId}-r${hk.roundIndex}-d${pendingDraw.drawSeq}"
+                    )
+                    if (!node.stateMachine.isActionApplied(drawActionId) &&
+                        drawActionId !in pendingForwards
+                    ) {
+                        HaftKhabisDealGenerator.fulfillPendingDraw(
+                            roomId = roomId,
+                            matchState = hk,
+                            entriesBySlotRef = entriesBySlotRef,
+                            verifiedHpkeKeys = verifiedHpkePublicKeys,
+                            nowLogicalMs = eventTime,
+                            sealerHook = hpkeSealerHook
+                        ).onSuccess { cmd ->
+                            enqueueCommandOnActor(
+                                drawActionId,
+                                HaftKhabisBinaryCodec.encodeToEnvelope(cmd)
+                            )
+                        }.onFailure { err ->
+                            lastErrorFa = "خطا در ارسال رمزنگاری‌شده کارت هفت خبیث: ${err.message}"
+                        }
+                    }
+                }
+                return
+            }
+
+            if (hk.phase == HaftKhabisPhase.ROUND_REVEAL_PENDING) {
+                val revealActionId = ActionId("hk-reveal-${hk.matchId}-r${hk.roundIndex}")
+                if (!node.stateMachine.isActionApplied(revealActionId) &&
+                    revealActionId !in pendingForwards
+                ) {
+                    HaftKhabisDealGenerator.buildRoundRevealCommand(
+                        matchState = hk,
+                        entriesBySlotRef = entriesBySlotRef,
+                        nowLogicalMs = eventTime
+                    ).onSuccess { cmd ->
+                        enqueueCommandOnActor(revealActionId, HaftKhabisBinaryCodec.encodeToEnvelope(cmd))
+                    }.onFailure { err ->
+                        lastErrorFa = "خطا در افشای پایان راند هفت خبیث: ${err.message}"
+                    }
+                }
+            }
+        }
+    }
+
     private fun sendEncryptedToPeer(peerId: PeerId, message: EncryptedSessionMessage) {
         val sealed = securityManager.sealForPeer(peerId, message) ?: return
         val (connId, wireBytes) = sealed
@@ -2924,6 +3353,15 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentHaftKhabisState(): HaftKhabisMatchState? {
+        val sm = stateMachine ?: return null
+        return if (sm.activeGameId != null) {
+            sm.activeGameStateAs(HaftKhabisMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(HaftKhabisMatchState::class.java)
+        }
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -2970,6 +3408,8 @@ class LiveSessionRuntimeController(
             localCodenamesKeycard = cachedLocalCodenamesKeycard,
             activeUnoState = currentUnoState(),
             localUnoHand = cachedLocalUnoHand,
+            activeHaftKhabisState = currentHaftKhabisState(),
+            localHaftKhabisHand = cachedLocalHaftKhabisHand,
             verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
             localDraftSnapshot = localDraftController.snapshot(),
             technicalRaftLeaderId = raftNode?.leaderId,

@@ -2,9 +2,14 @@
 
 ## اشکالات باز (Open Bugs)
 
-- در پایان فاز ۱۱C هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت APK مستقل (`24,921,501` بایت) یا آزمون‌های خودکار (`251/251` در ۶۰ مجموعه و دو اجرای متوالی بدون هشدار کامپایل) وجود ندارد.
+- در پایان فاز ۱۲ هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت APK مستقل (`26,230,374` بایت) یا آزمون‌های خودکار (`261/261` در ۶۴ مجموعه و دو اجرای متوالی بدون هشدار کامپایل) وجود ندارد.
 
-## اشکالات برطرف‌شده در فازهای ۳ تا ۱۱C
+## اشکالات برطرف‌شده در فازهای ۳ تا ۱۲
+
+- **سازگاری کدگذار `JBHK`، چیدمان فشرده گیم‌پلی در نمای `320×470dp` و پایداری آزمون‌های «هفت خبیث» (فاز ۱۲):**
+  1. در `HaftKhabisCommandsAndCodec` متدهای بازنویسی‌شده با قرارداد `GameCommandCodec` (`encodePayload` / `decodePayload`) و کمک‌متدهای `writeOptionalString` / `readOptionalString` هم‌تراز شدند تا با صفر هشدار کامپایل شود.
+  2. در `HaftKhabisGameplayScreen` با افزودن `BoxWithConstraints` در بدنه اصلی صفحه (`isCompactViewport = maxHeight < 500.dp`)، کاهش ارتفاع بادبزن دست در نمایشگرهای فشرده (`110.dp`)، مخفی‌سازی بنر تکراری هنگام نمایش نوارهای تصمیم فوری و تک‌خطی‌کردن برچسب دکمه‌های `hk_drawn_choice_bar`، تمام دکمه‌ها در نمای `320×470dp` Robolectric بدون بریدگی قابل لمس شدند.
+  3. در `HaftKhabisStateMachineAndCryptoTest` تطابق خال پیک (`S_10` / `S_A`) پس از بازی `S_2`، در `HaftKhabisSqliteConfidentialityAndRecoveryRobolectricTest` بازرسی مستقیم جدول `raft_log_entries` از طریق SQLite و در `HaftKhabisLoopbackTcpIntegrationTest` شرط بازگشت به لابی (`activeGameId == null && completedMatchCount == 1 && localHaftKhabisHand.isEmpty()`) هم‌تراز با `currentHaftKhabisState()` اصلاح شد و تمام ۲۶۱ آزمون در ۶۴ مجموعه با ۰ خطا و ۰ هشدار پاس شدند.
 
 - **ساعت همگام TCP، معناشناسی ادغام‌شده نشان‌های نسخه ویژه، اسکرول نوار رولت رنگ و پایداری آزمون‌های فاز ۱۱C:**
   1. در `UnoGameplayAndResultsScreens` برای نشان‌های `uno_eliminated_badge_*`، `uno_active_color_badge`، `uno_flip_side_badge` و `uno_mercy_limit_badge` خصوصیت `Modifier.semantics(mergeDescendants = true) {}` اعمال شد تا متن و آیکون درون نشان‌های `Surface` در درخت دسترسی‌پذیری و Compose Robolectric یکپارچه خوانده شوند.
