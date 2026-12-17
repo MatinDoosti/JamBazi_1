@@ -20,6 +20,8 @@ import com.example.game.chaharbarg.ChaharBargConfig
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.haftkhabis.HaftKhabisConfig
 import com.example.game.haftkhabis.HaftKhabisConstants
+import com.example.game.khafashi.KhafashiConfig
+import com.example.game.khafashi.KhafashiConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
 import com.example.game.uno.UnoCardColor
@@ -76,6 +78,7 @@ data class SessionScreenUiState(
     val showUnoSettingsSheet: Boolean = false,
     val showHaftKhabisSettingsSheet: Boolean = false,
     val showChaharBargSettingsSheet: Boolean = false,
+    val showKhafashiSettingsSheet: Boolean = false,
     val liveSnapshot: LiveSessionUiSnapshot? = null
 ) {
     val isInActiveSession: Boolean
@@ -364,6 +367,7 @@ class SessionViewModel(
                         showUnoSettingsSheet = false,
                         showHaftKhabisSettingsSheet = false,
                         showChaharBargSettingsSheet = false,
+                        showKhafashiSettingsSheet = false,
                         localErrorFa = null,
                         statusMessageFa = "بازی اتاق به «$gameTitle» تغییر کرد."
                     )
@@ -389,7 +393,8 @@ class SessionViewModel(
                 showCodenamesSettingsSheet = selectedGameId == CodenamesConstants.GAME_ID,
                 showUnoSettingsSheet = selectedGameId == UnoConstants.GAME_ID,
                 showHaftKhabisSettingsSheet = selectedGameId == HaftKhabisConstants.GAME_ID,
-                showChaharBargSettingsSheet = selectedGameId == ChaharBargConstants.GAME_ID
+                showChaharBargSettingsSheet = selectedGameId == ChaharBargConstants.GAME_ID,
+                showKhafashiSettingsSheet = selectedGameId == KhafashiConstants.GAME_ID
             )
         }
     }
@@ -403,7 +408,8 @@ class SessionViewModel(
                 showCodenamesSettingsSheet = false,
                 showUnoSettingsSheet = false,
                 showHaftKhabisSettingsSheet = false,
-                showChaharBargSettingsSheet = false
+                showChaharBargSettingsSheet = false,
+                showKhafashiSettingsSheet = false
             )
         }
     }
@@ -1015,6 +1021,95 @@ class SessionViewModel(
         }
     }
 
+    fun saveKhafashiConfig(config: KhafashiConfig) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = KhafashiConstants.GAME_ID,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updated = existingSettings.copy(
+            selectedGameId = KhafashiConstants.GAME_ID,
+            customOptions = config.toRawConfigMap()
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updated)
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        showEsmFamilSettingsSheet = false,
+                        showDotsAndBoxesSettingsSheet = false,
+                        showSpySettingsSheet = false,
+                        showCodenamesSettingsSheet = false,
+                        showUnoSettingsSheet = false,
+                        showHaftKhabisSettingsSheet = false,
+                        showChaharBargSettingsSheet = false,
+                        showKhafashiSettingsSheet = false,
+                        localErrorFa = null,
+                        statusMessageFa = "تنظیمات «خفاشی» در اتاق ثبت شد."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(localErrorFa = res.exceptionOrNull()?.message ?: "خطا در ذخیره تنظیمات خفاشی.")
+                }
+            }
+        }
+    }
+
+    fun startKhafashiCountingRound() {
+        viewModelScope.launch {
+            val res = sessionGateway.startKhafashiCountingRound()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun completeKhafashiCountStep(expectedStep: Int) {
+        viewModelScope.launch {
+            val res = sessionGateway.completeKhafashiCountStep(expectedStep)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun reportKhafashiMistake(accusedPlayerId: PlayerId? = null) {
+        viewModelScope.launch {
+            val res = sessionGateway.reportKhafashiMistake(accusedPlayerId)
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun confirmKhafashiMistake() {
+        viewModelScope.launch {
+            val res = sessionGateway.confirmKhafashiMistake()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun dismissKhafashiMistake() {
+        viewModelScope.launch {
+            val res = sessionGateway.dismissKhafashiMistake()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun acknowledgeKhafashiNewRule() {
+        viewModelScope.launch {
+            val res = sessionGateway.acknowledgeKhafashiNewRule()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
     fun startMatch() {
         viewModelScope.launch {
             val res = sessionGateway.startGame()
@@ -1108,7 +1203,9 @@ class SessionViewModel(
                     showSpySettingsSheet = false,
                     showCodenamesSettingsSheet = false,
                     showUnoSettingsSheet = false,
-                    showHaftKhabisSettingsSheet = false
+                    showHaftKhabisSettingsSheet = false,
+                    showChaharBargSettingsSheet = false,
+                    showKhafashiSettingsSheet = false
                 )
             }
             sessionGateway.leaveRoomGracefully()

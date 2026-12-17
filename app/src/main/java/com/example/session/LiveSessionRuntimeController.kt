@@ -45,6 +45,11 @@ import com.example.game.haftkhabis.HaftKhabisDealGenerator
 import com.example.game.haftkhabis.HaftKhabisLocalCardEntry
 import com.example.game.haftkhabis.HaftKhabisMatchState
 import com.example.game.haftkhabis.HaftKhabisPhase
+import com.example.game.khafashi.KhafashiBinaryCodec
+import com.example.game.khafashi.KhafashiCommand
+import com.example.game.khafashi.KhafashiMatchState
+import com.example.game.khafashi.KhafashiMistakeReason
+import com.example.game.khafashi.KhafashiPhase
 import com.example.game.uno.UnoBinaryCodec
 import com.example.game.uno.UnoCardColor
 import com.example.game.uno.UnoCommand
@@ -1212,6 +1217,110 @@ class LiveSessionRuntimeController(
             "cb-roubaz-${cb.matchId}-h${cb.handIndex}-w${cb.currentWaveIndex}-${localPlayerId.value.take(16)}"
         )
         enqueueCommandOnActor(actionId, ChaharBargBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun startKhafashiCountingRound(): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        val cmd = KhafashiCommand.StartCountingRound(
+            actorPlayerId = localPlayerId,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("kh-start-${kh.matchId}")
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        if (kh.phase != KhafashiPhase.COUNTING || kh.currentStep != expectedStep) {
+            return@onActor Result.failure(IllegalStateException("این شماره دیگر فعال نیست یا قبلاً ثبت شده است."))
+        }
+        val cmd = KhafashiCommand.CompleteCountStep(
+            playerId = localPlayerId,
+            expectedStep = expectedStep,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "kh-step-${kh.matchId}-r${kh.completedRunsCount}-a${kh.roundAttemptSeq}-s$expectedStep"
+        )
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun reportKhafashiMistake(accusedPlayerId: PlayerId? = null): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        if (kh.phase != KhafashiPhase.COUNTING) {
+            return@onActor Result.failure(IllegalStateException("گزارش اشتباه فقط هنگام شمارش فعال است."))
+        }
+        val cmd = KhafashiCommand.ReportMistake(
+            reporterPlayerId = localPlayerId,
+            accusedPlayerId = accusedPlayerId ?: kh.currentTurnPlayerId,
+            stepIndex = kh.currentStep,
+            reason = KhafashiMistakeReason.PLAYER_ERROR,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId(
+            "kh-report-${kh.matchId}-r${kh.completedRunsCount}-a${kh.roundAttemptSeq}-s${kh.currentStep}-t${kh.turnSequenceNumber}"
+        )
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun confirmKhafashiMistake(): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        if (kh.phase != KhafashiPhase.MISTAKE_REVIEW) {
+            return@onActor Result.failure(IllegalStateException("داوری اشتباه فعالی وجود ندارد."))
+        }
+        val cmd = KhafashiCommand.ConfirmMistake(
+            actorPlayerId = localPlayerId,
+            expectedTurnSeq = kh.turnSequenceNumber,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("kh-confirm-mistake-${kh.matchId}-t${kh.turnSequenceNumber}")
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun dismissKhafashiMistake(): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        if (kh.phase != KhafashiPhase.MISTAKE_REVIEW) {
+            return@onActor Result.failure(IllegalStateException("داوری اشتباه فعالی وجود ندارد."))
+        }
+        val cmd = KhafashiCommand.DismissMistake(
+            actorPlayerId = localPlayerId,
+            expectedTurnSeq = kh.turnSequenceNumber,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("kh-dismiss-mistake-${kh.matchId}-t${kh.turnSequenceNumber}")
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
+        publishSnapshot()
+        Result.success(actionId)
+    }
+
+    suspend fun acknowledgeKhafashiNewRule(): Result<ActionId> = onActor {
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+            ?: return@onActor Result.failure(IllegalStateException("مسابقه فعال «خفاشی» وجود ندارد."))
+        if (kh.phase != KhafashiPhase.NEW_RULE_REVEAL) {
+            return@onActor Result.failure(IllegalStateException("صفحه قانون جدید فعال نیست."))
+        }
+        val cmd = KhafashiCommand.AcknowledgeNewRule(
+            actorPlayerId = localPlayerId,
+            completedRunIndex = kh.completedRunsCount,
+            nowLogicalMs = maxOf(kh.lastEventLogicalMs + 1L, clock.nowMs())
+        )
+        val actionId = ActionId("kh-ack-rule-${kh.matchId}-r${kh.completedRunsCount}")
+        enqueueCommandOnActor(actionId, KhafashiBinaryCodec.encodeToEnvelope(cmd))
         publishSnapshot()
         Result.success(actionId)
     }
@@ -2422,6 +2531,28 @@ class LiveSessionRuntimeController(
                         }
                     }
                 }
+            }
+        }
+
+        val kh = stateMachine?.activeGameStateAs(KhafashiMatchState::class.java)
+        if (kh != null &&
+            kh.phase == KhafashiPhase.COUNTING &&
+            kh.remainingTurnTimeMs(nowMs) == 0L
+        ) {
+            val actionId = ActionId(
+                "kh-timeout-${kh.matchId}-r${kh.completedRunsCount}-a${kh.roundAttemptSeq}-s${kh.currentStep}-t${kh.turnSequenceNumber}"
+            )
+            if (!node.stateMachine.isActionApplied(actionId)) {
+                node.proposeCommand(
+                    actionId = actionId,
+                    envelope = KhafashiBinaryCodec.encodeToEnvelope(
+                        KhafashiCommand.ExpireStepTimer(
+                            expectedStep = kh.currentStep,
+                            expectedTurnSeq = kh.turnSequenceNumber,
+                            nowLogicalMs = nowMs
+                        )
+                    )
+                )
             }
         }
     }
@@ -3662,6 +3793,15 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentKhafashiState(): KhafashiMatchState? {
+        val sm = stateMachine ?: return null
+        return if (sm.activeGameId != null) {
+            sm.activeGameStateAs(KhafashiMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(KhafashiMatchState::class.java)
+        }
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3712,6 +3852,7 @@ class LiveSessionRuntimeController(
             localHaftKhabisHand = cachedLocalHaftKhabisHand,
             activeChaharBargState = currentChaharBargState(),
             localChaharBargHand = cachedLocalChaharBargHand,
+            activeKhafashiState = currentKhafashiState(),
             verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
             localDraftSnapshot = localDraftController.snapshot(),
             technicalRaftLeaderId = raftNode?.leaderId,

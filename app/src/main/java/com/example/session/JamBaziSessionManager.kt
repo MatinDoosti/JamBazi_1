@@ -200,6 +200,18 @@ interface SessionGateway {
     ): Result<Unit> = Result.failure(UnsupportedOperationException("playChaharBargCard not implemented"))
     suspend fun advanceChaharBargAfterHandResults(): Result<Unit> =
         Result.failure(UnsupportedOperationException("advanceChaharBargAfterHandResults not implemented"))
+    suspend fun startKhafashiCountingRound(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("startKhafashiCountingRound not implemented"))
+    suspend fun completeKhafashiCountStep(expectedStep: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("completeKhafashiCountStep not implemented"))
+    suspend fun reportKhafashiMistake(accusedPlayerId: PlayerId? = null): Result<Unit> =
+        Result.failure(UnsupportedOperationException("reportKhafashiMistake not implemented"))
+    suspend fun confirmKhafashiMistake(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("confirmKhafashiMistake not implemented"))
+    suspend fun dismissKhafashiMistake(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("dismissKhafashiMistake not implemented"))
+    suspend fun acknowledgeKhafashiNewRule(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("acknowledgeKhafashiNewRule not implemented"))
     suspend fun completeMatchReturnToLobby(gameId: String? = null): Result<Unit>
 
     suspend fun proposeOrCastEarlyTermination(
@@ -622,6 +634,30 @@ class JamBaziSessionManager(
 
     override suspend fun advanceChaharBargAfterHandResults(): Result<Unit> =
         activeController?.advanceChaharBargAfterHandResults()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun startKhafashiCountingRound(): Result<Unit> =
+        activeController?.startKhafashiCountingRound()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun completeKhafashiCountStep(expectedStep: Int): Result<Unit> =
+        activeController?.completeKhafashiCountStep(expectedStep)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun reportKhafashiMistake(accusedPlayerId: PlayerId?): Result<Unit> =
+        activeController?.reportKhafashiMistake(accusedPlayerId)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun confirmKhafashiMistake(): Result<Unit> =
+        activeController?.confirmKhafashiMistake()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun dismissKhafashiMistake(): Result<Unit> =
+        activeController?.dismissKhafashiMistake()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun acknowledgeKhafashiNewRule(): Result<Unit> =
+        activeController?.acknowledgeKhafashiNewRule()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

@@ -89,6 +89,8 @@ import com.example.game.esmfamil.EsmFamilConfig
 import com.example.game.esmfamil.EsmFamilConstants
 import com.example.game.haftkhabis.HaftKhabisConfig
 import com.example.game.haftkhabis.HaftKhabisConstants
+import com.example.game.khafashi.KhafashiConfig
+import com.example.game.khafashi.KhafashiConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
 import com.example.game.uno.UnoConfig
@@ -158,6 +160,10 @@ fun RoomLobbyScreen(
     val hkConfig = remember(room.settings?.customOptions, selectedGameId) {
         HaftKhabisConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
             .getOrElse { HaftKhabisConfig() }
+    }
+    val khafashiConfig = remember(room.settings?.customOptions, selectedGameId) {
+        KhafashiConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+            .getOrElse { KhafashiConfig() }
     }
     val cbConfig = remember(room.settings?.customOptions, selectedGameId) {
         ChaharBargConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
@@ -452,6 +458,7 @@ fun RoomLobbyScreen(
                             val isUno = selectedGameId == UnoConstants.GAME_ID
                             val isHaftKhabis = selectedGameId == HaftKhabisConstants.GAME_ID
                             val isChaharBarg = selectedGameId == ChaharBargConstants.GAME_ID
+                            val isKhafashi = selectedGameId == KhafashiConstants.GAME_ID
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -460,6 +467,7 @@ fun RoomLobbyScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "بازی انتخاب‌شده: ${selectedGameMeta?.titleFa ?: when {
+                                            isKhafashi -> "خفاشی"
                                             isChaharBarg -> "چهاربرگ / پاسور"
                                             isHaftKhabis -> "هفت خبیث"
                                             isUno -> "اونو"
@@ -471,6 +479,24 @@ fun RoomLobbyScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     when {
+                                        isKhafashi -> {
+                                            val timerText = if (khafashiConfig.turnTimerSeconds > 0) {
+                                                "تایمر ${PersianDigits.format(khafashiConfig.turnTimerSeconds)} ثانیه"
+                                            } else {
+                                                "بدون تایمر"
+                                            }
+                                            val customText = if (khafashiConfig.customMissions.isNotEmpty()) {
+                                                " • ${PersianDigits.format(khafashiConfig.customMissions.size)} مأموریت سفارشی"
+                                            } else {
+                                                ""
+                                            }
+                                            Text(
+                                                text = "سطح «${khafashiConfig.difficulty.titleFa}» (${PersianDigits.format(khafashiConfig.difficulty.missionCount)} مأموریت) • ${khafashiConfig.scoringMode.titleFa} • سقف ${PersianDigits.format(khafashiConfig.mistakeLimit)} خطا • $timerText$customText",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_khafashi_summary")
+                                            )
+                                        }
                                         isChaharBarg -> {
                                             val scoreText = if (cbConfig.targetWinScore == 0) {
                                                 "تک‌دستی"
@@ -601,10 +627,11 @@ fun RoomLobbyScreen(
                                 FilledTonalButton(
                                     onClick = onOpenGameSettings,
                                     enabled = canEditSettings,
-                                    modifier = Modifier
+                                        modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag(
                                             when {
+                                                isKhafashi -> "open_khafashi_settings_button"
                                                 isChaharBarg -> "open_chahar_barg_settings_button"
                                                 isHaftKhabis -> "open_haft_khabis_settings_button"
                                                 isUno -> "open_uno_settings_button"

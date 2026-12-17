@@ -149,4 +149,12 @@ val ChaharBargFeltBorderDark = Color(0xFF4CD49A)
 val ChaharBargSurEmerald = Color(0xFF15803D)
 val ChaharBargCaptureTeal = Color(0xFF0E8F8C)
 
-
+// پالت شبانه و پرانرژی بازی «خفاشی» (نیلی عمیق شب، کهربایی درخشان و سرخ خطا)
+val KhafashiNightSurfaceLight = Color(0xFFEBEAF8)
+val KhafashiNightBorderLight = Color(0xFF3949AB)
+val KhafashiNightSurfaceDark = Color(0xFF131632)
+val KhafashiNightBorderDark = Color(0xFF7986CB)
+val KhafashiAmberAccent = Color(0xFFE68A00)
+val KhafashiAmberContainerLight = Color(0xFFFFF3CD)
+val KhafashiAmberContainerDark = Color(0xFF422C00)
+val KhafashiCrimsonMistake = Color(0xFFD32F2F)

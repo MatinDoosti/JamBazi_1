@@ -240,7 +240,14 @@ fun AppRoot(
                     onSaveChaharBargConfig = resolvedSessionViewModel::saveChaharBargConfig,
                     onExposeChaharBargRoubazCard = resolvedSessionViewModel::exposeChaharBargRoubazCard,
                     onPlayChaharBargCard = resolvedSessionViewModel::playChaharBargCard,
-                    onAdvanceChaharBargAfterHandResults = resolvedSessionViewModel::advanceChaharBargAfterHandResults
+                    onAdvanceChaharBargAfterHandResults = resolvedSessionViewModel::advanceChaharBargAfterHandResults,
+                    onSaveKhafashiConfig = resolvedSessionViewModel::saveKhafashiConfig,
+                    onStartKhafashiCountingRound = resolvedSessionViewModel::startKhafashiCountingRound,
+                    onCompleteKhafashiCountStep = resolvedSessionViewModel::completeKhafashiCountStep,
+                    onReportKhafashiMistake = resolvedSessionViewModel::reportKhafashiMistake,
+                    onConfirmKhafashiMistake = resolvedSessionViewModel::confirmKhafashiMistake,
+                    onDismissKhafashiMistake = resolvedSessionViewModel::dismissKhafashiMistake,
+                    onAcknowledgeKhafashiNewRule = resolvedSessionViewModel::acknowledgeKhafashiNewRule
                 )
             }
         }

@@ -267,12 +267,32 @@
   - ۷ فرمان باینری Big-Endian (`CommitHandDeal`، `CommitWaveDeal`، `ExposeRoubazCard`، `PlayCard`، `ExpireTurnTimer`، `AdvanceToNextHand`، `CancelHandDealerUnavailable`).
   - ارکستراسیون کامل موج‌به‌موج در `LiveSessionRuntimeController` (`driveChaharBargLifecycleOnActor`) با نگهداری دست رمزگشایی‌شده (`localChaharBargHand`) صرفاً در RAM و پاک‌سازی فوری آن در پایان/لابی؛ به‌همراه `ChaharBargSettingsSheet`، `ChaharBargGameplayScreen` (میز نمدی با انتخاب چندکارت زمین + خط‌نشان جمع ۱۱، نوار حریفان/تیم ۲ به ۲، بج کارت روباز و نشان سور) و `ChaharBargResultsAndDialogs` (جدول تفکیک ۲۰ امتیاز + سور و رتبه‌بندی مسابقه‌ای).
 
+### ۶.۶ بازی هشتم: «خفاشی / Biss 20» (`khafashi` — فاز ۱۴)
+- **ثبت پلاگین هشتم (`KhafashiGamePlugin` و `KhafashiStateMachine`):**
+  - ثبت‌شده در `DefaultGameRegistry.create()` با وضعیت `PRODUCTION_READY`، دسته‌بندی `GameCategory.PARTY_ACTION`، تصویر محلی (`R.drawable.img_khafashi_game_1797509033334`)، `requiresPrivateSealing = false` (`OpenInformationNoOpSealerHook`) و قابلیت `PluginCapability.TIMED_PHASES`.
+  - طراحی‌شده برای `۲..۱۲` بازیکن و جاگیری بدون تغییر ارتفاع شبکه ۳ ستونی در `RoomLobbyScreen` (`3+3+2` = ۳ ردیف بدون بریدگی نمای فشرده).
+- **چهار سطح دشواری و ۳۵ جنگولک فارسی (`KhafashiDifficulty` و `KhafashiMissionCatalog`):**
+  - **`BACHE_SHODI` («بچه شدی؟»):** ۶ مأموریت سبک و گرم‌کننده.
+  - **`NAGHI_MAMOOLI` («نقی معمولی» — پیش‌فرض):** ۱۰ مأموریت استاندارد و پرهیجان.
+  - **`DARE_DARDAM_MIGIRE` («داره دردم می‌گیره»):** ۱۴ مأموریت نفس‌گیر حافظه‌ای.
+  - **`MARD_AFKAN` («مرد افکن»):** ۱۸ مأموریت حرفه‌ای؛ با جابه‌جایی ۲ عدد اولیه، تمامی ۲۰ عدد ۱ تا ۲۰ درگیر قوانین می‌شوند بدون هیچ هم‌پوشانی میان اعداد مأموریت‌ها و جفت جابه‌جایی اولیه.
+  - کاتالوگ پیش‌فرض شامل **۳۵ مأموریت جنگولک فارسی** یکتا به‌همراه افزودن تا `۱۵` مأموریت سفارشی (حداکثر ۶۴ نویسه) است؛ چیدمان دو عدد جابه‌جاشده (`swapNumberA < swapNumberB`) و انتخاب اعداد/مأموریت‌ها کاملاً قطعی با `SHA-256` Fisher-Yates از `matchSeed` ساخته می‌شود.
+- **مکانیک شمارش ۱ تا ۲۰، مخفی‌شدن حافظه‌ای قوانین قبلی، داوری و تایمر منطقی (`KhafashiStateMachine`):**
+  - چرخه حیات: `INITIAL_SWAP_PREVIEW -> COUNTING -> NEW_RULE_REVEAL / MISTAKE_REVIEW -> MATCH_FINISHED`.
+  - با پایان بی‌نقص دور شمارش `۱..۲۰`، یک مأموریت جدید از استخر باز می‌شود (`NEW_RULE_REVEAL`) و **تمامی قوانین پیشین به‌صورت روبه‌پایین مخفی می‌شوند** (`faceDownRuleCount = unlockedMissionsCount`) تا بازیکنان بر حافظه خود تکیه کنند.
+  - تایمر کوتاه هر شماره بر پایه ساعت منطقی (`۳` ثانیه پیش‌فرض، `۵` ثانیه یا بدون تایمر) به‌صورت خودکار توسط کنترلر رهبر در انقضای مهلت (`ExpireStepTimer`)، اشتباه را با علت `TIMEOUT_EXCEEDED` به صفحه داوری می‌برد.
+  - **داوری شفاف (`MISTAKE_REVIEW`):** هر بازیکن می‌تواند اشتباه لحظه‌ای را گزارش دهد (`ReportMistake`)؛ در صفحه داوری پاسخ دقیق گام جاری (`expectedRuleForStep` + لیست بازشونده قوانین قبلی برای راستی‌آزمایی) نمایش داده می‌شود و با تأیید خطا (`ConfirmMistake`) `+۱` خطا ثبت شده و بازیکن خطاکار بدون بازشدن مأموریت جدید، دور بعدی را از عدد `۱` از نو آغاز می‌کند.
+  - **دو حالت پایان و امتیازدهی (`KhafashiScoringMode`):** `COMPETITIVE` (رقابتی — کم‌خطاترین‌ها رتبه `1` را می‌گیرند) و `FRIENDLY` (دوستانه — در اتمام کامل مأموریت‌ها همه با هم برنده و در پرشدن سقف خطای `۳ / ۴ / ۵` تنها فرد خطاکار بازنده می‌شود).
+- **کدگذار باینری `JBKH` (`0x4A424B48`, نسخه ۱ درون `JGM1`) و رابط کاربری فارسی RTL (`com.example.ui.khafashi.*`):**
+  - ۷ فرمان باینری Big-Endian (`StartCountingRound`، `CompleteCountStep`، `ReportMistake`، `ExpireStepTimer`، `ConfirmMistake`، `DismissMistake`، `AcknowledgeNewRule`).
+  - اتصال به `LiveSessionRuntimeController` (`autoExpireKhafashiTimerIfNeeded`) به‌همراه `KhafashiSettingsSheet`، `KhafashiGameplayScreen` (نوار وضعیت + شمارش معکوس منطقی، کارت حافظه/جابه‌جایی با شمارنده قوانین مخفی و دکمه بزرگ شمارش نوبت + دکمه گزارش اشتباه) و `KhafashiResultsAndDialogs` (جدول رتبه‌بندی کم‌خطاها و صفحه داوری خطا).
+
 ---
 
-## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۴+)
+## ۷. راهنمای افزودن بازی‌های آینده (فاز ۱۵+)
 
-برای افزودن بازی‌های کارتی و گروهی بعدی در فازهای آینده (**خفاشی / Biss 20** در فاز ۱۴ و **یوگی** در فاز ۱۵):
+برای افزودن بازی نهم (**یوگی**) و بازی‌های بعدی در فازهای آینده:
 1. یک پکیج مستقل `com.example.game.<gameId>` ایجاد کنید و در بازی‌های کارتی مستقیماً از `com.example.game.carddeck.*` (`StandardPlayingCard`، `CardDeckHpkeEngine` و `JBCD`) و قطعات بصری `com.example.ui.carddeck.PlayingCardVisuals` بازاستفاده کنید.
 2. کدگذار باینری Big-Endian (`GameCommandCodec`) با جادوی ۴ بایتی یکتا و ماشین وضعیت خالص (`GameSessionStateMachine`) را بدون وابستگی به ساعت سیستم یا Android بنویسید.
-3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید.
+3. برای بازی‌های دارای وضعیت مخفی، قابلیت `PluginCapability.HIDDEN_INFORMATION` را فعال و `hiddenStateSealerHook = HpkeHiddenStateSealerHook()` همراه با ابزارهای `HiddenStateDistribution.kt` (`JBH1`) یا `CardDeckHpkeEngine` (`JBCD`) را متصل کنید؛ و برای بازی‌های اطلاعات‌باز (مانند «نقطه و خط» و «خفاشی») از `OpenInformationNoOpSealerHook` بهره ببرید.
 4. پلاگین `EngineBackedGamePlugin` را در `DefaultGameRegistry.create()` ثبت و با `PluginVerifier`، آزمون‌های بازپخش SQLite، خوشه TCP واقعی و UI Compose راستی‌آزمایی کنید.

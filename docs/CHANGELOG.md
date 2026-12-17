@@ -1,5 +1,20 @@
 # تاریخچه تغییرات (CHANGELOG)
 
+## [0.14.0-phase14] — فاز ۱۴: پلاگین بازی هشتم («خفاشی» / Biss 20 — ۴ سطح، ۳۵ جنگولک و تایمر منطقی ۳ ثانیه)
+
+### افزوده‌شده و متصل‌شده
+- **پلاگین و موتور کامل بازی هشتم — «خفاشی / Biss 20» (`com.example.game.khafashi.*`):**
+  - `KhafashiMissionCatalog.kt` (۳۵ مأموریت جنگولک یکتای فارسی + پشتیبانی تا ۱۵ مأموریت سفارشی تا ۶۴ نویسه)، `KhafashiModels.kt`، `KhafashiCommandsAndCodec.kt` (`JBKH` = `0x4A424B48` با ۷ فرمان باینری Big-Endian)، `KhafashiStateMachine.kt` و `KhafashiGamePlugin.kt` ثبت‌شده در `DefaultGameRegistry.create()` با تصویر اختصاصی `res/drawable/img_khafashi_game_1797509033334.jpg`.
+  - پشتیبانی کامل از `۲..۱۲` بازیکن و ۴ سطح دشواری (`BACHE_SHODI` ۶، `NAGHI_MAMOOLI` ۱۰، `DARE_DARDAM_MIGIRE` ۱۴ و `MARD_AFKAN` ۱۸ مأموریتی با درگیری کامل هر ۲۰ عدد بدون هیچ هم‌پوشانی)، قرعه قطعی `SHA-256`، مخفی‌شدن حافظه‌ای قوانین قبلی پس از هر دور `۱..۲۰`، تایمر کوتاه منطقی هر شماره (`۳` ثانیه پیش‌فرض، `۵` ثانیه یا خاموش)، داوری شفاف (`MISTAKE_REVIEW` با نمایش پاسخ دقیق و فهرست بازشونده قوانین پیشین) و دو حالت پایان `COMPETITIVE` و `FRIENDLY` با سقف خطای `۳ / ۴ / ۵`.
+- **اتصال کنترلر نشست زنده و رابط کاربری فارسی RTL (`LiveSessionRuntimeController.kt`, `JamBaziSessionManager.kt`, `SessionViewModel.kt`, `RoomLobbyScreen.kt`, `LiveSessionScreen.kt`, `AppRoot.kt`, `Color.kt`, `com.example.ui.khafashi.*`):**
+  - افزودن انقضای خودکار تایمر منطقی نوبت در رهبر (`autoExpireKhafashiTimerIfNeeded`)، ۷ اکشن بازیکن در `JamBaziSessionManager` و `SessionViewModel`، خلاصه تنظیمات زنده در شبکه ۳ ستونی لابی، و صفحات `KhafashiSettingsSheet`، `KhafashiGameplayScreen` و `KhafashiResultsAndDialogs`.
+- **۱۳ آزمون جدید در ۴ مجموعه (مجموع ۲۸۶ آزمون موفق در ۷۲ مجموعه، ۰ هشدار کامپایل، حجم APK دیباگ `29,041,799` بایت):**
+  - `KhafashiStateMachineAndCodecTest` (۶ آزمون)، `KhafashiSqliteCrashRecoveryRobolectricTest` (۲ آزمون شامل تأیید رجیستری ۸ بازی و بازیابی کرش WAL)، `KhafashiLoopbackTcpIntegrationTest` (۱ آزمون سرتاسری ۳ گره‌ای روی TCP واقعی `127.0.0.1` با شلیک واقعی تایمر ۳ ثانیه توسط `OffsettableSessionClock`) و `KhafashiUiRobolectricTest` (۴ آزمون Compose Robolectric).
+- **مستندات:** به‌روزرسانی `GAMES.md`، `SECURITY.md`، `FEATURES.md`، `ARCHITECTURE.md`، `TEST_PLAN.md`، `BUGS.md`، `CHANGELOG.md` و `PHASES.md`.
+
+### عمداً خارج از این نسخه (فاز ۱۵+)
+- بازی نهم (**یوگی**) و تغییر در ماژول‌های `CardDeckHpkeEngine`، Raft، امنیت، انتقال یا ۷ بازی پیشین.
+
 ## [0.13.0-phase13] — فاز ۱۳: پلاگین بازی هفتم («چهاربرگ / پاسور» — کلاسیک ۶۲، رقابتی ۱۰۴ و روباز)
 
 ### افزوده‌شده و متصل‌شده
