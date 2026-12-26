@@ -6,6 +6,10 @@ import com.example.game.chaharbarg.ChaharBargBinaryCodec
 import com.example.game.chaharbarg.ChaharBargCommand
 import com.example.game.chaharbarg.ChaharBargLocalCardEntry
 import com.example.game.chaharbarg.ChaharBargMatchState
+import com.example.game.chess.ChessCommand
+import com.example.game.chess.ChessMatchState
+import com.example.game.chess.ChessPhase
+import com.example.game.chess.ChessWireCodec
 import com.example.game.codenames.CodenamesBinaryCodec
 import com.example.game.codenames.CodenamesCommand
 import com.example.game.codenames.CodenamesMatchState
@@ -123,7 +127,8 @@ internal class SessionGameCommandHandler(
     private val pantomimeState: () -> PantomimeState? = { null },
     private val snakesAndLaddersState: () -> SnakesAndLaddersState? = { null },
     private val sherYadetNareState: () -> SherYadetNareState? = { null },
-    private val tajerShahrState: () -> TajerShahrState? = { null }
+    private val tajerShahrState: () -> TajerShahrState? = { null },
+    private val chessState: () -> ChessMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1542,6 +1547,43 @@ internal class SessionGameCommandHandler(
         val matchNo = completedMatchCount()
         val unique = nextActionId("ts-$tagSuffix-m$matchNo-t${ts.turnNumber}")
         return dispatch(unique, TajerShahrCommandCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Chess (Phase 56 — JBCH wire codec)
+    // -------------------------------------------------------------------------
+
+    fun dispatchChessCommand(command: ChessCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val ch = chessState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «شطرنج» وجود ندارد."))
+        if (ch.phase == ChessPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «شطرنج» به پایان رسیده است."))
+        }
+        if (ch.colorOf(localPlayerId) == null) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه شطرنج نیستید."))
+        }
+        when (command) {
+            is ChessCommand.MakeMove -> {
+                if (ch.activePlayerId != localPlayerId) {
+                    return Result.failure(IllegalStateException("در حال حاضر نوبت شما نیست."))
+                }
+            }
+            is ChessCommand.AcceptDraw, is ChessCommand.DeclineDraw -> {
+                val offerer = ch.pendingDrawOfferBy
+                    ?: return Result.failure(IllegalStateException("پیشنهاد تساوی فعالی وجود ندارد."))
+                if (offerer == localPlayerId) {
+                    return Result.failure(IllegalStateException("پیشنهاد تساوی از طرف خودتان ارسال شده است."))
+                }
+            }
+            is ChessCommand.Resign, is ChessCommand.OfferDraw -> Unit
+            is ChessCommand.SyncClock -> Unit
+            is ChessCommand.SelectVariant -> {
+                return Result.failure(IllegalStateException("تغییر گونه بازی فقط پیش از شروع مجاز است."))
+            }
+        }
+        val matchNo = completedMatchCount()
+        val unique = nextActionId("ch-$tagSuffix-m$matchNo-s${ch.moveSequenceNumber}")
+        return dispatch(unique, ChessWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

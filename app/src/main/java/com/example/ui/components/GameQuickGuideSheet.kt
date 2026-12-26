@@ -707,6 +707,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.SNAKES_AND_LADDERS_BOARD -> drawSnakesAndLaddersVisual()
                     GuideVisualKind.ILLUMINATED_POETRY_DIVAN -> drawIlluminatedPoetryVisual()
                     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> drawPersianBazaarBoardVisual()
+                    GuideVisualKind.CHESS_BOARD_ROYAL -> drawChessBoardRoyalVisual()
                 }
             }
 
@@ -819,6 +820,7 @@ private fun guideBackdropColors(
     GuideVisualKind.SNAKES_AND_LADDERS_BOARD -> listOf(Color(0xFF1C3B2E), Color(0xFF2B1A10))
     GuideVisualKind.ILLUMINATED_POETRY_DIVAN -> listOf(Color(0xFF0E2340), Color(0xFF123E4B))
     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> listOf(Color(0xFF082D22), Color(0xFF144F3B))
+    GuideVisualKind.CHESS_BOARD_ROYAL -> listOf(Color(0xFF28160D), Color(0xFF472817))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1371,6 +1373,54 @@ private fun DrawScope.drawPersianBazaarBoardVisual() {
         color = Color(0xFF14746F),
         radius = 5.dp.toPx(),
         center = Offset(cx, cy)
+    )
+}
+
+private fun DrawScope.drawChessBoardRoyalVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val boardSize = 68.dp.toPx()
+    val left = cx - boardSize / 2f
+    val top = cy - boardSize / 2f
+    drawRoundRect(
+        color = Color(0xFF3E1F11),
+        topLeft = Offset(left - 5.dp.toPx(), top - 5.dp.toPx()),
+        size = Size(boardSize + 10.dp.toPx(), boardSize + 10.dp.toPx()),
+        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color(0xFFE5B85B),
+        topLeft = Offset(left - 5.dp.toPx(), top - 5.dp.toPx()),
+        size = Size(boardSize + 10.dp.toPx(), boardSize + 10.dp.toPx()),
+        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+    val cell = boardSize / 4f
+    for (r in 0..3) {
+        for (c in 0..3) {
+            drawRect(
+                color = if ((r + c) % 2 == 0) Color(0xFFEEDAB7) else Color(0xFF9C6640),
+                topLeft = Offset(left + c * cell, top + r * cell),
+                size = Size(cell, cell)
+            )
+        }
+    }
+    // Highlighted legal target dot + miniature crown orb
+    drawCircle(
+        color = Color(0xFFF5D06B),
+        radius = 4.dp.toPx(),
+        center = Offset(left + 2.5f * cell, top + 1.5f * cell)
+    )
+    drawCircle(
+        color = Color(0xFFFFFCF3),
+        radius = 6.dp.toPx(),
+        center = Offset(left + 1.5f * cell, top + 2.5f * cell)
+    )
+    drawCircle(
+        color = Color(0xFF5E4020),
+        radius = 6.dp.toPx(),
+        center = Offset(left + 1.5f * cell, top + 2.5f * cell),
+        style = Stroke(width = 1.2.dp.toPx())
     )
 }
 

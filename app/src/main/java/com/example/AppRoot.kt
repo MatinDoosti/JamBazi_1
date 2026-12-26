@@ -35,6 +35,7 @@ import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.hokm.HokmConstants
 import com.example.game.mensch.MenschConstants
 import com.example.game.sheryadetnare.SherYadetNareConstants
+import com.example.game.chess.ChessConstants
 import com.example.game.tajershahr.TajerShahrConstants
 import com.example.game.snakesandladders.SnakesAndLaddersConstants
 import com.example.game.uno.UnoConstants
@@ -63,6 +64,7 @@ import com.example.ui.mensch.SoloMenschSetupDialog
 import com.example.game.sheryadetnare.audio.SongSourceType
 import com.example.ui.sheryadetnare.SongGuessQuizScreen
 import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
+import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
 import com.example.ui.snakesandladders.SoloSnakesAndLaddersSetupDialog
 import com.example.ui.navigation.AppDestination
@@ -75,6 +77,7 @@ import com.example.ui.session.InGamePreferencesUiState
 import com.example.ui.session.InGameQuickSettingsSheet
 import com.example.ui.session.JoinRoomScreen
 import com.example.ui.session.LiveSessionScreen
+import com.example.ui.session.ChessLanActions
 import com.example.ui.session.TajerShahrLanActions
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.session.SessionViewModel
@@ -487,6 +490,14 @@ fun AppRoot(
                                 humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                             )
                         },
+                        onStartSoloChess = { config, difficulty ->
+                            resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                            resolvedPassAndPlayViewModel.startSoloChessMatch(
+                                rulesConfig = config,
+                                botDifficulty = difficulty,
+                                humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                            )
+                        },
                         onStartPassAndPlay = if (PASS_AND_PLAY_GAME_OPTIONS.any { it.gameId == game.id }) {
                             { selectedPassAndPlayGameId = game.id }
                         } else {
@@ -747,6 +758,21 @@ fun AppRoot(
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
+            ChessConstants.GAME_ID -> {
+                SoloChessSetupDialog(
+                    initialDifficulty = homeState.botDifficulty,
+                    onStartSoloMatch = { config, difficulty ->
+                        selectedSoloGameId = null
+                        resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                        resolvedPassAndPlayViewModel.startSoloChessMatch(
+                            rulesConfig = config,
+                            botDifficulty = difficulty,
+                            humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        )
+                    },
+                    onDismiss = { selectedSoloGameId = null }
+                )
+            }
         }
         if (showPassAndPlayPicker) {
             PassAndPlayGamePickerDialog(
@@ -801,6 +827,14 @@ fun AppRoot(
                     selectedPassAndPlayGameId = null
                     showPassAndPlaySetupQuickSettings = false
                     resolvedPassAndPlayViewModel.startTajerShahrMatch(
+                        playerNames = playerNames,
+                        rulesConfig = config
+                    )
+                },
+                onStartChessMatch = { playerNames, config ->
+                    selectedPassAndPlayGameId = null
+                    showPassAndPlaySetupQuickSettings = false
+                    resolvedPassAndPlayViewModel.startChessMatch(
                         playerNames = playerNames,
                         rulesConfig = config
                     )
@@ -1008,6 +1042,7 @@ private fun LiveSessionScreenRoute(
         onJudgeSherYadetNareRecite = resolvedSessionViewModel::judgeSherYadetNareRecite,
         onNextSherYadetNareTurn = resolvedSessionViewModel::advanceSherYadetNareNextTurn,
         tajerShahrActions = remember(resolvedSessionViewModel) { buildTajerShahrLanActions(resolvedSessionViewModel) },
+        chessActions = remember(resolvedSessionViewModel) { buildChessLanActions(resolvedSessionViewModel) },
         onSaveGamePreset = resolvedSessionViewModel::saveGameConfigPreset,
         onDeleteGamePreset = resolvedSessionViewModel::deleteGameConfigPreset,
         isChatSheetOpen = sessionState.isChatSheetOpen,
@@ -1051,4 +1086,13 @@ private fun buildTajerShahrLanActions(vm: SessionViewModel): TajerShahrLanAction
         onPayDebt = vm::payTajerShahrDebt,
         onDeclareBankruptcy = vm::declareTajerShahrBankruptcy,
         onEndTurn = vm::endTajerShahrTurn
+    )
+
+private fun buildChessLanActions(vm: SessionViewModel): ChessLanActions =
+    ChessLanActions(
+        onMove = vm::makeChessMove,
+        onResign = vm::resignChess,
+        onOfferDraw = vm::offerChessDraw,
+        onAcceptDraw = vm::acceptChessDraw,
+        onDeclineDraw = vm::declineChessDraw
     )

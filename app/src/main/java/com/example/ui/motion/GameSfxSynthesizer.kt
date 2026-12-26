@@ -25,7 +25,10 @@ enum class GameSfxCue {
     WATER_SPLASH,
     LADDER_CLIMB,
     SNAKE_SLIDE,
-    VICTORY_FANFARE
+    VICTORY_FANFARE,
+    CHESS_MOVE,
+    CHESS_CAPTURE,
+    CHESS_CHECK
 }
 
 /**
@@ -88,6 +91,9 @@ object GameSfxSynthesizer {
             stepMs = 95,
             gain = 0.34
         )
+        GameSfxCue.CHESS_MOVE -> woodenChessTap(durationMs = 78, gain = 0.30, heavy = false)
+        GameSfxCue.CHESS_CAPTURE -> woodenChessTap(durationMs = 115, gain = 0.38, heavy = true)
+        GameSfxCue.CHESS_CHECK -> arpeggio(freqs = listOf(698.46, 523.25), stepMs = 70, gain = 0.32)
     }
 
     private fun tone(freqStart: Double, freqEnd: Double, durationMs: Int, gain: Double): ShortArray {
@@ -230,6 +236,29 @@ object GameSfxSynthesizer {
             val bubble = sin(2.0 * PI * (420.0 + 380.0 * t) * i / SAMPLE_RATE) * 0.25
             val env = (1.0 - t) * (if (t < 0.08) t / 0.08 else 1.0)
             out[i] = ((lp * 0.8 + bubble) * env * gain * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Crisp resonant wooden Staunton piece placement / capture thud.
+     */
+    private fun woodenChessTap(durationMs: Int, gain: Double, heavy: Boolean): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        val rng = Random(if (heavy) 7733 else 7711)
+        val bodyFreq = if (heavy) 168.0 else 215.0
+        val clickFreq = if (heavy) 680.0 else 860.0
+        var lp = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val noise = rng.nextDouble(-1.0, 1.0)
+            lp = lp * 0.65 + noise * 0.35
+            val woodyBody = sin(2.0 * PI * (bodyFreq - 48.0 * t) * i / SAMPLE_RATE) * exp(-12.0 * t) * 0.72
+            val rimClick = sin(2.0 * PI * clickFreq * i / SAMPLE_RATE) * exp(-34.0 * t) * (if (heavy) 0.55 else 0.38)
+            val scrape = lp * exp(-22.0 * t) * (if (heavy) 0.42 else 0.22)
+            val sample = (woodyBody + rimClick + scrape) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out
     }

@@ -76,6 +76,8 @@ import com.example.domain.model.GlobalCardBackTheme
 import com.example.domain.model.TableThemeOverride
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
+import com.example.game.chess.ChessConstants
+import com.example.game.chess.ChessPhase
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.codenames.CodenamesPhase
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -114,6 +116,9 @@ import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
 import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
+import com.example.ui.chess.ChessGameplayScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.haftkhabis.HaftKhabisDealingPendingScreen
 import com.example.ui.haftkhabis.HaftKhabisGameplayScreen
 import com.example.ui.haftkhabis.HaftKhabisResultsScreen
@@ -304,6 +309,7 @@ fun PassAndPlayHostScreen(
     var isQuickGuideOpen by remember { mutableStateOf(false) }
     var isSnakesAnimating by remember { mutableStateOf(false) }
     var isTajerAnimating by remember { mutableStateOf(false) }
+    var isChessBotThinking by remember { mutableStateOf(false) }
     val activeAnimSpeed = inGamePreferences.animationSpeed
     val requestExit = { showExitConfirm = true }
     val gameTitleFa = remember(uiState.gameId) {
@@ -316,7 +322,8 @@ fun PassAndPlayHostScreen(
     val isTimedPassAndPlayGame = uiState.gameId == MafiaConstants.GAME_ID ||
         uiState.gameId == SpyConstants.GAME_ID ||
         uiState.gameId == PantomimeConstants.GAME_ID ||
-        uiState.gameId == SherYadetNareConstants.GAME_ID
+        uiState.gameId == SherYadetNareConstants.GAME_ID ||
+        uiState.gameId == ChessConstants.GAME_ID
     val isTimerRunning = isTimedPassAndPlayGame && !uiState.isMatchFinished && pendingPlayerId == null
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, isTimerRunning, uiState.gameId, controller) {
@@ -413,6 +420,45 @@ fun PassAndPlayHostScreen(
         }
     }
 
+    val chessStateForBot = uiState.snapshot.activeChessState
+    val isChessBotTurn = uiState.gameId == ChessConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !uiState.isMatchFinished &&
+        chessStateForBot != null &&
+        chessStateForBot.activePlayerId in uiState.botPlayerIds
+    LaunchedEffect(
+        lifecycleOwner,
+        isChessBotTurn,
+        activeAnimSpeed,
+        chessStateForBot?.moveSequenceNumber,
+        chessStateForBot?.phase,
+        controller
+    ) {
+        if (!isChessBotTurn) {
+            isChessBotThinking = false
+            return@LaunchedEffect
+        }
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            isChessBotThinking = true
+            try {
+                val startMs = SystemClock.elapsedRealtime()
+                val minThinkMs = GamePacingConfig.botBaseThinkDelayMs(activeAnimSpeed)
+                val botMove = withContext(Dispatchers.Default) {
+                    controller.computeChessBotMove(maxTimeMs = 1_050L)
+                }
+                val spentMs = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L)
+                if (minThinkMs > spentMs) {
+                    delay(minThinkMs - spentMs)
+                }
+                if (botMove != null) {
+                    controller.applyChessBotMove(botMove, elapsedMs = spentMs)
+                }
+            } finally {
+                isChessBotThinking = false
+            }
+        }
+    }
+
     AnimatedContent(
         targetState = pendingPlayerId != null,
         transitionSpec = {
@@ -438,19 +484,21 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                PassAndPlayTurnStrip(
-                    gameTitleFa = gameTitleFa,
-                    activePlayerName = uiState.activePlayerName,
-                    modeLabelFa = uiState.modeLabelFa,
-                    showsQuickSwitcher = uiState.showsQuickPlayerSwitcher,
-                    switchablePlayerIds = uiState.switchablePlayerIds,
-                    activePlayerId = uiState.activePlayerId,
-                    playerNames = uiState.playerNames,
-                    onSelectPlayer = controller::selectActivePlayer,
-                    onOpenQuickSettings = { isQuickSettingsOpen = true },
-                    onRequestExit = requestExit,
-                    tournamentLegBadgeFa = if (isTournamentLeg) tournamentLegBadgeFa else null
-                )
+                if (uiState.gameId != ChessConstants.GAME_ID) {
+                    PassAndPlayTurnStrip(
+                        gameTitleFa = gameTitleFa,
+                        activePlayerName = uiState.activePlayerName,
+                        modeLabelFa = uiState.modeLabelFa,
+                        showsQuickSwitcher = uiState.showsQuickPlayerSwitcher,
+                        switchablePlayerIds = uiState.switchablePlayerIds,
+                        activePlayerId = uiState.activePlayerId,
+                        playerNames = uiState.playerNames,
+                        onSelectPlayer = controller::selectActivePlayer,
+                        onOpenQuickSettings = { isQuickSettingsOpen = true },
+                        onRequestExit = requestExit,
+                        tournamentLegBadgeFa = if (isTournamentLeg) tournamentLegBadgeFa else null
+                    )
+                }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     PassAndPlayGameContent(
@@ -459,7 +507,8 @@ fun PassAndPlayHostScreen(
                         onExitToHome = onExitToHome,
                         onRequestExit = requestExit,
                         onSnakesAnimationBusyChanged = { isSnakesAnimating = it },
-                        onTajerAnimationBusyChanged = { isTajerAnimating = it }
+                        onTajerAnimationBusyChanged = { isTajerAnimating = it },
+                        isChessBotThinking = isChessBotThinking
                     )
                 }
             }
@@ -723,7 +772,8 @@ private fun PassAndPlayGameContent(
     onExitToHome: () -> Unit,
     onRequestExit: () -> Unit,
     onSnakesAnimationBusyChanged: (Boolean) -> Unit = {},
-    onTajerAnimationBusyChanged: (Boolean) -> Unit = {}
+    onTajerAnimationBusyChanged: (Boolean) -> Unit = {},
+    isChessBotThinking: Boolean = false
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1144,6 +1194,33 @@ private fun PassAndPlayGameContent(
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit,
                 onAnimationBusyChanged = onTajerAnimationBusyChanged
+            )
+        }
+        ChessConstants.GAME_ID -> {
+            val state = snapshot.activeChessState ?: return
+            val isFinished = state.phase == ChessPhase.MATCH_FINISHED
+            val humanId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds }
+            } else {
+                state.activePlayerId
+            }
+            ChessGameplayScreen(
+                state = state,
+                localPlayerId = humanId,
+                isPassAndPlay = !uiState.isSoloAiMode,
+                isSoloAi = uiState.isSoloAiMode,
+                isBotThinking = isChessBotThinking,
+                canUndo = controller.canUndoChessMove(),
+                autoRotateBoard = controller.isChessAutoRotateEnabled,
+                onMove = { from, to, promo -> controller.makeChessMove(from, to, promo) },
+                onUndo = controller::undoChessMove,
+                onResign = controller::resignChess,
+                onOfferDraw = controller::offerChessDraw,
+                onAcceptDraw = controller::acceptChessDraw,
+                onDeclineDraw = controller::declineChessDraw,
+                onToggleAutoRotate = controller::toggleChessAutoRotate,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
             )
         }
     }

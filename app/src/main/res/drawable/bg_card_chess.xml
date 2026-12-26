@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="140dp"
+    android:viewportWidth="200"
+    android:viewportHeight="140">
+
+    <!-- Warm walnut & midnight parlor backdrop -->
+    <path android:pathData="M0,0h200v140h-200z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="200"
+                android:endY="140">
+                <item android:offset="0" android:color="#FF24130C" />
+                <item android:offset="0.5" android:color="#FF3D2114" />
+                <item android:offset="1" android:color="#FF1A1412" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm golden overhead lamp glow -->
+    <path android:pathData="M100,4 A84,66 0 1,1 99.9,4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="100"
+                android:centerY="64"
+                android:gradientRadius="82">
+                <item android:offset="0" android:color="#55F5CB6C" />
+                <item android:offset="0.55" android:color="#1ED49A3A" />
+                <item android:offset="1" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle golden ornamental arch -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#55DFB15A"
+        android:strokeWidth="1.2"
+        android:pathData="M16,130 L16,44 C16,22 54,10 100,10 C146,10 184,22 184,44 L184,130 Z" />
+
+    <!-- Perspective carved mahogany chessboard -->
+    <path
+        android:fillColor="#66000000"
+        android:pathData="M28,122 L172,122 L152,72 L48,72 Z" />
+    <path
+        android:fillColor="#FF522916"
+        android:strokeColor="#FFD9A441"
+        android:strokeWidth="1.8"
+        android:pathData="M30,118 L170,118 L150,68 L50,68 Z" />
+
+    <!-- Board checkered squares (4x2 stylized perspective strip) -->
+    <path android:fillColor="#FFEEDAB7" android:pathData="M56,74 L78,74 L74,89 L49,89 Z" />
+    <path android:fillColor="#FF8D5734" android:pathData="M78,74 L100,74 L100,89 L74,89 Z" />
+    <path android:fillColor="#FFEEDAB7" android:pathData="M100,74 L122,74 L126,89 L100,89 Z" />
+    <path android:fillColor="#FF8D5734" android:pathData="M122,74 L144,74 L151,89 L126,89 Z" />
+
+    <path android:fillColor="#FF8D5734" android:pathData="M49,89 L74,89 L68,112 L38,112 Z" />
+    <path android:fillColor="#FFEEDAB7" android:pathData="M74,89 L100,89 L100,112 L68,112 Z" />
+    <path android:fillColor="#FF8D5734" android:pathData="M100,89 L126,89 L132,112 L100,112 Z" />
+    <path android:fillColor="#FFEEDAB7" android:pathData="M126,89 L151,89 L162,112 L132,112 Z" />
+
+    <!-- Ivory King silhouette (left-center) -->
+    <path android:fillColor="#44000000" android:pathData="M65,103 A14,5 0 1,1 64.9,103 Z" />
+    <path
+        android:fillColor="#FFF8EBD0"
+        android:strokeColor="#FF8D673A"
+        android:strokeWidth="1.2"
+        android:pathData="M68,99 L88,99 L86,91 L82,88 L85,68 C86,62 83,56 78,56 C73,56 70,62 71,68 L74,88 L70,91 Z" />
+    <path
+        android:fillColor="#FFFFFBF0"
+        android:strokeColor="#FF8D673A"
+        android:strokeWidth="1.2"
+        android:pathData="M70,62 L86,62 L84,54 L72,54 Z" />
+    <!-- King cross -->
+    <path android:fillColor="#FFF0C35B" android:pathData="M76.5,39 L79.5,39 L79.5,54 L76.5,54 Z" />
+    <path android:fillColor="#FFF0C35B" android:pathData="M72.5,43 L83.5,43 L83.5,46 L72.5,46 Z" />
+    <!-- Base bevel -->
+    <path
+        android:fillColor="#FFE7D2AA"
+        android:strokeColor="#FF8D673A"
+        android:strokeWidth="1"
+        android:pathData="M65,101 C65,97 91,97 91,101 L91,104 L65,104 Z" />
+
+    <!-- Obsidian-slate Queen with gold rim (right-center) -->
+    <path android:fillColor="#55000000" android:pathData="M114,96 A13,4.5 0 1,1 113.9,96 Z" />
+    <path
+        android:fillColor="#FF272E38"
+        android:strokeColor="#FFD9A94E"
+        android:strokeWidth="1.2"
+        android:pathData="M116,92 L134,92 L131,85 L128,82 L132,60 L125,65 L125,53 L120,64 L118,59 L122,82 L119,85 Z" />
+    <path android:fillColor="#FFF0C35B" android:pathData="M118,57 A2,2 0 1,1 117.9,57 Z" />
+    <path android:fillColor="#FFF0C35B" android:pathData="M125,50 A2.3,2.3 0 1,1 124.9,50 Z" />
+    <path android:fillColor="#FFF0C35B" android:pathData="M132,57 A2,2 0 1,1 131.9,57 Z" />
+    <path
+        android:fillColor="#FF1D232B"
+        android:strokeColor="#FFD9A94E"
+        android:strokeWidth="1"
+        android:pathData="M113,94 C113,90 137,90 137,94 L137,97 L113,97 Z" />
+
+    <!-- Foreground golden Knight accent (far left) -->
+    <path
+        android:fillColor="#FFD8A543"
+        android:strokeColor="#FF593414"
+        android:strokeWidth="1"
+        android:pathData="M44,108 L59,108 L57,102 L55,95 C56,88 53,83 47,82 L49,78 L44,81 L40,86 L43,89 L46,88 L45,94 L42,102 Z" />
+
+    <!-- Subtle golden pawn (far right) -->
+    <path android:fillColor="#FFEEDAB7" android:strokeColor="#FF8D673A" android:strokeWidth="0.9" android:pathData="M148,107 L160,107 L157,96 L151,96 Z" />
+    <path android:fillColor="#FFFFFBF0" android:strokeColor="#FF8D673A" android:strokeWidth="0.9" android:pathData="M154,88 A5,5 0 1,1 153.9,88 Z" />
+</vector>

@@ -3,6 +3,10 @@ package com.example.ui.passandplay
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.chess.ChessConstants
+import com.example.game.chess.ChessMove
+import com.example.game.chess.ChessPieceType
+import com.example.game.chess.ChessRulesConfig
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.codenames.CodenamesTeamRole
 import com.example.game.core.GameParticipantSnapshot
@@ -123,6 +127,7 @@ class PassAndPlaySessionController {
     private var snakesAndLaddersRunner: PassAndPlaySnakesAndLaddersRunner? = null
     private var sherYadetNareRunner: PassAndPlaySherYadetNareRunner? = null
     private var tajerShahrRunner: PassAndPlayTajerShahrRunner? = null
+    private var chessRunner: PassAndPlayChessRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -130,6 +135,7 @@ class PassAndPlaySessionController {
     private var lastSnakesRulesConfig: SnakesAndLaddersRulesConfig = SnakesAndLaddersRulesConfig()
     private var lastSherRulesConfig: SherYadetNareRulesConfig = SherYadetNareRulesConfig()
     private var lastTajerRulesConfig: TajerRulesConfig = TajerRulesConfig()
+    private var lastChessRulesConfig: ChessRulesConfig = ChessRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -357,6 +363,18 @@ class PassAndPlaySessionController {
                     rulesConfig = lastTajerRulesConfig,
                     nextContext = ::nextContext,
                     nextActionId = ::nextActionId,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            ChessConstants.GAME_ID -> {
+                require(cleanNames.size == ChessConstants.MIN_PLAYERS) {
+                    "بازی «شطرنج» دقیقاً برای ۲ بازیکن مجاز است."
+                }
+                chessRunner = PassAndPlayChessRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastChessRulesConfig,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -628,6 +646,95 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startChessMatch(
+        playerNames: List<String>,
+        rulesConfig: ChessRulesConfig = ChessRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(2)
+        require(cleanNames.size == ChessConstants.MIN_PLAYERS) {
+            "بازی «شطرنج» دقیقاً برای ۲ بازیکن مجاز است."
+        }
+        activeGameId = ChessConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-chess")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastChessRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        chessRunner = PassAndPlayChessRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloChessMatch(
+        rulesConfig: ChessRulesConfig = ChessRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bot = BotPlayerCatalog.catalog.first()
+        val ids = listOf(humanId, bot.playerId)
+        val namesMap = mapOf(
+            humanId to cleanHumanName,
+            bot.playerId to bot.displayNameFa
+        )
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = ChessConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-chess")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = setOf(bot.playerId)
+        activeBotDifficulty = botDifficulty
+        lastChessRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        chessRunner = PassAndPlayChessRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     /**
      * شروع بازی «مافیا با راوی (دستیار گاد)» روی یک گوشی بدون نیاز به HPKE یا تغییر حالت پیش‌فرض بدون راوی.
      */
@@ -734,6 +841,25 @@ class PassAndPlaySessionController {
             )
             return
         }
+        if (isSoloAiMode && gameId == ChessConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloChessMatch(
+                rulesConfig = lastChessRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == ChessConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startChessMatch(
+                playerNames = names,
+                rulesConfig = lastChessRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
         if (gameId == MafiaConstants.GAME_ID && mafiaNarratorRunner != null) {
             val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
             startMafiaNarratorMatch(
@@ -783,6 +909,14 @@ class PassAndPlaySessionController {
                 SpyConstants.GAME_ID -> expireSpyTimersIfDue()
                 PantomimeConstants.GAME_ID -> pantomimeRunner?.expireTimerIfDue(logicalClockMs) ?: false
                 SherYadetNareConstants.GAME_ID -> sherYadetNareRunner?.expireTimerIfDue(logicalClockMs) ?: false
+                ChessConstants.GAME_ID -> {
+                    val changed = chessRunner?.tickClock(deltaMs) ?: false
+                    if (changed) {
+                        publishSnapshot()
+                        return
+                    }
+                    false
+                }
                 else -> false
             }
             if (!transitioned) return@repeat
@@ -1479,6 +1613,60 @@ class PassAndPlaySessionController {
     fun declareTajerShahrBankruptcy() { tajerShahrRunner?.declareBankruptcy() ?: return; publishSnapshot() }
     fun endTajerShahrTurn() { tajerShahrRunner?.endTurn() ?: return; publishSnapshot() }
 
+    // -------------------------------------------------------------------------
+    // Chess actions (Solo-AI & Pass-and-Play)
+    // -------------------------------------------------------------------------
+
+    fun canUndoChessMove(): Boolean = chessRunner?.canUndo == true
+
+    fun makeChessMove(from: Int, to: Int, promotion: ChessPieceType? = null): Boolean {
+        val ok = chessRunner?.makeMove(from, to, promotion) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun computeChessBotMove(maxTimeMs: Long = 1_050L): ChessMove? =
+        chessRunner?.computeBotMove(maxTimeMs)
+
+    fun applyChessBotMove(move: ChessMove, elapsedMs: Long = 0L): Boolean {
+        val ok = chessRunner?.applyPrecomputedBotMove(move, elapsedMs) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun undoChessMove() {
+        chessRunner?.undoMove() ?: return
+        publishSnapshot()
+    }
+
+    fun resignChess() {
+        chessRunner?.resign() ?: return
+        publishSnapshot()
+    }
+
+    fun offerChessDraw() {
+        chessRunner?.offerDraw() ?: return
+        publishSnapshot()
+    }
+
+    fun acceptChessDraw() {
+        chessRunner?.acceptDraw() ?: return
+        publishSnapshot()
+    }
+
+    fun declineChessDraw() {
+        chessRunner?.declineDraw() ?: return
+        publishSnapshot()
+    }
+
+    fun toggleChessAutoRotate(enabled: Boolean) {
+        lastChessRulesConfig = lastChessRulesConfig.copy(autoRotatePassAndPlay = enabled)
+        publishSnapshot()
+    }
+
+    val isChessAutoRotateEnabled: Boolean
+        get() = lastChessRulesConfig.autoRotatePassAndPlay
+
     fun stepTajerShahrBotTurn(): Boolean {
         val applied = tajerShahrRunner?.stepBotIfNeeded() ?: return false
         if (applied) {
@@ -1553,6 +1741,8 @@ class PassAndPlaySessionController {
             SherYadetNareConstants.GAME_ID -> sherYadetNareRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             TajerShahrConstants.GAME_ID -> tajerShahrRunner?.computeRouting()?.toDecision()
+                ?: RoutingDecision(defaultPid)
+            ChessConstants.GAME_ID -> chessRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
@@ -1783,6 +1973,7 @@ class PassAndPlaySessionController {
             activeSnakesAndLaddersState = snakesAndLaddersRunner?.state,
             activeSherYadetNareState = sherYadetNareRunner?.state,
             activeTajerShahrState = tajerShahrRunner?.state,
+            activeChessState = chessRunner?.state,
             currentMonotonicMs = logicalClockMs,
             syncedTimerRemainingMsByKey = computeSyncedTimerRemainingMs(gameId)
         )
@@ -1893,6 +2084,7 @@ class PassAndPlaySessionController {
         snakesAndLaddersRunner = null
         sherYadetNareRunner = null
         tajerShahrRunner = null
+        chessRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

@@ -1955,6 +1955,25 @@ class SessionViewModel(
     fun declareTajerShahrBankruptcy() = launchTajerShahrAction { sessionGateway.declareTajerShahrBankruptcy() }
     fun endTajerShahrTurn() = launchTajerShahrAction { sessionGateway.endTajerShahrTurn() }
 
+    private fun launchChessAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun makeChessMove(
+        from: Int,
+        to: Int,
+        promotion: com.example.game.chess.ChessPieceType? = null
+    ) = launchChessAction { sessionGateway.makeChessMove(from, to, promotion) }
+    fun resignChess() = launchChessAction { sessionGateway.resignChess() }
+    fun offerChessDraw() = launchChessAction { sessionGateway.offerChessDraw() }
+    fun acceptChessDraw() = launchChessAction { sessionGateway.acceptChessDraw() }
+    fun declineChessDraw() = launchChessAction { sessionGateway.declineChessDraw() }
+
     fun saveRelayEndpoint(raw: String) {
         val trimmed = raw.trim().take(256)
         _savedRelayEndpoint.value = trimmed

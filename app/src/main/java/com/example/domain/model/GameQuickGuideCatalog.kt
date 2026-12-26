@@ -19,7 +19,8 @@ enum class GuideVisualKind {
     THEATER_SPOTLIGHT_MASKS,
     SNAKES_AND_LADDERS_BOARD,
     ILLUMINATED_POETRY_DIVAN,
-    PERSIAN_BAZAAR_BOARD
+    PERSIAN_BAZAAR_BOARD,
+    CHESS_BOARD_ROYAL
 }
 
 /**
@@ -765,6 +766,56 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 0,
                 explanationFa = "مالکیت کامل یک جفت هم‌رنگ بدون ملک رهنی، اجاره پایه هر دو شهر را ۲ برابر می‌کند و امکان ساخت خانه و کاروانسرا را باز می‌کند."
+            )
+        ),
+        GameQuickGuide(
+            gameId = "chess",
+            titleFa = "شطرنج",
+            estimatedReadSeconds = 35,
+            goalFa = "شاه حریف را کیش و مات کنید یا در گونه‌های ساعت‌دار با مدیریت زمان برنده شوید.",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "حرکت",
+                    titleFa = "صفحه ۸×۸ و راهنمای حرکات مجاز",
+                    summaryFa = "سفید بازی را شروع می‌کند. با لمس هر مهره خود، نقاط طلایی تمام خانه‌های مجاز و حلقه‌های رنگی مهره‌های قابل‌زدن را نشان می‌دهند.",
+                    concreteExampleFa = "مهره آچمز (پین‌شده) تنها مجاز به حرکت‌هایی است که شاه را در معرض کیش قرار ندهد.",
+                    visualKind = GuideVisualKind.CHESS_BOARD_ROYAL
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "ویژه",
+                    titleFa = "قلعه‌رفتن، آن‌پاسان و ترفیع",
+                    summaryFa = "قلعه‌رفتن کوتاه و بلند (در کلاسیک و شطرنج ۹۶۰)، گرفتن در عبور (آن‌پاسان) و ترفیع سرباز به وزیر، رخ، فیل یا اسب کاملاً پشتیبانی می‌شوند.",
+                    concreteExampleFa = "وقتی سرباز سفید به ردیف ۸ برسد، پنجره انتخاب مهره ترفیع نمایش داده می‌شود.",
+                    visualKind = GuideVisualKind.CHESS_BOARD_ROYAL
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "گونه‌ها",
+                    titleFa = "۴ گونه بازی و ساعت زنده",
+                    summaryFa = "بین کلاسیک (بدون زمان)، بلیتس سریع (۳ دقیقه + ۲ ثانیه)، رپید (۱۰ دقیقه) و شطرنج ۹۶۰ / فیشر انتخاب کنید.",
+                    concreteExampleFa = "در شطرنج ۹۶۰ چیدمان ردیف اول به‌صورت تصادفی و قانونی تولید می‌شود اما دو فیل همیشه ناهم‌رنگ و شاه بین دو رخ است.",
+                    visualKind = GuideVisualKind.CHESS_BOARD_ROYAL
+                ),
+                GameGuideStep(
+                    stepNumber = 4,
+                    badgeFa = "پایان",
+                    titleFa = "کیش و مات و قوانین تساوی",
+                    summaryFa = "علاوه بر مات، تمام حالات تساوی شامل پات، کمبود مهره، قانون ۵۰ حرکت، تکرار سه‌باره وضعیت و توافق دو طرف اعمال می‌شوند.",
+                    concreteExampleFa = "در وضعیت K+B مقابل K یا دو فیل هم‌رنگ، بازی به‌طور خودکار مساوی اعلام می‌شود.",
+                    visualKind = GuideVisualKind.CHESS_BOARD_ROYAL
+                )
+            ),
+            proTipFa = "در آغاز بازی روی کنترل مرکز صفحه (خانه‌های d4، e4، d5 و e5)، توسعه سریع اسب و فیل و قلعه‌رفتن برای ایمنی شاه تمرکز کنید.",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "آیا هنگام عبور شاه از خانه تحت حمله حریف می‌توان قلعه‌رفت؟",
+                optionsFa = listOf(
+                    "بله، فقط خانه مقصد نباید کیش باشد",
+                    "خیر، شاه نباید در کیش باشد و از خانه تحت حمله هم عبور نکند"
+                ),
+                correctOptionIndex = 1,
+                explanationFa = "طبق قوانین رسمی فیده، در قلعه‌رفتن نه خانه شروع، نه خانه‌های عبوری و نه خانه مقصد شاه نباید توسط حریف تهدید شوند."
             )
         )
     )

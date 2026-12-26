@@ -95,6 +95,7 @@ import com.example.core.gameapi.GameMetadata
 import com.example.core.util.PersianDigits
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargConfig
+import com.example.game.chess.ChessConstants
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.esmfamil.EsmFamilConstants
@@ -155,6 +156,7 @@ private val HOME_POPULARITY_ORDER: List<String> = listOf(
     DotsAndBoxesConstants.GAME_ID,
     SnakesAndLaddersConstants.GAME_ID,
     TajerShahrConstants.GAME_ID,
+    ChessConstants.GAME_ID,
     SherYadetNareConstants.GAME_ID,
     PantomimeConstants.GAME_ID,
     KhafashiConstants.GAME_ID,

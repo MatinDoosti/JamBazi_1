@@ -44,6 +44,7 @@ fun gameBackdropResName(gameId: String): String? = when (gameId) {
     "snakes_and_ladders" -> "bg_card_snakes_and_ladders"
     "sher_yadet_nare" -> "bg_card_sher_yadet_nare"
     "tajer_shahr" -> "bg_card_tajer_shahr"
+    "chess" -> "bg_card_chess"
     else -> null
 }
 
@@ -67,6 +68,7 @@ fun gameBackdropDrawableRes(gameId: String): Int? = when (gameId) {
     "snakes_and_ladders" -> R.drawable.bg_card_snakes_and_ladders
     "sher_yadet_nare" -> R.drawable.bg_card_sher_yadet_nare
     "tajer_shahr" -> R.drawable.bg_card_tajer_shahr
+    "chess" -> R.drawable.bg_card_chess
     else -> null
 }
 

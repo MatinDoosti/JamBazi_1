@@ -1,6 +1,7 @@
 package com.example.domain.model
 
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.chess.ChessConstants
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.haftkhabis.HaftKhabisConstants
@@ -167,6 +168,14 @@ val PASS_AND_PLAY_GAME_SPECS: List<PassAndPlayGameSpec> = listOf(
         minPlayers = TajerShahrConstants.MIN_PLAYERS,
         maxPlayers = TajerShahrConstants.MAX_PLAYERS,
         defaultPlayers = 4,
+        category = TournamentGameCategory.BOARD_STRATEGY
+    ),
+    PassAndPlayGameSpec(
+        gameId = ChessConstants.GAME_ID,
+        titleFa = "شطرنج",
+        minPlayers = ChessConstants.MIN_PLAYERS,
+        maxPlayers = ChessConstants.MAX_PLAYERS,
+        defaultPlayers = ChessConstants.MIN_PLAYERS,
         category = TournamentGameCategory.BOARD_STRATEGY
     )
 )

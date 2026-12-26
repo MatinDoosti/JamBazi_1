@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.DarkMode
@@ -83,6 +84,9 @@ import com.example.domain.model.PartyShuffleEngine
 import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.resolvePartyRandomSeed
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.chess.ChessConstants
+import com.example.game.chess.ChessRulesConfig
+import com.example.game.chess.ChessVariant
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.haftkhabis.HaftKhabisConstants
@@ -258,6 +262,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.TABLETOP_TURN_BASED,
         descriptionFa = "خرید شهرهای ایران، ساخت کاروانسرا، رهن و تجارت دورهمی (۲ تا ۶ نفر)",
         icon = Icons.Filled.LocationCity
+    ),
+    buildPassAndPlayOption(
+        gameId = ChessConstants.GAME_ID,
+        mode = PassAndPlayMode.TABLETOP_TURN_BASED,
+        descriptionFa = "شطرنج دو نفره با ۴ گونه (کلاسیک، بلیتس، رپید، ۹۶۰) و چرخش خودکار تخته",
+        icon = Icons.Filled.Extension
     )
 )
 
@@ -509,7 +519,8 @@ fun PassAndPlaySetupSheet(
     onStartMafiaNarratorMatch: ((playerNames: List<String>, narratorName: String, config: MafiaNarratorConfig) -> Unit)? = null,
     onStartSherYadetNareMatch: ((playerNames: List<String>, config: SherYadetNareRulesConfig) -> Unit)? = null,
     onStartSherAudioQuiz: ((sourceType: SongSourceType, playerNames: List<String>) -> Unit)? = null,
-    onStartTajerShahrMatch: ((playerNames: List<String>, config: TajerRulesConfig) -> Unit)? = null
+    onStartTajerShahrMatch: ((playerNames: List<String>, config: TajerRulesConfig) -> Unit)? = null,
+    onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -535,6 +546,8 @@ fun PassAndPlaySetupSheet(
     var sherRoundsPerPlayer by remember(option.gameId) { mutableIntStateOf(SherYadetNareConstants.DEFAULT_ROUNDS_PER_PLAYER) }
     var tajerMaxRounds by remember(option.gameId) { mutableIntStateOf(TajerShahrConstants.DEFAULT_MAX_ROUNDS) }
     var tajerStartingCash by remember(option.gameId) { mutableIntStateOf(TajerShahrConstants.DEFAULT_STARTING_CASH) }
+    var chessVariant by remember(option.gameId) { mutableStateOf(ChessVariant.CLASSIC) }
+    var chessAutoRotate by remember(option.gameId) { mutableStateOf(true) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -657,6 +670,55 @@ fun PassAndPlaySetupSheet(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("tajer_cash_${cash}_chip")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == ChessConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه بازی شطرنج",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ChessVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = chessVariant == variant,
+                                onClick = { chessVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("chess_pnp_variant_${variant.wireCode.lowercase()}")
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "چرخش خودکار تخته پس از هر حرکت",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = chessAutoRotate,
+                                onCheckedChange = { chessAutoRotate = it },
+                                modifier = Modifier.testTag("chess_pnp_auto_rotate_switch")
                             )
                         }
                     }
@@ -1243,6 +1305,16 @@ fun PassAndPlaySetupSheet(
                                         startingCash = tajerStartingCash,
                                         maxRounds = tajerMaxRounds,
                                         goSalary = TajerShahrConstants.GO_SALARY
+                                    )
+                                )
+                            } else if (option.gameId == ChessConstants.GAME_ID &&
+                                onStartChessMatch != null
+                            ) {
+                                onStartChessMatch(
+                                    sanitizedNames,
+                                    ChessRulesConfig(
+                                        variant = chessVariant,
+                                        autoRotatePassAndPlay = chessAutoRotate
                                     )
                                 )
                             } else {

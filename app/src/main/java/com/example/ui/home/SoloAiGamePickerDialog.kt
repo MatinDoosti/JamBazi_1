@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationCity
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.domain.model.BotDifficulty
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.hokm.HokmConstants
@@ -134,6 +136,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         playerCountFa = "۲ تا ۴ نفره",
         descriptionFa = "خرید شهرهای ایران، ساخت کاروانسرا و رقابت اقتصادی با ربات",
         icon = Icons.Filled.LocationCity
+    ),
+    SoloAiGameOption(
+        gameId = ChessConstants.GAME_ID,
+        titleFa = "شطرنج",
+        playerCountFa = "۲ نفره",
+        descriptionFa = "کلاسیک، بلیتس ۳+۲، رپید ۱۰ دقیقه و شطرنج ۹۶۰ با هوش مصنوعی",
+        icon = Icons.Filled.Extension,
+        allowedPlayerCounts = setOf(2)
     )
 )
 

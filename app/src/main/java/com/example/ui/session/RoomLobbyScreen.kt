@@ -123,6 +123,8 @@ import com.example.game.sheryadetnare.SherYadetNareRulesConfig
 import com.example.game.snakesandladders.SnakesAndLaddersConstants
 import com.example.game.snakesandladders.SnakesAndLaddersRulesConfig
 import com.example.game.tajershahr.TajerRulesConfig
+import com.example.game.chess.ChessConstants
+import com.example.game.chess.ChessRulesConfig
 import com.example.game.tajershahr.TajerShahrConstants
 import com.example.game.spy.SpyConfig
 import com.example.game.spy.SpyConstants
@@ -807,6 +809,11 @@ fun RoomLobbyScreen(
                             val isSnakesAndLadders = selectedGameId == SnakesAndLaddersConstants.GAME_ID
                             val isSherYadetNare = selectedGameId == SherYadetNareConstants.GAME_ID
                             val isTajerShahr = selectedGameId == TajerShahrConstants.GAME_ID
+                            val isChess = selectedGameId == ChessConstants.GAME_ID
+                            val chessConfig = remember(room.settings?.customOptions) {
+                                ChessRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                                    .getOrElse { ChessRulesConfig() }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -816,6 +823,7 @@ fun RoomLobbyScreen(
                                     Text(
                                         text = "بازی انتخاب‌شده: ${selectedGameMeta?.titleFa ?: when {
                                             isTajerShahr -> "مونوپولی"
+                                            isChess -> "شطرنج"
                                             isSherYadetNare -> "شعر یادت نره"
                                             isSnakesAndLadders -> "مار و پله"
                                             isMensch -> "منچ"
@@ -834,6 +842,14 @@ fun RoomLobbyScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     when {
+                                        isChess -> {
+                                            Text(
+                                                text = "گونه «${chessConfig.variant.titleFa}» (${chessConfig.variant.subtitleFa}) • ۲ بازیکن",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_chess_summary")
+                                            )
+                                        }
                                         isTajerShahr -> {
                                             val roundsText = if (tajerConfig.maxRounds > 0) {
                                                 "${PersianDigits.format(tajerConfig.maxRounds)} دور"

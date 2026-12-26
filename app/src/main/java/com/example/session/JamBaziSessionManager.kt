@@ -330,6 +330,20 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("declareTajerShahrBankruptcy not implemented"))
     suspend fun endTajerShahrTurn(): Result<Unit> =
         Result.failure(UnsupportedOperationException("endTajerShahrTurn not implemented"))
+    suspend fun makeChessMove(
+        from: Int,
+        to: Int,
+        promotion: com.example.game.chess.ChessPieceType? = null
+    ): Result<Unit> =
+        Result.failure(UnsupportedOperationException("makeChessMove not implemented"))
+    suspend fun resignChess(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("resignChess not implemented"))
+    suspend fun offerChessDraw(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("offerChessDraw not implemented"))
+    suspend fun acceptChessDraw(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("acceptChessDraw not implemented"))
+    suspend fun declineChessDraw(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("declineChessDraw not implemented"))
     suspend fun createOnlineRoom(
         displayName: String,
         mode: RoomGovernanceMode,
@@ -1247,6 +1261,30 @@ class JamBaziSessionManager(
 
     override suspend fun endTajerShahrTurn(): Result<Unit> =
         activeController?.endTajerShahrTurn()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun makeChessMove(
+        from: Int,
+        to: Int,
+        promotion: com.example.game.chess.ChessPieceType?
+    ): Result<Unit> =
+        activeController?.makeChessMove(from, to, promotion)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun resignChess(): Result<Unit> =
+        activeController?.resignChess()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun offerChessDraw(): Result<Unit> =
+        activeController?.offerChessDraw()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun acceptChessDraw(): Result<Unit> =
+        activeController?.acceptChessDraw()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun declineChessDraw(): Result<Unit> =
+        activeController?.declineChessDraw()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

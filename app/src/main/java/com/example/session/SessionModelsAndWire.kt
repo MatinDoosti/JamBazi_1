@@ -3,6 +3,7 @@ package com.example.session
 import android.os.SystemClock
 import com.example.game.chaharbarg.ChaharBargLocalCardEntry
 import com.example.game.chaharbarg.ChaharBargMatchState
+import com.example.game.chess.ChessMatchState
 import com.example.game.codenames.CodenamesMatchState
 import com.example.game.codenames.CodenamesPrivateKeycard
 import com.example.game.core.LocalPrivateDraftSnapshot
@@ -234,6 +235,7 @@ data class LiveSessionUiSnapshot(
     val activeSnakesAndLaddersState: SnakesAndLaddersState? = null,
     val activeSherYadetNareState: SherYadetNareState? = null,
     val activeTajerShahrState: TajerShahrState? = null,
+    val activeChessState: ChessMatchState? = null,
     val verifiedHpkeKeyCount: Int = 0,
     val localDraftSnapshot: LocalPrivateDraftSnapshot? = null,
     val technicalRaftLeaderId: RaftNodeId? = null,

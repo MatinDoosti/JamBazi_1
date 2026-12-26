@@ -106,7 +106,7 @@ class MafiaSqliteConfidentialityAndRecoveryRobolectricTest {
             PluginVerifier(drawableResourceValidator = validator).verify(plugin)
         )
         val registry = DefaultGameRegistry.create(drawableResourceValidator = validator)
-        assertEquals(16, registry.catalogGames().size)
+        assertEquals(17, registry.catalogGames().size)
         assertTrue(registry.catalogGames().any { it.id == MafiaConstants.GAME_ID })
     }
 

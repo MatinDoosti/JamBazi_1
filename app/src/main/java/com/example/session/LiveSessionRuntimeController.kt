@@ -25,6 +25,9 @@ import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargConfig
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargMatchState
+import com.example.game.chess.ChessCommand
+import com.example.game.chess.ChessMatchState
+import com.example.game.chess.ChessPieceType
 import com.example.game.haftkhabis.HaftKhabisConfig
 import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.haftkhabis.HaftKhabisMatchState
@@ -91,6 +94,7 @@ import com.example.session.games.SessionGameCommandHandler
 import com.example.session.games.lifecycle.CardGameBotPacing
 import com.example.session.games.lifecycle.ChaharBargLifecycleDriver
 import com.example.session.games.lifecycle.DotsAndBoxesLifecycleDriver
+import com.example.session.games.lifecycle.ChessLifecycleDriver
 import com.example.session.games.lifecycle.CodenamesLifecycleDriver
 import com.example.session.games.lifecycle.HaftKhabisLifecycleDriver
 import com.example.session.games.lifecycle.HokmLifecycleDriver
@@ -246,6 +250,7 @@ class LiveSessionRuntimeController(
     private var isSoloAiSession: Boolean = false
     private val botCoordinator = SessionBotCoordinator()
     private val dotsAndBoxesDriver = DotsAndBoxesLifecycleDriver(botCoordinator)
+    private val chessDriver = ChessLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -332,7 +337,8 @@ class LiveSessionRuntimeController(
         pantomimeState = { stateMachine?.activeGameStateAs(PantomimeState::class.java) },
         snakesAndLaddersState = { stateMachine?.activeGameStateAs(SnakesAndLaddersState::class.java) },
         sherYadetNareState = { stateMachine?.activeGameStateAs(SherYadetNareState::class.java) },
-        tajerShahrState = { stateMachine?.activeGameStateAs(TajerShahrState::class.java) }
+        tajerShahrState = { stateMachine?.activeGameStateAs(TajerShahrState::class.java) },
+        chessState = { stateMachine?.activeGameStateAs(ChessMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -482,6 +488,7 @@ class LiveSessionRuntimeController(
         haftKhabisDriver.reset()
         unoDriver.reset()
         dotsAndBoxesDriver.reset()
+        chessDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1193,6 +1200,52 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.EndTurn, "end")
     }
 
+    suspend fun makeChessMove(
+        from: Int,
+        to: Int,
+        promotion: ChessPieceType? = null
+    ): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(ChessMatchState::class.java)
+        val now = clock.nowMs()
+        val elapsed = if (st != null && st.config.variant.hasClock && st.moveSequenceNumber > 0) {
+            (now - st.lastClockUpdateMs).coerceIn(0L, 600_000L)
+        } else 0L
+        gameCommandHandler.dispatchChessCommand(
+            ChessCommand.MakeMove(
+                from = from,
+                to = to,
+                promotion = promotion,
+                elapsedMs = elapsed,
+                nowLogicalMs = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, now)
+            ),
+            "move"
+        )
+    }
+
+    suspend fun resignChess(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(ChessMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchChessCommand(ChessCommand.Resign(now), "resign")
+    }
+
+    suspend fun offerChessDraw(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(ChessMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchChessCommand(ChessCommand.OfferDraw(now), "draw")
+    }
+
+    suspend fun acceptChessDraw(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(ChessMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchChessCommand(ChessCommand.AcceptDraw(now), "adraw")
+    }
+
+    suspend fun declineChessDraw(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(ChessMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchChessCommand(ChessCommand.DeclineDraw(now), "ddraw")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1370,6 +1423,7 @@ class LiveSessionRuntimeController(
                 botCoordinator.clearAll()
                 isSoloAiSession = false
                 dotsAndBoxesDriver.reset()
+        chessDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1535,6 +1589,7 @@ class LiveSessionRuntimeController(
             driveUnoLifecycleOnActor(node)
             driveHaftKhabisLifecycleOnActor(node)
             driveDotsAndBoxesLifecycleOnActor(node)
+            driveChessLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -1761,6 +1816,7 @@ class LiveSessionRuntimeController(
                     driveUnoLifecycleOnActor(it)
                     driveHaftKhabisLifecycleOnActor(it)
                     driveDotsAndBoxesLifecycleOnActor(it)
+                    driveChessLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -2697,6 +2753,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveChessLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        chessDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(ChessMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -2993,6 +3067,15 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentChessState(): ChessMatchState? {
+        val sm = stateMachine ?: return null
+        return if (sm.activeGameId != null) {
+            sm.activeGameStateAs(ChessMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(ChessMatchState::class.java)
+        }
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3048,6 +3131,7 @@ class LiveSessionRuntimeController(
                 activeSnakesAndLaddersState = currentSnakesAndLaddersState(),
                 activeSherYadetNareState = currentSherYadetNareState(),
                 activeTajerShahrState = currentTajerShahrState(),
+                activeChessState = currentChessState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.domain.model.BotDifficulty
 import com.example.domain.model.PlayerMatchRecord
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.game.chess.ChessConstants
+import com.example.game.chess.ChessRulesConfig
 import com.example.game.mafia.MafiaConstants
 import com.example.game.mafia.narrator.MafiaNarratorConfig
 import com.example.game.sheryadetnare.SherYadetNareConstants
@@ -197,6 +199,44 @@ class PassAndPlayViewModel(
         )
         savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
         savedStateHandle[KEY_LAST_GAME_ID] = TajerShahrConstants.GAME_ID
+    }
+
+    fun startChessMatch(
+        playerNames: List<String>,
+        rulesConfig: ChessRulesConfig = ChessRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startChessMatch(
+            playerNames = playerNames,
+            rulesConfig = rulesConfig,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = ChessConstants.GAME_ID
+    }
+
+    fun startSoloChessMatch(
+        rulesConfig: ChessRulesConfig = ChessRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startSoloChessMatch(
+            rulesConfig = rulesConfig,
+            botDifficulty = botDifficulty,
+            humanDisplayName = humanDisplayName,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = ChessConstants.GAME_ID
     }
 
     fun startMafiaNarratorMatch(
