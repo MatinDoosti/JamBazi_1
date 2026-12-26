@@ -713,7 +713,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID && uiState.gameId != DabernaConstants.GAME_ID && uiState.gameId != KahrobaConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID && uiState.gameId != DabernaConstants.GAME_ID && uiState.gameId != KahrobaConstants.GAME_ID && uiState.gameId != TajerShahrConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,

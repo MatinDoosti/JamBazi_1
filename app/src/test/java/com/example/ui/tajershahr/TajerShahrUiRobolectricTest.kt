@@ -2,16 +2,18 @@ package com.example.ui.tajershahr
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.game.core.GameParticipantSnapshot
+import com.example.game.tajershahr.TajerAuctionState
 import com.example.game.tajershahr.TajerEndReason
 import com.example.game.tajershahr.TajerPendingDebt
 import com.example.game.tajershahr.TajerPropertyOwnership
@@ -30,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi")
+@Config(sdk = [36], qualifiers = "w840dp-h390dp-land-mdpi")
 class TajerShahrUiRobolectricTest {
 
     @get:Rule
@@ -42,7 +44,7 @@ class TajerShahrUiRobolectricTest {
     )
 
     @Test
-    fun awaitingRoll_rendersBoardAndTriggersRollDice() {
+    fun awaitingRoll_landscapeRendersBoardSidebarDockAndTriggersRollDice() {
         val state = TajerShahrStateMachine(
             config = TajerRulesConfig(startingCash = 1500, maxRounds = 15, matchSeed = "ui-roll"),
             initialParticipants = twoParticipants()
@@ -63,12 +65,17 @@ class TajerShahrUiRobolectricTest {
         composeRule.onNodeWithTag("tajer_board_grid").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_player_strip").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_round_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_dock_trade_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_dock_build_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_dock_sell_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_dock_mortgage_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_dock_unmortgage_button").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_roll_dice_button").assertIsDisplayed().performClick()
         assertTrue(rolled)
     }
 
     @Test
-    fun awaitingBuyDecision_showsCityOfferAndTriggersBuyOrSkip() {
+    fun awaitingBuyDecision_showsTitleDeedAndTriggersBuyAuctionOrSkip() {
         val base = TajerShahrStateMachine(
             config = TajerRulesConfig(startingCash = 1500, maxRounds = 15, matchSeed = "ui-buy"),
             initialParticipants = twoParticipants()
@@ -78,6 +85,7 @@ class TajerShahrUiRobolectricTest {
             pendingBuyTileIndex = 39 // تهران (400)
         )
         var bought = false
+        var auctioned = false
         var skipped = false
 
         composeRule.setContent {
@@ -86,6 +94,7 @@ class TajerShahrUiRobolectricTest {
                     TajerShahrGameplayScreen(
                         state = buyState,
                         onBuyProperty = { bought = true },
+                        onStartAuction = { auctioned = true },
                         onSkipBuyProperty = { skipped = true }
                     )
                 }
@@ -95,9 +104,78 @@ class TajerShahrUiRobolectricTest {
         composeRule.onNodeWithTag("tajer_buy_offer_card").assertIsDisplayed()
         composeRule.onNodeWithText("پیشنهاد خرید: تهران").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_buy_property_button").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("tajer_start_auction_button").assertIsEnabled().performClick()
         composeRule.onNodeWithTag("tajer_skip_buy_button").performClick()
         assertTrue(bought)
+        assertTrue(auctioned)
         assertTrue(skipped)
+    }
+
+    @Test
+    fun awaitingAuction_showsLiveBidsAndTriggersBidOrPass() {
+        val base = TajerShahrStateMachine(
+            config = TajerRulesConfig(startingCash = 1500, maxRounds = 15, matchSeed = "ui-auction"),
+            initialParticipants = twoParticipants()
+        ).state
+        val auctionState = base.copy(
+            phase = TajerTurnPhase.AWAITING_AUCTION,
+            pendingAuction = TajerAuctionState(
+                tileIndex = 34, // اصفهان
+                currentBid = 100,
+                highestBidderId = "p2",
+                activeBidderIds = listOf("p1", "p2"),
+                currentBidderIndex = 0
+            )
+        )
+        var bidAmount = -1
+        var passed = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    TajerShahrGameplayScreen(
+                        state = auctionState,
+                        onPlaceAuctionBid = { bidAmount = it },
+                        onPassAuction = { passed = true }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("tajer_auction_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("tajer_auction_bid_50_button").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("tajer_auction_pass_button").performClick()
+        assertEquals(150, bidAmount)
+        assertTrue(passed)
+    }
+
+    @Test
+    fun tradeComposer_opensFromDockWithLegibleFullCityNames() {
+        val base = TajerShahrStateMachine(
+            config = TajerRulesConfig(startingCash = 1500, maxRounds = 15, matchSeed = "ui-trade"),
+            initialParticipants = twoParticipants()
+        ).state
+        val tradeState = base.copy(
+            phase = TajerTurnPhase.AWAITING_END_TURN,
+            properties = mapOf(
+                11 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false), // نیشابور
+                24 to TajerPropertyOwnership("p2", level = 0, isMortgaged = false)  // بندرعباس
+            )
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    TajerShahrGameplayScreen(state = tradeState)
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("tajer_dock_trade_button").performClick()
+        composeRule.onNodeWithTag("tajer_trade_composer_dialog").assertIsDisplayed()
+        composeRule.onAllNodesWithText("نیشابور").assertCountEquals(2)
+        composeRule.onAllNodesWithText("بندرعباس").assertCountEquals(2)
+        composeRule.onNodeWithTag("tajer_trade_cancel_button").assertIsDisplayed()
     }
 
     @Test
@@ -137,7 +215,7 @@ class TajerShahrUiRobolectricTest {
     }
 
     @Test
-    fun awaitingEndTurn_opensPortfolioAndTriggersBuildAndMortgage() {
+    fun awaitingEndTurn_opensBuildAndMortgageSheetsFromDock() {
         val base = TajerShahrStateMachine(
             config = TajerRulesConfig(startingCash = 1500, maxRounds = 15, matchSeed = "ui-end"),
             initialParticipants = twoParticipants()
@@ -164,11 +242,12 @@ class TajerShahrUiRobolectricTest {
             }
         }
 
-        composeRule.onNodeWithTag("tajer_open_portfolio_button").performClick()
+        composeRule.onNodeWithTag("tajer_dock_build_button").performClick()
         composeRule.onNodeWithTag("tajer_portfolio_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_build_btn_1").assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("tajer_mortgage_btn_3").assertIsEnabled().performClick()
         assertEquals(1, builtTile)
+        composeRule.onNodeWithTag("tajer_dock_mortgage_button").performClick()
+        composeRule.onNodeWithTag("tajer_mortgage_btn_3").assertIsEnabled().performClick()
         assertEquals(3, mortgagedTile)
     }
 
