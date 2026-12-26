@@ -992,6 +992,103 @@ fun ChaharBargGameplayScreen(
                         }
                     }
 
+                    // نشانگر دسته باقی‌مانده روی کناره فرش (سمت چپ بالای عرصه بازی)
+                    val remainingDeckCount = cbState.remainingDeckCardsCount()
+                    if (remainingDeckCount > 0) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 10.dp, top = if (isCompactViewport) 6.dp else 10.dp)
+                                .zIndex(4f)
+                                .testTag("cb_deck_stack_badge")
+                        ) {
+                            Box {
+                                StandardPlayingCardBack(
+                                    cardWidth = if (isCompactViewport) 28.dp else 34.dp,
+                                    cardHeight = if (isCompactViewport) 40.dp else 48.dp,
+                                    backStyle = LocalCardBackStyle.current
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xE00A141C),
+                                    border = BorderStroke(0.9.dp, SaffronGold.copy(alpha = 0.85f)),
+                                    modifier = Modifier.align(Alignment.Center)
+                                ) {
+                                    Text(
+                                        text = PersianDigits.format(remainingDeckCount),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        fontWeight = FontWeight.Black,
+                                        color = SaffronGoldLight,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "دسته",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                                color = Color(0xFFF6E7C1)
+                            )
+                        }
+                    }
+
+                    // پشته مینیاتوری کارت‌های جمع‌شده تیم ما (گوشه پایین چپ زمین)
+                    val myScorerKey = cbState.scorerKeyFor(localId)
+                    val myCapturedCount = cbState.capturedCardsByScorer[myScorerKey]?.size ?: 0
+                    if (myCapturedCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xCC09261E),
+                            border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.72f)),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 10.dp, bottom = 4.dp)
+                                .zIndex(4f)
+                                .testTag("cb_my_captured_pile_badge")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            ) {
+                                StandardPlayingCardBack(
+                                    cardWidth = 14.dp,
+                                    cardHeight = 20.dp,
+                                    backStyle = LocalCardBackStyle.current
+                                )
+                                Text(
+                                    text = PersianDigits.format(myCapturedCount),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Black,
+                                    color = SaffronGoldLight
+                                )
+                            }
+                        }
+                    }
+
+                    // روبان اعلان نوبت / سور درون ناحیه باز بالایی فرش (هرگز روی حریف بالا نمی‌افتد)
+                    val cbTurnRibbonKey = when {
+                        showSurBanner -> "sur:$surTriggerKey"
+                        isMyTurn && cbState.phase == ChaharBargPhase.PLAYING -> "cb_turn:${cbState.handIndex}:${cbState.turnCounter}"
+                        else -> null
+                    }
+                    val cbTurnRibbonText = when {
+                        showSurBanner -> if (cbState.lastSurEvent.isJackSur) "✨ سور سرباز! +۱۰" else "✨ سور! +۵"
+                        isMyTurn -> "نوبت شما!"
+                        else -> ""
+                    }
+                    TurnAnnouncementRibbon(
+                        text = cbTurnRibbonText,
+                        triggerKey = cbTurnRibbonKey,
+                        accentColor = if (showSurBanner) SaffronGoldLight else Color(0xFF5EEAD4),
+                        backgroundColor = if (showSurBanner) Color(0xF0523205) else Color(0xE60B2B21),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (isCompactViewport) 6.dp else 12.dp)
+                            .zIndex(24f)
+                    )
+
                     // بنرهای کوتاه و خودناپدیدشونده روی فرش (جشن سور و اعلان موج)
                     Column(
                         modifier = Modifier
@@ -1598,7 +1695,7 @@ fun ChaharBargGameplayScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = if (isCompactViewport) 3.dp else 8.dp),
+                            .padding(bottom = if (isCompactViewport) 8.dp else 12.dp),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         if (localHand.isEmpty()) {
@@ -1637,9 +1734,31 @@ fun ChaharBargGameplayScreen(
                                     onClick = if (canTapHand) {
                                         {
                                             if (selectedHandSlotRef == entry.slotRef) {
+                                                // Double-tap play: if it's our turn and this card has a single unambiguous action
+                                                // (drop when no captures exist, or unique capture option), play it immediately!
                                                 haptics.lightTap()
-                                                selectedHandSlotRef = null
-                                                selectedTableSlotRefs = emptyList()
+                                                if (isMyTurn) {
+                                                    val opts = cbState.legalCaptureOptionsFor(entry.card)
+                                                    when {
+                                                        opts.isEmpty() && cbState.canDropCard(entry.card) -> {
+                                                            selectedHandSlotRef = null
+                                                            selectedTableSlotRefs = emptyList()
+                                                            onPlayCard(entry.slotRef, emptyList())
+                                                        }
+                                                        opts.size == 1 -> {
+                                                            selectedHandSlotRef = null
+                                                            selectedTableSlotRefs = emptyList()
+                                                            onPlayCard(entry.slotRef, opts.first())
+                                                        }
+                                                        else -> {
+                                                            selectedHandSlotRef = null
+                                                            selectedTableSlotRefs = emptyList()
+                                                        }
+                                                    }
+                                                } else {
+                                                    selectedHandSlotRef = null
+                                                    selectedTableSlotRefs = emptyList()
+                                                }
                                             } else {
                                                 haptics.lightTap()
                                                 selectedHandSlotRef = entry.slotRef
@@ -1681,28 +1800,6 @@ fun ChaharBargGameplayScreen(
                 tableCardW = tableCardW,
                 tableCardH = tableCardH,
                 tableGap = tableGap
-            )
-
-            // روبان اعلان نوبت / سور در بالای میز مخملی
-            val cbTurnRibbonKey = when {
-                showSurBanner -> "sur:$surTriggerKey"
-                isMyTurn && cbState.phase == ChaharBargPhase.PLAYING -> "cb_turn:${cbState.handIndex}:${cbState.turnCounter}"
-                else -> null
-            }
-            val cbTurnRibbonText = when {
-                showSurBanner -> if (cbState.lastSurEvent.isJackSur) "✨ سور سرباز! +۱۰" else "✨ سور! +۵"
-                isMyTurn -> "نوبت شما!"
-                else -> ""
-            }
-            TurnAnnouncementRibbon(
-                text = cbTurnRibbonText,
-                triggerKey = cbTurnRibbonKey,
-                accentColor = if (showSurBanner) SaffronGoldLight else Color(0xFF5EEAD4),
-                backgroundColor = if (showSurBanner) Color(0xF0523205) else Color(0xE60B2B21),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = if (isCompactViewport) 58.dp else 72.dp)
-                    .zIndex(24f)
             )
 
             RadialBurstEffectOverlay(
@@ -2074,6 +2171,35 @@ private fun ChaharBargSideOpponentSeat(
             }
         }
 
+        val oppCaptured = cbState.capturedCardsByScorer[cbState.scorerKeyFor(pid)]?.size ?: 0
+        if (oppCaptured > 0) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xCC0A221C),
+                border = BorderStroke(0.8.dp, SaffronGold.copy(alpha = 0.65f)),
+                modifier = Modifier.testTag("cb_opp_captured_pile_${pid.value}")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    StandardPlayingCardBack(
+                        cardWidth = 10.dp,
+                        cardHeight = 14.dp,
+                        backStyle = backStyle
+                    )
+                    Text(
+                        text = PersianDigits.format(oppCaptured),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                        fontWeight = FontWeight.Black,
+                        color = SaffronGoldLight,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         if (roubaz != null) {
             val suitColor = if (roubaz.card.suit.isRed) PlayingCardRedSuit else PlayingCardBlackSuit
             Surface(
@@ -2208,6 +2334,35 @@ private fun ChaharBargOpponentSeatChip(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        val oppCaptured = cbState.capturedCardsByScorer[cbState.scorerKeyFor(pid)]?.size ?: 0
+        if (oppCaptured > 0) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xCC0A221C),
+                border = BorderStroke(0.8.dp, SaffronGold.copy(alpha = 0.65f)),
+                modifier = Modifier.testTag("cb_opp_captured_pile_${pid.value}")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    StandardPlayingCardBack(
+                        cardWidth = 10.dp,
+                        cardHeight = 14.dp,
+                        backStyle = backStyle
+                    )
+                    Text(
+                        text = PersianDigits.format(oppCaptured),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                        fontWeight = FontWeight.Black,
+                        color = SaffronGoldLight,
+                        maxLines = 1
+                    )
                 }
             }
         }

@@ -19,6 +19,10 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.theme.SaffronGold
+import com.example.ui.theme.SaffronGoldLight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +55,10 @@ fun SoloChaharBargSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color(0xFF10242B),
+        titleContentColor = SaffronGoldLight,
+        textContentColor = Color(0xFFFFF8E8),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.testTag("solo_chahar_barg_dialog"),
         icon = {
             Icon(

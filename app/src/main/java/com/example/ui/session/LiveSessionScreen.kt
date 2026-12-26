@@ -308,6 +308,7 @@ fun LiveSessionScreen(
     onTableThemeOverrideSelected: (TableThemeOverride) -> Unit = {},
     onCardBackThemeSelected: (GlobalCardBackTheme) -> Unit = {},
     onLargeCardModeToggled: (Boolean) -> Unit = {},
+    onSetBotsPaused: (Boolean) -> Unit = {},
     onDismissError: () -> Unit = {}
 ) {
     val snapshot = uiState.liveSnapshot
@@ -424,6 +425,19 @@ fun LiveSessionScreen(
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
     var isRulesGuideOpen by remember { mutableStateOf(false) }
     var isQuickGuideOpen by remember { mutableStateOf(false) }
+
+    val isSoloAiMode = snapshot.isSoloAiSession ||
+        (room.activeParticipants.size >= 2 &&
+            room.activeParticipants.count { !com.example.game.bot.BotPlayerCatalog.isBotPlayerId(it.playerId) } == 1 &&
+            snapshot.listeningEndpoint?.advertisedHost == "127.0.0.1")
+
+    // Pause Solo-AI bot turns whenever any modal/sheet is open so bots never play in the background!
+    val botsShouldPause = isQuickSettingsOpen || isRulesGuideOpen || isQuickGuideOpen || isChatSheetOpen || anySettingsSheetOpen
+    LaunchedEffect(botsShouldPause) {
+        onSetBotsPaused(botsShouldPause)
+    }
+
+    val effectiveReturnToLobby: () -> Unit = if (isSoloAiMode) onLeaveRoomGracefully else onReturnToLobby
 
     val resolvedGameId = snapshot.activeGameId ?: room.settings?.selectedGameId.orEmpty()
     val showSessionChatTrigger = (room.phase == RoomPhase.LOBBY || room.phase == RoomPhase.IN_MATCH) && !anySettingsSheetOpen
@@ -637,7 +651,7 @@ fun LiveSessionScreen(
                 MenschResultsScreen(
                     snapshot = snapshot,
                     menschState = menschState,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -671,7 +685,7 @@ fun LiveSessionScreen(
                 YogiResultsScreen(
                     snapshot = snapshot,
                     ygState = ygState,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -704,7 +718,7 @@ fun LiveSessionScreen(
                 KhafashiResultsScreen(
                     snapshot = snapshot,
                     khState = khState,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -826,7 +840,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     hokmState = hokmState,
                     onAdvanceNextHand = onAdvanceHokmAfterHandResults,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -883,7 +897,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     cbState = cbState,
                     onAdvanceNextHand = onAdvanceChaharBargAfterHandResults,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -946,7 +960,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     hkState = hkState,
                     onAdvanceNextRound = onAdvanceHaftKhabisAfterRoundResults,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -1013,7 +1027,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     unoState = unoState,
                     onAdvanceNextRound = onAdvanceUnoAfterRoundResults,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -1056,7 +1070,7 @@ fun LiveSessionScreen(
                     onToggleSuggestion = onToggleCodenamesCardSuggestion,
                     onConfirmGuess = onConfirmCodenamesCardGuess,
                     onEndGuessTurn = onEndCodenamesGuessTurn,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onProposeEarlyTermination = onProposeEarlyTermination,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -1075,7 +1089,7 @@ fun LiveSessionScreen(
             onCastEliminationVote = onCastMafiaEliminationVote,
             onSubmitNightAction = onSubmitMafiaNightAction,
             onAdvanceMorningReport = onAdvanceMafiaMorningReport,
-            onReturnToLobby = onReturnToLobby,
+            onReturnToLobby = effectiveReturnToLobby,
             onProposeEarlyTermination = onProposeEarlyTermination,
             onCastEarlyTerminationVote = onCastEarlyTerminationVote,
             onRequestLeaveRoom = onLeaveRoomGracefully,
@@ -1136,7 +1150,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     spyState = spyState,
                     onNextRound = onAdvanceSpyAfterRoundReveal,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -1160,7 +1174,7 @@ fun LiveSessionScreen(
                 DotsAndBoxesResultsScreen(
                     snapshot = snapshot,
                     dbState = dotsState,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onReplaySoloMatch = resolvedReplaySoloMatch,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -1200,7 +1214,7 @@ fun LiveSessionScreen(
                     snapshot = snapshot,
                     esmState = esmState,
                     onNextRound = onNextRound,
-                    onReturnToLobby = onReturnToLobby,
+                    onReturnToLobby = effectiveReturnToLobby,
                     onCastEarlyTerminationVote = onCastEarlyTerminationVote,
                     onRequestLeaveRoom = onLeaveRoomGracefully,
                     modifier = modifier
@@ -1212,6 +1226,13 @@ fun LiveSessionScreen(
         }
     } else if (room.phase == RoomPhase.IN_MATCH) {
         MatchStartingPlaceholder(modifier = modifier)
+    } else if (isSoloAiMode) {
+        // Zero LAN lobby flash on Solo-AI launch or exit: show sleek parlor table-setup screen directly
+        SoloMatchLaunchingScreen(
+            gameTitleFa = availableGames.firstOrNull { it.id == resolvedGameId }?.titleFa,
+            onCancelToHome = onLeaveRoomGracefully,
+            modifier = modifier
+        )
     } else {
         RoomLobbyScreen(
             snapshot = snapshot,
@@ -1255,6 +1276,7 @@ fun LiveSessionScreen(
             localPlayerId = snapshot.localPlayerId,
             onSendReaction = onSendReaction,
             onSendChatMessage = onSendChatMessage,
+            isSoloMode = isSoloAiMode,
             onDismiss = onCloseChatSheet
         )
     }
@@ -1581,6 +1603,60 @@ private fun LobbyPartyStatsModalSheet(
                 matches = matches,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+    }
+}
+
+@Composable
+private fun SoloMatchLaunchingScreen(
+    gameTitleFa: String?,
+    onCancelToHome: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    com.example.ui.theme.GameTableBackground(
+        theme = com.example.ui.theme.GameSurfaceTheme.ROYAL_PARLOR,
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .testTag("solo_match_launching_state"),
+            contentAlignment = Alignment.Center
+        ) {
+            com.example.ui.theme.GameParlorCard(
+                modifier = Modifier.padding(28.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = com.example.ui.theme.SaffronGoldLight,
+                        strokeWidth = 3.dp
+                    )
+                    Text(
+                        text = if (!gameTitleFa.isNullOrBlank()) {
+                            "در حال چیدمان میز $gameTitleFa..."
+                        } else {
+                            "در حال چیدمان میز بازی..."
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = androidx.compose.ui.graphics.Color(0xFFFFF8E8),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    Text(
+                        text = "در حال نشاندن ربات‌های هوشمند و بُر زدن کارت‌ها",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color(0xFFD6E2EA)
+                    )
+                    OutlinedButton(onClick = onCancelToHome) {
+                        Text("بازگشت به خانه", color = androidx.compose.ui.graphics.Color(0xFFFFF4D6))
+                    }
+                }
+            }
         }
     }
 }

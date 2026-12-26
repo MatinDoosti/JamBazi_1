@@ -33,6 +33,9 @@ internal class SessionBotCoordinator(
     @Volatile
     private var thinkDelayMs: Long = GameAnimationSpeed.NORMAL.botDelayAfterDropMs()
 
+    @Volatile
+    private var isPaused: Boolean = false
+
     private var scheduledBotTurnKey: String? = null
     private var scheduledBotTurnReadyAtMs: Long = 0L
     private val lastBotEmoteMsByPlayer = HashMap<PlayerId, Long>()
@@ -46,6 +49,17 @@ internal class SessionBotCoordinator(
     fun setBotDifficulty(difficulty: BotDifficulty) {
         botDifficulty = difficulty
     }
+
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+        if (!paused) {
+            // Re-baseline deadline on resume so bots wait a fresh brief beat instead of firing instantaneously
+            scheduledBotTurnKey = null
+            scheduledBotTurnReadyAtMs = 0L
+        }
+    }
+
+    fun isPaused(): Boolean = isPaused
 
     fun currentAnimationSpeed(): GameAnimationSpeed = animationSpeed
 
@@ -72,6 +86,7 @@ internal class SessionBotCoordinator(
         nowMs: Long,
         computeDelayMs: () -> Long
     ): Boolean {
+        if (isPaused) return false
         if (scheduledBotTurnKey != turnKey) {
             scheduledBotTurnKey = turnKey
             val delayMs = computeDelayMs().coerceAtLeast(0L)

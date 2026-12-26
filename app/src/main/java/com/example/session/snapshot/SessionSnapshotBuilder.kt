@@ -104,7 +104,8 @@ data class SessionSnapshotInput(
     val syncedTimerRemainingMsByKey: Map<String, Long> = emptyMap(),
     val securityManagerRejectionsCount: Long = 0L,
     val extraSecurityRejectionsCount: Long = 0L,
-    val successfulReconnectionsCount: Long = 0L
+    val successfulReconnectionsCount: Long = 0L,
+    val isSoloAiSession: Boolean = false
 )
 
 /**
@@ -181,7 +182,8 @@ object SessionSnapshotBuilder {
             currentMonotonicMs = input.currentMonotonicMs,
             syncedTimerRemainingMsByKey = input.syncedTimerRemainingMsByKey.toMap(),
             securityRejectionsCount = input.securityManagerRejectionsCount + input.extraSecurityRejectionsCount,
-            successfulReconnectionsCount = input.successfulReconnectionsCount
+            successfulReconnectionsCount = input.successfulReconnectionsCount,
+            isSoloAiSession = input.isSoloAiSession
         )
     }
 }

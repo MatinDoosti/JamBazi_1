@@ -48,10 +48,10 @@ enum class TableThemeOverride(
     val wireCode: String,
     val titleFa: String
 ) {
-    AUTO("AUTO", "خودکار (پیش‌فرض بازی)"),
-    EMERALD_FELT("EMERALD_FELT", "مخمل زمردی"),
+    AUTO("AUTO", "خودکار / مخمل زمردی"),
+    EMERALD_FELT("EMERALD_FELT", "فرش سنتی لاکی"),
     ROYAL_BURGUNDY("ROYAL_BURGUNDY", "زرشکی سلطنتی"),
-    MIDNIGHT_TABLE("MIDNIGHT_TABLE", "آبی نیمه‌شب"),
+    MIDNIGHT_TABLE("MIDNIGHT_TABLE", "ترمه لاجوردی"),
     NOCTURNAL_DARK("NOCTURNAL_DARK", "شبانه عمیق");
 
     companion object {
@@ -64,10 +64,10 @@ enum class GlobalCardBackTheme(
     val wireCode: String,
     val titleFa: String
 ) {
-    CLASSIC_PERSIAN("CLASSIC_PERSIAN", "کلاسیک ایرانی"),
+    CLASSIC_PERSIAN("CLASSIC_PERSIAN", "کلاسیک قرمز"),
     ROYAL_GOLD("ROYAL_GOLD", "طلایی سلطنتی"),
-    MIDNIGHT_GEOMETRIC("MIDNIGHT_GEOMETRIC", "هندسی شبانه"),
-    CRIMSON_VELVET("CRIMSON_VELVET", "مخمل زرشکی");
+    MIDNIGHT_GEOMETRIC("MIDNIGHT_GEOMETRIC", "شمسه لاجوردی"),
+    CRIMSON_VELVET("CRIMSON_VELVET", "فیروزه‌ای ایرانی");
 
     companion object {
         fun fromWireCode(raw: String?): GlobalCardBackTheme =

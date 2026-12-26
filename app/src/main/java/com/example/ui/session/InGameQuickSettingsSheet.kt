@@ -1,7 +1,6 @@
 package com.example.ui.session
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,10 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +70,10 @@ import com.example.game.hokm.HokmConstants
 import com.example.game.uno.UnoConstants
 import com.example.ui.carddeck.CardBackPatternCanvas
 import com.example.ui.components.GameQuickGuideSheet
+import com.example.ui.motion.GameSfxCue
+import com.example.ui.motion.GameSfxSynthesizer
+import com.example.ui.theme.SaffronGold
+import com.example.ui.theme.SaffronGoldLight
 
 /**
  * پنل سریع تنظیمات در میانه بازی و لابی (سرعت بازی، سطح هوش مصنوعی، تم میز، پشت کارت، خوانایی کارت، صدا و ویبره).
@@ -102,18 +102,20 @@ fun InGameQuickSettingsSheet(
         gameId.isNotBlank() && GameQuickGuideCatalog.guideFor(gameId) != null
     }
     var showFallbackQuickGuide by remember(gameId) { mutableStateOf(false) }
-    val showCardBackPicker = gameId == ChaharBargConstants.GAME_ID ||
+    val showCardBackPicker = gameId.isBlank() ||
+        gameId == ChaharBargConstants.GAME_ID ||
         gameId == HaftKhabisConstants.GAME_ID ||
-        gameId == HokmConstants.GAME_ID
-    val showGlobalCardBackThemePicker = gameId.isBlank() ||
-        showCardBackPicker ||
+        gameId == HokmConstants.GAME_ID ||
         gameId == UnoConstants.GAME_ID
-    val showTableStylePicker = gameId == ChaharBargConstants.GAME_ID ||
-        gameId == HokmConstants.GAME_ID
+    val playSoftTap: () -> Unit = {
+        GameSfxSynthesizer.play(GameSfxCue.UI_SOFT_TAP, enabled = prefs.soundEffectsEnabled)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = Color(0xFF10242B),
+        contentColor = Color(0xFFFFF8E8),
         modifier = Modifier.testTag("in_game_quick_settings_sheet")
     ) {
         Column(
@@ -124,24 +126,37 @@ fun InGameQuickSettingsSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF17363F),
+                border = BorderStroke(1.2.dp, SaffronGold.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "تنظیمات سریع میز بازی",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("quick_settings_close_button")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "بستن تنظیمات سریع"
+                    Text(
+                        text = "⚙️ تنظیمات سریع میز بازی",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = SaffronGoldLight
                     )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .testTag("quick_settings_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "بستن تنظیمات سریع",
+                            tint = Color(0xFFFFF4D6)
+                        )
+                    }
                 }
             }
             Column(
@@ -191,7 +206,10 @@ fun InGameQuickSettingsSheet(
                     GameAnimationSpeed.entries.forEach { speed ->
                         FilterChip(
                             selected = prefs.animationSpeed == speed,
-                            onClick = { onAnimationSpeedSelected(speed) },
+                            onClick = {
+                                playSoftTap()
+                                onAnimationSpeedSelected(speed)
+                            },
                             label = {
                                 Text(
                                     text = speed.titleFa,
@@ -213,15 +231,18 @@ fun InGameQuickSettingsSheet(
                     QuickSectionHeader(icon = Icons.Filled.SmartToy, title = "سطح هوش مصنوعی ربات‌ها")
                     BotDifficultyPillRow(
                         selected = prefs.botDifficulty,
-                        onSelected = onBotDifficultySelected,
+                        onSelected = {
+                            playSoftTap()
+                            onBotDifficultySelected(it)
+                        },
                         testTagPrefix = "quick_settings_bot_difficulty_"
                     )
                 }
 
                 HorizontalDivider()
 
-                // ۳. تم اتمسفر میز بازی (زنده روی همه ۱۲ بازی)
-                QuickSectionHeader(icon = Icons.Filled.ColorLens, title = "فضای رنگی میز بازی")
+                // ۳. تم یکپارچه میز بازی (هماهنگ روی تمام ۴ بازی کارتی با حفظ لبه چوبی ماهون و نورپردازی)
+                QuickSectionHeader(icon = Icons.Filled.ColorLens, title = "تم میز بازی")
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -230,11 +251,15 @@ fun InGameQuickSettingsSheet(
                     TableThemeOverride.entries.forEach { theme ->
                         FilterChip(
                             selected = prefs.tableThemeOverride == theme,
-                            onClick = { onTableThemeOverrideSelected(theme) },
+                            onClick = {
+                                playSoftTap()
+                                onTableThemeOverrideSelected(theme)
+                                onChaharBargTableStyleSelected(theme.toSyncedTableStyle())
+                            },
                             leadingIcon = {
                                 Box(
                                     modifier = Modifier
-                                        .size(12.dp)
+                                        .size(14.dp)
                                         .clip(CircleShape)
                                         .background(tableThemeSwatchColor(theme))
                                 )
@@ -254,25 +279,30 @@ fun InGameQuickSettingsSheet(
                     }
                 }
 
-                // ۴. تم سراسری پشت کارت (حکم، چهاربرگ، هفت خبیث، اونو)
-                if (showGlobalCardBackThemePicker) {
+                // ۴. انتخابگر یکپارچه طرح پشت کارت‌ها (هماهنگ در حکم، چهاربرگ، هفت خبیث و اونو)
+                if (showCardBackPicker) {
                     HorizontalDivider()
-                    QuickSectionHeader(icon = Icons.Filled.Style, title = "تم پشت کارت‌ها")
+                    QuickSectionHeader(icon = Icons.Filled.Style, title = "طرح پشت کارت‌ها")
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         GlobalCardBackTheme.entries.forEach { theme ->
+                            val previewStyle = theme.toSyncedCardBackStyle()
                             FilterChip(
                                 selected = prefs.cardBackTheme == theme,
-                                onClick = { onCardBackThemeSelected(theme) },
+                                onClick = {
+                                    playSoftTap()
+                                    onCardBackThemeSelected(theme)
+                                    onCardBackStyleSelected(previewStyle)
+                                },
                                 leadingIcon = {
-                                    Box(
+                                    CardBackPatternCanvas(
+                                        style = previewStyle,
                                         modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(globalCardBackSwatchColor(theme))
+                                            .size(width = 18.dp, height = 24.dp)
+                                            .clip(RoundedCornerShape(3.dp))
                                     )
                                 },
                                 label = {
@@ -299,7 +329,10 @@ fun InGameQuickSettingsSheet(
                     title = "کارت‌های بزرگ و خوانا",
                     subtitle = "افزایش وضوح اعداد و حاشیه کارت‌ها",
                     checked = prefs.largeCardMode,
-                    onCheckedChange = onLargeCardModeToggled,
+                    onCheckedChange = {
+                        playSoftTap()
+                        onLargeCardModeToggled(it)
+                    },
                     testTag = "quick_settings_large_card_switch"
                 )
                 QuickToggleRow(
@@ -307,7 +340,10 @@ fun InGameQuickSettingsSheet(
                     title = "افکت‌های صوتی",
                     subtitle = "صدای پخش کارت، خط، سور و نوبت",
                     checked = prefs.soundEffectsEnabled,
-                    onCheckedChange = onSoundEffectsToggled,
+                    onCheckedChange = {
+                        GameSfxSynthesizer.play(GameSfxCue.UI_SOFT_TAP, enabled = it)
+                        onSoundEffectsToggled(it)
+                    },
                     testTag = "quick_settings_sound_switch"
                 )
                 QuickToggleRow(
@@ -315,7 +351,10 @@ fun InGameQuickSettingsSheet(
                     title = "بازخورد لمسی (ویبره)",
                     subtitle = "لرزش ملایم روی لمس‌ها، سور و بستن مربع",
                     checked = prefs.hapticsEnabled,
-                    onCheckedChange = onHapticsToggled,
+                    onCheckedChange = {
+                        playSoftTap()
+                        onHapticsToggled(it)
+                    },
                     testTag = "quick_settings_haptics_switch"
                 )
                 QuickToggleRow(
@@ -323,125 +362,12 @@ fun InGameQuickSettingsSheet(
                     title = "انیمیشن‌های پیشرفته میز",
                     subtitle = "پخش قوسی کارت‌ها و افکت‌های حرکتی",
                     checked = prefs.tabletopAnimationsEnabled,
-                    onCheckedChange = onTabletopAnimationsToggled,
+                    onCheckedChange = {
+                        playSoftTap()
+                        onTabletopAnimationsToggled(it)
+                    },
                     testTag = "quick_settings_animations_switch"
                 )
-
-                // ۶. طرح پشت کارت (چهاربرگ، حکم و هفت خبیث)
-                if (showCardBackPicker) {
-                    HorizontalDivider()
-                    Text(
-                        text = "طرح پشت کارت‌ها",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CardBackStyle.entries.chunked(2).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowItems.forEach { style ->
-                                    val selected = prefs.cardBackStyle == style
-                                    Surface(
-                                        onClick = { onCardBackStyleSelected(style) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                        },
-                                        border = BorderStroke(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("quick_settings_card_back_${style.wireCode}")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            CardBackPatternCanvas(
-                                                style = style,
-                                                modifier = Modifier
-                                                    .size(width = 40.dp, height = 56.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                            )
-                                            Text(
-                                                text = style.titleFa,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ۷. طرح پس‌زمینه میز بازی (چهاربرگ و حکم)
-                if (showTableStylePicker) {
-                    HorizontalDivider()
-                    Text(
-                        text = if (gameId == HokmConstants.GAME_ID) "طرح پس‌زمینه میز حکم" else "طرح پس‌زمینه میز چهاربرگ",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChaharBargTableStyle.entries.chunked(2).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowItems.forEach { style ->
-                                    val selected = prefs.chaharBargTableStyle == style
-                                    Surface(
-                                        onClick = { onChaharBargTableStyleSelected(style) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                        },
-                                        border = BorderStroke(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("quick_settings_table_style_${style.wireCode}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            QuickTableSwatchPreview(
-                                                style = style,
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                            )
-                                            Text(
-                                                text = style.titleFa,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
@@ -561,44 +487,25 @@ private fun QuickToggleRow(
     }
 }
 
+private fun TableThemeOverride.toSyncedTableStyle(): ChaharBargTableStyle = when (this) {
+    TableThemeOverride.AUTO -> ChaharBargTableStyle.EMERALD_CLASSIC
+    TableThemeOverride.EMERALD_FELT -> ChaharBargTableStyle.CRIMSON_CARPET
+    TableThemeOverride.ROYAL_BURGUNDY -> ChaharBargTableStyle.VELVET_BURGUNDY
+    TableThemeOverride.MIDNIGHT_TABLE -> ChaharBargTableStyle.NAVY_TERMEH
+    TableThemeOverride.NOCTURNAL_DARK -> ChaharBargTableStyle.NAVY_TERMEH
+}
+
+private fun GlobalCardBackTheme.toSyncedCardBackStyle(): CardBackStyle = when (this) {
+    GlobalCardBackTheme.CLASSIC_PERSIAN -> CardBackStyle.CLASSIC_RED
+    GlobalCardBackTheme.ROYAL_GOLD -> CardBackStyle.ROYAL_GOLD
+    GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> CardBackStyle.NAVY_SHAMSEH
+    GlobalCardBackTheme.CRIMSON_VELVET -> CardBackStyle.PERSIAN_TURQUOISE
+}
+
 private fun tableThemeSwatchColor(theme: TableThemeOverride): Color = when (theme) {
-    TableThemeOverride.AUTO -> Color(0xFFD8B46C)
-    TableThemeOverride.EMERALD_FELT -> Color(0xFF1E7B5B)
-    TableThemeOverride.ROYAL_BURGUNDY -> Color(0xFF8E2448)
-    TableThemeOverride.MIDNIGHT_TABLE -> Color(0xFF2E54A3)
-    TableThemeOverride.NOCTURNAL_DARK -> Color(0xFF232B45)
-}
-
-private fun globalCardBackSwatchColor(theme: GlobalCardBackTheme): Color = when (theme) {
-    GlobalCardBackTheme.CLASSIC_PERSIAN -> Color(0xFFB71C1C)
-    GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFFE0B44A)
-    GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFF2D5CA8)
-    GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFF7B1633)
-}
-
-@Composable
-private fun QuickTableSwatchPreview(
-    style: ChaharBargTableStyle,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val (outer, inner, gold) = when (style) {
-            ChaharBargTableStyle.CRIMSON_CARPET -> Triple(Color(0xFF4F0B14), Color(0xFF8C1626), Color(0xFFD9B25F))
-            ChaharBargTableStyle.NAVY_TERMEH -> Triple(Color(0xFF0A1630), Color(0xFF1A3468), Color(0xFFD9B25F))
-            ChaharBargTableStyle.VELVET_BURGUNDY -> Triple(Color(0xFF2B0815), Color(0xFF5D132E), Color(0xFFE0B469))
-            ChaharBargTableStyle.EMERALD_CLASSIC -> Triple(Color(0xFF08291C), Color(0xFF135539), Color(0xFFD8B86A))
-        }
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(inner, outer),
-                center = Offset(size.width * 0.5f, size.height * 0.5f),
-                radius = maxOf(size.width, size.height) * 0.72f
-            )
-        )
-        drawCircle(
-            color = gold.copy(alpha = 0.75f),
-            radius = minOf(size.width, size.height) * 0.30f,
-            style = Stroke(width = 1.4.dp.toPx())
-        )
-    }
+    TableThemeOverride.AUTO -> Color(0xFF1E7B5B)
+    TableThemeOverride.EMERALD_FELT -> Color(0xFF8C1C2B)
+    TableThemeOverride.ROYAL_BURGUNDY -> Color(0xFF7A1D35)
+    TableThemeOverride.MIDNIGHT_TABLE -> Color(0xFF1D4178)
+    TableThemeOverride.NOCTURNAL_DARK -> Color(0xFF1F2B47)
 }

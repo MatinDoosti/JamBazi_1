@@ -16,6 +16,8 @@ enum class GameSfxCue {
     DICE_ROLL,
     PAWN_HOP,
     CARD_FLIP,
+    CARD_DEAL_SOFT,
+    UI_SOFT_TAP,
     COIN_GAIN,
     COIN_PAY,
     BUTTON_TAP,
@@ -30,23 +32,32 @@ enum class GameSfxCue {
  * Pure-Android `AudioTrack` procedural PCM sound-effect synthesizer.
  * - Zero external audio assets required.
  * - Runs asynchronously off the main thread.
+ * - Per-cue rate limiter prevents harsh overlapping staccato bursts.
  * - Safely no-ops under Robolectric / JVM unit tests where `AudioTrack` is unavailable.
  */
 object GameSfxSynthesizer {
 
     private const val SAMPLE_RATE = 22_050
+    internal const val MIN_CUE_COOLDOWN_MS = 75L
     private val audioExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "jambazi-sfx-synth").apply { isDaemon = true }
     }
+    private val lastPlayedMsByCue = java.util.concurrent.ConcurrentHashMap<GameSfxCue, Long>()
 
     @Volatile
     var isEnabled: Boolean = true
 
     /**
-     * Synthesizes and plays [cue] asynchronously if [enabled] and global [isEnabled] are true.
+     * Synthesizes and plays [cue] asynchronously if [enabled] and global [isEnabled] are true
+     * and the per-cue cooldown (`>= 75ms`) has elapsed.
      */
     fun play(cue: GameSfxCue, enabled: Boolean = true) {
         if (!isEnabled || !enabled) return
+        val nowMs = System.currentTimeMillis()
+        val prevMs = lastPlayedMsByCue[cue] ?: 0L
+        val cooldown = if (cue == GameSfxCue.CARD_DEAL_SOFT) 110L else MIN_CUE_COOLDOWN_MS
+        if (nowMs - prevMs < cooldown) return
+        lastPlayedMsByCue[cue] = nowMs
         audioExecutor.execute {
             runCatching {
                 val pcm = generatePcm(cue)
@@ -56,9 +67,11 @@ object GameSfxSynthesizer {
     }
 
     internal fun generatePcm(cue: GameSfxCue): ShortArray = when (cue) {
-        GameSfxCue.BUTTON_TAP -> tone(freqStart = 520.0, freqEnd = 740.0, durationMs = 55, gain = 0.25)
-        GameSfxCue.PAWN_HOP -> tone(freqStart = 280.0, freqEnd = 560.0, durationMs = 95, gain = 0.30)
-        GameSfxCue.CARD_FLIP -> filteredNoiseBurst(durationMs = 70, gain = 0.22)
+        GameSfxCue.BUTTON_TAP -> tone(freqStart = 420.0, freqEnd = 540.0, durationMs = 45, gain = 0.14)
+        GameSfxCue.UI_SOFT_TAP -> softTap(durationMs = 28, gain = 0.08)
+        GameSfxCue.PAWN_HOP -> tone(freqStart = 280.0, freqEnd = 560.0, durationMs = 95, gain = 0.28)
+        GameSfxCue.CARD_FLIP -> warmCardFlip(durationMs = 82, gain = 0.18)
+        GameSfxCue.CARD_DEAL_SOFT -> softCardSlide(durationMs = 95, gain = 0.12)
         GameSfxCue.DICE_ROLL -> multiClack(clacks = 4, totalMs = 280, gain = 0.28)
         GameSfxCue.COIN_GAIN -> arpeggio(freqs = listOf(880.0, 1174.66, 1567.98), stepMs = 55, gain = 0.28)
         GameSfxCue.COIN_PAY -> arpeggio(freqs = listOf(523.25, 392.0), stepMs = 75, gain = 0.26)
@@ -108,19 +121,62 @@ object GameSfxSynthesizer {
         return out
     }
 
-    private fun filteredNoiseBurst(durationMs: Int, gain: Double): ShortArray {
+    /**
+     * Pleasant crisp paper-flick blended with a soft warm felt thud.
+     */
+    private fun warmCardFlip(durationMs: Int, gain: Double): ShortArray {
         val count = (SAMPLE_RATE * durationMs) / 1000
         val out = ShortArray(count)
         val rng = Random(1234)
+        var lp = 0.0
         var prev = 0.0
         for (i in 0 until count) {
             val t = i.toDouble() / count.coerceAtLeast(1)
             val raw = rng.nextDouble(-1.0, 1.0)
-            // Soft high-pass emphasis for crisp paper flick
-            val hp = raw - 0.65 * prev
+            // Band-pass paper texture (removes harsh ultrasonic crackle)
+            val hp = raw - 0.55 * prev
             prev = raw
+            lp = lp * 0.52 + hp * 0.48
+            val paperEnv = sin(PI * t).let { it * it } * exp(-1.8 * t)
+            // Warm low felt thud at landing
+            val thud = sin(2.0 * PI * (135.0 - 45.0 * t) * i / SAMPLE_RATE) * exp(-10.0 * t) * 0.48
+            val sample = (lp * paperEnv + thud) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Gentle low-pass filtered paper-slide whoosh for card dealing.
+     */
+    private fun softCardSlide(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        val rng = Random(2468)
+        var lp = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val raw = rng.nextDouble(-1.0, 1.0)
+            lp = lp * 0.72 + raw * 0.28
             val env = sin(PI * t)
-            out[i] = (hp * env * gain * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            val sample = lp * env * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Ultra-quiet, warm low-frequency UI tick for settings chips and switches.
+     */
+    private fun softTap(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val env = (1.0 - t) * exp(-7.5 * t)
+            val wave = sin(2.0 * PI * 260.0 * i / SAMPLE_RATE)
+            out[i] = (wave * env * gain * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out
     }

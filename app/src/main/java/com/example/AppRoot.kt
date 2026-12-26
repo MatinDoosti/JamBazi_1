@@ -1032,6 +1032,7 @@ private fun LiveSessionScreenRoute(
         onTableThemeOverrideSelected = resolvedHomeViewModel::onTableThemeOverrideSelected,
         onCardBackThemeSelected = resolvedHomeViewModel::onCardBackThemeSelected,
         onLargeCardModeToggled = resolvedHomeViewModel::onLargeCardModeToggled,
+        onSetBotsPaused = resolvedSessionViewModel::setBotsPaused,
         onDismissError = resolvedSessionViewModel::clearLocalError
     )
 }

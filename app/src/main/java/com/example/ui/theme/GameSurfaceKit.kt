@@ -110,6 +110,36 @@ fun GameTableBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
+    if (respectTableThemeOverride && overridePref != TableThemeOverride.AUTO) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    if (w <= 0f || h <= 0f) return@drawBehind
+                    // ALWAYS preserve the mahogany wooden rail & warm spotlight depth across ALL card themes
+                    val (center, mid, edge) = when (overridePref) {
+                        TableThemeOverride.EMERALD_FELT -> Triple(Color(0xFF8C1C2B), Color(0xFF5A0F1A), Color(0xFF2E070D))
+                        TableThemeOverride.ROYAL_BURGUNDY -> Triple(Color(0xFF7A1D35), Color(0xFF4D1122), Color(0xFF280712))
+                        TableThemeOverride.MIDNIGHT_TABLE -> Triple(Color(0xFF1D4178), Color(0xFF10284F), Color(0xFF07142C))
+                        TableThemeOverride.NOCTURNAL_DARK -> Triple(Color(0xFF1F2B47), Color(0xFF121A30), Color(0xFF080D1A))
+                        TableThemeOverride.AUTO -> Triple(Color(0xFF1D6B4F), Color(0xFF104734), Color(0xFF07261C))
+                    }
+                    drawCasinoFeltSurface(
+                        w = w,
+                        h = h,
+                        feltCenter = center,
+                        feltMid = mid,
+                        feltEdge = edge,
+                        showInnerTrim = showInnerTrim
+                    )
+                },
+            content = content
+        )
+        return
+    }
+
     val effectiveTheme = if (respectTableThemeOverride) {
         overridePref.resolveSurfaceTheme(theme)
     } else {

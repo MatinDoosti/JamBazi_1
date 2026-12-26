@@ -48,6 +48,7 @@ class JamBaziFeedbackController(context: Context) {
 
     private var soundPool: SoundPool? = null
     private val soundIds = EnumMap<JamBaziSoundEffect, Int>(JamBaziSoundEffect::class.java)
+    private val lastPlayedMs = EnumMap<JamBaziSoundEffect, Long>(JamBaziSoundEffect::class.java)
     private var initialized: Boolean = false
 
     @Synchronized
@@ -84,12 +85,26 @@ class JamBaziFeedbackController(context: Context) {
         strongHaptic: Boolean = false
     ) {
         if (soundEnabled) {
-            ensureSoundPoolInitialized()
-            val id = soundIds[effect]
-            if (id != null && id > 0) {
-                val vol = if (effect == JamBaziSoundEffect.CARD_FLICK) 0.45f else 0.7f
-                runCatching {
-                    soundPool?.play(id, vol, vol, 1, 0, 1.0f)
+            val nowMs = System.currentTimeMillis()
+            val prevMs = lastPlayedMs[effect] ?: 0L
+            val cooldownMs = when (effect) {
+                JamBaziSoundEffect.CARD_DEAL_FLICK -> 110L
+                JamBaziSoundEffect.CARD_PLAY_DROP -> 75L
+                else -> 60L
+            }
+            if (nowMs - prevMs >= cooldownMs) {
+                lastPlayedMs[effect] = nowMs
+                ensureSoundPoolInitialized()
+                val id = soundIds[effect]
+                if (id != null && id > 0) {
+                    val vol = when (effect) {
+                        JamBaziSoundEffect.CARD_DEAL_FLICK -> 0.28f
+                        JamBaziSoundEffect.TURN_CHIME -> 0.50f
+                        else -> 0.62f
+                    }
+                    runCatching {
+                        soundPool?.play(id, vol, vol, 1, 0, 1.0f)
+                    }
                 }
             }
         }

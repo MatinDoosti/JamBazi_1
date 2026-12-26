@@ -1417,6 +1417,8 @@ fun RoomLobbyScreen(
 
     if (showLeaveConfirm) {
         val handoffNote = when {
+            snapshot.isSoloAiSession ->
+                "آیا می‌خواهید بازی تک‌نفره را ببندید و به صفحه اصلی برگردید؟"
             isLocalHumanHost && isLocalRaftLeader ->
                 "شما هم میزبان اتاق و هم هماهنگ‌کننده فنی هستید. با خروج امن، میزبانی و هماهنگ‌سازی به‌صورت خودکار و بدون قطع بازی به بازیکن بعدی تحویل داده می‌شود."
             isLocalHumanHost ->

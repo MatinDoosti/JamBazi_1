@@ -400,6 +400,11 @@ fun HaftKhabisGameplayScreen(
     var activeFlight by remember(hkState.matchId, hkState.roundIndex) {
         mutableStateOf<HaftKhabisFlightEvent?>(null)
     }
+    // Retain the previously settled discard card underneath while the new card is mid-flight
+    // so the player NEVER sees two copies of the same card simultaneously (double-card ghosting).
+    var lastSettledTopDiscardCard by remember(hkState.matchId, hkState.roundIndex) {
+        mutableStateOf<StandardPlayingCard?>(hkState.topDiscardCard)
+    }
     val flightProgress = remember { Animatable(1f) }
 
     LaunchedEffect(
@@ -413,6 +418,7 @@ fun HaftKhabisGameplayScreen(
         previousHkState = hkState
         if (prev == null) {
             activeFlight = null
+            lastSettledTopDiscardCard = hkState.topDiscardCard
             flightProgress.snapTo(1f)
             return@LaunchedEffect
         }
@@ -447,19 +453,21 @@ fun HaftKhabisGameplayScreen(
             }
 
             if (animationsEnabled) {
+                // Keep previous discard card visible underneath during flight; swap cleanly on landing.
+                lastSettledTopDiscardCard = prev.topDiscardCard
                 GameSfxSynthesizer.play(
                     if (played.rank == PlayingRank.SEVEN || played.rank == PlayingRank.TWO) {
                         GameSfxCue.HIT_EXPLOSION
                     } else {
                         GameSfxCue.CARD_FLIP
-                    }
+                    },
+                    enabled = feedback?.soundEnabled != false
                 )
                 activeFlight = HaftKhabisFlightEvent.PlayToDiscard(
                     id = hkState.turnCounter * 10 + 1,
                     actorId = actorId,
                     card = played
                 )
-                feedback?.playCue(JamBaziSoundEffect.CARD_FLICK, view = view, strongHaptic = false)
                 flightProgress.snapTo(0f)
                 flightProgress.animateTo(
                     targetValue = 1f,
@@ -469,6 +477,7 @@ fun HaftKhabisGameplayScreen(
                     )
                 )
             }
+            lastSettledTopDiscardCard = hkState.topDiscardCard
         } else if (increasedSeat != null) {
             val receiverId = increasedSeat.key
             val delta = increasedSeat.value - (prev.handCountsByPlayer[receiverId] ?: 0)
@@ -477,12 +486,12 @@ fun HaftKhabisGameplayScreen(
             lastTurnReportFa = "$recShort ${PersianDigits.format(delta)} کارت از دسته کشید"
 
             if (animationsEnabled) {
+                GameSfxSynthesizer.play(GameSfxCue.CARD_DEAL_SOFT, enabled = feedback?.soundEnabled != false)
                 activeFlight = HaftKhabisFlightEvent.DrawFromDeck(
                     id = hkState.turnCounter * 10 + hkState.handCountsByPlayer.values.sum(),
                     receiverId = receiverId,
                     drawCount = delta
                 )
-                feedback?.playCue(JamBaziSoundEffect.CARD_FLICK, view = view, strongHaptic = false)
                 flightProgress.snapTo(0f)
                 flightProgress.animateTo(
                     targetValue = 1f,
@@ -492,6 +501,9 @@ fun HaftKhabisGameplayScreen(
                     )
                 )
             }
+            lastSettledTopDiscardCard = hkState.topDiscardCard
+        } else {
+            lastSettledTopDiscardCard = hkState.topDiscardCard
         }
         activeFlight = null
     }
@@ -1042,13 +1054,21 @@ fun HaftKhabisGameplayScreen(
                                         modifier = Modifier.testTag("hk_draw_pile_button")
                                     )
 
-                                    if (topCard != null) {
-                                        val highlightTop = lastTurnReportFa != null ||
-                                            hkState.phase == HaftKhabisPhase.ROUND_RESULTS ||
-                                            hkState.phase == HaftKhabisPhase.MATCH_FINISHED
+                                    val isCardFlyingToDiscard = activeFlight is HaftKhabisFlightEvent.PlayToDiscard
+                                    val visibleDiscardCard = if (isCardFlyingToDiscard) {
+                                        lastSettledTopDiscardCard
+                                    } else {
+                                        topCard
+                                    }
+                                    if (visibleDiscardCard != null) {
+                                        val highlightTop = !isCardFlyingToDiscard && (
+                                            lastTurnReportFa != null ||
+                                                hkState.phase == HaftKhabisPhase.ROUND_RESULTS ||
+                                                hkState.phase == HaftKhabisPhase.MATCH_FINISHED
+                                            )
                                         StandardPlayingCardFace(
-                                            card = topCard,
-                                            specialTagFa = HaftKhabisMatchState.specialCardBadgeFa(topCard, hkState.config),
+                                            card = visibleDiscardCard,
+                                            specialTagFa = HaftKhabisMatchState.specialCardBadgeFa(visibleDiscardCard, hkState.config),
                                             cardWidth = centerCardWidth,
                                             cardHeight = centerCardHeight,
                                             isSelected = highlightTop,
@@ -1190,6 +1210,20 @@ fun HaftKhabisGameplayScreen(
                             renderCenterPiles()
                         }
                     }
+
+                    // روبان نوبت داخل ناحیه باز بالایی میز (بدون هم‌پوشانی با حریفان بالا)
+                    TurnAnnouncementRibbon(
+                        text = "نوبت شما!",
+                        triggerKey = if (isMyTurn && hkState.phase == HaftKhabisPhase.PLAYING) {
+                            "hk_turn:${hkState.roundIndex}:${hkState.turnCounter}"
+                        } else null,
+                        accentColor = SaffronGoldLight,
+                        backgroundColor = Color(0xE80A291F),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (isCompactViewport) 6.dp else 12.dp)
+                            .zIndex(24f)
+                    )
                 }
 
                 // ۳. بخش پایینی قفل‌شده: نوار گزارش زنده وضعیت + دکمه تک کارت + نوار تأیید/تصمیم + بادبزن دست
@@ -1425,7 +1459,10 @@ fun HaftKhabisGameplayScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = if (isCompactViewport) 3.dp else 8.dp),
+                            .padding(
+                                top = if (drawnChoice != null && isMyTurn) 6.dp else 2.dp,
+                                bottom = if (isCompactViewport) 8.dp else 12.dp
+                            ),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         FannedCardsRow(
@@ -1467,19 +1504,6 @@ fun HaftKhabisGameplayScreen(
                 opponents = opponents,
                 centerCardWidth = centerCardWidth,
                 centerCardHeight = centerCardHeight
-            )
-
-            TurnAnnouncementRibbon(
-                text = "نوبت شما!",
-                triggerKey = if (isMyTurn && hkState.phase == HaftKhabisPhase.PLAYING) {
-                    "hk_turn:${hkState.roundIndex}:${hkState.turnCounter}"
-                } else null,
-                accentColor = SaffronGoldLight,
-                backgroundColor = Color(0xE80A291F),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = if (isCompactViewport) 58.dp else 72.dp)
-                    .zIndex(24f)
             )
             RadialBurstEffectOverlay(
                 triggerKey = evilTriggerKey,
@@ -1636,15 +1660,16 @@ private fun HaftKhabisCardFlightOverlay(
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = PlayingCardIvoryFace,
-                                        border = BorderStroke(1.2.dp, SaffronGoldLight),
+                                        border = BorderStroke(1.4.dp, SaffronGoldLight),
                                         shadowElevation = 6.dp,
                                         modifier = Modifier.size(width = flipW, height = flipH)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
-                                                text = "🂠",
-                                                fontSize = 24.sp,
-                                                color = Color(0xFF1B2A4A)
+                                                text = "✦",
+                                                fontSize = 22.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = SaffronGold
                                             )
                                         }
                                     }

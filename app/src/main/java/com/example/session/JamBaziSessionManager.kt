@@ -411,6 +411,7 @@ interface SessionGateway {
         replaySoloChaharBargMatch()
     fun setBotThinkSpeed(speed: GameAnimationSpeed) {}
     fun setBotDifficulty(difficulty: BotDifficulty) {}
+    fun setBotsPaused(paused: Boolean) {}
     suspend fun leaveRoomGracefully(): Result<Unit>
 }
 
@@ -1299,6 +1300,10 @@ class JamBaziSessionManager(
     override fun setBotDifficulty(difficulty: BotDifficulty) {
         currentBotDifficulty = difficulty
         activeController?.setBotDifficulty(difficulty)
+    }
+
+    override fun setBotsPaused(paused: Boolean) {
+        activeController?.setBotsPaused(paused)
     }
 
     override suspend fun leaveRoomGracefully(): Result<Unit> = lifecycleMutex.withLock {

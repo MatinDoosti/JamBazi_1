@@ -243,7 +243,8 @@ data class LiveSessionUiSnapshot(
     val currentMonotonicMs: Long = 0L,
     val syncedTimerRemainingMsByKey: Map<String, Long> = emptyMap(),
     val securityRejectionsCount: Long = 0L,
-    val successfulReconnectionsCount: Long = 0L
+    val successfulReconnectionsCount: Long = 0L,
+    val isSoloAiSession: Boolean = false
 )
 
 /**

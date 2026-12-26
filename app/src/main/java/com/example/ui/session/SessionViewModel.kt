@@ -380,6 +380,10 @@ class SessionViewModel(
         sessionGateway.setBotDifficulty(difficulty)
     }
 
+    fun setBotsPaused(paused: Boolean) {
+        sessionGateway.setBotsPaused(paused)
+    }
+
     fun createSoloChaharBargRoom(
         botCount: Int,
         config: ChaharBargConfig = ChaharBargConfig(),

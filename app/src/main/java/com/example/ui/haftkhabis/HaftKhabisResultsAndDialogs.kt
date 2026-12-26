@@ -2,7 +2,16 @@ package com.example.ui.haftkhabis
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.ui.theme.SaffronGoldLight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -429,31 +438,188 @@ internal fun HaftKhabisSuitPickerDialog(
     onSelectSuit: (PlayingSuit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("hk_suit_picker_dialog"),
-        title = { Text("انتخاب خال سرباز") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "خال بعدی میز را پس از انداختن سرباز انتخاب کنید:",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                PlayingSuitGridSelector(
-                    testTagPrefix = "hk_pick_suit",
-                    onSelectSuit = onSelectSuit
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
+    // Vibrant 4-Quadrant Royal Suit Medallion Wheel matching Uno's spinning wheel aesthetic
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xF511232A),
+            border = BorderStroke(
+                width = 1.8.dp,
+                brush = Brush.verticalGradient(listOf(SaffronGoldLight, SaffronGold, Color(0xFF9C6914)))
+            ),
+            shadowElevation = 16.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("hk_suit_picker_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("انصراف")
+                Text(
+                    text = "انتخاب خال سرباز",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    color = SaffronGoldLight,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "خال بعدی میز را انتخاب کنید",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFD6E2EA),
+                    textAlign = TextAlign.Center
+                )
+
+                // 4-Quadrant Royal Suit Medallion Wheel
+                Box(
+                    modifier = Modifier
+                        .size(214.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF284852), Color(0xFF0A161C))
+                            )
+                        )
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RoyalSuitWheelQuadrant(
+                                suit = PlayingSuit.HEARTS,
+                                topColor = Color(0xFFE53935),
+                                bottomColor = Color(0xFF9B111E),
+                                cornerShape = RoundedCornerShape(topStart = 100.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
+                                onClick = { onSelectSuit(PlayingSuit.HEARTS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                            )
+                            RoyalSuitWheelQuadrant(
+                                suit = PlayingSuit.SPADES,
+                                topColor = Color(0xFF2F4361),
+                                bottomColor = Color(0xFF141E2E),
+                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 100.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
+                                onClick = { onSelectSuit(PlayingSuit.SPADES) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RoyalSuitWheelQuadrant(
+                                suit = PlayingSuit.DIAMONDS,
+                                topColor = Color(0xFFF59E0B),
+                                bottomColor = Color(0xFFB45309),
+                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 100.dp, bottomEnd = 12.dp),
+                                onClick = { onSelectSuit(PlayingSuit.DIAMONDS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                            )
+                            RoyalSuitWheelQuadrant(
+                                suit = PlayingSuit.CLUBS,
+                                topColor = Color(0xFF10B981),
+                                bottomColor = Color(0xFF047857),
+                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 100.dp),
+                                onClick = { onSelectSuit(PlayingSuit.CLUBS) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                            )
+                        }
+                    }
+
+                    // Golden central medallion hub
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF12232B),
+                        border = BorderStroke(2.2.dp, SaffronGoldLight),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "J",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Black,
+                                color = SaffronGoldLight
+                            )
+                        }
+                    }
+                }
+
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("انصراف", color = Color(0xFFE0E6F2))
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun RoyalSuitWheelQuadrant(
+    suit: PlayingSuit,
+    topColor: Color,
+    bottomColor: Color,
+    cornerShape: RoundedCornerShape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = cornerShape,
+        color = Color.Transparent,
+        border = BorderStroke(1.4.dp, Color(0xAAFFE8A3)),
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .clip(cornerShape)
+            .clickable(onClick = onClick)
+            .testTag("hk_pick_suit_${suit.wireCode}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(topColor, bottomColor))),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = suit.symbol + "\uFE0E",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White
+                )
+                Text(
+                    text = suit.titleFa,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFFF8E8)
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -115,7 +115,6 @@ import com.example.ui.feedback.JamBaziSoundEffect
 import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.FloatingDeltaPopup
-import com.example.ui.motion.FloatingDeltaPopup
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
@@ -379,12 +378,24 @@ fun HokmGameplayScreen(
             }
 
             if (animationsEnabled) {
+                // Keep all 4 cards continuously visible on the felt:
+                // 1) 4th card flies in (0f -> 0.35f)
+                // 2) Hold visibly on the felt for trickTablePauseMs()
+                // 3) Smoothly sweep all 4 cards together toward the winner (0.35f -> 1f)
+                // 4) Clear trick center ONLY after sweep completes.
                 activeTrickAnim = HokmTrickAnimState.CompletedTrickSweep(
                     id = hokmState.turnCounter,
                     completedTrick = trick
                 )
-                feedback?.playCue(JamBaziSoundEffect.CARD_FLICK, view = view, strongHaptic = false)
+                GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP, enabled = feedback?.soundEnabled != false)
                 trickAnimProgress.snapTo(0f)
+                trickAnimProgress.animateTo(
+                    targetValue = 0.35f,
+                    animationSpec = tween(
+                        durationMillis = GamePacingConfig.cardFlyMs(animationSpeed),
+                        easing = FastOutSlowInEasing
+                    )
+                )
                 delay(GamePacingConfig.trickTablePauseMs())
                 feedback?.playCue(JamBaziSoundEffect.CARD_CAPTURE_SWEEP, view = view, strongHaptic = false)
                 haptics.lightTap()
@@ -408,12 +419,11 @@ fun HokmGameplayScreen(
             }
 
             if (animationsEnabled) {
-                GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+                GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP, enabled = feedback?.soundEnabled != false)
                 activeTrickAnim = HokmTrickAnimState.CardFlyIn(
                     id = hokmState.turnCounter,
                     playedCard = added
                 )
-                feedback?.playCue(JamBaziSoundEffect.CARD_FLICK, view = view, strongHaptic = false)
                 trickAnimProgress.snapTo(0f)
                 trickAnimProgress.animateTo(
                     targetValue = 1f,
@@ -884,8 +894,20 @@ fun HokmGameplayScreen(
                         }
                     }
 
-                    // نمایش کارت‌های دور جاری یا انیمیشن جاروی دست تکمیل‌شده به سمت برنده
-                    val sweepState = activeTrickAnim as? HokmTrickAnimState.CompletedTrickSweep
+                    // Synchronously retain the completed 4-card trick even on the very first recomposition frame
+                    // before LaunchedEffect starts, so the table NEVER flashes empty ("نوبت شروع این دور").
+                    val pendingCompletedTrick = hokmState.lastCompletedTrick?.takeIf {
+                        animationsEnabled &&
+                            previousObservedState != null &&
+                            hokmState.completedTricksCount > previousObservedState!!.completedTricksCount
+                    }
+                    val sweepState = (activeTrickAnim as? HokmTrickAnimState.CompletedTrickSweep)
+                        ?: pendingCompletedTrick?.let {
+                            HokmTrickAnimState.CompletedTrickSweep(
+                                id = hokmState.turnCounter,
+                                completedTrick = it
+                            )
+                        }
                     val flyInState = activeTrickAnim as? HokmTrickAnimState.CardFlyIn
                     val isHoldResultsShowcase = hokmState.phase == HokmPhase.HAND_RESULTS ||
                         hokmState.phase == HokmPhase.MATCH_FINISHED
@@ -899,7 +921,7 @@ fun HokmGameplayScreen(
                             seatEdgeForPlayer = ::seatEdgeForPlayer,
                             flyInState = flyInState,
                             sweepState = sweepState,
-                            animProgress = trickAnimProgress.value,
+                            animProgress = if (activeTrickAnim == null && pendingCompletedTrick != null) 0f else trickAnimProgress.value,
                             cardWidth = trickCardW,
                             cardHeight = trickCardH,
                             compactViewport = isCompactViewport,
@@ -922,6 +944,31 @@ fun HokmGameplayScreen(
                             )
                         }
                     }
+
+                    // انیمیشن روبان نوبت / انتخاب حکم درون ناحیه باز بالایی زمین (هرگز روی یار/حریف بالا یا نشانگر حکم نمی‌افتد)
+                    val turnRibbonKey = when {
+                        hokmState.trumpSuit != null && hokmState.completedTricksCount == 0 && hokmState.currentTrick.isEmpty() ->
+                            "trump:${hokmState.handIndex}:${hokmState.trumpSuit}"
+                        isMyTurn && hokmState.phase == HokmPhase.PLAYING ->
+                            "turn:${hokmState.handIndex}:${hokmState.turnCounter}"
+                        else -> null
+                    }
+                    val turnRibbonText = when {
+                        hokmState.trumpSuit != null && hokmState.completedTricksCount == 0 && hokmState.currentTrick.isEmpty() ->
+                            "حکم: ${hokmState.trumpSuit.titleFa} ${hokmState.trumpSuit.symbol}\uFE0E"
+                        isMyTurn -> "نوبت شما!"
+                        else -> ""
+                    }
+                    TurnAnnouncementRibbon(
+                        text = turnRibbonText,
+                        triggerKey = turnRibbonKey,
+                        accentColor = SaffronGoldLight,
+                        backgroundColor = Color(0xE80A291F),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (isCompactViewport) 6.dp else 12.dp)
+                            .zIndex(24f)
+                    )
                 }
 
                 // ۳. بخش پایینی قفل‌شده: پنل انتخاب خال حکم یا نوار وضعیت زنده + دست مرتب‌شده بازیکن
@@ -997,7 +1044,7 @@ fun HokmGameplayScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = if (isCompactViewport) 3.dp else 8.dp),
+                            .padding(bottom = if (isCompactViewport) 8.dp else 12.dp),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         if (sortedLocalHand.isEmpty()) {
@@ -1060,30 +1107,6 @@ fun HokmGameplayScreen(
                 }
             }
 
-            // انیمیشن روبان نوبت / انتخاب حکم + شمارنده امتیاز دور برنده
-            val turnRibbonKey = when {
-                hokmState.trumpSuit != null && hokmState.completedTricksCount == 0 && hokmState.currentTrick.isEmpty() ->
-                    "trump:${hokmState.handIndex}:${hokmState.trumpSuit}"
-                isMyTurn && hokmState.phase == HokmPhase.PLAYING ->
-                    "turn:${hokmState.handIndex}:${hokmState.turnCounter}"
-                else -> null
-            }
-            val turnRibbonText = when {
-                hokmState.trumpSuit != null && hokmState.completedTricksCount == 0 && hokmState.currentTrick.isEmpty() ->
-                    "حکم: ${hokmState.trumpSuit.titleFa} ${hokmState.trumpSuit.symbol}\uFE0E"
-                isMyTurn -> "نوبت شما!"
-                else -> ""
-            }
-            TurnAnnouncementRibbon(
-                text = turnRibbonText,
-                triggerKey = turnRibbonKey,
-                accentColor = SaffronGoldLight,
-                backgroundColor = Color(0xE80A291F),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = if (isCompactViewport) 62.dp else 78.dp)
-                    .zIndex(24f)
-            )
             val sweepForPopup = activeTrickAnim as? HokmTrickAnimState.CompletedTrickSweep
             if (sweepForPopup != null) {
                 val wonByMe = sweepForPopup.completedTrick.winnerPlayerId == localId ||
@@ -1612,8 +1635,8 @@ private fun HokmTrickCenterArena(
             }
 
             val sweepWinner = sweepState?.completedTrick?.winnerPlayerId
-            val sweepFlyInEnd = 0.25f
-            val sweepStart = 0.68f
+            val sweepFlyInEnd = 0.35f
+            val sweepStart = 0.35f
             val sweepT = if (sweepState != null && animProgress > sweepStart) {
                 val raw = ((animProgress - sweepStart) / (1f - sweepStart)).coerceIn(0f, 1f)
                 raw * raw * (3f - 2f * raw)

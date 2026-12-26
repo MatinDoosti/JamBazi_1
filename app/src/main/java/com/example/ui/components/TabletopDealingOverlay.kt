@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import com.example.ui.motion.GameSfxCue
+import com.example.ui.motion.GameSfxSynthesizer
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.CardBackStyle
 import com.example.domain.model.GameAnimationSpeed
@@ -316,7 +318,9 @@ fun rememberTabletopDealController(
             return@LaunchedEffect
         }
         val anim = Animatable(0f)
-        var lastFlickedSeq = -1
+        var emittedDealTicks = 0
+        var lastDealSoundMs = -200
+        val maxDealTicks = 4
         anim.animateTo(
             targetValue = controller.plan.totalDurationMs.toFloat(),
             animationSpec = tween(
@@ -327,12 +331,13 @@ fun rememberTabletopDealController(
             if (controller.skipped) return@animateTo
             val curMs = value.roundToInt()
             controller.elapsedMs = curMs
-            val nextFlick = controller.plan.items.lastOrNull {
-                it.sequenceIndex > lastFlickedSeq && curMs >= it.startDelayMs
-            }
-            if (nextFlick != null) {
-                lastFlickedSeq = nextFlick.sequenceIndex
-                feedback?.playCue(JamBaziSoundEffect.CARD_FLICK, view = view, strongHaptic = false)
+            if (emittedDealTicks < maxDealTicks && curMs - lastDealSoundMs >= 110) {
+                val hasStartedItem = controller.plan.items.any { curMs >= it.startDelayMs }
+                if (hasStartedItem) {
+                    lastDealSoundMs = curMs
+                    emittedDealTicks++
+                    GameSfxSynthesizer.play(GameSfxCue.CARD_DEAL_SOFT, enabled = feedback?.soundEnabled != false)
+                }
             }
         }
         controller.elapsedMs = controller.plan.totalDurationMs

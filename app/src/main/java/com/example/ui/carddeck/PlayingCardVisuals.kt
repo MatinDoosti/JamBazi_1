@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,11 +87,9 @@ fun StandardPlayingCardFace(
     cardHeight: Dp = 112.dp,
     onClick: (() -> Unit)? = null
 ) {
-    val cardSurfaceColor = when {
-        highlightTint != null -> lerp(Color.White, highlightTint, 0.34f)
-        isDimmed -> Color(0xFFC5BEB2)
-        else -> Color.White
-    }
+    // NEVER wash/tint the card face with yellow or gold; keep played/highlighted faces crisp pure white
+    // so every pip and rank stays 100% readable. Highlight strictly via border & soft outer rim halo.
+    val cardSurfaceColor = if (isDimmed) Color(0xFFC5BEB2) else Color.White
     val targetLift = when {
         isSelected -> (-14).dp
         highlightTint != null -> (-5).dp
@@ -105,9 +103,14 @@ fun StandardPlayingCardFace(
     )
     val tableVisualPrefs = LocalJamBaziTableVisualPrefs.current
     val largeCardMode = tableVisualPrefs.largeCardMode
+    val effectiveGlowColor: Color? = when {
+        highlightTint != null -> highlightTint
+        isSelected -> CardSelectionGold
+        else -> null
+    }
     val borderStroke = when {
-        isSelected -> BorderStroke(if (largeCardMode) 2.8.dp else 2.2.dp, CardSelectionGold)
-        highlightTint != null -> BorderStroke(if (largeCardMode) 2.5.dp else 2.dp, highlightTint)
+        isSelected -> BorderStroke(if (largeCardMode) 2.8.dp else 2.2.dp, highlightTint ?: CardSelectionGold)
+        highlightTint != null -> BorderStroke(if (largeCardMode) 2.4.dp else 2.dp, highlightTint)
         isPlayable -> BorderStroke(if (largeCardMode) 2.dp else 1.5.dp, PlayingCardGoldHighlight.copy(alpha = if (largeCardMode) 0.95f else 0.85f))
         isDimmed -> BorderStroke(1.dp, Color(0xFF9C9589))
         else -> BorderStroke(if (largeCardMode) 1.5.dp else 1.dp, if (largeCardMode) Color(0xFF202020) else Color(0xFF3E3E3E))
@@ -122,7 +125,8 @@ fun StandardPlayingCardFace(
     }
     val isMiniCard = cardWidth <= 44.dp || cardHeight <= 62.dp
     val cardShape = RoundedCornerShape(6.dp)
-    val cardColorFilter = if (highlightTint != null || isDimmed) {
+    // Apply multiply filter ONLY when dimming an unplayable card; never tint highlighted/last-played cards.
+    val cardColorFilter = if (isDimmed) {
         ColorFilter.tint(cardSurfaceColor, BlendMode.Multiply)
     } else {
         null
@@ -193,6 +197,26 @@ fun StandardPlayingCardFace(
         val cardModifier = modifier
             .offset(y = liftOffset)
             .size(width = cardWidth, height = cardHeight)
+            .then(
+                if (effectiveGlowColor != null) {
+                    Modifier.drawBehind {
+                        val spreadOuter = 5.dp.toPx()
+                        drawRoundRect(
+                            color = effectiveGlowColor.copy(alpha = 0.24f),
+                            topLeft = Offset(-spreadOuter, -spreadOuter),
+                            size = Size(size.width + spreadOuter * 2f, size.height + spreadOuter * 2f),
+                            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                        )
+                        val spreadInner = 2.5.dp.toPx()
+                        drawRoundRect(
+                            color = effectiveGlowColor.copy(alpha = 0.42f),
+                            topLeft = Offset(-spreadInner, -spreadInner),
+                            size = Size(size.width + spreadInner * 2f, size.height + spreadInner * 2f),
+                            cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                        )
+                    }
+                } else Modifier
+            )
             .semantics(mergeDescendants = true) {
                 contentDescription = buildString {
                     append(card.displayTitleFa())
@@ -388,6 +412,7 @@ fun StandardPlayingCardBack(
         backStyle != CardBackStyle.CLASSIC_RED -> backStyle
         cardBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> CardBackStyle.ROYAL_GOLD
         cardBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> CardBackStyle.NAVY_SHAMSEH
+        cardBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> CardBackStyle.PERSIAN_TURQUOISE
         else -> backStyle
     }
 
@@ -406,13 +431,6 @@ fun StandardPlayingCardBack(
                         .clip(RoundedCornerShape(4.dp))
                 ) {
                     CardBackPatternCanvas(style = effectiveBackStyle, isDimmed = isDimmed)
-                    if (cardBackTheme == GlobalCardBackTheme.CRIMSON_VELVET) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0x337A1025))
-                        )
-                    }
                     if (badgeText != null || remainingCount != null) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             Column(

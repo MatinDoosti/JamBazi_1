@@ -243,6 +243,7 @@ class LiveSessionRuntimeController(
         var autoStarted: Boolean = false
     )
     private var pendingSoloSetup: PendingSoloSetup? = null
+    private var isSoloAiSession: Boolean = false
     private val botCoordinator = SessionBotCoordinator()
     private val dotsAndBoxesDriver = DotsAndBoxesLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
@@ -465,6 +466,10 @@ class LiveSessionRuntimeController(
         botCoordinator.setBotDifficulty(difficulty)
     }
 
+    fun setBotsPaused(paused: Boolean) {
+        botCoordinator.setPaused(paused)
+    }
+
     suspend fun replaySoloChaharBargMatch(): Result<ActionId> = replaySoloMatch()
 
     suspend fun replaySoloMatch(): Result<ActionId> = onActor {
@@ -603,6 +608,7 @@ class LiveSessionRuntimeController(
         val totalSeats = 1 + clampedBots
         val resolvedName = displayName.trim().ifEmpty { "شما" }
         onActor {
+            isSoloAiSession = true
             pendingSoloSetup = PendingSoloSetup(targetBotCount = clampedBots)
         }
         return createRoom(
@@ -1362,6 +1368,7 @@ class LiveSessionRuntimeController(
                 localDraftController.clearDraft()
                 socialManager.clear()
                 botCoordinator.clearAll()
+                isSoloAiSession = false
                 dotsAndBoxesDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
@@ -2421,6 +2428,28 @@ class LiveSessionRuntimeController(
             emoji = clean,
             nowMs = nowMs
         )
+        // Friendly playful bot reaction reply in Solo-AI matches
+        if (isSoloAiSession) {
+            val bots = stateMachine?.roomState?.activeParticipants
+                ?.filter { BotPlayerCatalog.isBotPlayerId(it.playerId) }
+                .orEmpty()
+            if (bots.isNotEmpty()) {
+                val replyHash = (msgId.hashCode() and 0x7fffffff)
+                if (replyHash % 100 < 68) {
+                    val bot = bots[replyHash % bots.size]
+                    val botReplies = listOf("😄", "👏", "🔥", "🤝", "😎", "🎉")
+                    val replyEmoji = botReplies[replyHash % botReplies.size]
+                    val botShort = bot.displayName.replace("(ربات)", "").trim().ifEmpty { "ربات" }
+                    socialManager.recordFloatingReaction(
+                        id = "rx-bot-${socialSeq.incrementAndGet()}",
+                        senderPlayerId = bot.playerId,
+                        displayName = botShort,
+                        emoji = replyEmoji,
+                        nowMs = nowMs + 120L
+                    )
+                }
+            }
+        }
         publishSnapshot()
         Result.success(Unit)
     }
@@ -3029,7 +3058,8 @@ class LiveSessionRuntimeController(
                 syncedTimerRemainingMsByKey = computeSyncedTimersSnapshotOnActor(nowMs),
                 securityManagerRejectionsCount = securityManager.securityRejectionsCount,
                 extraSecurityRejectionsCount = extraSecurityRejectionsCount,
-                successfulReconnectionsCount = successfulReconnections
+                successfulReconnectionsCount = successfulReconnections,
+                isSoloAiSession = isSoloAiSession || pendingSoloSetup != null
             )
         )
     }

@@ -1372,7 +1372,9 @@ fun UnoGameplayScreen(
                             (drawnChoice?.drawnSlotRef == entry.slotRef && drawnCanPlay)
                         )
                 },
-                modifier = Modifier.testTag("uno_local_hand_list")
+                modifier = Modifier
+                    .padding(bottom = if (isCompactViewport) 8.dp else 12.dp)
+                    .testTag("uno_local_hand_list")
             ) { globalIdx, entry ->
                 val isDrawnEntry = isMyTurn && drawnChoice?.drawnSlotRef == entry.slotRef
                 val canPlayCard = isMyTurn &&
@@ -1426,7 +1428,7 @@ fun UnoGameplayScreen(
             backgroundColor = Color(0xEB3B1020),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = if (isCompactViewport) 58.dp else 72.dp)
+                .padding(top = if (isCompactViewport) 108.dp else 138.dp)
                 .zIndex(24f)
         )
         UnoCardFlightOverlay(

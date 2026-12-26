@@ -254,8 +254,8 @@ class Phase22UxAudioEmotesRobolectricTest {
         composeRule.onNodeWithTag("quick_settings_sound_switch").performScrollTo().performClick()
         composeRule.onNodeWithTag("quick_settings_haptics_switch").performScrollTo().performClick()
         composeRule.onNodeWithTag("quick_settings_animations_switch").performScrollTo().performClick()
-        composeRule.onNodeWithTag("quick_settings_card_back_ROYAL_GOLD").performScrollTo().performClick()
-        composeRule.onNodeWithTag("quick_settings_table_style_EMERALD_CLASSIC").performScrollTo().performClick()
+        composeRule.onNodeWithTag("quick_settings_global_card_back_ROYAL_GOLD").performScrollTo().performClick()
+        composeRule.onNodeWithTag("quick_settings_table_theme_AUTO").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(GameAnimationSpeed.FAST, selectedSpeed)

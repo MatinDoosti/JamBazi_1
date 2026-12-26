@@ -160,7 +160,8 @@ fun SessionChatAndReactionsSheet(
     localPlayerId: PlayerId,
     onSendReaction: (String) -> Unit,
     onSendChatMessage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isSoloMode: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
@@ -191,7 +192,7 @@ fun SessionChatAndReactionsSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "چت و واکنش‌های سریع اتاق",
+                text = if (isSoloMode) "واکنش‌های سریع با ربات‌ها" else "چت و واکنش‌های سریع اتاق",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -200,27 +201,46 @@ fun SessionChatAndReactionsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RoomSocialLimits.QUICK_REACTIONS.forEach { emoji ->
                     Surface(
                         onClick = {
-                            feedback?.playCue(JamBaziSoundEffect.CARD_PLAY, view = view)
+                            feedback?.playCue(JamBaziSoundEffect.CARD_DEAL_FLICK, view = view)
                             onSendReaction(emoji)
+                            if (isSoloMode) onDismiss()
                         },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("quick_reaction_$emoji")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(text = emoji, fontSize = 20.sp)
+                            Text(text = emoji, fontSize = 22.sp)
                         }
                     }
                 }
+            }
+
+            if (isSoloMode) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("solo_quick_reactions_hint")
+                ) {
+                    Text(
+                        text = "روی یکی از ایموجی‌ها بزنید تا روی میز نمایش داده شود — ربات‌ها هم گاهی با ایموجی جواب می‌دهند!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                return@Column
             }
 
             if (filteredMessages.isEmpty()) {
