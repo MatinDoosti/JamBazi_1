@@ -12,6 +12,8 @@ import com.example.domain.model.PlayerMatchRecord
 import com.example.domain.repository.AppPreferencesRepository
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
+import com.example.game.bluff.BluffConstants
+import com.example.game.bluff.BluffRulesConfig
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
@@ -317,6 +319,46 @@ class PassAndPlayViewModel(
         )
         savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
         savedStateHandle[KEY_LAST_GAME_ID] = FootballConstants.GAME_ID
+    }
+
+    fun startBluffMatch(
+        playerNames: List<String>,
+        rulesConfig: BluffRulesConfig = BluffRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startBluffMatch(
+            playerNames = playerNames,
+            rulesConfig = rulesConfig,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = BluffConstants.GAME_ID
+    }
+
+    fun startSoloBluffMatch(
+        botCount: Int = 3,
+        rulesConfig: BluffRulesConfig = BluffRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startSoloBluffMatch(
+            botCount = botCount,
+            rulesConfig = rulesConfig,
+            botDifficulty = botDifficulty,
+            humanDisplayName = humanDisplayName,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = BluffConstants.GAME_ID
     }
 
     fun startMafiaNarratorMatch(

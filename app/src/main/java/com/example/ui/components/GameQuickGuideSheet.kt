@@ -710,6 +710,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.CHESS_BOARD_ROYAL -> drawChessBoardRoyalVisual()
                     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> drawBattleshipNavalRadarVisual()
                     GuideVisualKind.FOOTBALL_CAP_PITCH -> drawFootballCapPitchVisual()
+                    GuideVisualKind.BLUFF_DECK_REVEAL -> drawBluffDeckRevealVisual()
                 }
             }
 
@@ -825,6 +826,7 @@ private fun guideBackdropColors(
     GuideVisualKind.CHESS_BOARD_ROYAL -> listOf(Color(0xFF28160D), Color(0xFF472817))
     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> listOf(Color(0xFF061E33), Color(0xFF0E456B))
     GuideVisualKind.FOOTBALL_CAP_PITCH -> listOf(Color(0xFF063722), Color(0xFF15803D))
+    GuideVisualKind.BLUFF_DECK_REVEAL -> listOf(Color(0xFF093626), Color(0xFF145C42))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1497,6 +1499,51 @@ private fun DrawScope.drawFootballCapPitchVisual() {
     drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = Offset(cx + 26.dp.toPx(), cy - 6.dp.toPx()), style = Stroke(width = 1.2.dp.toPx()))
     drawCircle(color = Color.White, radius = 6.dp.toPx(), center = Offset(cx, cy))
     drawCircle(color = Color(0xFF1E293B), radius = 2.5.dp.toPx(), center = Offset(cx, cy))
+}
+
+private fun DrawScope.drawBluffDeckRevealVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val cardW = 28.dp.toPx()
+    val cardH = 40.dp.toPx()
+    // Face-down card on left
+    drawRoundRect(
+        color = Color(0xFF8C1D2C),
+        topLeft = Offset(cx - cardW - 6.dp.toPx(), cy - cardH / 2f + 2.dp.toPx()),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color(0xFFFFD56B),
+        topLeft = Offset(cx - cardW - 6.dp.toPx(), cy - cardH / 2f + 2.dp.toPx()),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    // Face-up card on right
+    drawRoundRect(
+        color = Color.White,
+        topLeft = Offset(cx + 6.dp.toPx(), cy - cardH / 2f - 2.dp.toPx()),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color(0xFFEF4444),
+        topLeft = Offset(cx + 6.dp.toPx(), cy - cardH / 2f - 2.dp.toPx()),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+    // Crimson alert badge in center
+    drawCircle(color = Color(0xFFDC2626), radius = 10.dp.toPx(), center = Offset(cx, cy))
+    drawCircle(color = Color(0xFFFFD56B), radius = 10.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.4.dp.toPx()))
+    drawCircle(color = Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy + 4.dp.toPx()))
+    drawLine(
+        color = Color.White,
+        start = Offset(cx, cy - 5.dp.toPx()),
+        end = Offset(cx, cy + 1.dp.toPx()),
+        strokeWidth = 2.2.dp.toPx()
+    )
 }
 
 

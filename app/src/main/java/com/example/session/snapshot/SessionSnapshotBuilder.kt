@@ -1,6 +1,7 @@
 package com.example.session.snapshot
 
 import com.example.game.battleship.BattleshipMatchState
+import com.example.game.bluff.BluffMatchState
 import com.example.game.football.FootballMatchState
 import com.example.game.chaharbarg.ChaharBargLocalCardEntry
 import com.example.game.chaharbarg.ChaharBargMatchState
@@ -100,6 +101,7 @@ data class SessionSnapshotInput(
     val activeChessState: ChessMatchState? = null,
     val activeBattleshipState: BattleshipMatchState? = null,
     val activeFootballState: FootballMatchState? = null,
+    val activeBluffState: BluffMatchState? = null,
     val verifiedHpkeKeyCount: Int = 0,
     val localDraftSnapshot: LocalPrivateDraftSnapshot? = null,
     val technicalRaftLeaderId: RaftNodeId? = null,
@@ -182,6 +184,7 @@ object SessionSnapshotBuilder {
             activeChessState = input.activeChessState,
             activeBattleshipState = input.activeBattleshipState,
             activeFootballState = input.activeFootballState,
+            activeBluffState = input.activeBluffState,
             verifiedHpkeKeyCount = input.verifiedHpkeKeyCount,
             localDraftSnapshot = input.localDraftSnapshot,
             technicalRaftLeaderId = input.technicalRaftLeaderId,

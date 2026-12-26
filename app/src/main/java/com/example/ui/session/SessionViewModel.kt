@@ -2010,6 +2010,24 @@ class SessionViewModel(
     fun resignFootball() =
         launchFootballAction { sessionGateway.resignFootball() }
 
+    private fun launchBluffAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun playBluffClaim(cardIds: List<String>, claimedRank: com.example.game.carddeck.PlayingRank) =
+        launchBluffAction { sessionGateway.playBluffClaim(cardIds, claimedRank) }
+    fun callBluff() =
+        launchBluffAction { sessionGateway.callBluff() }
+    fun passBluffTurn() =
+        launchBluffAction { sessionGateway.passBluffTurn() }
+    fun acknowledgeBluffReveal() =
+        launchBluffAction { sessionGateway.acknowledgeBluffReveal() }
+
     fun saveRelayEndpoint(raw: String) {
         val trimmed = raw.trim().take(256)
         _savedRelayEndpoint.value = trimmed

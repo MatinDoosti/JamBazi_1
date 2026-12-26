@@ -88,6 +88,9 @@ import com.example.domain.model.resolvePartyRandomSeed
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.battleship.BattleshipVariant
+import com.example.game.bluff.BluffConstants
+import com.example.game.bluff.BluffRulesConfig
+import com.example.game.bluff.BluffVariant
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballFormation
 import com.example.game.football.FootballRulesConfig
@@ -290,6 +293,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.TABLETOP_TURN_BASED,
         descriptionFa = "فوتبال انگشتی دو نفره بدون پرده حریم خصوصی با فیزیک دوبعدی قطعی و ۴ گونه بازی",
         icon = Icons.Filled.SportsSoccer
+    ),
+    buildPassAndPlayOption(
+        gameId = BluffConstants.GAME_ID,
+        mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
+        descriptionFa = "بازی کارتی بلوف ۲ تا ۶ نفره با پرده حریم خصوصی و ۳ گونه (کلاسیک ایرانی، صعودی و سریع ۳۲ کارتی)",
+        icon = Icons.Filled.Style
     )
 )
 
@@ -544,7 +553,8 @@ fun PassAndPlaySetupSheet(
     onStartTajerShahrMatch: ((playerNames: List<String>, config: TajerRulesConfig) -> Unit)? = null,
     onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null,
     onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null,
-    onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null
+    onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null,
+    onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -577,6 +587,7 @@ fun PassAndPlaySetupSheet(
     var footballVariant by remember(option.gameId) { mutableStateOf(FootballVariant.CLASSIC_2_GOALS) }
     var footballFormation by remember(option.gameId) { mutableStateOf(FootballFormation.BALANCED) }
     var footballP1Color by remember(option.gameId) { mutableStateOf(FootballTeamColor.BLUE) }
+    var bluffVariant by remember(option.gameId) { mutableStateOf(BluffVariant.CLASSIC_IRANIAN) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -797,6 +808,31 @@ fun PassAndPlaySetupSheet(
                                 checked = battleshipNoAdjacent,
                                 onCheckedChange = { battleshipNoAdjacent = it },
                                 modifier = Modifier.testTag("battleship_pnp_no_adjacent_switch")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == BluffConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه بازی بلوف",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BluffVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = bluffVariant == variant,
+                                onClick = { bluffVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("bluff_pnp_variant_${variant.wireCode}")
                             )
                         }
                     }
@@ -1482,6 +1518,13 @@ fun PassAndPlaySetupSheet(
                                         playerOneColor = footballP1Color,
                                         playerTwoColor = FootballTeamColor.pickDistinctOpponent(footballP1Color)
                                     )
+                                )
+                            } else if (option.gameId == BluffConstants.GAME_ID &&
+                                onStartBluffMatch != null
+                            ) {
+                                onStartBluffMatch(
+                                    sanitizedNames,
+                                    BluffRulesConfig(variant = bluffVariant)
                                 )
                             } else {
                                 onStartPassAndPlayMatch(option.gameId, sanitizedNames)

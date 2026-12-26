@@ -94,7 +94,7 @@ class KhafashiSqliteCrashRecoveryRobolectricTest {
             PluginVerifier(drawableResourceValidator = validator).verify(plugin)
         )
         val registry = DefaultGameRegistry.create(drawableResourceValidator = validator)
-        assertEquals(19, registry.catalogGames().size)
+        assertEquals(20, registry.catalogGames().size)
         assertTrue(registry.catalogGames().any { it.id == KhafashiConstants.GAME_ID })
     }
 

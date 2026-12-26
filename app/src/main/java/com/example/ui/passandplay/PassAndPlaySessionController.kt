@@ -7,6 +7,9 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
+import com.example.game.bluff.BluffConstants
+import com.example.game.bluff.BluffRulesConfig
+import com.example.game.carddeck.PlayingRank
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
@@ -136,6 +139,7 @@ class PassAndPlaySessionController {
     private var chessRunner: PassAndPlayChessRunner? = null
     private var battleshipRunner: PassAndPlayBattleshipRunner? = null
     private var footballRunner: PassAndPlayFootballRunner? = null
+    private var bluffRunner: PassAndPlayBluffRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -146,6 +150,7 @@ class PassAndPlaySessionController {
     private var lastChessRulesConfig: ChessRulesConfig = ChessRulesConfig()
     private var lastBattleshipRulesConfig: BattleshipRulesConfig = BattleshipRulesConfig()
     private var lastFootballRulesConfig: FootballRulesConfig = FootballRulesConfig()
+    private var lastBluffRulesConfig: BluffRulesConfig = BluffRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -409,6 +414,18 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastFootballRulesConfig,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            BluffConstants.GAME_ID -> {
+                require(cleanNames.size in BluffConstants.MIN_PLAYERS..BluffConstants.MAX_PLAYERS) {
+                    "بازی «بلوف» برای ۲ تا ۶ بازیکن مجاز است."
+                }
+                bluffRunner = PassAndPlayBluffRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastBluffRulesConfig,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -947,6 +964,97 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startBluffMatch(
+        playerNames: List<String>,
+        rulesConfig: BluffRulesConfig = BluffRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(BluffConstants.MAX_PLAYERS)
+        require(cleanNames.size in BluffConstants.MIN_PLAYERS..BluffConstants.MAX_PLAYERS) {
+            "بازی «بلوف» برای ۲ تا ۶ بازیکن مجاز است."
+        }
+        activeGameId = BluffConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-bluff")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastBluffRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        bluffRunner = PassAndPlayBluffRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloBluffMatch(
+        botCount: Int = 3,
+        rulesConfig: BluffRulesConfig = BluffRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val clampedBots = botCount.coerceIn(1, BluffConstants.MAX_PLAYERS - 1)
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bots = BotPlayerCatalog.catalog.take(clampedBots)
+        val ids = listOf(humanId) + bots.map { it.playerId }
+        val namesMap = buildMap {
+            put(humanId, cleanHumanName)
+            bots.forEach { put(it.playerId, it.displayNameFa) }
+        }
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = BluffConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-bluff")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = bots.map { it.playerId }.toSet()
+        activeBotDifficulty = botDifficulty
+        lastBluffRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        bluffRunner = PassAndPlayBluffRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     /**
      * شروع بازی «مافیا با راوی (دستیار گاد)» روی یک گوشی بدون نیاز به HPKE یا تغییر حالت پیش‌فرض بدون راوی.
      */
@@ -1106,6 +1214,26 @@ class PassAndPlaySessionController {
             startFootballMatch(
                 playerNames = names,
                 rulesConfig = lastFootballRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == BluffConstants.GAME_ID && isSoloAiMode) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloBluffMatch(
+                botCount = activeBotPlayerIds.size.coerceIn(1, BluffConstants.MAX_PLAYERS - 1),
+                rulesConfig = lastBluffRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == BluffConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startBluffMatch(
+                playerNames = names,
+                rulesConfig = lastBluffRulesConfig,
                 seed = nextSeed
             )
             return
@@ -2001,6 +2129,40 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    // -------------------------------------------------------------------------
+    // Bluff actions (Solo-AI & Pass-and-Play with PASS_WITH_ROLE_SHIELD)
+    // -------------------------------------------------------------------------
+
+    fun playBluffClaim(cardIds: List<String>, claimedRank: PlayingRank): Boolean {
+        val ok = bluffRunner?.playClaim(cardIds, claimedRank) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun callBluff(): Boolean {
+        val ok = bluffRunner?.callBluff() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun passBluffTurn(): Boolean {
+        val ok = bluffRunner?.passTurn() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun acknowledgeBluffReveal(): Boolean {
+        val ok = bluffRunner?.acknowledgeReveal() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun stepBluffBotTurn(): Boolean {
+        val ok = bluffRunner?.stepBotTurn() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun stepTajerShahrBotTurn(): Boolean {
         val applied = tajerShahrRunner?.stepBotIfNeeded() ?: return false
         if (applied) {
@@ -2086,6 +2248,12 @@ class PassAndPlaySessionController {
             } ?: RoutingDecision(defaultPid)
             FootballConstants.GAME_ID -> footballRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
+            BluffConstants.GAME_ID -> bluffRunner?.computeRouting()?.let { r ->
+                val needsCurtain = r.pendingPrivacyPlayerId != null && r.secretContextKey != null
+                r.copy(
+                    pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
+                ).toDecision()
+            } ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
     }
@@ -2325,6 +2493,14 @@ class PassAndPlaySessionController {
                 runner.redactedStateFor(viewer)
             },
             activeFootballState = footballRunner?.state,
+            activeBluffState = bluffRunner?.let { runner ->
+                val viewer = when {
+                    runner.isSoloMode -> runner.humanPlayerId
+                    runner.state.phase == com.example.game.bluff.BluffPhase.CHALLENGE_REVEAL -> runner.state.activePlayerId
+                    else -> runner.state.activePlayerId
+                }
+                runner.redactedStateFor(viewer)
+            },
             currentMonotonicMs = logicalClockMs,
             syncedTimerRemainingMsByKey = computeSyncedTimerRemainingMs(gameId)
         )
@@ -2438,6 +2614,7 @@ class PassAndPlaySessionController {
         chessRunner = null
         battleshipRunner = null
         footballRunner = null
+        bluffRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

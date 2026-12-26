@@ -360,6 +360,14 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("expireFootballClock not implemented"))
     suspend fun resignFootball(): Result<Unit> =
         Result.failure(UnsupportedOperationException("resignFootball not implemented"))
+    suspend fun playBluffClaim(cardIds: List<String>, claimedRank: com.example.game.carddeck.PlayingRank): Result<Unit> =
+        Result.failure(UnsupportedOperationException("playBluffClaim not implemented"))
+    suspend fun callBluff(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("callBluff not implemented"))
+    suspend fun passBluffTurn(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("passBluffTurn not implemented"))
+    suspend fun acknowledgeBluffReveal(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("acknowledgeBluffReveal not implemented"))
     suspend fun createOnlineRoom(
         displayName: String,
         mode: RoomGovernanceMode,
@@ -1333,6 +1341,22 @@ class JamBaziSessionManager(
 
     override suspend fun resignFootball(): Result<Unit> =
         activeController?.resignFootball()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun playBluffClaim(cardIds: List<String>, claimedRank: com.example.game.carddeck.PlayingRank): Result<Unit> =
+        activeController?.playBluffClaim(cardIds, claimedRank)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun callBluff(): Result<Unit> =
+        activeController?.callBluff()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun passBluffTurn(): Result<Unit> =
+        activeController?.passBluffTurn()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun acknowledgeBluffReveal(): Result<Unit> =
+        activeController?.acknowledgeBluffReveal()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

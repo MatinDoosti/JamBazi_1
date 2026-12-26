@@ -25,6 +25,9 @@ import com.example.game.battleship.BattleshipCommand
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
+import com.example.game.bluff.BluffCommand
+import com.example.game.bluff.BluffMatchState
+import com.example.game.carddeck.PlayingRank
 import com.example.game.football.FootballCommand
 import com.example.game.football.FootballMatchState
 import com.example.game.carddeck.PlayingSuit
@@ -101,6 +104,7 @@ import com.example.session.games.lifecycle.CardGameBotPacing
 import com.example.session.games.lifecycle.ChaharBargLifecycleDriver
 import com.example.session.games.lifecycle.DotsAndBoxesLifecycleDriver
 import com.example.session.games.lifecycle.BattleshipLifecycleDriver
+import com.example.session.games.lifecycle.BluffLifecycleDriver
 import com.example.session.games.lifecycle.FootballLifecycleDriver
 import com.example.session.games.lifecycle.ChessLifecycleDriver
 import com.example.session.games.lifecycle.CodenamesLifecycleDriver
@@ -261,6 +265,7 @@ class LiveSessionRuntimeController(
     private val chessDriver = ChessLifecycleDriver(botCoordinator)
     private val battleshipDriver = BattleshipLifecycleDriver(botCoordinator)
     private val footballDriver = FootballLifecycleDriver(botCoordinator)
+    private val bluffDriver = BluffLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -350,7 +355,8 @@ class LiveSessionRuntimeController(
         tajerShahrState = { stateMachine?.activeGameStateAs(TajerShahrState::class.java) },
         chessState = { stateMachine?.activeGameStateAs(ChessMatchState::class.java) },
         battleshipState = { stateMachine?.activeGameStateAs(BattleshipMatchState::class.java) },
-        footballState = { stateMachine?.activeGameStateAs(FootballMatchState::class.java) }
+        footballState = { stateMachine?.activeGameStateAs(FootballMatchState::class.java) },
+        bluffState = { stateMachine?.activeGameStateAs(BluffMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -503,6 +509,7 @@ class LiveSessionRuntimeController(
         chessDriver.reset()
         battleshipDriver.reset()
         footballDriver.reset()
+        bluffDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1311,6 +1318,30 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchFootballCommand(FootballCommand.Resign(now), "resign")
     }
 
+    suspend fun playBluffClaim(cardIds: List<String>, claimedRank: PlayingRank): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BluffMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBluffCommand(BluffCommand.PlayClaim(cardIds, claimedRank, now), "claim")
+    }
+
+    suspend fun callBluff(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BluffMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBluffCommand(BluffCommand.CallBluff(now), "bluff")
+    }
+
+    suspend fun passBluffTurn(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BluffMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBluffCommand(BluffCommand.PassTurn(now), "pass")
+    }
+
+    suspend fun acknowledgeBluffReveal(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BluffMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBluffCommand(BluffCommand.AcknowledgeReveal(now), "ack")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1491,6 +1522,7 @@ class LiveSessionRuntimeController(
         chessDriver.reset()
         battleshipDriver.reset()
         footballDriver.reset()
+        bluffDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1659,6 +1691,7 @@ class LiveSessionRuntimeController(
             driveChessLifecycleOnActor(node)
             driveBattleshipLifecycleOnActor(node)
             driveFootballLifecycleOnActor(node)
+            driveBluffLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -1888,6 +1921,7 @@ class LiveSessionRuntimeController(
                     driveChessLifecycleOnActor(it)
                     driveBattleshipLifecycleOnActor(it)
                     driveFootballLifecycleOnActor(it)
+                    driveBluffLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -2878,6 +2912,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveBluffLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        bluffDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(BluffMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -3203,6 +3255,17 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentBluffState(): BluffMatchState? {
+        val sm = stateMachine ?: return null
+        val raw = if (sm.activeGameId != null) {
+            sm.activeGameStateAs(BluffMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(BluffMatchState::class.java)
+        }
+        // Strict anti-leak confidentiality: strip opponents' hands & face-down center pile cards
+        return raw?.redactedForViewer(localPlayerId)
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3261,6 +3324,7 @@ class LiveSessionRuntimeController(
                 activeChessState = currentChessState(),
                 activeBattleshipState = currentBattleshipState(),
                 activeFootballState = currentFootballState(),
+                activeBluffState = currentBluffState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

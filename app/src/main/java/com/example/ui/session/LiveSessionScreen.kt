@@ -171,6 +171,13 @@ data class FootballLanActions(
     val onResign: () -> Unit = {}
 )
 
+data class BluffLanActions(
+    val onPlayClaim: (cardIds: List<String>, claimedRank: com.example.game.carddeck.PlayingRank) -> Unit = { _, _ -> },
+    val onCallBluff: () -> Unit = {},
+    val onPassTurn: () -> Unit = {},
+    val onAcknowledgeReveal: () -> Unit = {}
+)
+
 data class ChessLanActions(
     val onMove: (from: Int, to: Int, promotion: ChessPieceType?) -> Unit = { _, _, _ -> },
     val onResign: () -> Unit = {},
@@ -317,6 +324,7 @@ fun LiveSessionScreen(
     chessActions: ChessLanActions = ChessLanActions(),
     battleshipActions: BattleshipLanActions = BattleshipLanActions(),
     footballActions: FootballLanActions = FootballLanActions(),
+    bluffActions: BluffLanActions = BluffLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
     isChatSheetOpen: Boolean = false,
@@ -393,6 +401,7 @@ fun LiveSessionScreen(
     val chessState = snapshot.activeChessState
     val battleshipState = snapshot.activeBattleshipState
     val footballState = snapshot.activeFootballState
+    val bluffState = snapshot.activeBluffState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -458,7 +467,8 @@ fun LiveSessionScreen(
         tajerState?.phase == TajerTurnPhase.MATCH_FINISHED ||
         chessState?.phase == ChessPhase.MATCH_FINISHED ||
         battleshipState?.phase == BattleshipPhase.MATCH_FINISHED ||
-        footballState?.phase == FootballPhase.MATCH_FINISHED
+        footballState?.phase == FootballPhase.MATCH_FINISHED ||
+        bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -871,6 +881,20 @@ fun LiveSessionScreen(
             soundEnabled = inGamePreferences.soundEffectsEnabled,
             onFlickShot = footballActions.onFlickShot,
             onResign = footballActions.onResign,
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && bluffState != null) {
+        com.example.ui.bluff.BluffGameplayScreen(
+            state = bluffState,
+            viewerPlayerId = snapshot.localPlayerId,
+            onPlayClaim = bluffActions.onPlayClaim,
+            onCallBluff = bluffActions.onCallBluff,
+            onPassTurn = bluffActions.onPassTurn,
+            onAcknowledgeReveal = bluffActions.onAcknowledgeReveal,
+            onOpenGuide = { isQuickGuideOpen = true },
+            onOpenQuickSettings = { isQuickSettingsOpen = true },
             onRematch = effectiveReturnToLobby,
             onExit = onLeaveRoomGracefully,
             modifier = modifier

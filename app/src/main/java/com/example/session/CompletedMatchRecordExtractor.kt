@@ -10,6 +10,8 @@ import com.example.domain.model.PlayerMatchRecord
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
+import com.example.game.bluff.BluffConstants
+import com.example.game.bluff.BluffPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -111,6 +113,12 @@ object CompletedMatchRecordExtractor {
                     FootballConstants.GAME_ID,
                     snapshot.activeFootballState.standings,
                     snapshot.activeFootballState.participants.associateBy { it.playerId }
+                )
+            snapshot.activeBluffState?.phase == BluffPhase.MATCH_FINISHED ->
+                Triple(
+                    BluffConstants.GAME_ID,
+                    snapshot.activeBluffState.standings,
+                    snapshot.activeBluffState.participants.associateBy { it.playerId }
                 )
             else -> null
         }
@@ -346,6 +354,12 @@ object CompletedMatchRecordExtractor {
                 FootballConstants.GAME_ID,
                 snapshot.activeFootballState.standings,
                 snapshot.activeFootballState.participants.associateBy { it.playerId }
+            )
+        snapshot.activeBluffState?.phase == BluffPhase.MATCH_FINISHED ->
+            Triple(
+                BluffConstants.GAME_ID,
+                snapshot.activeBluffState.standings,
+                snapshot.activeBluffState.participants.associateBy { it.playerId }
             )
         else -> null
     }

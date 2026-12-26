@@ -78,6 +78,8 @@ import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
+import com.example.game.bluff.BluffConstants
+import com.example.game.bluff.BluffPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
@@ -121,6 +123,7 @@ import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
 import com.example.ui.battleship.BattleshipGameplayScreen
+import com.example.ui.bluff.BluffGameplayScreen
 import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
@@ -526,6 +529,38 @@ fun PassAndPlayHostScreen(
         }
     }
 
+    val bluffStateForLoop = uiState.snapshot.activeBluffState
+    val isBluffBotTurn = uiState.gameId == BluffConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        bluffStateForLoop != null &&
+        (bluffStateForLoop.phase == BluffPhase.PLAYING || bluffStateForLoop.phase == BluffPhase.FINAL_CHALLENGE) &&
+        bluffStateForLoop.activePlayerId in uiState.botPlayerIds
+    val bluffAnimSpeed = com.example.ui.components.LocalGameAnimationSpeed.current
+    LaunchedEffect(
+        isBluffBotTurn,
+        bluffStateForLoop?.sequenceNumber,
+        bluffStateForLoop?.phase,
+        bluffAnimSpeed
+    ) {
+        if (!isBluffBotTurn) return@LaunchedEffect
+        val thinkDelay = com.example.ui.motion.GamePacingConfig.botBaseThinkDelayMs(bluffAnimSpeed)
+        if (thinkDelay > 0L) delay(thinkDelay)
+        controller.stepBluffBotTurn()
+    }
+
+    val isBluffRevealPending = uiState.gameId == BluffConstants.GAME_ID &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        bluffStateForLoop?.phase == BluffPhase.CHALLENGE_REVEAL
+    LaunchedEffect(isBluffRevealPending, bluffStateForLoop?.sequenceNumber) {
+        if (!isBluffRevealPending) return@LaunchedEffect
+        val holdMs = if (com.example.ui.motion.GamePacingConfig.instantForTests) 0L else 2_900L
+        if (holdMs > 0L) delay(holdMs)
+        controller.acknowledgeBluffReveal()
+    }
+
     AnimatedContent(
         targetState = pendingPlayerId != null,
         transitionSpec = {
@@ -551,7 +586,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -578,7 +613,9 @@ fun PassAndPlayHostScreen(
                         isChessBotThinking = isChessBotThinking,
                         isBattleshipBotThinking = isBattleshipBotThinking,
                         isFootballBotThinking = isFootballBotThinking,
-                        onFootballAnimationBusyChanged = { isFootballAnimating = it }
+                        onFootballAnimationBusyChanged = { isFootballAnimating = it },
+                        onOpenGuide = { isQuickGuideOpen = true },
+                        onOpenQuickSettings = { isQuickSettingsOpen = true }
                     )
                 }
             }
@@ -846,7 +883,9 @@ private fun PassAndPlayGameContent(
     isChessBotThinking: Boolean = false,
     isBattleshipBotThinking: Boolean = false,
     isFootballBotThinking: Boolean = false,
-    onFootballAnimationBusyChanged: (Boolean) -> Unit = {}
+    onFootballAnimationBusyChanged: (Boolean) -> Unit = {},
+    onOpenGuide: (() -> Unit)? = null,
+    onOpenQuickSettings: (() -> Unit)? = null
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1340,6 +1379,29 @@ private fun PassAndPlayGameContent(
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit,
                 onPlaybackBusyChanged = onFootballAnimationBusyChanged
+            )
+        }
+        BluffConstants.GAME_ID -> {
+            val state = snapshot.activeBluffState ?: return
+            val isFinished = state.phase == BluffPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds } ?: uiState.activePlayerId
+            } else {
+                uiState.activePlayerId
+            }
+            BluffGameplayScreen(
+                state = state,
+                viewerPlayerId = viewerId,
+                onPlayClaim = { cardIds, rank ->
+                    controller.playBluffClaim(cardIds, rank)
+                },
+                onCallBluff = { controller.callBluff() },
+                onPassTurn = { controller.passBluffTurn() },
+                onAcknowledgeReveal = { controller.acknowledgeBluffReveal() },
+                onOpenGuide = onOpenGuide,
+                onOpenQuickSettings = onOpenQuickSettings,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
             )
         }
     }

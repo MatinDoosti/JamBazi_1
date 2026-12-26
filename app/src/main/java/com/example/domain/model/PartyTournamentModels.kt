@@ -1,6 +1,7 @@
 package com.example.domain.model
 
 import com.example.game.battleship.BattleshipConstants
+import com.example.game.bluff.BluffConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chess.ChessConstants
@@ -195,6 +196,14 @@ val PASS_AND_PLAY_GAME_SPECS: List<PassAndPlayGameSpec> = listOf(
         maxPlayers = FootballConstants.MAX_PLAYERS,
         defaultPlayers = FootballConstants.MIN_PLAYERS,
         category = TournamentGameCategory.PARTY_ACTION
+    ),
+    PassAndPlayGameSpec(
+        gameId = BluffConstants.GAME_ID,
+        titleFa = "بلوف",
+        minPlayers = BluffConstants.MIN_PLAYERS,
+        maxPlayers = BluffConstants.MAX_PLAYERS,
+        defaultPlayers = BluffConstants.DEFAULT_TOTAL_PLAYERS,
+        category = TournamentGameCategory.CARD
     )
 )
 

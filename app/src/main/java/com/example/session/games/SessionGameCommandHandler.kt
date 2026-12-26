@@ -4,6 +4,10 @@ import com.example.game.battleship.BattleshipCommand
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.battleship.BattleshipPhase
 import com.example.game.battleship.BattleshipWireCodec
+import com.example.game.bluff.BluffCommand
+import com.example.game.bluff.BluffMatchState
+import com.example.game.bluff.BluffPhase
+import com.example.game.bluff.BluffWireCodec
 import com.example.game.football.FootballCommand
 import com.example.game.football.FootballMatchState
 import com.example.game.football.FootballPhase
@@ -138,7 +142,8 @@ internal class SessionGameCommandHandler(
     private val tajerShahrState: () -> TajerShahrState? = { null },
     private val chessState: () -> ChessMatchState? = { null },
     private val battleshipState: () -> BattleshipMatchState? = { null },
-    private val footballState: () -> FootballMatchState? = { null }
+    private val footballState: () -> FootballMatchState? = { null },
+    private val bluffState: () -> BluffMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1669,6 +1674,39 @@ internal class SessionGameCommandHandler(
             "fb-$tagSuffix-m$matchNo-s${fb.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, FootballWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Bluff (Phase 59 — JBBL wire codec, strict hidden-info redaction)
+    // -------------------------------------------------------------------------
+
+    fun dispatchBluffCommand(command: BluffCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val bl = bluffState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «بلوف» وجود ندارد."))
+        if (bl.phase == BluffPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «بلوف» به پایان رسیده است."))
+        }
+        if (!bl.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه بلوف نیستید."))
+        }
+        when (command) {
+            is BluffCommand.PlayClaim, is BluffCommand.CallBluff, is BluffCommand.PassTurn -> {
+                if (bl.activePlayerId != localPlayerId) {
+                    return Result.failure(IllegalStateException("در حال حاضر نوبت شما نیست."))
+                }
+            }
+            is BluffCommand.SelectVariant -> {
+                if (bl.turnNumber > 1 || bl.centerPileCount > 0) {
+                    return Result.failure(IllegalStateException("تغییر گونه فقط در ابتدای مسابقه مجاز است."))
+                }
+            }
+            is BluffCommand.AcknowledgeReveal -> Unit
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "bluff-$tagSuffix-m$matchNo-s${bl.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, BluffWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

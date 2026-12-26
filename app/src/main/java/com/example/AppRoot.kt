@@ -36,6 +36,7 @@ import com.example.game.hokm.HokmConstants
 import com.example.game.mensch.MenschConstants
 import com.example.game.sheryadetnare.SherYadetNareConstants
 import com.example.game.battleship.BattleshipConstants
+import com.example.game.bluff.BluffConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.tajershahr.TajerShahrConstants
@@ -67,6 +68,7 @@ import com.example.game.sheryadetnare.audio.SongSourceType
 import com.example.ui.sheryadetnare.SongGuessQuizScreen
 import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
 import com.example.ui.battleship.SoloBattleshipSetupDialog
+import com.example.ui.bluff.SoloBluffSetupDialog
 import com.example.ui.football.SoloFootballSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
@@ -82,6 +84,7 @@ import com.example.ui.session.InGameQuickSettingsSheet
 import com.example.ui.session.JoinRoomScreen
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.BattleshipLanActions
+import com.example.ui.session.BluffLanActions
 import com.example.ui.session.FootballLanActions
 import com.example.ui.session.ChessLanActions
 import com.example.ui.session.TajerShahrLanActions
@@ -520,6 +523,15 @@ fun AppRoot(
                                 humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                             )
                         },
+                        onStartSoloBluff = { botCount, config, difficulty ->
+                            resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                            resolvedPassAndPlayViewModel.startSoloBluffMatch(
+                                botCount = botCount,
+                                rulesConfig = config,
+                                botDifficulty = difficulty,
+                                humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                            )
+                        },
                         onStartPassAndPlay = if (PASS_AND_PLAY_GAME_OPTIONS.any { it.gameId == game.id }) {
                             { selectedPassAndPlayGameId = game.id }
                         } else {
@@ -825,6 +837,22 @@ fun AppRoot(
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
+            BluffConstants.GAME_ID -> {
+                SoloBluffSetupDialog(
+                    initialDifficulty = homeState.botDifficulty,
+                    onStartSoloMatch = { botCount, config, difficulty ->
+                        selectedSoloGameId = null
+                        resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                        resolvedPassAndPlayViewModel.startSoloBluffMatch(
+                            botCount = botCount,
+                            rulesConfig = config,
+                            botDifficulty = difficulty,
+                            humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        )
+                    },
+                    onDismiss = { selectedSoloGameId = null }
+                )
+            }
         }
         if (showPassAndPlayPicker) {
             PassAndPlayGamePickerDialog(
@@ -903,6 +931,14 @@ fun AppRoot(
                     selectedPassAndPlayGameId = null
                     showPassAndPlaySetupQuickSettings = false
                     resolvedPassAndPlayViewModel.startFootballMatch(
+                        playerNames = playerNames,
+                        rulesConfig = config
+                    )
+                },
+                onStartBluffMatch = { playerNames, config ->
+                    selectedPassAndPlayGameId = null
+                    showPassAndPlaySetupQuickSettings = false
+                    resolvedPassAndPlayViewModel.startBluffMatch(
                         playerNames = playerNames,
                         rulesConfig = config
                     )
@@ -1113,6 +1149,7 @@ private fun LiveSessionScreenRoute(
         chessActions = remember(resolvedSessionViewModel) { buildChessLanActions(resolvedSessionViewModel) },
         battleshipActions = remember(resolvedSessionViewModel) { buildBattleshipLanActions(resolvedSessionViewModel) },
         footballActions = remember(resolvedSessionViewModel) { buildFootballLanActions(resolvedSessionViewModel) },
+        bluffActions = remember(resolvedSessionViewModel) { buildBluffLanActions(resolvedSessionViewModel) },
         onSaveGamePreset = resolvedSessionViewModel::saveGameConfigPreset,
         onDeleteGamePreset = resolvedSessionViewModel::deleteGameConfigPreset,
         isChatSheetOpen = sessionState.isChatSheetOpen,
@@ -1180,4 +1217,12 @@ private fun buildFootballLanActions(vm: SessionViewModel): FootballLanActions =
     FootballLanActions(
         onFlickShot = vm::flickFootballShot,
         onResign = vm::resignFootball
+    )
+
+private fun buildBluffLanActions(vm: SessionViewModel): BluffLanActions =
+    BluffLanActions(
+        onPlayClaim = vm::playBluffClaim,
+        onCallBluff = vm::callBluff,
+        onPassTurn = vm::passBluffTurn,
+        onAcknowledgeReveal = vm::acknowledgeBluffReveal
     )

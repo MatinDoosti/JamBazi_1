@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="420dp"
+    android:viewportWidth="320"
+    android:viewportHeight="420">
+
+    <!-- Deep emerald velvet tabletop gradient -->
+    <path android:pathData="M0,0 L320,0 L320,420 L0,420 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="160"
+                android:endY="420"
+                android:startX="160"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#1A6B4F" android:offset="0" />
+                <item android:color="#0C4130" android:offset="0.55" />
+                <item android:color="#062219" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm spotlight glow -->
+    <path android:pathData="M160,185 m-145,0 a145,145 0 1,0 290,0 a145,145 0 1,0 -290,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="160"
+                android:centerY="185"
+                android:gradientRadius="145"
+                android:type="radial">
+                <item android:color="#40FFD87A" android:offset="0" />
+                <item android:color="#18E5B350" android:offset="0.55" />
+                <item android:color="#00000000" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle gold stitched frame -->
+    <path
+        android:pathData="M18,18 L302,18 L302,402 L18,402 Z"
+        android:strokeColor="#66E6BE68"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M24,24 L296,24 L296,396 L24,396 Z"
+        android:strokeColor="#33F8E3A3"
+        android:strokeWidth="1" />
+
+    <!-- Subtle diamond watermark pattern -->
+    <path
+        android:fillColor="#10FFFFFF"
+        android:pathData="M160,54 L172,70 L160,86 L148,70 Z" />
+    <path
+        android:fillColor="#10FFFFFF"
+        android:pathData="M62,190 L72,204 L62,218 L52,204 Z" />
+    <path
+        android:fillColor="#10FFFFFF"
+        android:pathData="M258,190 L268,204 L258,218 L248,204 Z" />
+
+    <!-- Left tilted face-down playing card -->
+    <group
+        android:pivotX="132"
+        android:pivotY="220"
+        android:rotation="-18">
+        <path
+            android:fillColor="#44000000"
+            android:pathData="M78,128 L178,128 Q186,128 186,136 L186,276 Q186,284 178,284 L78,284 Q70,284 70,276 L70,136 Q70,128 78,128 Z" />
+        <path
+            android:fillColor="#FFF8EA"
+            android:pathData="M74,122 L174,122 Q182,122 182,130 L182,270 Q182,278 174,278 L74,278 Q66,278 66,270 L66,130 Q66,122 74,122 Z" />
+        <path
+            android:fillColor="#8C1D2C"
+            android:pathData="M80,129 L168,129 Q174,129 174,135 L174,265 Q174,271 168,271 L80,271 Q74,271 74,265 L74,135 Q74,129 80,129 Z" />
+        <path
+            android:pathData="M86,135 L162,135 L162,265 L86,265 Z"
+            android:strokeColor="#D9F6CF75"
+            android:strokeWidth="1.5" />
+        <path
+            android:fillColor="#44F6CF75"
+            android:pathData="M124,174 L142,200 L124,226 L106,200 Z" />
+    </group>
+
+    <!-- Right tilted face-up Ace of Spades bluff card -->
+    <group
+        android:pivotX="192"
+        android:pivotY="208"
+        android:rotation="13">
+        <path
+            android:fillColor="#55000000"
+            android:pathData="M144,116 L246,116 Q255,116 255,125 L255,268 Q255,277 246,277 L144,277 Q135,277 135,268 L135,125 Q135,116 144,116 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M139,110 L241,110 Q250,110 250,119 L250,262 Q250,271 241,271 L139,271 Q130,271 130,262 L130,119 Q130,110 139,110 Z"
+            android:strokeColor="#E0B44A"
+            android:strokeWidth="2.5" />
+        <!-- Crimson heart emblem (bluff contrast!) -->
+        <path
+            android:fillColor="#C62828"
+            android:pathData="M190,208 C170,192 158,176 160,162 C162,148 180,144 190,158 C200,144 218,148 220,162 C222,176 210,192 190,208 Z" />
+        <!-- Corner pip -->
+        <path
+            android:fillColor="#C62828"
+            android:pathData="M148,128 C144,124 141,120 142,117 C143,114 146,114 148,117 C150,114 153,114 154,117 C155,120 152,124 148,128 Z" />
+    </group>
+
+    <!-- Golden magnifying / exclamation bluff badge -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M160,262 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0"
+        android:strokeColor="#FFD56B"
+        android:strokeWidth="3" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M156,246 L164,246 L162.5,266 L157.5,266 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M160,274 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+
+    <!-- Bottom shadow ribbon for card title legibility -->
+    <path android:pathData="M0,295 L320,295 L320,420 L0,420 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="160"
+                android:endY="420"
+                android:startX="160"
+                android:startY="295"
+                android:type="linear">
+                <item android:color="#00041913" android:offset="0" />
+                <item android:color="#CC041913" android:offset="0.55" />
+                <item android:color="#F203120D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

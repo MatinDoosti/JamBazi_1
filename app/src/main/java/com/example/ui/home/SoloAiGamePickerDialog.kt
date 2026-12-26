@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.domain.model.BotDifficulty
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.battleship.BattleshipConstants
+import com.example.game.bluff.BluffConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -164,6 +165,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         descriptionFa = "کلاسیک، حرفه‌ای ۵مهره‌ای، مسابقه ۲ دقیقه‌ای با گل طلایی و زمین یخی با هوش مصنوعی فیزیک‌محور",
         icon = Icons.Filled.SportsSoccer,
         allowedPlayerCounts = setOf(2)
+    ),
+    SoloAiGameOption(
+        gameId = BluffConstants.GAME_ID,
+        titleFa = "بلوف",
+        playerCountFa = "۲ تا ۶ نفره",
+        descriptionFa = "کلاسیک ایرانی، صعودی پشت‌سرهم و سریع ۳۲ کارتی با هوش مصنوعی شمارش کارت و نمایش سه‌بعدی",
+        icon = Icons.Filled.Style,
+        allowedPlayerCounts = setOf(2, 3, 4, 5, 6)
     )
 )
 
