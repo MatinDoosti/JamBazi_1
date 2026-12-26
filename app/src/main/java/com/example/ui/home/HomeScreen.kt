@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.core.gameapi.GameCategory
 import com.example.core.gameapi.GameMetadata
 import com.example.core.util.PersianDigits
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -115,6 +117,30 @@ import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
+
+/**
+ * فیلترهای دسته‌بندی کاتالوگ خانه برای مقیاس‌پذیری نرم از ۱۶ به ۲۳+ بازی.
+ */
+enum class HomeCatalogCategoryFilter(
+    val wireCode: String,
+    val titleFa: String
+) {
+    ALL("all", "همه"),
+    CARD("card", "کارتی"),
+    BOARD_STRATEGY("board_strategy", "تخته‌ای و فکری"),
+    PARTY("party", "دورهمی"),
+    SPEED_SPORTS("speed_sports", "ورزشی و سرعتی");
+
+    fun matches(game: GameMetadata): Boolean = when (this) {
+        ALL -> true
+        CARD -> game.category == GameCategory.CARD
+        BOARD_STRATEGY -> game.category == GameCategory.STRATEGY
+        PARTY -> game.category == GameCategory.HIDDEN_ROLE ||
+            game.category == GameCategory.WORD ||
+            game.category == GameCategory.PARTY_ACTION
+        SPEED_SPORTS -> game.category == GameCategory.PARTY_ACTION
+    }
+}
 
 private val HOME_POPULARITY_ORDER: List<String> = listOf(
     HokmConstants.GAME_ID,
@@ -182,8 +208,17 @@ fun HomeScreen(
     activeTournamentSubtitleFa: String? = null
 ) {
     var showSoloDialog by remember { mutableStateOf(false) }
-    val sortedGames = remember(uiState.catalogGames) {
+    var selectedCategoryFilter by remember { mutableStateOf(HomeCatalogCategoryFilter.ALL) }
+    val sortedAllGames = remember(uiState.catalogGames) {
         sortGamesByHomePopularity(uiState.catalogGames)
+    }
+    val sortedGames = remember(sortedAllGames, selectedCategoryFilter) {
+        sortedAllGames.filter { selectedCategoryFilter.matches(it) }
+    }
+    val categoryCounts = remember(sortedAllGames) {
+        HomeCatalogCategoryFilter.entries.associateWith { filter ->
+            sortedAllGames.count { filter.matches(it) }
+        }
     }
     val gameRows = remember(sortedGames) {
         sortedGames.chunked(2)
@@ -308,7 +343,7 @@ fun HomeScreen(
                     .navigationBarsPadding()
                     .testTag("home_list"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "hero_banner") {
                     HeroBannerCard(
@@ -337,12 +372,28 @@ fun HomeScreen(
                 }
 
                 item(key = "catalog_header") {
-                    CatalogSectionHeader(gameCount = sortedGames.size)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CatalogSectionHeader(gameCount = sortedGames.size)
+                        if (sortedAllGames.isNotEmpty()) {
+                            HomeCategoryFilterChipsRow(
+                                selected = selectedCategoryFilter,
+                                counts = categoryCounts,
+                                onSelected = { selectedCategoryFilter = it }
+                            )
+                        }
+                    }
                 }
 
-                if (sortedGames.isEmpty()) {
+                if (sortedAllGames.isEmpty()) {
                     item(key = "catalog_empty") {
                         EmptyCatalogCard()
+                    }
+                } else if (sortedGames.isEmpty()) {
+                    item(key = "catalog_filter_empty") {
+                        EmptyFilteredCatalogCard(
+                            filterTitleFa = selectedCategoryFilter.titleFa,
+                            onResetFilter = { selectedCategoryFilter = HomeCatalogCategoryFilter.ALL }
+                        )
                     }
                 } else {
                     items(
@@ -915,6 +966,139 @@ private fun TournamentEntryBannerTile(
 }
 
 @Composable
+private fun HomeCategoryFilterChipsRow(
+    selected: HomeCatalogCategoryFilter,
+    counts: Map<HomeCatalogCategoryFilter, Int>,
+    onSelected: (HomeCatalogCategoryFilter) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_category_filter_row"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 2.dp)
+    ) {
+        items(
+            items = HomeCatalogCategoryFilter.entries,
+            key = { it.wireCode }
+        ) { filter ->
+            val isSelected = filter == selected
+            val count = counts[filter] ?: 0
+            val chipShape = RoundedCornerShape(50)
+            Surface(
+                onClick = { onSelected(filter) },
+                shape = chipShape,
+                color = if (isSelected) Color(0xFF1A4B49) else Color(0xB80E1E2B),
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = if (isSelected) {
+                            listOf(SaffronGoldLight, SaffronGold)
+                        } else {
+                            listOf(Color(0x4DFFFFFF), Color(0x22E6B95E))
+                        }
+                    )
+                ),
+                shadowElevation = if (isSelected) 5.dp else 2.dp,
+                modifier = Modifier
+                    .heightIn(min = 34.dp)
+                    .testTag("home_category_chip_${filter.wireCode}")
+            ) {
+                Box {
+                    // Glossy top specular sheen
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (isSelected) 0.22f else 0.10f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.16f)
+                                    )
+                                )
+                            )
+                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = filter.titleFa,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
+                            color = if (isSelected) Color(0xFFFFF4D2) else Color(0xFFD5E3DE),
+                            maxLines = 1
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) {
+                                SaffronGold.copy(alpha = 0.28f)
+                            } else {
+                                Color(0x28FFFFFF)
+                            }
+                        ) {
+                            Text(
+                                text = PersianDigits.format(count),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) SaffronGoldLight else Color(0xFFB5CBC5),
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyFilteredCatalogCard(
+    filterTitleFa: String,
+    onResetFilter: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_filtered_empty_state"),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xCC112230),
+        border = BorderStroke(1.dp, SaffronGoldLight.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "هنوز بازی در دسته «$filterTitleFa» ثبت نشده است",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFF3D4)
+            )
+            Surface(
+                onClick = onResetFilter,
+                shape = CircleShape,
+                color = SaffronGold,
+                contentColor = Color(0xFF1C1917)
+            ) {
+                Text(
+                    text = "نمایش همه بازی‌ها",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CatalogSectionHeader(gameCount: Int) {
     Row(
         modifier = Modifier
@@ -1098,7 +1282,7 @@ private fun GameCatalogGridCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(106.dp)
+                    .height(86.dp)
             ) {
                 SafeGameArtworkImage(
                     cardImageRes = game.cardImageRes,
@@ -1192,8 +1376,8 @@ private fun GameCatalogGridCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = game.titleFa,
@@ -1204,9 +1388,10 @@ private fun GameCatalogGridCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                FlowRow(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (supportsSoloAi) {
                         GameCapabilityChip(
@@ -1248,10 +1433,11 @@ private fun GameCapabilityChip(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 1.5.dp)
         )
     }
 }

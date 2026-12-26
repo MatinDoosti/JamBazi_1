@@ -223,7 +223,7 @@ fun ChaharBargDealingPendingScreen(
     BackHandler { showLeaveDialog = true }
 
     GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+        theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
         respectTableThemeOverride = true
     ) {
         Scaffold(
@@ -578,7 +578,7 @@ fun ChaharBargGameplayScreen(
     }
 
     GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+        theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
         respectTableThemeOverride = true
     ) {
         // چیدمان ۱۰۰٪ قفل بدون اسکرول عمودی: همه اجزا هم‌زمان در صفحه جا می‌گیرند

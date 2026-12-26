@@ -138,6 +138,7 @@ import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.SaffronGoldLight
 import com.example.ui.theme.TurnAnnouncementRibbon
 import com.example.ui.session.ErrorMessageCard
@@ -166,7 +167,9 @@ fun UnoDealingPendingScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
-        respectTableThemeOverride = true
+        respectTableThemeOverride = true,
+        backdropDrawableRes = R.drawable.bg_game_uno,
+        backdropScrimAlpha = 0.22f
     ) {
     Scaffold(
         modifier = modifier
@@ -453,7 +456,9 @@ fun UnoGameplayScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
-        respectTableThemeOverride = true
+        respectTableThemeOverride = true,
+        backdropDrawableRes = R.drawable.bg_game_uno,
+        backdropScrimAlpha = 0.20f
     ) {
     BoxWithConstraints(
         modifier = modifier
@@ -1672,7 +1677,9 @@ fun UnoResultsScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
-        respectTableThemeOverride = true
+        respectTableThemeOverride = true,
+        backdropDrawableRes = R.drawable.bg_game_uno,
+        backdropScrimAlpha = 0.28f
     ) {
         if (isMatchFinished) {
             GameAtmosphereOverlay(

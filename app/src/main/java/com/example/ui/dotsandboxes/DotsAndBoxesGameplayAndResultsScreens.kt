@@ -140,6 +140,7 @@ import com.example.ui.session.LocalInGameUtilityHudActions
 import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.SaffronGold
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -241,6 +242,8 @@ fun DotsAndBoxesGameplayScreen(
     }
     GameTableBackground(
         theme = GameSurfaceTheme.WOOD_BOARD,
+        backdropDrawableRes = R.drawable.bg_game_dots_and_boxes,
+        backdropScrimAlpha = 0.20f,
         modifier = modifier
     ) {
         Box(
@@ -1188,6 +1191,8 @@ fun DotsAndBoxesResultsScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.WOOD_BOARD,
+        backdropDrawableRes = R.drawable.bg_game_dots_and_boxes,
+        backdropScrimAlpha = 0.20f,
         modifier = modifier
     ) {
         Box(

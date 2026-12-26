@@ -183,7 +183,7 @@ fun SoloAiGamePickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
                     .testTag("solo_ai_picker_list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -293,8 +293,9 @@ private fun SoloAiGamePickerItem(
                         text = option.titleFa,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = CircleShape,
@@ -313,7 +314,7 @@ private fun SoloAiGamePickerItem(
                     text = option.descriptionFa,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFCDE0D8),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

@@ -107,6 +107,7 @@ import com.example.ui.session.ErrorMessageCard
 import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.KhafashiAmberAccent
 import com.example.ui.theme.KhafashiAmberContainerDark
 import com.example.ui.theme.KhafashiAmberContainerLight
@@ -191,6 +192,8 @@ fun KhafashiGameplayScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.PARTY_STAGE,
+        backdropDrawableRes = R.drawable.bg_game_khafashi,
+        backdropScrimAlpha = 0.22f,
         modifier = modifier
     ) {
     ConfettiCannonOverlay(

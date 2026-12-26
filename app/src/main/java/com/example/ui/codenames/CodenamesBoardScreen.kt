@@ -113,6 +113,7 @@ import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.SaffronGold
 import com.example.ui.session.ErrorMessageCard
 import com.example.ui.session.LocalSessionChatAction
@@ -232,6 +233,8 @@ fun CodenamesDealingPendingScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.WOOD_BOARD,
+        backdropDrawableRes = R.drawable.bg_game_codenames,
+        backdropScrimAlpha = 0.28f,
         modifier = modifier
     ) {
     Scaffold(
@@ -380,6 +383,8 @@ fun CodenamesBoardScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.WOOD_BOARD,
+        backdropDrawableRes = R.drawable.bg_game_codenames,
+        backdropScrimAlpha = 0.28f,
         modifier = modifier
     ) {
     Box(

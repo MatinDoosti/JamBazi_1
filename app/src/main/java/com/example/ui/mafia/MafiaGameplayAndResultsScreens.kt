@@ -88,6 +88,7 @@ import com.example.ui.motion.PulsingUrgentTimerBar
 import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 
 /**
  * صفحه اصلی و تمام‌فاز بازی «مافیا بدون راوی» با اتمسفر پویا، کارت نقش محرمانه و بازخورد لمسی/صوتی.
@@ -193,6 +194,8 @@ fun MafiaGameplayAndResultsScreen(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         GameTableBackground(
             theme = GameSurfaceTheme.NOIR_NIGHT,
+            backdropDrawableRes = R.drawable.img_mafia_game_1797855532510,
+            backdropScrimAlpha = 0.72f,
             modifier = modifier.testTag("mafia_gameplay_screen"),
         ) {
             Box(

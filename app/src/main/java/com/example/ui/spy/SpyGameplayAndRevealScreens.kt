@@ -129,6 +129,7 @@ import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.motion.PulsingUrgentTimerBar
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.SaffronGold
 
 /**
@@ -143,6 +144,8 @@ private fun SpyBriefingRadarBackdrop(
 ) {
     GameTableBackground(
         theme = GameSurfaceTheme.NOIR_NIGHT,
+        backdropDrawableRes = R.drawable.bg_game_spy,
+        backdropScrimAlpha = 0.28f,
         modifier = modifier
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

@@ -169,7 +169,7 @@ fun HaftKhabisDealingPendingScreen(
     BackHandler { showLeaveDialog = true }
 
     GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+        theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
         respectTableThemeOverride = true
     ) {
         Scaffold(
@@ -537,7 +537,7 @@ fun HaftKhabisGameplayScreen(
     }
 
     GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+        theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
         respectTableThemeOverride = true
     ) {
         // چیدمان قفل‌شده تمام‌صفحه بدون اسکرول عمودی برای تمام بازی‌های ۲ تا ۸+ نفره

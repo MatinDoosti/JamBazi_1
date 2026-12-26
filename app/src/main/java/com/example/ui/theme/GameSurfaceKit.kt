@@ -1,10 +1,12 @@
 package com.example.ui.theme
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +48,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
@@ -74,32 +80,51 @@ enum class GameSurfaceTheme {
     ROYAL_PARLOR,
     /** Rich woven emerald velvet tabletop with stitched gold trim and mahogany rail (Card Games). */
     CASINO_FELT_GREEN,
-    /** Rich woven burgundy velvet tabletop with stitched gold trim and mahogany rail (Uno & Royal Tables). */
+    /** Rich woven burgundy velvet tabletop backed by authentic rosette artwork and mahogany rail. */
     CASINO_FELT_BURGUNDY,
+    /** Authentic crimson Persian Carpet (فرش سنتی لاکی) with Toranj medallion inside mahogany frame. */
+    PERSIAN_CARPET_CRIMSON,
+    /** Authentic navy/turquoise Persian Termeh (ترمه لاجوردی) with gold Boteh paisley motifs inside mahogany frame. */
+    PERSIAN_TERMEH_NAVY,
     /** Warm oak/walnut wood-grain tabletop framing (Board Games). */
     WOOD_BOARD,
-    /** Warm parchment ruled notebook surface (Word & Paper Games — Phase 53 ready). */
+    /** Warm parchment ruled notebook surface (Word & Paper Games). */
     PAPER_NOTEBOOK,
-    /** Deep moonlit noir night table with subtle crimson-gold rim (Social Deduction — Phase 53 ready). */
+    /** Deep moonlit noir night table with subtle crimson-gold rim (Social Deduction). */
     NOIR_NIGHT,
-    /** Festive plum-and-gold spotlight party stage (Party & Music Games — Phase 53 ready). */
+    /** Festive plum-and-gold spotlight party stage (Party & Music Games). */
     PARTY_STAGE
 }
 
 private fun TableThemeOverride.resolveSurfaceTheme(default: GameSurfaceTheme): GameSurfaceTheme {
     return when (this) {
         TableThemeOverride.AUTO -> default
-        TableThemeOverride.EMERALD_FELT -> GameSurfaceTheme.CASINO_FELT_GREEN
+        TableThemeOverride.EMERALD_FELT -> GameSurfaceTheme.PERSIAN_CARPET_CRIMSON
         TableThemeOverride.ROYAL_BURGUNDY -> GameSurfaceTheme.CASINO_FELT_BURGUNDY
-        TableThemeOverride.MIDNIGHT_TABLE -> GameSurfaceTheme.ROYAL_PARLOR
+        TableThemeOverride.MIDNIGHT_TABLE -> GameSurfaceTheme.PERSIAN_TERMEH_NAVY
         TableThemeOverride.NOCTURNAL_DARK -> GameSurfaceTheme.NOIR_NIGHT
     }
 }
 
+private fun TableThemeOverride.overrideBackdropRes(): Int? = when (this) {
+    TableThemeOverride.AUTO -> null
+    TableThemeOverride.EMERALD_FELT -> R.drawable.bg_chahar_barg_crimson_carpet
+    TableThemeOverride.ROYAL_BURGUNDY -> R.drawable.bg_game_haft_khabis
+    TableThemeOverride.MIDNIGHT_TABLE -> R.drawable.bg_game_chahar_barg
+    TableThemeOverride.NOCTURNAL_DARK -> null
+}
+
+private fun GameSurfaceTheme.themeBackdropRes(): Int? = when (this) {
+    GameSurfaceTheme.PERSIAN_CARPET_CRIMSON -> R.drawable.bg_chahar_barg_crimson_carpet
+    GameSurfaceTheme.PERSIAN_TERMEH_NAVY -> R.drawable.bg_game_chahar_barg
+    GameSurfaceTheme.CASINO_FELT_BURGUNDY -> R.drawable.bg_game_haft_khabis
+    else -> null
+}
+
 /**
- * Full-screen game-art backdrop with procedural woven textures, Persian geometric motifs,
- * warm corner vignettes, mahogany wooden rails, and stitched gold inner trim.
- * Pure Compose Canvas — zero raster dependencies and 60fps.
+ * Full-screen game-art backdrop combining authentic Persian carpet, Termeh paisley,
+ * velvet rosette, and per-game WebP/artwork textures with warm mahogany wooden rails,
+ * stitched gold inner trim, and subtle radial edge vignettes for crisp readability.
  */
 @Composable
 fun GameTableBackground(
@@ -107,44 +132,46 @@ fun GameTableBackground(
     modifier: Modifier = Modifier,
     respectTableThemeOverride: Boolean = false,
     showInnerTrim: Boolean = true,
+    @DrawableRes backdropDrawableRes: Int? = null,
+    backdropScrimAlpha: Float = 0.22f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
-    if (respectTableThemeOverride && overridePref != TableThemeOverride.AUTO) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    if (w <= 0f || h <= 0f) return@drawBehind
-                    // ALWAYS preserve the mahogany wooden rail & warm spotlight depth across ALL card themes
-                    val (center, mid, edge) = when (overridePref) {
-                        TableThemeOverride.EMERALD_FELT -> Triple(Color(0xFF8C1C2B), Color(0xFF5A0F1A), Color(0xFF2E070D))
-                        TableThemeOverride.ROYAL_BURGUNDY -> Triple(Color(0xFF7A1D35), Color(0xFF4D1122), Color(0xFF280712))
-                        TableThemeOverride.MIDNIGHT_TABLE -> Triple(Color(0xFF1D4178), Color(0xFF10284F), Color(0xFF07142C))
-                        TableThemeOverride.NOCTURNAL_DARK -> Triple(Color(0xFF1F2B47), Color(0xFF121A30), Color(0xFF080D1A))
-                        TableThemeOverride.AUTO -> Triple(Color(0xFF1D6B4F), Color(0xFF104734), Color(0xFF07261C))
-                    }
-                    drawCasinoFeltSurface(
-                        w = w,
-                        h = h,
-                        feltCenter = center,
-                        feltMid = mid,
-                        feltEdge = edge,
-                        showInnerTrim = showInnerTrim
-                    )
-                },
-            content = content
-        )
-        return
-    }
-
-    val effectiveTheme = if (respectTableThemeOverride) {
+    val isOverridden = respectTableThemeOverride && overridePref != TableThemeOverride.AUTO
+    val effectiveTheme = if (isOverridden) {
         overridePref.resolveSurfaceTheme(theme)
     } else {
         theme
     }
+    val resolvedDrawableRes = if (isOverridden) {
+        overridePref.overrideBackdropRes()
+    } else {
+        backdropDrawableRes ?: effectiveTheme.themeBackdropRes()
+    }
+
+    val context = LocalContext.current
+    val hasValidDrawable = remember(context, resolvedDrawableRes) {
+        resolvedDrawableRes != null && runCatching {
+            context.resources.getResourceName(resolvedDrawableRes)
+        }.isSuccess
+    }
+
+    // Decide whether to show the mahogany wooden table rail around the surface
+    val isCardTextureTheme =
+        effectiveTheme == GameSurfaceTheme.PERSIAN_CARPET_CRIMSON ||
+            effectiveTheme == GameSurfaceTheme.PERSIAN_TERMEH_NAVY ||
+            effectiveTheme == GameSurfaceTheme.CASINO_FELT_BURGUNDY ||
+            effectiveTheme == GameSurfaceTheme.CASINO_FELT_GREEN ||
+            isOverridden
+
+    val useWoodRail = isCardTextureTheme && (
+        effectiveTheme == GameSurfaceTheme.PERSIAN_CARPET_CRIMSON ||
+            effectiveTheme == GameSurfaceTheme.CASINO_FELT_GREEN ||
+            effectiveTheme == GameSurfaceTheme.NOIR_NIGHT ||
+            (isOverridden && overridePref == TableThemeOverride.NOCTURNAL_DARK)
+        )
+    val railDp = if (useWoodRail) 10.dp else 0.dp
+    val cornerDp = if (useWoodRail) 20.dp else 0.dp
 
     Box(
         modifier = modifier
@@ -153,7 +180,17 @@ fun GameTableBackground(
                 val w = size.width
                 val h = size.height
                 if (w <= 0f || h <= 0f) return@drawBehind
-                when (effectiveTheme) {
+
+                if (isOverridden && overridePref == TableThemeOverride.NOCTURNAL_DARK) {
+                    drawCasinoFeltSurface(
+                        w = w,
+                        h = h,
+                        feltCenter = Color(0xFF1F2B47),
+                        feltMid = Color(0xFF121A30),
+                        feltEdge = Color(0xFF080D1A),
+                        showInnerTrim = showInnerTrim
+                    )
+                } else when (effectiveTheme) {
                     GameSurfaceTheme.ROYAL_PARLOR -> drawRoyalParlorSurface(w, h)
                     GameSurfaceTheme.CASINO_FELT_GREEN -> drawCasinoFeltSurface(
                         w = w,
@@ -171,13 +208,246 @@ fun GameTableBackground(
                         feltEdge = Color(0xFF280712),
                         showInnerTrim = showInnerTrim
                     )
+                    GameSurfaceTheme.PERSIAN_CARPET_CRIMSON -> drawPersianCarpetFallback(w, h, showInnerTrim)
+                    GameSurfaceTheme.PERSIAN_TERMEH_NAVY -> drawPersianTermehFallback(w, h, showInnerTrim)
                     GameSurfaceTheme.WOOD_BOARD -> drawWoodBoardSurface(w, h, showInnerTrim)
                     GameSurfaceTheme.PAPER_NOTEBOOK -> drawPaperNotebookSurface(w, h)
                     GameSurfaceTheme.NOIR_NIGHT -> drawNoirNightSurface(w, h, showInnerTrim)
                     GameSurfaceTheme.PARTY_STAGE -> drawPartyStageSurface(w, h, showInnerTrim)
                 }
-            },
-        content = content
+            }
+    ) {
+        if (hasValidDrawable && resolvedDrawableRes != null) {
+            // Render the authentic Persian carpet, Termeh, velvet rosette, or per-game WebP texture
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        if (useWoodRail) {
+                            Modifier
+                                .padding(railDp)
+                                .clip(RoundedCornerShape(cornerDp))
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
+                Image(
+                    painter = painterResource(id = resolvedDrawableRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                // Overlay subtle warm table spotlight, radial edge vignette & readability scrim
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            if (w <= 0f || h <= 0f) return@drawBehind
+                            when {
+                                effectiveTheme == GameSurfaceTheme.PERSIAN_CARPET_CRIMSON -> {
+                                    // Preserve carpet richness while keeping cards ultra-crisp via soft edge vignette
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0x0E000000),
+                                                Color(0x301B0308),
+                                                Color(0x6E120205)
+                                            ),
+                                            center = Offset(w * 0.5f, h * 0.45f),
+                                            radius = maxOf(w, h) * 0.72f
+                                        )
+                                    )
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color(0x1BFFF3C4), Color.Transparent),
+                                            center = Offset(w * 0.5f, h * 0.44f),
+                                            radius = minOf(w, h) * 0.48f
+                                        ),
+                                        radius = minOf(w, h) * 0.48f,
+                                        center = Offset(w * 0.5f, h * 0.44f)
+                                    )
+                                }
+                                effectiveTheme == GameSurfaceTheme.PERSIAN_TERMEH_NAVY -> {
+                                    // Let the intricate gold Boteh paisley & wooden inlay shine richly
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0x08000000),
+                                                Color(0x28051024),
+                                                Color(0x5C030916)
+                                            ),
+                                            center = Offset(w * 0.5f, h * 0.46f),
+                                            radius = maxOf(w, h) * 0.76f
+                                        )
+                                    )
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color(0x1AFFEFC4), Color.Transparent),
+                                            center = Offset(w * 0.5f, h * 0.44f),
+                                            radius = minOf(w, h) * 0.50f
+                                        ),
+                                        radius = minOf(w, h) * 0.50f,
+                                        center = Offset(w * 0.5f, h * 0.44f)
+                                    )
+                                }
+                                effectiveTheme == GameSurfaceTheme.CASINO_FELT_BURGUNDY -> {
+                                    // Preserve brass-studded mahogany frame & gold rosette on velvet
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0x0A000000),
+                                                Color(0x2A1A040C),
+                                                Color(0x5E120208)
+                                            ),
+                                            center = Offset(w * 0.5f, h * 0.44f),
+                                            radius = maxOf(w, h) * 0.74f
+                                        )
+                                    )
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color(0x1DFFF2C6), Color.Transparent),
+                                            center = Offset(w * 0.5f, h * 0.42f),
+                                            radius = minOf(w, h) * 0.50f
+                                        ),
+                                        radius = minOf(w, h) * 0.50f,
+                                        center = Offset(w * 0.5f, h * 0.42f)
+                                    )
+                                }
+                                else -> {
+                                    val scrim = backdropScrimAlpha.coerceIn(0f, 0.88f)
+                                    drawRect(color = Color.Black.copy(alpha = scrim))
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color(0x55000000)
+                                            ),
+                                            center = Offset(w * 0.5f, h * 0.45f),
+                                            radius = maxOf(w, h) * 0.80f
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                )
+            }
+            // Draw mahogany rail border + brass studs + stitched gold trim over carpet/termeh edges
+            if (isCardTextureTheme) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            if (w <= 0f || h <= 0f) return@drawBehind
+                            if (useWoodRail) {
+                                drawMahoganyRailOverlay(w, h, railDp.toPx(), cornerDp.toPx(), showInnerTrim)
+                            } else {
+                                val rimInset = 6.dp.toPx()
+                                drawRoundRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0x99F3C669),
+                                            Color(0x44A8762B),
+                                            Color(0xAAF7D98C)
+                                        )
+                                    ),
+                                    topLeft = Offset(rimInset, rimInset),
+                                    size = Size(
+                                        (w - rimInset * 2f).coerceAtLeast(0f),
+                                        (h - rimInset * 2f).coerceAtLeast(0f)
+                                    ),
+                                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                                    style = Stroke(width = 1.1.dp.toPx())
+                                )
+                            }
+                        }
+                )
+            }
+        }
+
+        content()
+    }
+}
+
+private fun DrawScope.drawMahoganyRailOverlay(
+    w: Float,
+    h: Float,
+    railThickness: Float,
+    corner: Float,
+    showInnerTrim: Boolean
+) {
+    // Recessed lip shadow between mahogany rail and carpet/felt
+    drawRoundRect(
+        color = Color(0xBB000000),
+        topLeft = Offset(railThickness - 1.5.dp.toPx(), railThickness - 1.5.dp.toPx()),
+        size = Size((w - railThickness * 2f + 3.dp.toPx()).coerceAtLeast(0f), (h - railThickness * 2f + 3.dp.toPx()).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius(corner + 1.5.dp.toPx(), corner + 1.5.dp.toPx()),
+        style = Stroke(width = 3.dp.toPx())
+    )
+    // Decorative gold rail rim
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xCCF3C669),
+                Color(0x66A8762B),
+                Color(0xDDF7D98C)
+            )
+        ),
+        topLeft = Offset(railThickness, railThickness),
+        size = Size((w - railThickness * 2f).coerceAtLeast(0f), (h - railThickness * 2f).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius(corner, corner),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+    if (showInnerTrim) {
+        val stitchInset = railThickness + 8.dp.toPx()
+        drawRoundRect(
+            color = Color(0x4AE6BC63),
+            topLeft = Offset(stitchInset, stitchInset),
+            size = Size((w - stitchInset * 2f).coerceAtLeast(0f), (h - stitchInset * 2f).coerceAtLeast(0f)),
+            cornerRadius = CornerRadius((corner - 4.dp.toPx()).coerceAtLeast(4f), (corner - 4.dp.toPx()).coerceAtLeast(4f)),
+            style = Stroke(
+                width = 0.9.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+            )
+        )
+    }
+    // Brass corner studs on mahogany rail
+    val studOffset = railThickness * 0.5f
+    val studR = 2.dp.toPx()
+    val studColor = Color(0xB3F3C669)
+    listOf(
+        Offset(studOffset + 12.dp.toPx(), studOffset),
+        Offset(w - studOffset - 12.dp.toPx(), studOffset),
+        Offset(studOffset + 12.dp.toPx(), h - studOffset),
+        Offset(w - studOffset - 12.dp.toPx(), h - studOffset)
+    ).forEach { pos ->
+        drawCircle(color = studColor, radius = studR, center = pos)
+    }
+}
+
+private fun DrawScope.drawPersianCarpetFallback(w: Float, h: Float, showInnerTrim: Boolean) {
+    drawCasinoFeltSurface(
+        w = w,
+        h = h,
+        feltCenter = Color(0xFF8E1B2A),
+        feltMid = Color(0xFF63101C),
+        feltEdge = Color(0xFF35070E),
+        showInnerTrim = showInnerTrim
+    )
+}
+
+private fun DrawScope.drawPersianTermehFallback(w: Float, h: Float, showInnerTrim: Boolean) {
+    drawCasinoFeltSurface(
+        w = w,
+        h = h,
+        feltCenter = Color(0xFF1D4178),
+        feltMid = Color(0xFF10284F),
+        feltEdge = Color(0xFF07142C),
+        showInnerTrim = showInnerTrim
     )
 }
 
@@ -327,16 +597,23 @@ private fun DrawScope.drawCasinoFeltSurface(
         cornerRadius = CornerRadius(feltCorner, feltCorner)
     )
 
-    // Subtle woven felt diagonal cross-hatch texture
-    val step = 18.dp.toPx()
-    val weaveColor = Color(0x0AFFFFFF)
+    // Rich dual-direction woven velvet felt cross-hatch texture
+    val step = 14.dp.toPx()
+    val weaveLight = Color(0x0DFFFFFF)
+    val weaveDark = Color(0x10000000)
     var x = -h
     while (x < w + h) {
         drawLine(
-            color = weaveColor,
+            color = weaveLight,
             start = Offset(x, railThickness),
             end = Offset(x + feltH * 0.45f, h - railThickness),
-            strokeWidth = 0.7.dp.toPx()
+            strokeWidth = 0.65.dp.toPx()
+        )
+        drawLine(
+            color = weaveDark,
+            start = Offset(x + feltH * 0.45f, railThickness),
+            end = Offset(x, h - railThickness),
+            strokeWidth = 0.65.dp.toPx()
         )
         x += step
     }

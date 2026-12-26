@@ -314,7 +314,7 @@ fun PassAndPlayGamePickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp)
+                    .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
                     .testTag("pass_and_play_picker_list"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -327,7 +327,7 @@ fun PassAndPlayGamePickerDialog(
 
                 if (tabletopOptions.isNotEmpty()) {
                     PassAndPlaySectionHeader(
-                        title = PassAndPlayMode.TABLETOP_TURN_BASED.labelFa,
+                        title = "${PassAndPlayMode.TABLETOP_TURN_BASED.labelFa} (${PersianDigits.format(tabletopOptions.size)})",
                         icon = Icons.Filled.Groups
                     )
                     tabletopOptions.forEach { option ->
@@ -340,7 +340,7 @@ fun PassAndPlayGamePickerDialog(
 
                 if (passShieldOptions.isNotEmpty()) {
                     PassAndPlaySectionHeader(
-                        title = PassAndPlayMode.PASS_WITH_ROLE_SHIELD.labelFa,
+                        title = "${PassAndPlayMode.PASS_WITH_ROLE_SHIELD.labelFa} (${PersianDigits.format(passShieldOptions.size)})",
                         icon = Icons.Filled.Shield
                     )
                     passShieldOptions.forEach { option ->
@@ -455,8 +455,9 @@ private fun PassAndPlayGamePickerItem(
                         text = option.titleFa,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = CircleShape,

@@ -94,6 +94,7 @@ import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.session.ErrorMessageCard
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.R
 import com.example.ui.theme.YogiCardOnVivid
 import com.example.ui.theme.YogiGreenBorderDark
 import com.example.ui.theme.YogiGreenDeep
@@ -157,6 +158,8 @@ fun YogiGameplayScreen(
 
     GameTableBackground(
         theme = GameSurfaceTheme.PARTY_STAGE,
+        backdropDrawableRes = R.drawable.bg_game_yogi,
+        backdropScrimAlpha = 0.22f,
         modifier = modifier
     ) {
     ConfettiCannonOverlay(
