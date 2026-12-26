@@ -193,6 +193,16 @@ class OnlineRelaySessionIntegrationTest {
                 when (cur.phase) {
                     TajerTurnPhase.AWAITING_ROLL -> actor.rollTajerShahrDice().getOrThrow()
                     TajerTurnPhase.AWAITING_BUY_DECISION -> actor.skipBuyTajerShahrProperty().getOrThrow()
+                    TajerTurnPhase.AWAITING_AUCTION -> {
+                        val bidderId = cur.pendingAuction!!.currentBidderId!!
+                        val bidderNode = allNodes.first { it.localPlayerId.value == bidderId }
+                        bidderNode.passTajerShahrAuction().getOrThrow()
+                    }
+                    TajerTurnPhase.AWAITING_TRADE_RESPONSE -> {
+                        val targetId = cur.pendingTrade!!.targetPlayerId
+                        val targetNode = allNodes.first { it.localPlayerId.value == targetId }
+                        targetNode.rejectTajerShahrTrade().getOrThrow()
+                    }
                     TajerTurnPhase.AWAITING_DEBT_RESOLUTION -> {
                         val debt = cur.pendingDebt!!
                         if (cur.activePlayer!!.cash >= debt.amount) {

@@ -75,7 +75,7 @@ class TajerShahrUiRobolectricTest {
         ).state
         val buyState = base.copy(
             phase = TajerTurnPhase.AWAITING_BUY_DECISION,
-            pendingBuyTileIndex = 23 // تهران (400)
+            pendingBuyTileIndex = 39 // تهران (400)
         )
         var bought = false
         var skipped = false
@@ -146,7 +146,7 @@ class TajerShahrUiRobolectricTest {
             phase = TajerTurnPhase.AWAITING_END_TURN,
             properties = mapOf(
                 1 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false),
-                2 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false)
+                3 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false)
             )
         )
         var builtTile = -1
@@ -167,9 +167,9 @@ class TajerShahrUiRobolectricTest {
         composeRule.onNodeWithTag("tajer_open_portfolio_button").performClick()
         composeRule.onNodeWithTag("tajer_portfolio_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("tajer_build_btn_1").assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("tajer_mortgage_btn_2").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("tajer_mortgage_btn_3").assertIsEnabled().performClick()
         assertEquals(1, builtTile)
-        assertEquals(2, mortgagedTile)
+        assertEquals(3, mortgagedTile)
     }
 
     @Test

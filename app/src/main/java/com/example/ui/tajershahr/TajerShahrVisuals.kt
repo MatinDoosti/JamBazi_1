@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Paid
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -278,21 +281,21 @@ fun TajerShahrBoardGrid(
                     .padding(3.dp)
             ) {
                 val boardPx = with(LocalDensity.current) { maxWidth.toPx() }
-                val cellPx = boardPx / 7f
+                val cellPx = boardPx / 11f
 
                 Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    // Top row: 0..6
+                    // Top row: 20 (Free Parking) .. 30 (Go to Jail)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        for (idx in 0..6) {
-                            val orient = if (idx == 0 || idx == 6) TileEdgeOrientation.CORNER else TileEdgeOrientation.TOP_ROW
+                        for (idx in 20..30) {
+                            val orient = if (idx == 20 || idx == 30) TileEdgeOrientation.CORNER else TileEdgeOrientation.TOP_ROW
                             TajerBoardTileCell(
                                 tile = TajerShahrBoardAndDecks.tileAt(idx),
                                 orientation = orient,
@@ -306,21 +309,21 @@ fun TajerShahrBoardGrid(
                         }
                     }
 
-                    // Middle 5 rows: Left col (23 downTo 19) + 5x5 Lawn Center + Right col (7..11)
+                    // Middle 9 rows: Left col (19 downTo 11) + 9x9 Lawn Center + Right col (31..39)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(5f),
-                        horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+                            .weight(9f),
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        // Left column: 23 downTo 19
+                        // Left column: 19 downTo 11
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            for (idx in 23 downTo 19) {
+                            for (idx in 19 downTo 11) {
                                 TajerBoardTileCell(
                                     tile = TajerShahrBoardAndDecks.tileAt(idx),
                                     orientation = TileEdgeOrientation.LEFT_COL,
@@ -340,18 +343,18 @@ fun TajerShahrBoardGrid(
                             isCardFaceUp = isCardFaceUp,
                             onDismissCard = onDismissCard,
                             modifier = Modifier
-                                .weight(5f)
+                                .weight(9f)
                                 .fillMaxHeight()
                         )
 
-                        // Right column: 7..11
+                        // Right column: 31..39
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            for (idx in 7..11) {
+                            for (idx in 31..39) {
                                 TajerBoardTileCell(
                                     tile = TajerShahrBoardAndDecks.tileAt(idx),
                                     orientation = TileEdgeOrientation.RIGHT_COL,
@@ -366,15 +369,15 @@ fun TajerShahrBoardGrid(
                         }
                     }
 
-                    // Bottom row: 18 downTo 12
+                    // Bottom row: 10 (Jail) downTo 0 (GO - Bottom Right)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        for (idx in 18 downTo 12) {
-                            val orient = if (idx == 18 || idx == 12) TileEdgeOrientation.CORNER else TileEdgeOrientation.BOTTOM_ROW
+                        for (idx in 10 downTo 0) {
+                            val orient = if (idx == 10 || idx == 0) TileEdgeOrientation.CORNER else TileEdgeOrientation.BOTTOM_ROW
                             TajerBoardTileCell(
                                 tile = TajerShahrBoardAndDecks.tileAt(idx),
                                 orientation = orient,
@@ -413,7 +416,7 @@ fun TajerShahrBoardGrid(
                     )
                 }
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val cPx = size.width / 7f
+                    val cPx = size.width / 11f
                     val alive = state.players.filter { !it.isBankrupt }
 
                     // گروه‌بندی مهره‌های ایستاده برای چیدمان مرتب در خانه‌های مشترک
@@ -500,14 +503,17 @@ fun TajerShahrBoardGrid(
 }
 
 /**
- * Coordinates (col, row) in a 7x7 board perimeter for tile indices 0..23 clockwise.
+ * Coordinates (col, row) in an 11x11 board perimeter for tile indices 0..39 clockwise from bottom-right (GO).
  */
-internal fun tileGridCoords(index: Int): Pair<Int, Int> = when (index.mod(TajerShahrConstants.BOARD_SIZE)) {
-    in 0..6 -> index.mod(TajerShahrConstants.BOARD_SIZE) to 0
-    in 7..11 -> 6 to (index.mod(TajerShahrConstants.BOARD_SIZE) - 6)
-    in 12..18 -> (18 - index.mod(TajerShahrConstants.BOARD_SIZE)) to 6
-    in 19..23 -> 0 to (24 - index.mod(TajerShahrConstants.BOARD_SIZE))
-    else -> 0 to 0
+internal fun tileGridCoords(index: Int): Pair<Int, Int> {
+    val i = index.mod(TajerShahrConstants.BOARD_SIZE)
+    return when (i) {
+        in 0..10 -> (10 - i) to 10
+        in 11..19 -> 0 to (20 - i)
+        in 20..30 -> (i - 20) to 0
+        in 31..39 -> 10 to (i - 30)
+        else -> 10 to 10
+    }
 }
 
 /**
@@ -1193,6 +1199,50 @@ private fun SpecialOrCornerTileContent(tile: TajerBoardTile) {
                     fontSize = 7.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFFB45309),
+                    maxLines = 1
+                )
+            }
+            TajerTileType.STATION -> {
+                Icon(
+                    imageVector = Icons.Filled.Train,
+                    contentDescription = null,
+                    tint = Color(0xFF1E293B),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = tile.nameFa.removePrefix("ایستگاه "),
+                    fontSize = 6.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = TajerShahrPalette.InkDark,
+                    maxLines = 1
+                )
+                Text(
+                    text = PersianDigits.format(tile.price),
+                    fontSize = 6.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF047857),
+                    maxLines = 1
+                )
+            }
+            TajerTileType.UTILITY -> {
+                Icon(
+                    imageVector = if (tile.nameFa.contains("برق")) Icons.Filled.Bolt else Icons.Filled.WaterDrop,
+                    contentDescription = null,
+                    tint = if (tile.nameFa.contains("برق")) Color(0xFFD97706) else Color(0xFF0284C7),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = if (tile.nameFa.contains("برق")) "برق" else "آب",
+                    fontSize = 6.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = TajerShahrPalette.InkDark,
+                    maxLines = 1
+                )
+                Text(
+                    text = PersianDigits.format(tile.price),
+                    fontSize = 6.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF047857),
                     maxLines = 1
                 )
             }

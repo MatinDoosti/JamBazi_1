@@ -114,6 +114,13 @@ fun TajerShahrGameplayScreen(
     onRollDice: () -> Unit = {},
     onBuyProperty: () -> Unit = {},
     onSkipBuyProperty: () -> Unit = {},
+    onStartAuction: () -> Unit = {},
+    onPlaceAuctionBid: (Int) -> Unit = {},
+    onPassAuction: () -> Unit = {},
+    onProposeTrade: (String, List<Int>, List<Int>, Int, Int) -> Unit = { _, _, _, _, _ -> },
+    onAcceptTrade: () -> Unit = {},
+    onRejectTrade: () -> Unit = {},
+    onCancelTrade: () -> Unit = {},
     onBuildHouse: (Int) -> Unit = {},
     onSellHouse: (Int) -> Unit = {},
     onMortgageProperty: (Int) -> Unit = {},
@@ -531,7 +538,27 @@ fun TajerShahrGameplayScreen(
                             activeIsBot = activeIsBot,
                             soundEnabled = soundEnabled,
                             onBuyProperty = onBuyProperty,
-                            onSkipBuyProperty = onSkipBuyProperty
+                            onSkipBuyProperty = onSkipBuyProperty,
+                            onStartAuction = onStartAuction
+                        )
+                    }
+                    TajerTurnPhase.AWAITING_AUCTION -> {
+                        MonopolyAuctionBanner(
+                            state = state,
+                            canActNow = canActNow,
+                            soundEnabled = soundEnabled,
+                            onPlaceAuctionBid = onPlaceAuctionBid,
+                            onPassAuction = onPassAuction
+                        )
+                    }
+                    TajerTurnPhase.AWAITING_TRADE_RESPONSE -> {
+                        MonopolyTradeBanner(
+                            state = state,
+                            canActNow = canActNow,
+                            soundEnabled = soundEnabled,
+                            onAcceptTrade = onAcceptTrade,
+                            onRejectTrade = onRejectTrade,
+                            onCancelTrade = onCancelTrade
                         )
                     }
                     TajerTurnPhase.AWAITING_DEBT_RESOLUTION -> {
@@ -826,7 +853,8 @@ private fun MonopolyBuyOfferCard(
     activeIsBot: Boolean,
     soundEnabled: Boolean,
     onBuyProperty: () -> Unit,
-    onSkipBuyProperty: () -> Unit
+    onSkipBuyProperty: () -> Unit,
+    onStartAuction: () -> Unit = {}
 ) {
     val tile = state.pendingBuyTileIndex?.let { TajerShahrBoardAndDecks.tileAt(it) } ?: return
     val groupColor = TajerShahrPalette.colorForGroup(tile.colorGroup)
@@ -909,8 +937,20 @@ private fun MonopolyBuyOfferCard(
                             onSkipBuyProperty()
                         },
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.9f)
                             .testTag("tajer_skip_buy_button")
+                    )
+                    BeveledGameButton(
+                        text = "مزایده",
+                        topColor = Color(0xFFD97706),
+                        bottomLipColor = Color(0xFF92400E),
+                        onClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                            onStartAuction()
+                        },
+                        modifier = Modifier
+                            .weight(0.8f)
+                            .testTag("tajer_start_auction_button")
                     )
                     BeveledGameButton(
                         text = "خرید ملک",
@@ -923,8 +963,147 @@ private fun MonopolyBuyOfferCard(
                             onBuyProperty()
                         },
                         modifier = Modifier
-                            .weight(1.3f)
+                            .weight(1.2f)
                             .testTag("tajer_buy_property_button")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonopolyAuctionBanner(
+    state: TajerShahrState,
+    canActNow: Boolean,
+    soundEnabled: Boolean,
+    onPlaceAuctionBid: (Int) -> Unit,
+    onPassAuction: () -> Unit
+) {
+    val auction = state.pendingAuction ?: return
+    val tile = TajerShahrBoardAndDecks.tileAt(auction.tileIndex)
+    val bidder = auction.currentBidderId?.let { state.playerById(it) }
+    val nextMinBid = if (auction.currentBid == 0) 20 else auction.currentBid + 20
+    val canBid = canActNow && bidder != null && bidder.cash >= nextMinBid
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF1E293B),
+        border = BorderStroke(2.dp, TajerShahrPalette.AntiqueGold),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("tajer_auction_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "مزایده «${tile.nameFa}» • بیشترین پیشنهاد: ${PersianDigits.format(auction.currentBid)} سکه",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = TajerShahrPalette.SoftGold
+            )
+            Text(
+                text = "نوبت پیشنهاد: ${bidder?.displayName?.let(::cleanPlayerDisplayName).orEmpty()}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White
+            )
+            if (canActNow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BeveledGameButton(
+                        text = "انصراف",
+                        topColor = Color(0xFF475569),
+                        bottomLipColor = Color(0xFF1E293B),
+                        onClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                            onPassAuction()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tajer_auction_pass_button")
+                    )
+                    BeveledGameButton(
+                        text = "پیشنهاد ${PersianDigits.format(nextMinBid)}",
+                        enabled = canBid,
+                        topColor = Color(0xFF22C55E),
+                        bottomLipColor = Color(0xFF15803D),
+                        onClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                            onPlaceAuctionBid(nextMinBid)
+                        },
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .testTag("tajer_auction_bid_button")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonopolyTradeBanner(
+    state: TajerShahrState,
+    canActNow: Boolean,
+    soundEnabled: Boolean,
+    onAcceptTrade: () -> Unit,
+    onRejectTrade: () -> Unit,
+    onCancelTrade: () -> Unit
+) {
+    val trade = state.pendingTrade ?: return
+    val proposerName = state.playerById(trade.proposerId)?.displayName?.let(::cleanPlayerDisplayName).orEmpty()
+    val targetName = state.playerById(trade.targetPlayerId)?.displayName?.let(::cleanPlayerDisplayName).orEmpty()
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF172554),
+        border = BorderStroke(2.dp, Color(0xFF60A5FA)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("tajer_trade_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "پیشنهاد معامله از $proposerName به $targetName",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = Color.White
+            )
+            if (canActNow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BeveledGameButton(
+                        text = "رد معامله",
+                        topColor = Color(0xFFDC2626),
+                        bottomLipColor = Color(0xFF991B1B),
+                        onClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                            onRejectTrade()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tajer_trade_reject_button")
+                    )
+                    BeveledGameButton(
+                        text = "قبول معامله",
+                        topColor = Color(0xFF22C55E),
+                        bottomLipColor = Color(0xFF15803D),
+                        onClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = soundEnabled)
+                            onAcceptTrade()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tajer_trade_accept_button")
                     )
                 }
             }
@@ -1410,7 +1589,7 @@ private fun TajerTileInspectorSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (tile.type == TajerTileType.PROPERTY) {
+                if (tile.isOwnable) {
                     Box(
                         modifier = Modifier
                             .size(18.dp)
@@ -1425,7 +1604,7 @@ private fun TajerTileInspectorSheet(
                 )
             }
 
-            if (tile.type == TajerTileType.PROPERTY) {
+            if (tile.isOwnable) {
                 val curRent = ownership?.let { TajerShahrStateMachine.calculateRent(state, tile, it) }
                     ?: tile.rentLevels.firstOrNull()
                     ?: 0
@@ -1467,10 +1646,10 @@ private fun TajerTileInspectorSheet(
                             (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN || state.phase == TajerTurnPhase.AWAITING_DEBT_RESOLUTION) &&
                             ownership.level > 0 &&
                             ownership.level >= state.groupMaxLevel(group)
-                        val canMortgage = group != null &&
+                        val canMortgage = tile.isOwnable &&
                             (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN || state.phase == TajerTurnPhase.AWAITING_DEBT_RESOLUTION) &&
                             !ownership.isMortgaged &&
-                            state.groupMaxLevel(group) == 0
+                            (group == null || state.groupMaxLevel(group) == 0)
                         val canUnmortgage =
                             (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN) &&
                                 ownership.isMortgaged &&
@@ -1507,6 +1686,8 @@ private fun TajerTileInspectorSheet(
                     TajerTileType.CHANCE -> "یک کارت تصادفی شانس می‌کشید."
                     TajerTileType.TREASURY -> "یک کارت تصادفی خزانه بازار می‌کشید."
                     TajerTileType.TAX -> "مبلغ ${PersianDigits.format(tile.taxAmount)} سکه مالیات به بانک می‌پردازید."
+                    TajerTileType.STATION -> "ایستگاه راه‌آهن؛ اجاره بر اساس تعداد ایستگاه‌های مالک: ۲۵ / ۵۰ / ۱۰۰ / ۲۰۰ سکه."
+                    TajerTileType.UTILITY -> "شرکت خدماتی؛ اجاره برابر ۴ برابر (یا ۱۰ برابر با مالکیت هر دو شرکت) جمع تاس است."
                     TajerTileType.PROPERTY -> ""
                 }
                 Text(text = info, style = MaterialTheme.typography.bodyMedium)
@@ -1579,10 +1760,10 @@ private fun TajerPortfolioSheet(
                         (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN || state.phase == TajerTurnPhase.AWAITING_DEBT_RESOLUTION) &&
                         own.level > 0 &&
                         own.level >= state.groupMaxLevel(group)
-                    val canMortgage = canActNow && group != null &&
+                    val canMortgage = canActNow && tile.isOwnable &&
                         (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN || state.phase == TajerTurnPhase.AWAITING_DEBT_RESOLUTION) &&
                         !own.isMortgaged &&
-                        state.groupMaxLevel(group) == 0
+                        (group == null || state.groupMaxLevel(group) == 0)
                     val canUnmortgage = canActNow &&
                         (state.phase == TajerTurnPhase.AWAITING_ROLL || state.phase == TajerTurnPhase.AWAITING_END_TURN) &&
                         own.isMortgaged &&

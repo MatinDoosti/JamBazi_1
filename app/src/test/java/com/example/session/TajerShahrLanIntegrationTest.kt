@@ -130,6 +130,16 @@ class TajerShahrLanIntegrationTest {
                         actorNode.declareTajerShahrBankruptcy().getOrThrow()
                     }
                 }
+                TajerTurnPhase.AWAITING_AUCTION -> {
+                    val bidderId = cur.pendingAuction!!.currentBidderId!!
+                    val bidderNode = allNodes.first { it.localPlayerId.value == bidderId }
+                    bidderNode.passTajerShahrAuction().getOrThrow()
+                }
+                TajerTurnPhase.AWAITING_TRADE_RESPONSE -> {
+                    val targetId = cur.pendingTrade!!.targetPlayerId
+                    val targetNode = allNodes.first { it.localPlayerId.value == targetId }
+                    targetNode.rejectTajerShahrTrade().getOrThrow()
+                }
                 TajerTurnPhase.AWAITING_END_TURN -> {
                     actorNode.endTajerShahrTurn().getOrThrow()
                 }

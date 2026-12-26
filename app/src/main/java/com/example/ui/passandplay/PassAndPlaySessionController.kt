@@ -2499,6 +2499,22 @@ class PassAndPlaySessionController {
     fun rollTajerShahrDice() { tajerShahrRunner?.rollDice() ?: return; publishSnapshot() }
     fun buyTajerShahrProperty() { tajerShahrRunner?.buyProperty() ?: return; publishSnapshot() }
     fun skipBuyTajerShahrProperty() { tajerShahrRunner?.skipBuyProperty() ?: return; publishSnapshot() }
+    fun startTajerShahrAuction() { tajerShahrRunner?.startAuction() ?: return; publishSnapshot() }
+    fun placeTajerShahrAuctionBid(amount: Int) { tajerShahrRunner?.placeAuctionBid(amount) ?: return; publishSnapshot() }
+    fun passTajerShahrAuction() { tajerShahrRunner?.passAuction() ?: return; publishSnapshot() }
+    fun proposeTajerShahrTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ) {
+        tajerShahrRunner?.proposeTrade(targetPlayerId, offeredTileIds, requestedTileIds, offeredCash, requestedCash) ?: return
+        publishSnapshot()
+    }
+    fun acceptTajerShahrTrade() { tajerShahrRunner?.acceptTrade() ?: return; publishSnapshot() }
+    fun rejectTajerShahrTrade() { tajerShahrRunner?.rejectTrade() ?: return; publishSnapshot() }
+    fun cancelTajerShahrTrade() { tajerShahrRunner?.cancelTrade() ?: return; publishSnapshot() }
     fun buildTajerShahrHouse(tileIndex: Int) { tajerShahrRunner?.buildHouse(tileIndex) ?: return; publishSnapshot() }
     fun sellTajerShahrHouse(tileIndex: Int) { tajerShahrRunner?.sellHouse(tileIndex) ?: return; publishSnapshot() }
     fun mortgageTajerShahrProperty(tileIndex: Int) { tajerShahrRunner?.mortgageProperty(tileIndex) ?: return; publishSnapshot() }

@@ -14,8 +14,8 @@ import com.example.governance.PlayerId
 import com.example.raft.model.ActionId
 
 /**
- * اجرای آفلاین تک‌گوشی و تک‌نفره با هوش مصنوعی برای بازی «تاجرشهر».
- * تمام قواعد صفحه ۲۴‌خانه‌ای، اقتصاد، زندان، رهن، بدهی و ربات را مستقیماً به
+ * اجرای آفلاین تک‌گوشی و تک‌نفره با هوش مصنوعی برای بازی ۴۰‌خانه‌ای «مونوپولی».
+ * تمام قواعد، مزایده، معامله، زندان، رهن، بدهی و ربات را مستقیماً به
  * [TajerShahrStateMachine] و [TajerShahrBot] می‌سپارد.
  */
 internal class PassAndPlayTajerShahrRunner(
@@ -41,14 +41,16 @@ internal class PassAndPlayTajerShahrRunner(
     fun computeRouting(): PassAndPlayRunnerRouting {
         val st = sm.state
         val fallbackPid = orderedPlayerIds.firstOrNull() ?: PlayerId("pnp_0")
-        val actorId = st.activePlayer?.let { PlayerId(it.playerId) } ?: fallbackPid
+        val actorId = st.actingPlayerId?.let { PlayerId(it) } ?: fallbackPid
         return PassAndPlayRunnerRouting(
             activePlayerId = actorId,
             pendingPrivacyPlayerId = null,
             secretContextKey = null,
             modeLabelFa = when (st.phase) {
                 TajerTurnPhase.AWAITING_ROLL -> if (actorId in botPlayerIds) "نوبت ربات" else "تاس بریز"
-                TajerTurnPhase.AWAITING_BUY_DECISION -> "خرید ملک"
+                TajerTurnPhase.AWAITING_BUY_DECISION -> "خرید یا مزایده"
+                TajerTurnPhase.AWAITING_AUCTION -> "مزایده زنده"
+                TajerTurnPhase.AWAITING_TRADE_RESPONSE -> "پاسخ به معامله"
                 TajerTurnPhase.AWAITING_DEBT_RESOLUTION -> "تسویه بدهی"
                 TajerTurnPhase.AWAITING_END_TURN -> "مدیریت و پایان نوبت"
                 TajerTurnPhase.MATCH_FINISHED -> "پایان مسابقه"
@@ -60,6 +62,27 @@ internal class PassAndPlayTajerShahrRunner(
     fun rollDice() = apply(TajerShahrCommand.RollDice)
     fun buyProperty() = apply(TajerShahrCommand.BuyProperty)
     fun skipBuyProperty() = apply(TajerShahrCommand.SkipBuyProperty)
+    fun startAuction() = apply(TajerShahrCommand.StartAuction)
+    fun placeAuctionBid(amount: Int) = apply(TajerShahrCommand.PlaceAuctionBid(amount))
+    fun passAuction() = apply(TajerShahrCommand.PassAuction)
+    fun proposeTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ) = apply(
+        TajerShahrCommand.ProposeTrade(
+            targetPlayerId = targetPlayerId,
+            offeredTileIds = offeredTileIds,
+            requestedTileIds = requestedTileIds,
+            offeredCash = offeredCash,
+            requestedCash = requestedCash
+        )
+    )
+    fun acceptTrade() = apply(TajerShahrCommand.AcceptTrade)
+    fun rejectTrade() = apply(TajerShahrCommand.RejectTrade)
+    fun cancelTrade() = apply(TajerShahrCommand.CancelTrade)
     fun buildHouse(tileIndex: Int) = apply(TajerShahrCommand.BuildHouse(tileIndex))
     fun sellHouse(tileIndex: Int) = apply(TajerShahrCommand.SellHouse(tileIndex))
     fun mortgageProperty(tileIndex: Int) = apply(TajerShahrCommand.MortgageProperty(tileIndex))
@@ -73,10 +96,10 @@ internal class PassAndPlayTajerShahrRunner(
     fun stepBotIfNeeded(): Boolean {
         val st = sm.state
         if (st.phase == TajerTurnPhase.MATCH_FINISHED) return false
-        val actor = st.activePlayer ?: return false
-        if (PlayerId(actor.playerId) !in botPlayerIds) return false
-        val cmd = TajerShahrBot.chooseCommand(st, actor.playerId, botDifficulty) ?: return false
-        val outcome = sm.applyCommand(nextContext(), nextActionId("ts-bot"), cmd)
+        val actingId = st.actingPlayerId ?: return false
+        if (PlayerId(actingId) !in botPlayerIds) return false
+        val cmd = TajerShahrBot.chooseCommand(st, actingId, botDifficulty) ?: return false
+        val outcome = sm.applyCommandForPlayer(actingId, cmd)
         onOutcome(outcome)
         return outcome is GameTransitionOutcome.Applied
     }

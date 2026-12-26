@@ -1213,6 +1213,49 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.SkipBuyProperty, "skip")
     }
 
+    suspend fun startTajerShahrAuction(): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.StartAuction, "aucstart")
+    }
+
+    suspend fun placeTajerShahrAuctionBid(amount: Int): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.PlaceAuctionBid(amount), "aucbid")
+    }
+
+    suspend fun passTajerShahrAuction(): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.PassAuction, "aucpass")
+    }
+
+    suspend fun proposeTajerShahrTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(
+            TajerShahrCommand.ProposeTrade(
+                targetPlayerId = targetPlayerId,
+                offeredTileIds = offeredTileIds,
+                requestedTileIds = requestedTileIds,
+                offeredCash = offeredCash,
+                requestedCash = requestedCash
+            ),
+            "trprop"
+        )
+    }
+
+    suspend fun acceptTajerShahrTrade(): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.AcceptTrade, "tracc")
+    }
+
+    suspend fun rejectTajerShahrTrade(): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.RejectTrade, "trrej")
+    }
+
+    suspend fun cancelTajerShahrTrade(): Result<ActionId> = onActor {
+        gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.CancelTrade, "trcan")
+    }
+
     suspend fun buildTajerShahrHouse(tileIndex: Int): Result<ActionId> = onActor {
         gameCommandHandler.dispatchTajerShahrCommand(TajerShahrCommand.BuildHouse(tileIndex), "build")
     }

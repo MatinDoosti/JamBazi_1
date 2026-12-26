@@ -15,12 +15,15 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * ماشین وضعیت ۱۰۰٪ قطعی و خالص Kotlin برای بازی «تاجرشهر» (مونوپولی ایرانی ۲۴‌خانه‌ای).
+ * ماشین وضعیت ۱۰۰٪ قطعی و خالص Kotlin برای بازی «مونوپولی» (`tajer_shahr`, صفحه استاندارد ۴۰‌خانه‌ای ایرانی).
  *
- * ضمانت‌ها:
- * - صفر وابستگی به ساعت سیستم یا `Random` بدون بذر؛ تولید عدد تصادفی صرفاً با `SHA-256` + `SplitMix64`.
- * - بدون بن‌بست در زندان، جریمه‌های بانکی، کارت‌های شانس/خزانه، بدهی و ورشکستگی.
- * - رتبه‌بندی مسابقه‌ای (`1, 1, 3`) بر اساس دارایی خالص (`netWorth`) و ترتیب ورشکستگی.
+ * ویژگی‌ها:
+ * - صفحه کامل ۴۰ خانه‌ای (۲۲ شهر در ۸ گروه، ۴ ایستگاه، ۲ شرکت خدماتی، ۳ شانس، ۳ خزانه، ۲ مالیات، ۴ گوشه)
+ * - مزایده زنده چندنفره (`StartAuction`, `PlaceAuctionBid`, `PassAuction`)
+ * - معامله دوطرفه املاک و نقد (`ProposeTrade`, `AcceptTrade`, `RejectTrade`, `CancelTrade`)
+ * - ساخت/فروش متوازن خانه و هتل، رهن و فک رهن (سود ۱۰٪ رو به بالا)، زندان و ۳ جفت پیاپی
+ * - تله‌متری رویدادهای آماده انیمیشن برای UI فاز ۶۵
+ * - بدون بن‌بست و قطعی با `SHA-256` + `SplitMix64`
  */
 class TajerShahrStateMachine(
     config: TajerRulesConfig = TajerRulesConfig(),
@@ -137,9 +140,16 @@ class TajerShahrStateMachine(
         actionId: ActionId,
         command: TajerShahrCommand
     ): GameTransitionOutcome {
-        val active = _state.activePlayer
-            ?: return GameTransitionOutcome.Rejected("TS_NO_ACTIVE_PLAYER")
-        return applyCommandForPlayer(active.playerId, command)
+        val current = _state
+        val expectedActor = when (command) {
+            is TajerShahrCommand.PlaceAuctionBid,
+            TajerShahrCommand.PassAuction -> current.pendingAuction?.currentBidderId
+            TajerShahrCommand.AcceptTrade,
+            TajerShahrCommand.RejectTrade -> current.pendingTrade?.targetPlayerId
+            TajerShahrCommand.CancelTrade -> current.pendingTrade?.proposerId
+            else -> current.activePlayer?.playerId
+        } ?: return GameTransitionOutcome.Rejected("TS_NO_ACTIVE_PLAYER")
+        return applyCommandForPlayer(expectedActor, command)
     }
 
     fun applyCommandForPlayer(
@@ -150,25 +160,43 @@ class TajerShahrStateMachine(
         if (current.phase == TajerTurnPhase.MATCH_FINISHED) {
             return GameTransitionOutcome.Rejected("TS_MATCH_FINISHED")
         }
-        val active = current.activePlayer
-            ?: return GameTransitionOutcome.Rejected("TS_NO_ACTIVE_PLAYER")
-        if (active.playerId != actorPlayerId) {
-            return GameTransitionOutcome.Rejected("TS_NOT_YOUR_TURN")
+        val actor = current.playerById(actorPlayerId)
+            ?: return GameTransitionOutcome.Rejected("TS_UNKNOWN_PLAYER")
+        if (actor.isBankrupt) {
+            return GameTransitionOutcome.Rejected("TS_PLAYER_BANKRUPT")
+        }
+
+        // Sub-phase authorization for Auction & Trade
+        when (command) {
+            is TajerShahrCommand.PlaceAuctionBid -> return handlePlaceAuctionBid(current, actor, command.amount)
+            TajerShahrCommand.PassAuction -> return handlePassAuction(current, actor)
+            TajerShahrCommand.AcceptTrade -> return handleAcceptTrade(current, actor)
+            TajerShahrCommand.RejectTrade -> return handleRejectTrade(current, actor)
+            TajerShahrCommand.CancelTrade -> return handleCancelTrade(current, actor)
+            else -> {
+                val active = current.activePlayer
+                    ?: return GameTransitionOutcome.Rejected("TS_NO_ACTIVE_PLAYER")
+                if (active.playerId != actorPlayerId) {
+                    return GameTransitionOutcome.Rejected("TS_NOT_YOUR_TURN")
+                }
+            }
         }
 
         return when (command) {
-            TajerShahrCommand.RollDice -> handleRollDice(current, active)
-            TajerShahrCommand.BuyProperty -> handleBuyProperty(current, active)
-            TajerShahrCommand.SkipBuyProperty -> handleSkipBuyProperty(current, active)
-            is TajerShahrCommand.BuildHouse -> handleBuildHouse(current, active, command.tileIndex)
-            is TajerShahrCommand.SellHouse -> handleSellHouse(current, active, command.tileIndex)
-            is TajerShahrCommand.MortgageProperty -> handleMortgageProperty(current, active, command.tileIndex)
-            is TajerShahrCommand.UnmortgageProperty -> handleUnmortgageProperty(current, active, command.tileIndex)
-            TajerShahrCommand.PayJailFine -> handlePayJailFine(current, active)
-            TajerShahrCommand.UseJailFreeCard -> handleUseJailFreeCard(current, active)
-            TajerShahrCommand.PayDebt -> handlePayDebt(current, active)
-            TajerShahrCommand.DeclareBankruptcy -> handleDeclareBankruptcy(current, active)
-            TajerShahrCommand.EndTurn -> handleEndTurn(current, active)
+            TajerShahrCommand.RollDice -> handleRollDice(current, actor)
+            TajerShahrCommand.BuyProperty -> handleBuyProperty(current, actor)
+            TajerShahrCommand.SkipBuyProperty -> handleSkipBuyProperty(current, actor)
+            TajerShahrCommand.StartAuction -> handleStartAuction(current, actor)
+            is TajerShahrCommand.ProposeTrade -> handleProposeTrade(current, actor, command)
+            is TajerShahrCommand.BuildHouse -> handleBuildHouse(current, actor, command.tileIndex)
+            is TajerShahrCommand.SellHouse -> handleSellHouse(current, actor, command.tileIndex)
+            is TajerShahrCommand.MortgageProperty -> handleMortgageProperty(current, actor, command.tileIndex)
+            is TajerShahrCommand.UnmortgageProperty -> handleUnmortgageProperty(current, actor, command.tileIndex)
+            TajerShahrCommand.PayJailFine -> handlePayJailFine(current, actor)
+            TajerShahrCommand.UseJailFreeCard -> handleUseJailFreeCard(current, actor)
+            TajerShahrCommand.PayDebt -> handlePayDebt(current, actor)
+            TajerShahrCommand.DeclareBankruptcy -> handleDeclareBankruptcy(current, actor)
+            TajerShahrCommand.EndTurn -> handleEndTurn(current, actor)
         }
     }
 
@@ -195,8 +223,22 @@ class TajerShahrStateMachine(
             return GameTransitionOutcome.Applied("TS_PARTICIPANT_UPDATED")
         }
 
-        // Player departed/disconnected permanently -> liquidate cleanly to bank
-        val working = current.copy(participants = updatedParticipants)
+        var working = current.copy(participants = updatedParticipants)
+
+        // Cancel pending trade if departed player is involved
+        working.pendingTrade?.let { trade ->
+            if (trade.proposerId == player.playerId || trade.targetPlayerId == player.playerId) {
+                working = working.copy(pendingTrade = null, phase = trade.returnPhase)
+            }
+        }
+
+        // Remove departed player from pending auction cleanly
+        working.pendingAuction?.let { auction ->
+            if (player.playerId in auction.activeBidderIds) {
+                working = removeBidderFromAuction(working, auction, player.playerId)
+            }
+        }
+
         val afterBankrupt = bankruptPlayerToBankAndAdvance(
             state = working,
             debtorId = player.playerId,
@@ -215,6 +257,10 @@ class TajerShahrStateMachine(
         return GameTransitionOutcome.Applied("TS_EARLY_TERMINATION")
     }
 
+    // -------------------------------------------------------------------------
+    // Roll Dice & Jail
+    // -------------------------------------------------------------------------
+
     private fun handleRollDice(
         current: TajerShahrState,
         actor: TajerPlayerState
@@ -227,6 +273,14 @@ class TajerShahrStateMachine(
         val (d1, d2) = dice
         val isDoubles = d1 == d2
         val total = d1 + d2
+        val diceSeq = current.eventSequenceId + 1
+        val diceEvent = TajerDiceRollEvent(
+            sequenceId = diceSeq,
+            die1 = d1,
+            die2 = d2,
+            isDoubles = isDoubles,
+            playerId = actor.playerId
+        )
 
         // Jail branch
         if (actor.inJail) {
@@ -235,8 +289,10 @@ class TajerShahrStateMachine(
                 val base = current.copy(
                     players = replacePlayer(current.players, freed),
                     lastDice = dice,
-                    consecutiveDoubles = 0, // No extra roll granted when escaping jail with doubles
-                    rngState = nextRng
+                    consecutiveDoubles = 0,
+                    rngState = nextRng,
+                    eventSequenceId = diceSeq,
+                    lastDiceRoll = diceEvent
                 )
                 val moved = moveAndResolveLanding(
                     state = base,
@@ -262,7 +318,9 @@ class TajerShahrStateMachine(
                         lastDice = dice,
                         consecutiveDoubles = 0,
                         phase = TajerTurnPhase.AWAITING_END_TURN,
-                        rngState = nextRng
+                        rngState = nextRng,
+                        eventSequenceId = diceSeq,
+                        lastDiceRoll = diceEvent
                     ),
                     TajerEventRecord(
                         turnNumber = current.turnNumber,
@@ -288,7 +346,9 @@ class TajerShahrStateMachine(
                     players = replacePlayer(current.players, freedPaid),
                     lastDice = dice,
                     consecutiveDoubles = 0,
-                    rngState = nextRng
+                    rngState = nextRng,
+                    eventSequenceId = diceSeq,
+                    lastDiceRoll = diceEvent
                 )
                 val moved = moveAndResolveLanding(
                     state = base,
@@ -302,7 +362,7 @@ class TajerShahrStateMachine(
                 return GameTransitionOutcome.Applied("TS_JAIL_FORCED_FINE_PAID")
             }
 
-            // Cannot afford forced jail fine -> debt resolution (moves on PayDebt!)
+            // Cannot afford forced jail fine -> debt resolution (moves on PayDebt)
             val updatedActor = actor.copy(turnsTaken = actor.turnsTaken + 1)
             val debt = TajerPendingDebt(
                 debtorId = actor.playerId,
@@ -319,7 +379,9 @@ class TajerShahrStateMachine(
                     consecutiveDoubles = 0,
                     pendingDebt = debt,
                     phase = TajerTurnPhase.AWAITING_DEBT_RESOLUTION,
-                    rngState = nextRng
+                    rngState = nextRng,
+                    eventSequenceId = diceSeq,
+                    lastDiceRoll = diceEvent
                 ),
                 TajerEventRecord(
                     turnNumber = current.turnNumber,
@@ -332,8 +394,10 @@ class TajerShahrStateMachine(
             return GameTransitionOutcome.Applied("TS_JAIL_DEBT_REQUIRED")
         }
 
-        // Normal (not in jail) branch: check 3rd consecutive double
+        // Normal branch: check 3rd consecutive double
         if (isDoubles && current.consecutiveDoubles >= 2) {
+            val jailSeq = diceSeq + 1
+            val jailReason = "سه جفت پیاپی"
             val jailed = actor.copy(
                 position = TajerShahrConstants.JAIL_TILE_INDEX,
                 inJail = true,
@@ -346,7 +410,10 @@ class TajerShahrStateMachine(
                     lastDice = dice,
                     consecutiveDoubles = 0,
                     phase = TajerTurnPhase.AWAITING_END_TURN,
-                    rngState = nextRng
+                    rngState = nextRng,
+                    eventSequenceId = jailSeq,
+                    lastDiceRoll = diceEvent,
+                    lastJailEvent = TajerJailEvent(jailSeq, actor.playerId, jailReason)
                 ),
                 TajerEventRecord(
                     turnNumber = current.turnNumber,
@@ -365,7 +432,9 @@ class TajerShahrStateMachine(
             players = replacePlayer(current.players, movedActor),
             lastDice = dice,
             consecutiveDoubles = nextDoubles,
-            rngState = nextRng
+            rngState = nextRng,
+            eventSequenceId = diceSeq,
+            lastDiceRoll = diceEvent
         )
         val moved = moveAndResolveLanding(
             state = base,
@@ -379,6 +448,10 @@ class TajerShahrStateMachine(
         return GameTransitionOutcome.Applied("TS_DICE_ROLLED")
     }
 
+    // -------------------------------------------------------------------------
+    // Buy / Skip / Live Auction
+    // -------------------------------------------------------------------------
+
     private fun handleBuyProperty(
         current: TajerShahrState,
         actor: TajerPlayerState
@@ -389,7 +462,7 @@ class TajerShahrStateMachine(
         val tileIndex = current.pendingBuyTileIndex
             ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_PROPERTY")
         val tile = TajerShahrBoardAndDecks.tileAt(tileIndex)
-        if (tile.type != TajerTileType.PROPERTY || current.properties.containsKey(tileIndex)) {
+        if (!tile.isOwnable || current.properties.containsKey(tileIndex)) {
             return GameTransitionOutcome.Rejected("TS_PROPERTY_NOT_AVAILABLE")
         }
         if (actor.cash < tile.price) {
@@ -410,7 +483,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} شهر ${tile.nameFa} را به قیمت ${PersianDigits.format(tile.price)} سکه خرید.",
+                summaryFa = "${actor.displayName} «${tile.nameFa}» را به قیمت ${PersianDigits.format(tile.price)} سکه خرید.",
                 dice = current.lastDice
             )
         )
@@ -436,12 +509,442 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} از خرید ${tile.nameFa} صرف‌نظر کرد."
+                summaryFa = "${actor.displayName} از خرید «${tile.nameFa}» صرف‌نظر کرد."
             )
         )
         _state = refreshStandings(updated)
         return GameTransitionOutcome.Applied("TS_PROPERTY_SKIPPED")
     }
+
+    private fun handleStartAuction(
+        current: TajerShahrState,
+        actor: TajerPlayerState
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_BUY_DECISION) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_BUY")
+        }
+        val tileIndex = current.pendingBuyTileIndex
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_PROPERTY")
+        val tile = TajerShahrBoardAndDecks.tileAt(tileIndex)
+        if (!tile.isOwnable || current.properties.containsKey(tileIndex)) {
+            return GameTransitionOutcome.Rejected("TS_PROPERTY_NOT_AVAILABLE")
+        }
+
+        // Build bidder list in turn order starting from active player
+        val orderedBidders = ArrayList<String>()
+        val count = current.players.size
+        for (offset in 0 until count) {
+            val p = current.players[(current.activePlayerIndex + offset) % count]
+            if (!p.isBankrupt) orderedBidders += p.playerId
+        }
+        if (orderedBidders.size < 2) {
+            val updated = appendEvent(
+                current.copy(
+                    pendingBuyTileIndex = null,
+                    phase = TajerTurnPhase.AWAITING_END_TURN
+                ),
+                TajerEventRecord(
+                    turnNumber = current.turnNumber,
+                    actorId = actor.playerId,
+                    summaryFa = "مزایده «${tile.nameFa}» به دلیل کافی نبودن شرکت‌کنندگان لغو شد."
+                )
+            )
+            _state = refreshStandings(updated)
+            return GameTransitionOutcome.Applied("TS_AUCTION_CANCELLED")
+        }
+
+        val auction = TajerAuctionState(
+            tileIndex = tileIndex,
+            currentBid = 0,
+            highestBidderId = null,
+            activeBidderIds = orderedBidders,
+            currentBidderIndex = 0,
+            returnPhase = TajerTurnPhase.AWAITING_END_TURN
+        )
+        val updated = appendEvent(
+            current.copy(
+                pendingBuyTileIndex = null,
+                pendingAuction = auction,
+                phase = TajerTurnPhase.AWAITING_AUCTION
+            ),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "مزایده برای «${tile.nameFa}» آغاز شد! نوبت پیشنهاد ${current.playerById(orderedBidders[0])?.displayName.orEmpty()}."
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_AUCTION_STARTED")
+    }
+
+    private fun handlePlaceAuctionBid(
+        current: TajerShahrState,
+        actor: TajerPlayerState,
+        amount: Int
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_AUCTION) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_AUCTION")
+        }
+        val auction = current.pendingAuction
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_AUCTION")
+        if (auction.currentBidderId != actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_NOT_YOUR_BID_TURN")
+        }
+        if (amount <= auction.currentBid) {
+            return GameTransitionOutcome.Rejected("TS_BID_TOO_LOW")
+        }
+        if (actor.cash < amount) {
+            return GameTransitionOutcome.Rejected("TS_INSUFFICIENT_CASH")
+        }
+
+        val tile = TajerShahrBoardAndDecks.tileAt(auction.tileIndex)
+        if (auction.activeBidderIds.size == 1) {
+            // Only bidder left wins immediately at this bid
+            val wonState = finalizeAuctionWin(
+                state = current,
+                auction = auction.copy(currentBid = amount, highestBidderId = actor.playerId),
+                winnerId = actor.playerId,
+                winningBid = amount
+            )
+            _state = refreshStandings(wonState)
+            return GameTransitionOutcome.Applied("TS_AUCTION_WON")
+        }
+
+        val nextIdx = (auction.currentBidderIndex + 1) % auction.activeBidderIds.size
+        val nextAuction = auction.copy(
+            currentBid = amount,
+            highestBidderId = actor.playerId,
+            currentBidderIndex = nextIdx
+        )
+        val updated = appendEvent(
+            current.copy(pendingAuction = nextAuction),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "${actor.displayName} برای «${tile.nameFa}» پیشنهاد ${PersianDigits.format(amount)} سکه داد."
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_AUCTION_BID_PLACED")
+    }
+
+    private fun handlePassAuction(
+        current: TajerShahrState,
+        actor: TajerPlayerState
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_AUCTION) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_AUCTION")
+        }
+        val auction = current.pendingAuction
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_AUCTION")
+        if (auction.currentBidderId != actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_NOT_YOUR_BID_TURN")
+        }
+
+        val afterPass = removeBidderFromAuction(current, auction, actor.playerId)
+        _state = refreshStandings(afterPass)
+        val code = if (afterPass.pendingAuction == null) "TS_AUCTION_CONCLUDED" else "TS_AUCTION_PASSED"
+        return GameTransitionOutcome.Applied(code)
+    }
+
+    private fun removeBidderFromAuction(
+        state: TajerShahrState,
+        auction: TajerAuctionState,
+        bidderId: String
+    ): TajerShahrState {
+        val tile = TajerShahrBoardAndDecks.tileAt(auction.tileIndex)
+        val bidderName = state.playerById(bidderId)?.displayName ?: bidderId
+        val removedIndex = auction.activeBidderIds.indexOf(bidderId)
+        if (removedIndex < 0) return state
+
+        val remaining = auction.activeBidderIds.filter { it != bidderId }
+        if (remaining.isEmpty()) {
+            val winnerId = auction.highestBidderId
+            return if (winnerId != null && auction.currentBid > 0) {
+                finalizeAuctionWin(state, auction, winnerId, auction.currentBid)
+            } else {
+                appendEvent(
+                    state.copy(pendingAuction = null, phase = auction.returnPhase),
+                    TajerEventRecord(
+                        turnNumber = state.turnNumber,
+                        actorId = bidderId,
+                        summaryFa = "همه از مزایده «${tile.nameFa}» انصراف دادند؛ ملک آزاد ماند."
+                    )
+                )
+            }
+        }
+
+        if (remaining.size == 1 && auction.highestBidderId != null && remaining[0] == auction.highestBidderId) {
+            return finalizeAuctionWin(state, auction, auction.highestBidderId, auction.currentBid)
+        }
+
+        val nextIdx = when {
+            removedIndex < auction.currentBidderIndex -> (auction.currentBidderIndex - 1) % remaining.size
+            removedIndex == auction.currentBidderIndex -> auction.currentBidderIndex % remaining.size
+            else -> auction.currentBidderIndex % remaining.size
+        }
+        val nextAuction = auction.copy(
+            activeBidderIds = remaining,
+            currentBidderIndex = nextIdx
+        )
+        return appendEvent(
+            state.copy(pendingAuction = nextAuction),
+            TajerEventRecord(
+                turnNumber = state.turnNumber,
+                actorId = bidderId,
+                summaryFa = "$bidderName از مزایده «${tile.nameFa}» انصراف داد."
+            )
+        )
+    }
+
+    private fun finalizeAuctionWin(
+        state: TajerShahrState,
+        auction: TajerAuctionState,
+        winnerId: String,
+        winningBid: Int
+    ): TajerShahrState {
+        val tile = TajerShahrBoardAndDecks.tileAt(auction.tileIndex)
+        val winner = state.playerById(winnerId)
+            ?: return state.copy(pendingAuction = null, phase = auction.returnPhase)
+        val paid = minOf(winner.cash, winningBid)
+        val updatedPlayers = replacePlayer(state.players, winner.copy(cash = winner.cash - paid))
+        val updatedProps = LinkedHashMap(state.properties)
+        updatedProps[auction.tileIndex] = TajerPropertyOwnership(ownerId = winnerId, level = 0, isMortgaged = false)
+
+        return appendEvent(
+            state.copy(
+                players = updatedPlayers,
+                properties = updatedProps,
+                pendingAuction = null,
+                phase = auction.returnPhase
+            ),
+            TajerEventRecord(
+                turnNumber = state.turnNumber,
+                actorId = winnerId,
+                summaryFa = "${winner.displayName} برنده مزایده «${tile.nameFa}» با قیمت ${PersianDigits.format(paid)} سکه شد!"
+            )
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // Two-Way Trading
+    // -------------------------------------------------------------------------
+
+    private fun handleProposeTrade(
+        current: TajerShahrState,
+        actor: TajerPlayerState,
+        cmd: TajerShahrCommand.ProposeTrade
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_ROLL && current.phase != TajerTurnPhase.AWAITING_END_TURN) {
+            return GameTransitionOutcome.Rejected("TS_CANNOT_TRADE_NOW")
+        }
+        if (current.pendingTrade != null || current.pendingAuction != null) {
+            return GameTransitionOutcome.Rejected("TS_TRADE_ALREADY_PENDING")
+        }
+        if (cmd.targetPlayerId == actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_INVALID_TRADE_TARGET")
+        }
+        val target = current.playerById(cmd.targetPlayerId)
+            ?: return GameTransitionOutcome.Rejected("TS_INVALID_TRADE_TARGET")
+        if (target.isBankrupt) {
+            return GameTransitionOutcome.Rejected("TS_TARGET_BANKRUPT")
+        }
+
+        val validationError = validateTradeTerms(
+            state = current,
+            proposer = actor,
+            target = target,
+            offeredTileIds = cmd.offeredTileIds,
+            requestedTileIds = cmd.requestedTileIds,
+            offeredCash = cmd.offeredCash,
+            requestedCash = cmd.requestedCash
+        )
+        if (validationError != null) {
+            return GameTransitionOutcome.Rejected(validationError)
+        }
+
+        val offer = TajerTradeOffer(
+            proposerId = actor.playerId,
+            targetPlayerId = target.playerId,
+            offeredTileIds = cmd.offeredTileIds.sorted(),
+            requestedTileIds = cmd.requestedTileIds.sorted(),
+            offeredCash = cmd.offeredCash,
+            requestedCash = cmd.requestedCash,
+            returnPhase = current.phase
+        )
+        val updated = appendEvent(
+            current.copy(
+                pendingTrade = offer,
+                phase = TajerTurnPhase.AWAITING_TRADE_RESPONSE
+            ),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "${actor.displayName} پیشنهاد معامله به ${target.displayName} ارسال کرد."
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_TRADE_PROPOSED")
+    }
+
+    private fun handleAcceptTrade(
+        current: TajerShahrState,
+        actor: TajerPlayerState
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_TRADE_RESPONSE) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_TRADE")
+        }
+        val offer = current.pendingTrade
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_TRADE")
+        if (offer.targetPlayerId != actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_NOT_TRADE_TARGET")
+        }
+        val proposer = current.playerById(offer.proposerId)
+            ?: return GameTransitionOutcome.Rejected("TS_PROPOSER_NOT_FOUND")
+        if (proposer.isBankrupt || actor.isBankrupt) {
+            return GameTransitionOutcome.Rejected("TS_TRADE_PLAYER_BANKRUPT")
+        }
+
+        val validationError = validateTradeTerms(
+            state = current,
+            proposer = proposer,
+            target = actor,
+            offeredTileIds = offer.offeredTileIds,
+            requestedTileIds = offer.requestedTileIds,
+            offeredCash = offer.offeredCash,
+            requestedCash = offer.requestedCash
+        )
+        if (validationError != null) {
+            return GameTransitionOutcome.Rejected(validationError)
+        }
+
+        val updatedProps = LinkedHashMap(current.properties)
+        for (tileId in offer.offeredTileIds) {
+            val own = updatedProps[tileId]!!
+            updatedProps[tileId] = own.copy(ownerId = actor.playerId)
+        }
+        for (tileId in offer.requestedTileIds) {
+            val own = updatedProps[tileId]!!
+            updatedProps[tileId] = own.copy(ownerId = proposer.playerId)
+        }
+
+        var updatedPlayers = replacePlayer(
+            current.players,
+            proposer.copy(cash = proposer.cash - offer.offeredCash + offer.requestedCash)
+        )
+        updatedPlayers = replacePlayer(
+            updatedPlayers,
+            actor.copy(cash = actor.cash - offer.requestedCash + offer.offeredCash)
+        )
+
+        val updated = appendEvent(
+            current.copy(
+                players = updatedPlayers,
+                properties = updatedProps,
+                pendingTrade = null,
+                phase = offer.returnPhase
+            ),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "معامله بین ${proposer.displayName} و ${actor.displayName} با موفقیت انجام شد!"
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_TRADE_ACCEPTED")
+    }
+
+    private fun handleRejectTrade(
+        current: TajerShahrState,
+        actor: TajerPlayerState
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_TRADE_RESPONSE) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_TRADE")
+        }
+        val offer = current.pendingTrade
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_TRADE")
+        if (offer.targetPlayerId != actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_NOT_TRADE_TARGET")
+        }
+        val proposerName = current.playerById(offer.proposerId)?.displayName.orEmpty()
+        val updated = appendEvent(
+            current.copy(pendingTrade = null, phase = offer.returnPhase),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "${actor.displayName} پیشنهاد معامله $proposerName را رد کرد."
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_TRADE_REJECTED")
+    }
+
+    private fun handleCancelTrade(
+        current: TajerShahrState,
+        actor: TajerPlayerState
+    ): GameTransitionOutcome {
+        if (current.phase != TajerTurnPhase.AWAITING_TRADE_RESPONSE) {
+            return GameTransitionOutcome.Rejected("TS_NOT_AWAITING_TRADE")
+        }
+        val offer = current.pendingTrade
+            ?: return GameTransitionOutcome.Rejected("TS_NO_PENDING_TRADE")
+        if (offer.proposerId != actor.playerId) {
+            return GameTransitionOutcome.Rejected("TS_NOT_TRADE_PROPOSER")
+        }
+        val updated = appendEvent(
+            current.copy(pendingTrade = null, phase = offer.returnPhase),
+            TajerEventRecord(
+                turnNumber = current.turnNumber,
+                actorId = actor.playerId,
+                summaryFa = "${actor.displayName} پیشنهاد معامله را لغو کرد."
+            )
+        )
+        _state = refreshStandings(updated)
+        return GameTransitionOutcome.Applied("TS_TRADE_CANCELLED")
+    }
+
+    private fun validateTradeTerms(
+        state: TajerShahrState,
+        proposer: TajerPlayerState,
+        target: TajerPlayerState,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ): String? {
+        if (offeredCash < 0 || requestedCash < 0) return "TS_INVALID_TRADE_CASH"
+        if (offeredCash > proposer.cash) return "TS_INSUFFICIENT_CASH"
+        if (requestedCash > target.cash) return "TS_TARGET_INSUFFICIENT_CASH"
+        if (offeredTileIds.isEmpty() && requestedTileIds.isEmpty() && offeredCash == 0 && requestedCash == 0) {
+            return "TS_EMPTY_TRADE"
+        }
+        if (offeredTileIds.distinct().size != offeredTileIds.size ||
+            requestedTileIds.distinct().size != requestedTileIds.size
+        ) {
+            return "TS_DUPLICATE_TRADE_TILE"
+        }
+        for (tileId in offeredTileIds) {
+            if (tileId !in 0 until TajerShahrConstants.BOARD_SIZE) return "TS_INVALID_TILE_INDEX"
+            val tile = TajerShahrBoardAndDecks.tileAt(tileId)
+            val own = state.properties[tileId] ?: return "TS_NOT_OWNER"
+            if (own.ownerId != proposer.playerId) return "TS_NOT_OWNER"
+            val group = tile.colorGroup
+            if (group != null && state.groupMaxLevel(group) > 0) return "TS_GROUP_HAS_BUILDINGS"
+        }
+        for (tileId in requestedTileIds) {
+            if (tileId !in 0 until TajerShahrConstants.BOARD_SIZE) return "TS_INVALID_TILE_INDEX"
+            val tile = TajerShahrBoardAndDecks.tileAt(tileId)
+            val own = state.properties[tileId] ?: return "TS_TARGET_NOT_OWNER"
+            if (own.ownerId != target.playerId) return "TS_TARGET_NOT_OWNER"
+            val group = tile.colorGroup
+            if (group != null && state.groupMaxLevel(group) > 0) return "TS_GROUP_HAS_BUILDINGS"
+        }
+        return null
+    }
+
+    // -------------------------------------------------------------------------
+    // Building, Selling, Mortgaging, Unmortgaging
+    // -------------------------------------------------------------------------
 
     private fun handleBuildHouse(
         current: TajerShahrState,
@@ -483,7 +986,7 @@ class TajerShahrStateMachine(
         val updatedProps = LinkedHashMap(current.properties)
         updatedProps[tileIndex] = ownership.copy(level = newLevel)
         val updatedActor = actor.copy(cash = actor.cash - tile.houseCost)
-        val buildingLabel = if (newLevel == TajerShahrConstants.MAX_BUILDING_LEVEL) "کاروانسرا" else "خانه ${PersianDigits.format(newLevel)}"
+        val buildingLabel = if (newLevel == TajerShahrConstants.MAX_BUILDING_LEVEL) "هتل" else "خانه ${PersianDigits.format(newLevel)}"
         val updated = appendEvent(
             current.copy(
                 players = replacePlayer(current.players, updatedActor),
@@ -563,8 +1066,9 @@ class TajerShahrStateMachine(
             return GameTransitionOutcome.Rejected("TS_INVALID_TILE_INDEX")
         }
         val tile = TajerShahrBoardAndDecks.tileAt(tileIndex)
-        val group = tile.colorGroup
-            ?: return GameTransitionOutcome.Rejected("TS_NOT_A_PROPERTY")
+        if (!tile.isOwnable) {
+            return GameTransitionOutcome.Rejected("TS_NOT_A_PROPERTY")
+        }
         val ownership = current.properties[tileIndex]
             ?: return GameTransitionOutcome.Rejected("TS_NOT_OWNER")
         if (ownership.ownerId != actor.playerId) {
@@ -573,7 +1077,8 @@ class TajerShahrStateMachine(
         if (ownership.isMortgaged) {
             return GameTransitionOutcome.Rejected("TS_ALREADY_MORTGAGED")
         }
-        if (current.groupMaxLevel(group) > 0) {
+        val group = tile.colorGroup
+        if (group != null && current.groupMaxLevel(group) > 0) {
             return GameTransitionOutcome.Rejected("TS_GROUP_HAS_BUILDINGS")
         }
 
@@ -589,7 +1094,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} شهر ${tile.nameFa} را رهن گذاشت (+${PersianDigits.format(payout)} سکه)."
+                summaryFa = "${actor.displayName} «${tile.nameFa}» را رهن گذاشت (+${PersianDigits.format(payout)} سکه)."
             )
         )
         _state = refreshStandings(updated)
@@ -608,6 +1113,9 @@ class TajerShahrStateMachine(
             return GameTransitionOutcome.Rejected("TS_INVALID_TILE_INDEX")
         }
         val tile = TajerShahrBoardAndDecks.tileAt(tileIndex)
+        if (!tile.isOwnable) {
+            return GameTransitionOutcome.Rejected("TS_NOT_A_PROPERTY")
+        }
         val ownership = current.properties[tileIndex]
             ?: return GameTransitionOutcome.Rejected("TS_NOT_OWNER")
         if (ownership.ownerId != actor.playerId) {
@@ -632,12 +1140,16 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} رهن ${tile.nameFa} را آزاد کرد (${PersianDigits.format(cost)} سکه)."
+                summaryFa = "${actor.displayName} رهن «${tile.nameFa}» را آزاد کرد (${PersianDigits.format(cost)} سکه)."
             )
         )
         _state = refreshStandings(updated)
         return GameTransitionOutcome.Applied("TS_PROPERTY_UNMORTGAGED")
     }
+
+    // -------------------------------------------------------------------------
+    // Jail Escape / Debt / Bankruptcy / End Turn
+    // -------------------------------------------------------------------------
 
     private fun handlePayJailFine(
         current: TajerShahrState,
@@ -741,9 +1253,24 @@ class TajerShahrStateMachine(
             }
         }
 
+        val rentSeq = if (creditorId != null) current.eventSequenceId + 1 else current.eventSequenceId
+        val rentEvent = if (creditorId != null) {
+            TajerRentTransferEvent(
+                sequenceId = rentSeq,
+                payerId = actor.playerId,
+                receiverId = creditorId,
+                amount = debt.amount,
+                tileIndex = actor.position
+            )
+        } else {
+            current.lastRentTransfer
+        }
+
         val cleared = current.copy(
             players = updatedPlayers,
-            pendingDebt = null
+            pendingDebt = null,
+            eventSequenceId = rentSeq,
+            lastRentTransfer = rentEvent
         )
 
         val pendingDice = debt.pendingJailDice
@@ -824,13 +1351,19 @@ class TajerShahrStateMachine(
         return GameTransitionOutcome.Applied("TS_TURN_ENDED")
     }
 
+    // -------------------------------------------------------------------------
+    // Movement, Landing, Cards, Charging
+    // -------------------------------------------------------------------------
+
     private fun moveAndResolveLanding(
         state: TajerShahrState,
         actorId: String,
         steps: Int,
         dice: Pair<Int, Int>?,
         prefixFa: String,
-        cardDepth: Int
+        cardDepth: Int,
+        stationRentMultiplier: Int = 1,
+        utilityMultiplierOverride: Int? = null
     ): TajerShahrState {
         val actor = state.playerById(actorId) ?: return state
         val rawPos = actor.position + steps
@@ -845,7 +1378,9 @@ class TajerShahrStateMachine(
             actorId = actorId,
             dice = dice,
             prefixFa = "$prefixFa$goNote".trimStart(),
-            cardDepth = cardDepth
+            cardDepth = cardDepth,
+            stationRentMultiplier = stationRentMultiplier,
+            utilityMultiplierOverride = utilityMultiplierOverride
         )
     }
 
@@ -854,7 +1389,9 @@ class TajerShahrStateMachine(
         actorId: String,
         dice: Pair<Int, Int>?,
         prefixFa: String,
-        cardDepth: Int
+        cardDepth: Int,
+        stationRentMultiplier: Int = 1,
+        utilityMultiplierOverride: Int? = null
     ): TajerShahrState {
         val actor = state.playerById(actorId) ?: return state
         val tile = TajerShahrBoardAndDecks.tileAt(actor.position)
@@ -892,6 +1429,7 @@ class TajerShahrStateMachine(
             )
 
             TajerTileType.GO_TO_JAIL -> {
+                val jailSeq = state.eventSequenceId + 1
                 val jailed = actor.copy(
                     position = TajerShahrConstants.JAIL_TILE_INDEX,
                     inJail = true,
@@ -901,12 +1439,14 @@ class TajerShahrStateMachine(
                     state.copy(
                         players = replacePlayer(state.players, jailed),
                         consecutiveDoubles = 0,
-                        phase = TajerTurnPhase.AWAITING_END_TURN
+                        phase = TajerTurnPhase.AWAITING_END_TURN,
+                        eventSequenceId = jailSeq,
+                        lastJailEvent = TajerJailEvent(jailSeq, actorId, "فرود روی خانه برو به زندان")
                     ),
                     TajerEventRecord(
                         turnNumber = state.turnNumber,
                         actorId = actorId,
-                        summaryFa = "${lead}${actor.displayName} به زندان فرستاده شد!",
+                        summaryFa = "${lead}${actor.displayName} مستقیم به زندان فرستاده شد!",
                         dice = dice
                     )
                 )
@@ -919,10 +1459,11 @@ class TajerShahrStateMachine(
                 amount = tile.taxAmount,
                 reasonFa = tile.nameFa,
                 dice = dice,
-                summaryPrefixFa = lead
+                summaryPrefixFa = lead,
+                tileIndex = tile.index
             )
 
-            TajerTileType.PROPERTY -> {
+            TajerTileType.PROPERTY, TajerTileType.STATION, TajerTileType.UTILITY -> {
                 val ownership = state.properties[tile.index]
                 when {
                     ownership == null -> appendEvent(
@@ -933,7 +1474,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${lead}${actor.displayName} وارد ${tile.nameFa} شد (قیمت: ${PersianDigits.format(tile.price)} سکه).",
+                            summaryFa = "${lead}${actor.displayName} وارد «${tile.nameFa}» شد (قیمت: ${PersianDigits.format(tile.price)} سکه).",
                             dice = dice
                         )
                     )
@@ -943,7 +1484,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${lead}${actor.displayName} به شهر خودش (${tile.nameFa}) رسید.",
+                            summaryFa = "${lead}${actor.displayName} به ملک خودش («${tile.nameFa}») رسید.",
                             dice = dice
                         )
                     )
@@ -953,7 +1494,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${lead}${actor.displayName} وارد ${tile.nameFa} شد (در رهن — بدون اجاره).",
+                            summaryFa = "${lead}${actor.displayName} وارد «${tile.nameFa}» شد (در رهن — بدون اجاره).",
                             dice = dice
                         )
                     )
@@ -963,7 +1504,17 @@ class TajerShahrStateMachine(
                         if (owner == null || owner.isBankrupt) {
                             state.copy(phase = TajerTurnPhase.AWAITING_END_TURN)
                         } else {
-                            val rent = calculateRent(state, tile, ownership)
+                            val diceSum = dice?.let { it.first + it.second }
+                                ?: state.lastDice?.let { it.first + it.second }
+                                ?: 7
+                            val rent = calculateRent(
+                                state = state,
+                                tile = tile,
+                                ownership = ownership,
+                                diceSum = diceSum,
+                                stationRentMultiplier = stationRentMultiplier,
+                                utilityMultiplierOverride = utilityMultiplierOverride
+                            )
                             chargePlayer(
                                 state = state,
                                 debtorId = actorId,
@@ -971,7 +1522,8 @@ class TajerShahrStateMachine(
                                 amount = rent,
                                 reasonFa = "اجاره ${tile.nameFa}",
                                 dice = dice,
-                                summaryPrefixFa = lead
+                                summaryPrefixFa = lead,
+                                tileIndex = tile.index
                             )
                         }
                     }
@@ -1019,11 +1571,31 @@ class TajerShahrStateMachine(
         val card = TajerShahrBoardAndDecks.cardById(cardId)
             ?: return state.copy(phase = TajerTurnPhase.AWAITING_END_TURN)
 
-        val drawnState = if (deckType == TajerCardDeckType.CHANCE) {
+        val cardSeq = state.eventSequenceId + 1
+        val estimatedDeltaCash = when (val eff = card.effect) {
+            is TajerCardEffect.GainCash -> eff.amount
+            is TajerCardEffect.PayCash -> -eff.amount
+            is TajerCardEffect.CollectFromAll -> eff.amountPerPlayer * state.players.count { it.playerId != actorId && !it.isBankrupt }
+            is TajerCardEffect.PayToAll -> -eff.amountPerPlayer * state.players.count { it.playerId != actorId && !it.isBankrupt }
+            else -> 0
+        }
+        val drawnCardEvent = TajerDrawnCardEvent(
+            sequenceId = cardSeq,
+            deckType = deckType,
+            titleFa = card.titleFa,
+            bodyFa = card.descriptionFa,
+            deltaCash = estimatedDeltaCash,
+            cardId = card.id
+        )
+
+        val drawnState = (if (deckType == TajerCardDeckType.CHANCE) {
             state.copy(chanceCursor = nextCursor)
         } else {
             state.copy(treasuryCursor = nextCursor)
-        }
+        }).copy(
+            eventSequenceId = cardSeq,
+            lastDrawnCard = drawnCardEvent
+        )
         val cardLead = "${prefixFa}${deckType.labelFa}: «${card.titleFa}» — "
 
         return when (val effect = card.effect) {
@@ -1071,7 +1643,8 @@ class TajerShahrStateMachine(
                 appendEvent(
                     drawnState.copy(
                         players = updatedPlayers,
-                        phase = TajerTurnPhase.AWAITING_END_TURN
+                        phase = TajerTurnPhase.AWAITING_END_TURN,
+                        lastDrawnCard = drawnCardEvent.copy(deltaCash = totalCollected)
                     ),
                     TajerEventRecord(
                         turnNumber = state.turnNumber,
@@ -1143,7 +1716,7 @@ class TajerShahrStateMachine(
             }
 
             is TajerCardEffect.AdvanceToTile -> {
-                val passedGo = effect.collectGoIfPassed && effect.tileIndex < actor.position
+                val passedGo = effect.collectGoIfPassed && (effect.tileIndex < actor.position || effect.tileIndex == 0 && actor.position != 0)
                 val bonus = if (passedGo) drawnState.rules.goSalary else 0
                 val movedActor = actor.copy(position = effect.tileIndex, cash = actor.cash + bonus)
                 val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
@@ -1153,6 +1726,38 @@ class TajerShahrStateMachine(
                     dice = dice,
                     prefixFa = "$cardLead$goNote",
                     cardDepth = cardDepth
+                )
+            }
+
+            is TajerCardEffect.AdvanceToNearestStation -> {
+                val targetIdx = TajerShahrBoardAndDecks.nearestStationFrom(actor.position)
+                val passedGo = targetIdx < actor.position
+                val bonus = if (passedGo) drawnState.rules.goSalary else 0
+                val movedActor = actor.copy(position = targetIdx, cash = actor.cash + bonus)
+                val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
+                resolveLanding(
+                    state = drawnState.copy(players = replacePlayer(drawnState.players, movedActor)),
+                    actorId = actorId,
+                    dice = dice,
+                    prefixFa = "$cardLead$goNote",
+                    cardDepth = cardDepth,
+                    stationRentMultiplier = if (effect.payDoubleRent) 2 else 1
+                )
+            }
+
+            is TajerCardEffect.AdvanceToNearestUtility -> {
+                val targetIdx = TajerShahrBoardAndDecks.nearestUtilityFrom(actor.position)
+                val passedGo = targetIdx < actor.position
+                val bonus = if (passedGo) drawnState.rules.goSalary else 0
+                val movedActor = actor.copy(position = targetIdx, cash = actor.cash + bonus)
+                val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
+                resolveLanding(
+                    state = drawnState.copy(players = replacePlayer(drawnState.players, movedActor)),
+                    actorId = actorId,
+                    dice = dice,
+                    prefixFa = "$cardLead$goNote",
+                    cardDepth = cardDepth,
+                    utilityMultiplierOverride = effect.diceMultiplier
                 )
             }
 
@@ -1166,6 +1771,7 @@ class TajerShahrStateMachine(
             )
 
             TajerCardEffect.GoToJail -> {
+                val jailSeq = drawnState.eventSequenceId + 1
                 val jailed = actor.copy(
                     position = TajerShahrConstants.JAIL_TILE_INDEX,
                     inJail = true,
@@ -1175,7 +1781,9 @@ class TajerShahrStateMachine(
                     drawnState.copy(
                         players = replacePlayer(drawnState.players, jailed),
                         consecutiveDoubles = 0,
-                        phase = TajerTurnPhase.AWAITING_END_TURN
+                        phase = TajerTurnPhase.AWAITING_END_TURN,
+                        eventSequenceId = jailSeq,
+                        lastJailEvent = TajerJailEvent(jailSeq, actorId, card.titleFa)
                     ),
                     TajerEventRecord(
                         turnNumber = state.turnNumber,
@@ -1217,18 +1825,21 @@ class TajerShahrStateMachine(
                 }
                 if (totalCost == 0) {
                     appendEvent(
-                        drawnState.copy(phase = TajerTurnPhase.AWAITING_END_TURN),
+                        drawnState.copy(
+                            phase = TajerTurnPhase.AWAITING_END_TURN,
+                            lastDrawnCard = drawnCardEvent.copy(deltaCash = 0)
+                        ),
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${cardLead}ساختمانی برای مرمت نداشتید (۰ سکه).",
+                            summaryFa = "${cardLead}ساختمانی برای تعمیر نداشتید (۰ سکه).",
                             dice = dice,
                             drawnCardId = card.id
                         )
                     )
                 } else {
                     chargePlayer(
-                        state = drawnState,
+                        state = drawnState.copy(lastDrawnCard = drawnCardEvent.copy(deltaCash = -totalCost)),
                         debtorId = actorId,
                         creditorId = null,
                         amount = totalCost,
@@ -1250,15 +1861,26 @@ class TajerShahrStateMachine(
         reasonFa: String,
         dice: Pair<Int, Int>?,
         summaryPrefixFa: String,
-        drawnCardId: String? = null
+        drawnCardId: String? = null,
+        tileIndex: Int = state.playerById(debtorId)?.position ?: 0
     ): TajerShahrState {
         val debtor = state.playerById(debtorId) ?: return state
         if (debtor.cash >= amount) {
             var updatedPlayers = replacePlayer(state.players, debtor.copy(cash = debtor.cash - amount))
+            var rentSeq = state.eventSequenceId
+            var rentTransfer = state.lastRentTransfer
             if (creditorId != null) {
                 val creditor = updatedPlayers.firstOrNull { it.playerId == creditorId }
                 if (creditor != null && !creditor.isBankrupt) {
                     updatedPlayers = replacePlayer(updatedPlayers, creditor.copy(cash = creditor.cash + amount))
+                    rentSeq += 1
+                    rentTransfer = TajerRentTransferEvent(
+                        sequenceId = rentSeq,
+                        payerId = debtorId,
+                        receiverId = creditorId,
+                        amount = amount,
+                        tileIndex = tileIndex
+                    )
                 }
             }
             val creditorName = creditorId?.let { state.playerById(it)?.displayName }
@@ -1266,7 +1888,9 @@ class TajerShahrStateMachine(
             return appendEvent(
                 state.copy(
                     players = updatedPlayers,
-                    phase = TajerTurnPhase.AWAITING_END_TURN
+                    phase = TajerTurnPhase.AWAITING_END_TURN,
+                    eventSequenceId = rentSeq,
+                    lastRentTransfer = rentTransfer
                 ),
                 TajerEventRecord(
                     turnNumber = state.turnNumber,
@@ -1347,6 +1971,8 @@ class TajerShahrStateMachine(
                 properties = updatedProps,
                 pendingDebt = null,
                 pendingBuyTileIndex = null,
+                pendingAuction = null,
+                pendingTrade = null,
                 consecutiveDoubles = 0
             ),
             TajerEventRecord(
@@ -1390,6 +2016,8 @@ class TajerShahrStateMachine(
                 properties = updatedProps,
                 pendingDebt = null,
                 pendingBuyTileIndex = null,
+                pendingAuction = null,
+                pendingTrade = null,
                 consecutiveDoubles = 0
             ),
             TajerEventRecord(
@@ -1439,7 +2067,9 @@ class TajerShahrStateMachine(
                 turnNumber = state.turnNumber + 1,
                 consecutiveDoubles = 0,
                 pendingBuyTileIndex = null,
-                pendingDebt = null
+                pendingDebt = null,
+                pendingAuction = null,
+                pendingTrade = null
             )
         )
     }
@@ -1451,6 +2081,8 @@ class TajerShahrStateMachine(
             phase = TajerTurnPhase.MATCH_FINISHED,
             pendingBuyTileIndex = null,
             pendingDebt = null,
+            pendingAuction = null,
+            pendingTrade = null,
             consecutiveDoubles = 0,
             endReason = reason,
             standings = standings,
@@ -1491,16 +2123,35 @@ class TajerShahrStateMachine(
         fun calculateRent(
             state: TajerShahrState,
             tile: TajerBoardTile,
-            ownership: TajerPropertyOwnership
+            ownership: TajerPropertyOwnership,
+            diceSum: Int = state.lastDice?.let { it.first + it.second } ?: 7,
+            stationRentMultiplier: Int = 1,
+            utilityMultiplierOverride: Int? = null
         ): Int {
-            if (ownership.isMortgaged || tile.rentLevels.isEmpty()) return 0
-            val level = ownership.level.coerceIn(0, tile.rentLevels.lastIndex)
-            val baseRent = tile.rentLevels[level]
-            val group = tile.colorGroup ?: return baseRent
-            if (level == 0 && state.ownsFullGroup(ownership.ownerId, group) && !state.groupHasMortgage(group)) {
-                return baseRent * 2
+            if (ownership.isMortgaged) return 0
+            return when (tile.type) {
+                TajerTileType.STATION -> {
+                    val count = state.countOwnedStations(ownership.ownerId).coerceIn(1, 4)
+                    val base = tile.rentLevels.getOrElse(count - 1) { 25 }
+                    base * stationRentMultiplier
+                }
+                TajerTileType.UTILITY -> {
+                    val count = state.countOwnedUtilities(ownership.ownerId)
+                    val mult = utilityMultiplierOverride ?: if (count >= 2) 10 else 4
+                    mult * diceSum.coerceAtLeast(2)
+                }
+                TajerTileType.PROPERTY -> {
+                    if (tile.rentLevels.isEmpty()) return 0
+                    val level = ownership.level.coerceIn(0, tile.rentLevels.lastIndex)
+                    val baseRent = tile.rentLevels[level]
+                    val group = tile.colorGroup ?: return baseRent
+                    if (level == 0 && state.ownsFullGroup(ownership.ownerId, group) && !state.groupHasMortgage(group)) {
+                        return baseRent * 2
+                    }
+                    baseRent
+                }
+                else -> 0
             }
-            return baseRent
         }
 
         fun computeStandings(state: TajerShahrState): List<TajerStanding> {

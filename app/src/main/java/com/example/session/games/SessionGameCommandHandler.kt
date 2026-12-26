@@ -1576,13 +1576,19 @@ internal class SessionGameCommandHandler(
         if (ts.phase == TajerTurnPhase.MATCH_FINISHED) {
             return Result.failure(IllegalStateException("مسابقه «مونوپولی» به پایان رسیده است."))
         }
-        val active = ts.activePlayer
-            ?: return Result.failure(IllegalStateException("بازیکن فعالی برای این نوبت وجود ندارد."))
-        if (active.playerId != localPlayerId.value) {
+        val expectedActorId = when (command) {
+            is TajerShahrCommand.PlaceAuctionBid,
+            TajerShahrCommand.PassAuction -> ts.pendingAuction?.currentBidderId
+            TajerShahrCommand.AcceptTrade,
+            TajerShahrCommand.RejectTrade -> ts.pendingTrade?.targetPlayerId
+            TajerShahrCommand.CancelTrade -> ts.pendingTrade?.proposerId
+            else -> ts.activePlayer?.playerId
+        } ?: return Result.failure(IllegalStateException("بازیکن فعالی برای این نوبت وجود ندارد."))
+        if (expectedActorId != localPlayerId.value) {
             return Result.failure(IllegalStateException("در حال حاضر نوبت شما نیست."))
         }
         val matchNo = completedMatchCount()
-        val unique = nextActionId("ts-$tagSuffix-m$matchNo-t${ts.turnNumber}")
+        val unique = nextActionId("ts-$tagSuffix-m$matchNo-t${ts.turnNumber}-e${ts.eventSequenceId}")
         return dispatch(unique, TajerShahrCommandCodec.encodeToEnvelope(command))
     }
 

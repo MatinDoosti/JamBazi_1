@@ -1945,6 +1945,21 @@ class SessionViewModel(
     fun rollTajerShahrDice() = launchTajerShahrAction { sessionGateway.rollTajerShahrDice() }
     fun buyTajerShahrProperty() = launchTajerShahrAction { sessionGateway.buyTajerShahrProperty() }
     fun skipBuyTajerShahrProperty() = launchTajerShahrAction { sessionGateway.skipBuyTajerShahrProperty() }
+    fun startTajerShahrAuction() = launchTajerShahrAction { sessionGateway.startTajerShahrAuction() }
+    fun placeTajerShahrAuctionBid(amount: Int) = launchTajerShahrAction { sessionGateway.placeTajerShahrAuctionBid(amount) }
+    fun passTajerShahrAuction() = launchTajerShahrAction { sessionGateway.passTajerShahrAuction() }
+    fun proposeTajerShahrTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ) = launchTajerShahrAction {
+        sessionGateway.proposeTajerShahrTrade(targetPlayerId, offeredTileIds, requestedTileIds, offeredCash, requestedCash)
+    }
+    fun acceptTajerShahrTrade() = launchTajerShahrAction { sessionGateway.acceptTajerShahrTrade() }
+    fun rejectTajerShahrTrade() = launchTajerShahrAction { sessionGateway.rejectTajerShahrTrade() }
+    fun cancelTajerShahrTrade() = launchTajerShahrAction { sessionGateway.cancelTajerShahrTrade() }
     fun buildTajerShahrHouse(tileIndex: Int) = launchTajerShahrAction { sessionGateway.buildTajerShahrHouse(tileIndex) }
     fun sellTajerShahrHouse(tileIndex: Int) = launchTajerShahrAction { sessionGateway.sellTajerShahrHouse(tileIndex) }
     fun mortgageTajerShahrProperty(tileIndex: Int) = launchTajerShahrAction { sessionGateway.mortgageTajerShahrProperty(tileIndex) }

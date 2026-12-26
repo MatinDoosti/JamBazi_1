@@ -312,6 +312,26 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("buyTajerShahrProperty not implemented"))
     suspend fun skipBuyTajerShahrProperty(): Result<Unit> =
         Result.failure(UnsupportedOperationException("skipBuyTajerShahrProperty not implemented"))
+    suspend fun startTajerShahrAuction(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("startTajerShahrAuction not implemented"))
+    suspend fun placeTajerShahrAuctionBid(amount: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("placeTajerShahrAuctionBid not implemented"))
+    suspend fun passTajerShahrAuction(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("passTajerShahrAuction not implemented"))
+    suspend fun proposeTajerShahrTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ): Result<Unit> =
+        Result.failure(UnsupportedOperationException("proposeTajerShahrTrade not implemented"))
+    suspend fun acceptTajerShahrTrade(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("acceptTajerShahrTrade not implemented"))
+    suspend fun rejectTajerShahrTrade(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("rejectTajerShahrTrade not implemented"))
+    suspend fun cancelTajerShahrTrade(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("cancelTajerShahrTrade not implemented"))
     suspend fun buildTajerShahrHouse(tileIndex: Int): Result<Unit> =
         Result.failure(UnsupportedOperationException("buildTajerShahrHouse not implemented"))
     suspend fun sellTajerShahrHouse(tileIndex: Int): Result<Unit> =
@@ -1291,6 +1311,46 @@ class JamBaziSessionManager(
 
     override suspend fun skipBuyTajerShahrProperty(): Result<Unit> =
         activeController?.skipBuyTajerShahrProperty()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun startTajerShahrAuction(): Result<Unit> =
+        activeController?.startTajerShahrAuction()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun placeTajerShahrAuctionBid(amount: Int): Result<Unit> =
+        activeController?.placeTajerShahrAuctionBid(amount)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun passTajerShahrAuction(): Result<Unit> =
+        activeController?.passTajerShahrAuction()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun proposeTajerShahrTrade(
+        targetPlayerId: String,
+        offeredTileIds: List<Int>,
+        requestedTileIds: List<Int>,
+        offeredCash: Int,
+        requestedCash: Int
+    ): Result<Unit> =
+        activeController?.proposeTajerShahrTrade(
+            targetPlayerId = targetPlayerId,
+            offeredTileIds = offeredTileIds,
+            requestedTileIds = requestedTileIds,
+            offeredCash = offeredCash,
+            requestedCash = requestedCash
+        )?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun acceptTajerShahrTrade(): Result<Unit> =
+        activeController?.acceptTajerShahrTrade()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun rejectTajerShahrTrade(): Result<Unit> =
+        activeController?.rejectTajerShahrTrade()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun cancelTajerShahrTrade(): Result<Unit> =
+        activeController?.cancelTajerShahrTrade()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun buildTajerShahrHouse(tileIndex: Int): Result<Unit> =

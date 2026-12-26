@@ -23,7 +23,7 @@ import com.example.game.core.OpenInformationNoOpSealerHook
 import com.example.game.core.toPluginDescriptor
 
 /**
- * پلاگین بازی صفحه‌ای اقتصادی «تاجرشهر» (مونوپولی ایرانی ۲۴‌خانه‌ای — ثبت در کاتالوگ در فاز ۴۴B).
+ * پلاگین بازی صفحه‌ای اقتصادی «مونوپولی» (نسخه کامل ۴۰‌خانه‌ای ایرانی — فاز ۶۴).
  */
 class TajerShahrGamePlugin(
     @DrawableRes cardImageRes: Int = R.drawable.bg_card_tajer_shahr
@@ -32,10 +32,10 @@ class TajerShahrGamePlugin(
     override val metadata: GameMetadata = GameMetadata(
         id = TajerShahrConstants.GAME_ID,
         contractVersion = GameConstants.CORE_PLUGIN_CONTRACT_VERSION,
-        configSchemaVersion = 1,
-        stateSchemaVersion = 1,
+        configSchemaVersion = 2,
+        stateSchemaVersion = 2,
         titleFa = "مونوپولی",
-        shortDescriptionFa = "بازی صفحه‌ای اقتصادی و دورهمی ۲ تا ۶ نفره با ۲۴ خانه و ۱۶ شهر اصیل ایران، ساخت خانه و کاروانسرا، کارت‌های شانس و خزانه بازار، رهن و مدیریت سرمایه.",
+        shortDescriptionFa = "بازی صفحه‌ای اقتصادی کلاسیک ۴۰ خانه‌ای برای ۲ تا ۶ نفر با ۲۲ شهر ایران، ۴ ایستگاه راه‌آهن، ۲ شرکت خدماتی، مزایده، معامله دوطرفه، ساخت خانه و هتل، رهن و ۱۶ کارت شانس و خزانه.",
         category = GameCategory.STRATEGY,
         cardImageRes = cardImageRes,
         playerLimit = PlayerLimitSpec(
@@ -44,17 +44,17 @@ class TajerShahrGamePlugin(
             modeRestrictionsFa = "قابل اجرا برای ۲ تا ۶ بازیکن."
         ),
         guide = GameGuideFa(
-            summaryFa = "تاس بریزید، شهرهای ایران را خریداری کنید، هر دو شهر یک گروه رنگی را به انحصار درآورید، خانه و کاروانسرا بسازید و با مدیریت رهن و اجاره از رقبا پیشی بگیرید.",
+            summaryFa = "تاس بریزید، شهرها و ایستگاه‌های ایران را خریداری یا در مزایده تصاحب کنید، با معامله دوطرفه انحصارهای رنگی بسازید، خانه و هتل بسازید و با مدیریت رهن و سرمایه برنده شوید.",
             objectiveFa = "باقی ماندن به‌عنوان آخرین تاجر یا کسب بیشترین دارایی خالص در پایان سقف دورهای بازی.",
             basicRulesFa = listOf(
-                "صفحه شامل ۲۴ خانه متقارن (۴ گوشه، ۴ خانه ویژه میانی و ۸ جفت شهر ایرانی هم‌رنگ) است.",
-                "با در اختیار داشتن هر دو شهر یک گروه رنگی، اجاره پایه ۲ برابر می‌شود و می‌توانید به‌صورت متوازن خانه و کاروانسرا بسازید.",
-                "جفت‌آوردن یک تاس جایزه می‌دهد اما ۳ جفت پیاپی بازیکن را مستقیم به زندان می‌فرستد.",
-                "در صورت کمبود نقدینگی باید از طریق فروش ساختمان یا رهن املاک بدهی را تسویه کنید یا اعلام ورشکستگی نمایید."
+                "صفحه کامل ۴۰ خانه‌ای شامل ۴ گوشه، ۲۲ شهر در ۸ گروه رنگی، ۴ ایستگاه قطار، ۲ شرکت خدماتی (برق و آب)، ۳ شانس، ۳ خزانه و ۲ مالیات است.",
+                "در صورت نخریدن ملک، مزایده زنده بین همه بازیکنان برگزار می‌شود. همچنین امکان پیشنهاد معامله دوطرفه (املاک + نقد) وجود دارد.",
+                "با مالکیت تمام شهرهای یک گروه رنگی، اجاره پایه ۲ برابر می‌شود و می‌توانید به‌صورت متوازن تا ۴ خانه و سپس هتل بسازید.",
+                "جفت‌آوردن یک تاس جایزه می‌دهد اما ۳ جفت پیاپی بازیکن را مستقیم به زندان می‌فرستد."
             ),
-            howPlayersParticipateFa = "در هر نوبت بازیکن فعال تاس می‌ریزد، درباره خرید شهرهای آزاد تصمیم می‌گیرد، مدیریت ساختمان/رهن را انجام می‌دهد و نوبت را تحویل می‌دهد.",
+            howPlayersParticipateFa = "در هر نوبت بازیکن فعال تاس می‌ریزد، ملک را می‌خرد یا به مزایده می‌گذارد، معامله یا مدیریت ساختمان/رهن انجام می‌دهد و نوبت را تحویل می‌دهد.",
             winConditionFa = "آخرین تاجر باقی‌مانده یا دارنده بالاترین دارایی خالص در پایان دور نهایی برنده است (رتبه‌بندی مشترک ۱، ۱، ۳ در تساوی).",
-            playerCountExplanationFa = "مناسب برای ۲ تا ۶ بازیکن در دورهمی‌ها، Pass-and-Play و رقابت با ربات‌های هوشمند."
+            playerCountExplanationFa = "مناسب برای ۲ تا ۶ بازیکن در دورهمی‌ها، Pass-and-Play، رقابت با ربات هوشمند و بازی شبکه محلی."
         ),
         settingSpecs = listOf(
             GameSettingSpec(
@@ -77,13 +77,14 @@ class TajerShahrGamePlugin(
                 titleFa = "سقف دورهای بازی",
                 whatItDoesFa = "تعیین می‌کند بازی پس از چند دور کامل پایان یابد یا تا ورشکستگی بقیه ادامه پیدا کند.",
                 gameplayEffectFa = "سقف دور برای دورهمی‌های سریع عالی است و حالت نامحدود کلاسیک‌تر است.",
-                recommendedValueFa = "۱۵ دور",
-                constraintsFa = "۰ (نامحدود) یا ۶ تا ۴۰ دور.",
+                recommendedValueFa = "۲۰ دور",
+                constraintsFa = "۰ (نامحدود) یا ۶ تا ۶۰ دور.",
                 controlType = SettingControlType.SingleChoice(
                     options = listOf(
                         SettingOptionFa("10", "۱۰ دور (سریع)"),
-                        SettingOptionFa("15", "۱۵ دور (استاندارد)"),
-                        SettingOptionFa("25", "۲۵ دور (طولانی)"),
+                        SettingOptionFa("15", "۱۵ دور (متوسط)"),
+                        SettingOptionFa("20", "۲۰ دور (استاندارد)"),
+                        SettingOptionFa("30", "۳۰ دور (طولانی)"),
                         SettingOptionFa("0", "نامحدود (تا آخرین تاجر)")
                     )
                 )
@@ -91,7 +92,7 @@ class TajerShahrGamePlugin(
             GameSettingSpec(
                 key = TajerShahrConstants.KEY_GO_SALARY,
                 titleFa = "پاداش عبور از شروع",
-                whatItDoesFa = "مبلغ دریافتی هنگام عبور یا فرود روی میدان آزادی را مشخص می‌کند.",
+                whatItDoesFa = "مبلغ دریافتی هنگام عبور یا فرود روی خانه شروع را مشخص می‌کند.",
                 gameplayEffectFa = "پاداش بالاتر جریان نقدینگی بازی را روان‌تر نگه می‌دارد.",
                 recommendedValueFa = "۲۰۰ سکه",
                 constraintsFa = "۵۰ تا ۵۰۰ سکه.",
@@ -116,7 +117,7 @@ class TajerShahrGamePlugin(
 
     override val descriptor: GamePluginDescriptor = metadata.toPluginDescriptor(
         titleEn = "Monopoly",
-        descriptionEn = "2-6 player Iranian Monopoly-style board game with 24 symmetric tiles, 16 Iranian cities, Chance/Treasury decks, even building, mortgages, JBTS binary codec, and 3-tier deterministic bot.",
+        descriptionEn = "2-6 player canonical 40-tile Iranian Monopoly engine with 22 cities, 4 stations, 2 utilities, live auctions, two-way trading, even house/hotel building & selling, 10% unmortgage interest, 16+16 Chance/Chest cards, JBTS v2 binary codec, and 3-tier deterministic AI.",
         commandSchemaVersion = TajerShahrCommandCodec.schemaVersion,
         requiresPrivateSealing = false
     )

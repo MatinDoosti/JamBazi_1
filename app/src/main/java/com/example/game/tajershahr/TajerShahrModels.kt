@@ -10,7 +10,7 @@ object TajerShahrConstants {
     const val GAME_ID: String = "tajer_shahr"
     const val MIN_PLAYERS: Int = 2
     const val MAX_PLAYERS: Int = 6
-    const val BOARD_SIZE: Int = 24
+    const val BOARD_SIZE: Int = 40
 
     const val DEFAULT_STARTING_CASH: Int = 1500
     const val MIN_STARTING_CASH: Int = 500
@@ -20,18 +20,20 @@ object TajerShahrConstants {
     const val MIN_GO_SALARY: Int = 50
     const val MAX_GO_SALARY: Int = 500
 
-    const val JAIL_TILE_INDEX: Int = 6
-    const val FREE_PARKING_TILE_INDEX: Int = 12
-    const val GO_TO_JAIL_TILE_INDEX: Int = 18
+    const val JAIL_TILE_INDEX: Int = 10
+    const val FREE_PARKING_TILE_INDEX: Int = 20
+    const val GO_TO_JAIL_TILE_INDEX: Int = 30
     const val JAIL_FINE: Int = 50
     const val MAX_JAIL_FAILED_ROLLS: Int = 3
 
-    const val MAX_BUILDING_LEVEL: Int = 5 // 1..4 = خانه, 5 = کاروانسرا/هتل
-    const val DEFAULT_MAX_ROUNDS: Int = 15 // 0 = نامحدود تا آخرین بازیکن
+    const val MAX_BUILDING_LEVEL: Int = 5 // 1..4 = خانه, 5 = هتل / کاروانسرا
+    const val DEFAULT_MAX_ROUNDS: Int = 20 // 0 = نامحدود تا آخرین بازیکن
     const val MIN_FINITE_MAX_ROUNDS: Int = 6
-    const val MAX_FINITE_MAX_ROUNDS: Int = 40
+    const val MAX_FINITE_MAX_ROUNDS: Int = 60
 
-    const val MAX_RECENT_EVENTS: Int = 8
+    const val MAX_RECENT_EVENTS: Int = 10
+    const val MAX_TRADE_CASH: Int = 1_000_000
+    const val MAX_AUCTION_BID: Int = 1_000_000
 
     const val KEY_STARTING_CASH: String = "ts_starting_cash"
     const val KEY_MAX_ROUNDS: String = "ts_max_rounds"
@@ -42,6 +44,8 @@ object TajerShahrConstants {
 enum class TajerTileType {
     START,
     PROPERTY,
+    STATION,
+    UTILITY,
     CHANCE,
     TREASURY,
     JAIL,
@@ -64,6 +68,8 @@ enum class TajerColorGroup(val labelFa: String) {
 enum class TajerTurnPhase {
     AWAITING_ROLL,
     AWAITING_BUY_DECISION,
+    AWAITING_AUCTION,
+    AWAITING_TRADE_RESPONSE,
     AWAITING_DEBT_RESOLUTION,
     AWAITING_END_TURN,
     MATCH_FINISHED
@@ -71,7 +77,7 @@ enum class TajerTurnPhase {
 
 enum class TajerCardDeckType(val labelFa: String) {
     CHANCE("شانس"),
-    TREASURY("خزانه بازار")
+    TREASURY("خزانه")
 }
 
 sealed interface TajerCardEffect {
@@ -80,6 +86,8 @@ sealed interface TajerCardEffect {
     data class CollectFromAll(val amountPerPlayer: Int) : TajerCardEffect
     data class PayToAll(val amountPerPlayer: Int) : TajerCardEffect
     data class AdvanceToTile(val tileIndex: Int, val collectGoIfPassed: Boolean = true) : TajerCardEffect
+    data class AdvanceToNearestStation(val payDoubleRent: Boolean = true) : TajerCardEffect
+    data class AdvanceToNearestUtility(val diceMultiplier: Int = 10) : TajerCardEffect
     data class MoveRelative(val delta: Int) : TajerCardEffect
     data object GoToJail : TajerCardEffect
     data object GetOutOfJailFree : TajerCardEffect
@@ -103,11 +111,17 @@ data class TajerBoardTile(
     val rentLevels: List<Int> = emptyList(),
     val taxAmount: Int = 0
 ) {
+    val isOwnable: Boolean
+        get() = type == TajerTileType.PROPERTY ||
+            type == TajerTileType.STATION ||
+            type == TajerTileType.UTILITY
+
     val mortgageValue: Int
         get() = price / 2
 
+    /** Canonical 10% unmortgage interest, rounded up using exact integer math. */
     val unmortgageCost: Int
-        get() = (price / 2) + (price / 20)
+        get() = mortgageValue + ((mortgageValue * 10 + 99) / 100)
 
     val houseSellValue: Int
         get() = houseCost / 2
@@ -150,6 +164,61 @@ data class TajerPendingDebt(
     val payToAllPerPlayer: Int = 0
 )
 
+data class TajerAuctionState(
+    val tileIndex: Int,
+    val currentBid: Int,
+    val highestBidderId: String?,
+    val activeBidderIds: List<String>,
+    val currentBidderIndex: Int,
+    val returnPhase: TajerTurnPhase = TajerTurnPhase.AWAITING_END_TURN
+) {
+    val currentBidderId: String?
+        get() = activeBidderIds.getOrNull(currentBidderIndex)
+}
+
+data class TajerTradeOffer(
+    val proposerId: String,
+    val targetPlayerId: String,
+    val offeredTileIds: List<Int>,
+    val requestedTileIds: List<Int>,
+    val offeredCash: Int,
+    val requestedCash: Int,
+    val returnPhase: TajerTurnPhase = TajerTurnPhase.AWAITING_END_TURN
+)
+
+// Animation-ready immutable event telemetry (consumed by Phase 65 UI)
+
+data class TajerRentTransferEvent(
+    val sequenceId: Int,
+    val payerId: String,
+    val receiverId: String,
+    val amount: Int,
+    val tileIndex: Int
+)
+
+data class TajerDrawnCardEvent(
+    val sequenceId: Int,
+    val deckType: TajerCardDeckType,
+    val titleFa: String,
+    val bodyFa: String,
+    val deltaCash: Int,
+    val cardId: String = ""
+)
+
+data class TajerJailEvent(
+    val sequenceId: Int,
+    val playerId: String,
+    val reasonFa: String
+)
+
+data class TajerDiceRollEvent(
+    val sequenceId: Int,
+    val die1: Int,
+    val die2: Int,
+    val isDoubles: Boolean,
+    val playerId: String
+)
+
 data class TajerRulesConfig(
     val startingCash: Int = TajerShahrConstants.DEFAULT_STARTING_CASH,
     val maxRounds: Int = TajerShahrConstants.DEFAULT_MAX_ROUNDS,
@@ -165,7 +234,7 @@ data class TajerRulesConfig(
             errors += "سرمایه اولیه باید بین ۵۰۰ تا ۵٬۰۰۰ سکه باشد."
         }
         if (maxRounds != 0 && maxRounds !in TajerShahrConstants.MIN_FINITE_MAX_ROUNDS..TajerShahrConstants.MAX_FINITE_MAX_ROUNDS) {
-            errors += "تعداد دور باید ۰ (نامحدود) یا بین ۶ تا ۴۰ دور باشد."
+            errors += "تعداد دور باید ۰ (نامحدود) یا بین ۶ تا ۶۰ دور باشد."
         }
         if (goSalary !in TajerShahrConstants.MIN_GO_SALARY..TajerShahrConstants.MAX_GO_SALARY) {
             errors += "پاداش عبور از خانه شروع باید بین ۵۰ تا ۵۰۰ سکه باشد."
@@ -240,10 +309,26 @@ data class TajerShahrState(
     val winnerIds: List<String>,
     val endReason: TajerEndReason?,
     val standings: List<TajerStanding>,
-    val participants: Map<PlayerId, GameParticipantSnapshot> = emptyMap()
+    val participants: Map<PlayerId, GameParticipantSnapshot> = emptyMap(),
+    val pendingAuction: TajerAuctionState? = null,
+    val pendingTrade: TajerTradeOffer? = null,
+    val eventSequenceId: Int = 0,
+    val lastRentTransfer: TajerRentTransferEvent? = null,
+    val lastDrawnCard: TajerDrawnCardEvent? = null,
+    val lastJailEvent: TajerJailEvent? = null,
+    val lastDiceRoll: TajerDiceRollEvent? = null
 ) {
     val activePlayer: TajerPlayerState?
         get() = players.getOrNull(activePlayerIndex)?.takeIf { !it.isBankrupt }
+
+    /** The player who is expected to submit the next command right now (handles Auction & Trade sub-phases). */
+    val actingPlayerId: String?
+        get() = when (phase) {
+            TajerTurnPhase.AWAITING_AUCTION -> pendingAuction?.currentBidderId
+            TajerTurnPhase.AWAITING_TRADE_RESPONSE -> pendingTrade?.targetPlayerId
+            TajerTurnPhase.MATCH_FINISHED -> null
+            else -> activePlayer?.playerId
+        }
 
     fun playerById(playerId: String): TajerPlayerState? =
         players.firstOrNull { it.playerId == playerId }
@@ -253,6 +338,17 @@ data class TajerShahrState(
             .filter { it.value.ownerId == playerId }
             .sortedBy { it.key }
             .map { TajerShahrBoardAndDecks.tileAt(it.key) to it.value }
+
+    fun countOwnedByType(playerId: String, type: TajerTileType): Int =
+        properties.entries.count { (tileIndex, ownership) ->
+            ownership.ownerId == playerId && TajerShahrBoardAndDecks.tileAt(tileIndex).type == type
+        }
+
+    fun countOwnedStations(playerId: String): Int =
+        countOwnedByType(playerId, TajerTileType.STATION)
+
+    fun countOwnedUtilities(playerId: String): Int =
+        countOwnedByType(playerId, TajerTileType.UTILITY)
 
     fun ownsFullGroup(playerId: String, group: TajerColorGroup): Boolean =
         TajerShahrBoardAndDecks.tilesInGroup(group).all { tile ->

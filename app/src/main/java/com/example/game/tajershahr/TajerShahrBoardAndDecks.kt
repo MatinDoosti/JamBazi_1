@@ -1,13 +1,15 @@
 package com.example.game.tajershahr
 
 /**
- * صفحه ۲۴‌خانه‌ای متقارن «تاجرشهر» (۴ گوشه + ۸ جفت شهر ایرانی هم‌رنگ + ۴ خانه ویژه میانی)
- * به‌همراه ۱۲ کارت شانس و ۱۲ کارت خزانه بازار با حال‌وهوای اصیل تجاری و مسافرتی ایران.
+ * صفحه استاندارد ۴۰‌خانه‌ای «مونوپولی» ایرانی (۰..۳۹ ساعتگرد از گوشه شروع):
+ * ۴ گوشه + ۲۲ شهر ایرانی در ۸ گروه رنگی + ۴ ایستگاه راه‌آهن + ۲ شرکت خدماتی + ۳ شانس + ۳ خزانه + ۲ مالیات
+ * به‌همراه ۱۶ کارت شانس و ۱۶ کارت خزانه کامل.
  */
 object TajerShahrBoardAndDecks {
 
     val boardTiles: List<TajerBoardTile> = listOf(
-        TajerBoardTile(index = 0, nameFa = "شروع (میدان آزادی)", type = TajerTileType.START),
+        // Bottom side (0..10): Right (GO) -> Left (Jail)
+        TajerBoardTile(index = 0, nameFa = "شروع", type = TajerTileType.START),
         TajerBoardTile(
             index = 1,
             nameFa = "رشت",
@@ -15,154 +17,263 @@ object TajerShahrBoardAndDecks {
             colorGroup = TajerColorGroup.BROWN,
             price = 60,
             houseCost = 50,
-            rentLevels = listOf(6, 30, 90, 160, 250, 350)
+            rentLevels = listOf(2, 10, 30, 90, 160, 250)
         ),
+        TajerBoardTile(index = 2, nameFa = "خزانه", type = TajerTileType.TREASURY),
         TajerBoardTile(
-            index = 2,
+            index = 3,
             nameFa = "ساری",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.BROWN,
             price = 80,
             houseCost = 50,
-            rentLevels = listOf(8, 40, 100, 180, 280, 400)
+            rentLevels = listOf(4, 20, 60, 180, 320, 450)
         ),
-        TajerBoardTile(index = 3, nameFa = "شانس", type = TajerTileType.CHANCE),
         TajerBoardTile(
             index = 4,
+            nameFa = "مالیات بر درآمد",
+            type = TajerTileType.TAX,
+            taxAmount = 200
+        ),
+        TajerBoardTile(
+            index = 5,
+            nameFa = "ایستگاه شمال",
+            type = TajerTileType.STATION,
+            price = 200,
+            rentLevels = listOf(25, 50, 100, 200)
+        ),
+        TajerBoardTile(
+            index = 6,
             nameFa = "زاهدان",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.SKY,
             price = 100,
             houseCost = 50,
-            rentLevels = listOf(10, 50, 130, 220, 320, 450)
+            rentLevels = listOf(6, 30, 90, 270, 400, 550)
+        ),
+        TajerBoardTile(index = 7, nameFa = "شانس", type = TajerTileType.CHANCE),
+        TajerBoardTile(
+            index = 8,
+            nameFa = "گرگان",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.SKY,
+            price = 100,
+            houseCost = 50,
+            rentLevels = listOf(6, 30, 90, 270, 400, 550)
         ),
         TajerBoardTile(
-            index = 5,
+            index = 9,
             nameFa = "بیرجند",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.SKY,
             price = 120,
             houseCost = 50,
-            rentLevels = listOf(12, 60, 150, 250, 360, 500)
+            rentLevels = listOf(8, 40, 100, 300, 450, 600)
         ),
-        TajerBoardTile(index = 6, nameFa = "زندان", type = TajerTileType.JAIL),
+        TajerBoardTile(index = 10, nameFa = "زندان", type = TajerTileType.JAIL),
+
+        // Left side (11..19): Bottom -> Top
         TajerBoardTile(
-            index = 7,
+            index = 11,
             nameFa = "نیشابور",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.MAGENTA,
             price = 140,
             houseCost = 100,
-            rentLevels = listOf(14, 70, 180, 300, 420, 580)
+            rentLevels = listOf(10, 50, 150, 450, 625, 750)
         ),
         TajerBoardTile(
-            index = 8,
+            index = 12,
+            nameFa = "شرکت برق",
+            type = TajerTileType.UTILITY,
+            price = 150
+        ),
+        TajerBoardTile(
+            index = 13,
+            nameFa = "سنندج",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.MAGENTA,
+            price = 140,
+            houseCost = 100,
+            rentLevels = listOf(10, 50, 150, 450, 625, 750)
+        ),
+        TajerBoardTile(
+            index = 14,
             nameFa = "مشهد",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.MAGENTA,
             price = 160,
             houseCost = 100,
-            rentLevels = listOf(16, 80, 200, 330, 460, 640)
+            rentLevels = listOf(12, 60, 180, 500, 700, 900)
         ),
-        TajerBoardTile(index = 9, nameFa = "خزانه بازار", type = TajerTileType.TREASURY),
         TajerBoardTile(
-            index = 10,
+            index = 15,
+            nameFa = "ایستگاه غرب",
+            type = TajerTileType.STATION,
+            price = 200,
+            rentLevels = listOf(25, 50, 100, 200)
+        ),
+        TajerBoardTile(
+            index = 16,
             nameFa = "کاشان",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.ORANGE,
             price = 180,
             houseCost = 100,
-            rentLevels = listOf(18, 90, 220, 360, 500, 700)
+            rentLevels = listOf(14, 70, 200, 550, 750, 950)
+        ),
+        TajerBoardTile(index = 17, nameFa = "خزانه", type = TajerTileType.TREASURY),
+        TajerBoardTile(
+            index = 18,
+            nameFa = "همدان",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.ORANGE,
+            price = 180,
+            houseCost = 100,
+            rentLevels = listOf(14, 70, 200, 550, 750, 950)
         ),
         TajerBoardTile(
-            index = 11,
+            index = 19,
             nameFa = "یزد",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.ORANGE,
             price = 200,
             houseCost = 100,
-            rentLevels = listOf(20, 100, 250, 400, 550, 760)
+            rentLevels = listOf(16, 80, 220, 600, 800, 1000)
         ),
-        TajerBoardTile(index = 12, nameFa = "پارکینگ رایگان", type = TajerTileType.FREE_PARKING),
+
+        // Top side (20..30): Left (Free Parking) -> Right (Go to Jail)
+        TajerBoardTile(index = 20, nameFa = "پارکینگ", type = TajerTileType.FREE_PARKING),
         TajerBoardTile(
-            index = 13,
+            index = 21,
             nameFa = "کرمان",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.RED,
             price = 220,
             houseCost = 150,
-            rentLevels = listOf(22, 110, 280, 440, 600, 820)
+            rentLevels = listOf(18, 90, 250, 700, 875, 1050)
+        ),
+        TajerBoardTile(index = 22, nameFa = "شانس", type = TajerTileType.CHANCE),
+        TajerBoardTile(
+            index = 23,
+            nameFa = "قزوین",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.RED,
+            price = 220,
+            houseCost = 150,
+            rentLevels = listOf(18, 90, 250, 700, 875, 1050)
         ),
         TajerBoardTile(
-            index = 14,
+            index = 24,
             nameFa = "بندرعباس",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.RED,
             price = 240,
             houseCost = 150,
-            rentLevels = listOf(24, 120, 300, 480, 650, 880)
+            rentLevels = listOf(20, 100, 300, 750, 925, 1100)
         ),
-        TajerBoardTile(index = 15, nameFa = "شانس", type = TajerTileType.CHANCE),
         TajerBoardTile(
-            index = 16,
+            index = 25,
+            nameFa = "ایستگاه شرق",
+            type = TajerTileType.STATION,
+            price = 200,
+            rentLevels = listOf(25, 50, 100, 200)
+        ),
+        TajerBoardTile(
+            index = 26,
             nameFa = "ارومیه",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.YELLOW,
             price = 260,
             houseCost = 150,
-            rentLevels = listOf(26, 130, 330, 520, 700, 940)
+            rentLevels = listOf(22, 110, 330, 800, 975, 1150)
         ),
         TajerBoardTile(
-            index = 17,
+            index = 27,
+            nameFa = "اردبیل",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.YELLOW,
+            price = 260,
+            houseCost = 150,
+            rentLevels = listOf(22, 110, 330, 800, 975, 1150)
+        ),
+        TajerBoardTile(
+            index = 28,
+            nameFa = "اداره آب",
+            type = TajerTileType.UTILITY,
+            price = 150
+        ),
+        TajerBoardTile(
+            index = 29,
             nameFa = "تبریز",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.YELLOW,
             price = 280,
             houseCost = 150,
-            rentLevels = listOf(28, 140, 360, 560, 750, 1000)
+            rentLevels = listOf(24, 120, 360, 850, 1025, 1200)
         ),
-        TajerBoardTile(index = 18, nameFa = "برو به زندان", type = TajerTileType.GO_TO_JAIL),
+        TajerBoardTile(index = 30, nameFa = "برو به زندان", type = TajerTileType.GO_TO_JAIL),
+
+        // Right side (31..39): Top -> Bottom
         TajerBoardTile(
-            index = 19,
+            index = 31,
             nameFa = "شیراز",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.EMERALD,
             price = 300,
             houseCost = 200,
-            rentLevels = listOf(30, 150, 390, 600, 800, 1060)
+            rentLevels = listOf(26, 130, 390, 900, 1100, 1275)
         ),
         TajerBoardTile(
-            index = 20,
+            index = 32,
+            nameFa = "اهواز",
+            type = TajerTileType.PROPERTY,
+            colorGroup = TajerColorGroup.EMERALD,
+            price = 300,
+            houseCost = 200,
+            rentLevels = listOf(26, 130, 390, 900, 1100, 1275)
+        ),
+        TajerBoardTile(index = 33, nameFa = "خزانه", type = TajerTileType.TREASURY),
+        TajerBoardTile(
+            index = 34,
             nameFa = "اصفهان",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.EMERALD,
             price = 320,
             houseCost = 200,
-            rentLevels = listOf(32, 160, 420, 640, 850, 1120)
+            rentLevels = listOf(28, 150, 450, 1000, 1200, 1400)
         ),
         TajerBoardTile(
-            index = 21,
-            nameFa = "مالیات دارایی",
-            type = TajerTileType.TAX,
-            taxAmount = 150
+            index = 35,
+            nameFa = "ایستگاه جنوب",
+            type = TajerTileType.STATION,
+            price = 200,
+            rentLevels = listOf(25, 50, 100, 200)
         ),
+        TajerBoardTile(index = 36, nameFa = "شانس", type = TajerTileType.CHANCE),
         TajerBoardTile(
-            index = 22,
+            index = 37,
             nameFa = "کیش",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.ROYAL_BLUE,
             price = 360,
             houseCost = 200,
-            rentLevels = listOf(36, 180, 460, 700, 920, 1220)
+            rentLevels = listOf(35, 175, 500, 1100, 1300, 1500)
         ),
         TajerBoardTile(
-            index = 23,
+            index = 38,
+            nameFa = "مالیات اضافی",
+            type = TajerTileType.TAX,
+            taxAmount = 100
+        ),
+        TajerBoardTile(
+            index = 39,
             nameFa = "تهران",
             type = TajerTileType.PROPERTY,
             colorGroup = TajerColorGroup.ROYAL_BLUE,
             price = 400,
             houseCost = 200,
-            rentLevels = listOf(40, 200, 500, 760, 1000, 1350)
+            rentLevels = listOf(50, 200, 600, 1400, 1700, 2000)
         )
     )
 
@@ -171,90 +282,126 @@ object TajerShahrBoardAndDecks {
             .filter { it.type == TajerTileType.PROPERTY && it.colorGroup != null }
             .groupBy { requireNotNull(it.colorGroup) }
 
+    val stationIndices: List<Int> = boardTiles
+        .filter { it.type == TajerTileType.STATION }
+        .map { it.index }
+
+    val utilityIndices: List<Int> = boardTiles
+        .filter { it.type == TajerTileType.UTILITY }
+        .map { it.index }
+
     val chanceCards: List<TajerCard> = listOf(
         TajerCard(
             id = "chance_01",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "پرواز مستقیم به تهران",
-            descriptionFa = "به میدان مرکزی پایتخت (تهران) بروید؛ اگر از خانه شروع عبور کردید حقوق بگیرید.",
-            effect = TajerCardEffect.AdvanceToTile(tileIndex = 23, collectGoIfPassed = true)
+            descriptionFa = "مستقیم به تهران بروید؛ اگر از خانه شروع عبور کردید حقوق بگیرید.",
+            effect = TajerCardEffect.AdvanceToTile(tileIndex = 39, collectGoIfPassed = true)
         ),
         TajerCard(
             id = "chance_02",
             deck = TajerCardDeckType.CHANCE,
-            titleFa = "بازگشت به میدان آزادی",
-            descriptionFa = "مستقیم به خانه شروع (میدان آزادی) بروید و پاداش عبور را دریافت کنید.",
+            titleFa = "بازگشت به خانه شروع",
+            descriptionFa = "مستقیم به خانه شروع بروید و پاداش ۲۰۰ سکه دریافت کنید.",
             effect = TajerCardEffect.AdvanceToTile(tileIndex = 0, collectGoIfPassed = true)
         ),
         TajerCard(
             id = "chance_03",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "سفر تجاری به اصفهان",
-            descriptionFa = "راهی نصف جهان (اصفهان) شوید؛ در صورت عبور از شروع حقوق دریافت می‌کنید.",
-            effect = TajerCardEffect.AdvanceToTile(tileIndex = 20, collectGoIfPassed = true)
+            descriptionFa = "به اصفهان بروید؛ در صورت عبور از شروع حقوق دریافت می‌کنید.",
+            effect = TajerCardEffect.AdvanceToTile(tileIndex = 34, collectGoIfPassed = true)
         ),
         TajerCard(
             id = "chance_04",
+            deck = TajerCardDeckType.CHANCE,
+            titleFa = "سفر به مشهد",
+            descriptionFa = "به مشهد بروید؛ در صورت عبور از خانه شروع حقوق دریافت می‌کنید.",
+            effect = TajerCardEffect.AdvanceToTile(tileIndex = 14, collectGoIfPassed = true)
+        ),
+        TajerCard(
+            id = "chance_05",
+            deck = TajerCardDeckType.CHANCE,
+            titleFa = "نزدیک‌ترین ایستگاه قطار",
+            descriptionFa = "به نزدیک‌ترین ایستگاه راه‌آهن بروید؛ اگر مالک دارد دو برابر اجاره بپردازید.",
+            effect = TajerCardEffect.AdvanceToNearestStation(payDoubleRent = true)
+        ),
+        TajerCard(
+            id = "chance_06",
+            deck = TajerCardDeckType.CHANCE,
+            titleFa = "نزدیک‌ترین ایستگاه قطار (۲)",
+            descriptionFa = "به نزدیک‌ترین ایستگاه راه‌آهن بروید؛ اگر مالک دارد دو برابر اجاره بپردازید.",
+            effect = TajerCardEffect.AdvanceToNearestStation(payDoubleRent = true)
+        ),
+        TajerCard(
+            id = "chance_07",
+            deck = TajerCardDeckType.CHANCE,
+            titleFa = "نزدیک‌ترین شرکت خدماتی",
+            descriptionFa = "به نزدیک‌ترین شرکت برق یا آب بروید؛ اگر مالک دارد ۱۰ برابر جمع تاس بپردازید.",
+            effect = TajerCardEffect.AdvanceToNearestUtility(diceMultiplier = 10)
+        ),
+        TajerCard(
+            id = "chance_08",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "قرارداد پرسود زعفران",
             descriptionFa = "محموله صادراتی شما با سود عالی به فروش رفت؛ ۱۵۰ سکه دریافت کنید.",
             effect = TajerCardEffect.GainCash(150)
         ),
         TajerCard(
-            id = "chance_05",
+            id = "chance_09",
             deck = TajerCardDeckType.CHANCE,
-            titleFa = "هزینه گمرک بندرعباس",
-            descriptionFa = "بابت ترخیص فوری بار تجاری خود ۱۰۰ سکه به بانک بپردازید.",
-            effect = TajerCardEffect.PayCash(100)
+            titleFa = "سود اوراق بانک",
+            descriptionFa = "سود بانکی دوره جدید به حساب شما واریز شد؛ ۵۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(50)
         ),
         TajerCard(
-            id = "chance_06",
+            id = "chance_10",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "تضمین‌نامه آزادی",
-            descriptionFa = "یک کارت آزادی رایگان از زندان دریافت کنید و در زمان نیاز استفاده نمایید.",
+            descriptionFa = "یک کارت آزادی رایگان از زندان دریافت کنید.",
             effect = TajerCardEffect.GetOutOfJailFree
         ),
         TajerCard(
-            id = "chance_07",
+            id = "chance_11",
             deck = TajerCardDeckType.CHANCE,
-            titleFa = "سفر به عقب",
-            descriptionFa = "برای سرکشی به دفتر قبلی خود ۲ خانه به عقب برگردید.",
-            effect = TajerCardEffect.MoveRelative(-2)
+            titleFa = "بازگشت ۳ خانه به عقب",
+            descriptionFa = "برای بررسی قرارداد قبلی خود ۳ خانه به عقب برگردید.",
+            effect = TajerCardEffect.MoveRelative(-3)
         ),
         TajerCard(
-            id = "chance_08",
-            deck = TajerCardDeckType.CHANCE,
-            titleFa = "باد موافق در جاده ابریشم",
-            descriptionFa = "کاروان شما سریع‌تر حرکت کرد؛ ۳ خانه به جلو بروید.",
-            effect = TajerCardEffect.MoveRelative(3)
-        ),
-        TajerCard(
-            id = "chance_09",
+            id = "chance_12",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "بازرسی مالیاتی",
             descriptionFa = "مستقیم به زندان بروید؛ از خانه شروع عبور نمی‌کنید و پاداشی نمی‌گیرید.",
             effect = TajerCardEffect.GoToJail
         ),
         TajerCard(
-            id = "chance_10",
+            id = "chance_13",
             deck = TajerCardDeckType.CHANCE,
-            titleFa = "بازسازی سراها و خانه‌ها",
-            descriptionFa = "برای هر خانه ۲۵ سکه و برای هر کاروانسرا ۱۰۰ سکه هزینه مرمت بپردازید.",
+            titleFa = "تعمیرات خیابان و ساختمان‌ها",
+            descriptionFa = "برای هر خانه ۲۵ سکه و برای هر هتل ۱۰۰ سکه هزینه تعمیر بپردازید.",
             effect = TajerCardEffect.PropertyRepairs(perHouse = 25, perHotel = 100)
         ),
         TajerCard(
-            id = "chance_11",
+            id = "chance_14",
             deck = TajerCardDeckType.CHANCE,
-            titleFa = "ضیافت اتاق بازرگانی",
-            descriptionFa = "میزبان نشست تجار شهر شدید؛ به هر بازیکن دیگر ۵۰ سکه بپردازید.",
+            titleFa = "جریمه سرعت غیرمجاز",
+            descriptionFa = "بابت تخلف رانندگی ۱۵ سکه به بانک بپردازید.",
+            effect = TajerCardEffect.PayCash(15)
+        ),
+        TajerCard(
+            id = "chance_15",
+            deck = TajerCardDeckType.CHANCE,
+            titleFa = "ریاست اتاق بازرگانی",
+            descriptionFa = "رئیس دوره جدید شدید؛ به هر بازیکن دیگر ۵۰ سکه بپردازید.",
             effect = TajerCardEffect.PayToAll(50)
         ),
         TajerCard(
-            id = "chance_12",
+            id = "chance_16",
             deck = TajerCardDeckType.CHANCE,
             titleFa = "تور گردشگری کیش",
             descriptionFa = "به جزیره کیش سفر کنید؛ اگر از خانه شروع عبور کردید حقوق بگیرید.",
-            effect = TajerCardEffect.AdvanceToTile(tileIndex = 22, collectGoIfPassed = true)
+            effect = TajerCardEffect.AdvanceToTile(tileIndex = 37, collectGoIfPassed = true)
         )
     )
 
@@ -262,86 +409,114 @@ object TajerShahrBoardAndDecks {
         TajerCard(
             id = "treasury_01",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "سود سهام بازار بزرگ",
-            descriptionFa = "حساب سالانه بازار تسویه شد؛ ۲۰۰ سکه سود دریافت کنید.",
-            effect = TajerCardEffect.GainCash(200)
+            titleFa = "بازگشت به خانه شروع",
+            descriptionFa = "به خانه شروع بروید و پاداش عبور (۲۰۰ سکه) را دریافت کنید.",
+            effect = TajerCardEffect.AdvanceToTile(tileIndex = 0, collectGoIfPassed = true)
         ),
         TajerCard(
             id = "treasury_02",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "اشتباه بانکی به نفع شما",
+            descriptionFa = "ترازنامه بانکی اصلاح شد؛ ۲۰۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(200)
+        ),
+        TajerCard(
+            id = "treasury_03",
             deck = TajerCardDeckType.TREASURY,
             titleFa = "فروش فرش دستباف تبریز",
             descriptionFa = "معامله پرسود در تیمچه بازار؛ ۱۰۰ سکه دریافت کنید.",
             effect = TajerCardEffect.GainCash(100)
         ),
         TajerCard(
-            id = "treasury_03",
-            deck = TajerCardDeckType.TREASURY,
-            titleFa = "پاداش نمایشگاه صنایع دستی",
-            descriptionFa = "غرفه شما برترین غرفه سال شد؛ ۵۰ سکه جایزه بگیرید.",
-            effect = TajerCardEffect.GainCash(50)
-        ),
-        TajerCard(
             id = "treasury_04",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "عیدی و شیرینی معامله",
-            descriptionFa = "بابت پیشگامی در شراکت، از هر بازیکن دیگر ۵۰ سکه دریافت کنید.",
-            effect = TajerCardEffect.CollectFromAll(50)
+            titleFa = "بازپرداخت مالیات",
+            descriptionFa = "اضافه‌پرداخت مالیات شما برگشت داده شد؛ ۲۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(20)
         ),
         TajerCard(
             id = "treasury_05",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "بیمه آتش‌سوزی انبار",
-            descriptionFa = "حق بیمه سالانه انبارهای کالا را پرداخت کنید (۱۰۰ سکه).",
-            effect = TajerCardEffect.PayCash(100)
+            titleFa = "سود صادرات پسته کرمان",
+            descriptionFa = "درآمد ارزی برداشت پسته واریز شد؛ ۱۰۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(100)
         ),
         TajerCard(
             id = "treasury_06",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "جریمه تأخیر در تحویل بار",
-            descriptionFa = "خسارت تأخیر ناوگان حمل‌ونقل را به بانک بپردازید (۷۵ سکه).",
-            effect = TajerCardEffect.PayCash(75)
+            titleFa = "جایزه جشنواره صنایع دستی",
+            descriptionFa = "غرفه شما برگزیده شد؛ ۱۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(10)
         ),
         TajerCard(
             id = "treasury_07",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "سفر زیارتی به مشهد",
-            descriptionFa = "به مشهد بروید؛ در صورت عبور از خانه شروع حقوق دریافت می‌کنید.",
-            effect = TajerCardEffect.AdvanceToTile(tileIndex = 8, collectGoIfPassed = true)
+            titleFa = "ارثیه خانوادگی",
+            descriptionFa = "بابت سهم ارث تجاری خود ۱۰۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(100)
         ),
         TajerCard(
             id = "treasury_08",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "بازگشت به خانه شروع",
-            descriptionFa = "به میدان آزادی برگردید و پاداش عبور از شروع را دریافت کنید.",
-            effect = TajerCardEffect.AdvanceToTile(tileIndex = 0, collectGoIfPassed = true)
+            titleFa = "پاداش مشاوره بازاری",
+            descriptionFa = "بابت مشاوره اقتصادی ۲۵ سکه دریافت کنید.",
+            effect = TajerCardEffect.GainCash(25)
         ),
         TajerCard(
             id = "treasury_09",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "فروش سهام بازار",
+            descriptionFa = "از فروش سهام خود ۵۰ سکه به دست آوردید.",
+            effect = TajerCardEffect.GainCash(50)
+        ),
+        TajerCard(
+            id = "treasury_10",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "هدیه تولد",
+            descriptionFa = "تولدت مبارک! از هر بازیکن دیگر ۱۰ سکه دریافت کنید.",
+            effect = TajerCardEffect.CollectFromAll(10)
+        ),
+        TajerCard(
+            id = "treasury_11",
             deck = TajerCardDeckType.TREASURY,
             titleFa = "بخشش‌نامه دیوان",
             descriptionFa = "یک کارت آزادی رایگان از زندان دریافت کنید.",
             effect = TajerCardEffect.GetOutOfJailFree
         ),
         TajerCard(
-            id = "treasury_10",
-            deck = TajerCardDeckType.TREASURY,
-            titleFa = "نگهداری کوچه‌ها و کاروانسراها",
-            descriptionFa = "برای هر خانه ۴۰ سکه و برای هر کاروانسرا ۱۲۰ سکه به بانک بپردازید.",
-            effect = TajerCardEffect.PropertyRepairs(perHouse = 40, perHotel = 120)
-        ),
-        TajerCard(
-            id = "treasury_11",
+            id = "treasury_12",
             deck = TajerCardDeckType.TREASURY,
             titleFa = "اختلاف در حساب دفتری",
             descriptionFa = "مستقیم به زندان بروید؛ هیچ پاداش عبوری تعلق نمی‌گیرد.",
             effect = TajerCardEffect.GoToJail
         ),
         TajerCard(
-            id = "treasury_12",
+            id = "treasury_13",
             deck = TajerCardDeckType.TREASURY,
-            titleFa = "سود صادرات پسته کرمان",
-            descriptionFa = "درآمد ارزی برداشت پسته واریز شد؛ ۱۲۰ سکه دریافت کنید.",
-            effect = TajerCardEffect.GainCash(120)
+            titleFa = "هزینه درمانگاه",
+            descriptionFa = "بابت ویزیت و درمان ۵۰ سکه به بانک بپردازید.",
+            effect = TajerCardEffect.PayCash(50)
+        ),
+        TajerCard(
+            id = "treasury_14",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "بیمه آتش‌سوزی انبار",
+            descriptionFa = "حق بیمه سالانه انبارهای کالا را بپردازید (۱۰۰ سکه).",
+            effect = TajerCardEffect.PayCash(100)
+        ),
+        TajerCard(
+            id = "treasury_15",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "شهریه آموزشگاه بازرگانی",
+            descriptionFa = "۵۰ سکه بابت هزینه آموزش کارکنان بپردازید.",
+            effect = TajerCardEffect.PayCash(50)
+        ),
+        TajerCard(
+            id = "treasury_16",
+            deck = TajerCardDeckType.TREASURY,
+            titleFa = "عوارض نوسازی شهری",
+            descriptionFa = "برای هر خانه ۴۰ سکه و برای هر هتل ۱۱۵ سکه به بانک بپردازید.",
+            effect = TajerCardEffect.PropertyRepairs(perHouse = 40, perHotel = 115)
         )
     )
 
@@ -358,10 +533,28 @@ object TajerShahrBoardAndDecks {
     fun tilesInGroup(group: TajerColorGroup): List<TajerBoardTile> =
         tilesByGroup[group].orEmpty()
 
-    fun partnerTileIndex(tileIndex: Int): Int? {
-        val tile = boardTiles.getOrNull(tileIndex) ?: return null
-        val group = tile.colorGroup ?: return null
-        return tilesInGroup(group).firstOrNull { it.index != tileIndex }?.index
+    fun partnerTileIndices(tileIndex: Int): List<Int> {
+        val tile = boardTiles.getOrNull(tileIndex) ?: return emptyList()
+        val group = tile.colorGroup ?: return emptyList()
+        return tilesInGroup(group).filter { it.index != tileIndex }.map { it.index }
+    }
+
+    fun partnerTileIndex(tileIndex: Int): Int? =
+        partnerTileIndices(tileIndex).firstOrNull()
+
+    fun nearestStationFrom(position: Int): Int =
+        nearestFrom(position, stationIndices)
+
+    fun nearestUtilityFrom(position: Int): Int =
+        nearestFrom(position, utilityIndices)
+
+    private fun nearestFrom(position: Int, targets: List<Int>): Int {
+        val n = TajerShahrConstants.BOARD_SIZE
+        val safePos = position.mod(n)
+        return targets.minByOrNull { target ->
+            val diff = (target - safePos).mod(n)
+            if (diff == 0) n else diff
+        } ?: targets.first()
     }
 
     fun cardById(id: String): TajerCard? = cardsById[id]

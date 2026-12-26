@@ -427,13 +427,16 @@ fun PassAndPlayHostScreen(
         !uiState.isMatchFinished &&
         !isTajerAnimating &&
         tajerStateForBot != null &&
-        tajerStateForBot.activePlayer?.let { p -> uiState.botPlayerIds.any { it.value == p.playerId } } == true
+        tajerStateForBot.actingPlayerId?.let { pid -> uiState.botPlayerIds.any { it.value == pid } } == true
     LaunchedEffect(
         lifecycleOwner,
         isTajerBotTurn,
         activeAnimSpeed,
         tajerStateForBot?.turnNumber,
         tajerStateForBot?.phase,
+        tajerStateForBot?.actingPlayerId,
+        tajerStateForBot?.pendingAuction,
+        tajerStateForBot?.pendingTrade,
         tajerStateForBot?.activePlayer?.cash,
         tajerStateForBot?.activePlayer?.position,
         tajerStateForBot?.activePlayer?.inJail,
@@ -1411,7 +1414,7 @@ private fun PassAndPlayGameContent(
             val state = snapshot.activeTajerShahrState ?: return
             val isFinished = state.phase == TajerTurnPhase.MATCH_FINISHED
             val botIdsStr = uiState.botPlayerIds.mapTo(HashSet()) { it.value }
-            val canAct = !uiState.isSoloAiMode || state.activePlayer?.playerId !in botIdsStr
+            val canAct = !uiState.isSoloAiMode || state.actingPlayerId !in botIdsStr
             TajerShahrGameplayScreen(
                 state = state,
                 canActNow = canAct,
@@ -1420,6 +1423,13 @@ private fun PassAndPlayGameContent(
                 onRollDice = controller::rollTajerShahrDice,
                 onBuyProperty = controller::buyTajerShahrProperty,
                 onSkipBuyProperty = controller::skipBuyTajerShahrProperty,
+                onStartAuction = controller::startTajerShahrAuction,
+                onPlaceAuctionBid = controller::placeTajerShahrAuctionBid,
+                onPassAuction = controller::passTajerShahrAuction,
+                onProposeTrade = controller::proposeTajerShahrTrade,
+                onAcceptTrade = controller::acceptTajerShahrTrade,
+                onRejectTrade = controller::rejectTajerShahrTrade,
+                onCancelTrade = controller::cancelTajerShahrTrade,
                 onBuildHouse = controller::buildTajerShahrHouse,
                 onSellHouse = controller::sellTajerShahrHouse,
                 onMortgageProperty = controller::mortgageTajerShahrProperty,
