@@ -2028,6 +2028,24 @@ class SessionViewModel(
     fun acknowledgeBluffReveal() =
         launchBluffAction { sessionGateway.acknowledgeBluffReveal() }
 
+    private fun launchGolYaPoochAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun hideGolYaPooch(handIndex: Int) =
+        launchGolYaPoochAction { sessionGateway.hideGolYaPooch(handIndex) }
+    fun guessGolYaPooch(handIndex: Int, useTakZarb: Boolean) =
+        launchGolYaPoochAction { sessionGateway.guessGolYaPooch(handIndex, useTakZarb) }
+    fun eliminatePoochGolYaPooch(handIndex: Int) =
+        launchGolYaPoochAction { sessionGateway.eliminatePoochGolYaPooch(handIndex) }
+    fun nextRoundGolYaPooch() =
+        launchGolYaPoochAction { sessionGateway.nextRoundGolYaPooch() }
+
     private fun launchTriviaAction(block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
             val res = block()

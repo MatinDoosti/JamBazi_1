@@ -24,7 +24,8 @@ enum class GuideVisualKind {
     BATTLESHIP_NAVAL_RADAR,
     FOOTBALL_CAP_PITCH,
     BLUFF_DECK_REVEAL,
-    TRIVIA_QUIZ_STAGE
+    TRIVIA_QUIZ_STAGE,
+    GOL_YA_POOCH_HANDS
 }
 
 /**
@@ -988,6 +989,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 1,
                 explanationFa = "در ۵ سوال پایانی گونه سرعتی، تمام امتیاز پایه، سرعت و زنجیره ۲ برابر محاسبه می‌شوند!"
+            )
+        ),
+        GameQuickGuide(
+            gameId = "gol_ya_pooch",
+            titleFa = "گل یا پوچ",
+            estimatedReadSeconds = 20,
+            goalFa = "گُل طلایی را در یکی از مشت‌ها پنهان کنید و ذهن حریف را بخوانید تا زودتر به ۴ امتیاز (دوئل کلاسیک) یا ۷ امتیاز (دوئل حرفه‌ای و تیمی اصیل) برسید!",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "پنهان کردن",
+                    titleFa = "انتخاب مخفیانه مشت",
+                    summaryFa = "پنهان‌کننده گُل طلایی را مخفیانه در یکی از مشت‌هایش قرار می‌دهد؛ هیچ‌کس جز او و هم‌تیمی‌هایش تا لحظه باز شدن دست جای گُل را نمی‌بیند.",
+                    concreteExampleFa = "در دوئل ۲ نفره بین دست چپ و راست، و در حالت تیمی اصیل بین ۴ یا ۶ دست تیم پنهان‌کننده انتخاب می‌کنید.",
+                    visualKind = GuideVisualKind.GOL_YA_POOCH_HANDS
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "حدس و امتیاز",
+                    titleFa = "درست یا اشتباه؟",
+                    summaryFa = "در دوئل کلاسیک ۴ امتیازی: حدس درست (+۱ برای حدس‌زننده)، حدس اشتباه (+۱ برای پنهان‌کننده). بعد از هر حدس جای پنهان‌کننده و حدس‌زننده عوض می‌شود!",
+                    concreteExampleFa = "در دوئل حرفه‌ای ۷ امتیازی هر بازیکن ۱ «تک‌ضرب طلایی ×۲» دارد که برد یا باخت آن حدس را ۲ امتیازی می‌کند.",
+                    visualKind = GuideVisualKind.GOL_YA_POOCH_HANDS
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "تیمی ایرانی",
+                    titleFa = "پوچ‌کنی و قانون شاه‌گُل",
+                    summaryFa = "در حالت تیمی اصیل (۲×۲ و ۳×۳) می‌توانید دست‌های خالی را «پوچ‌کنی» کنید؛ اگر تصادفاً دستِ گُل را بزنید حریف +۱ می‌گیرد. امتیاز آخر (شاه‌گُل) فقط با حدس یا دفاع مستقیم ثبت می‌شود.",
+                    concreteExampleFa = "وقتی حریف ۶ امتیاز دارد، اگر در پوچ‌کنی اشتباه کنید حریف به امتیاز ۷ نمی‌رسد تا زمانی که مستقیماً اعلام گُل یا دفاع کند!",
+                    visualKind = GuideVisualKind.GOL_YA_POOCH_HANDS
+                )
+            ),
+            proTipFa = "اگر گل دست توست، با حدس اشتباه حریف یک امتیاز می‌گیری.",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "در دوئل کلاسیک ۴ امتیازی، بعد از هر حدس چه اتفاقی می‌افتد؟",
+                optionsFa = listOf(
+                    "هر کس امتیاز گرفته پنهان‌کننده می‌ماند",
+                    "جای پنهان‌کننده و حدس‌زننده عوض می‌شود"
+                ),
+                correctOptionIndex = 1,
+                explanationFa = "در دوئل کلاسیک، پس از هر حدس (درست یا اشتباه) نقش پنهان‌کننده و حدس‌زننده جابه‌جا می‌شود!"
             )
         )
     )

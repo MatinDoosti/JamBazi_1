@@ -14,6 +14,8 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffPhase
 import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaPhase
+import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.golyapooch.GolYaPoochPhase
 import com.example.game.trivia.TriviaRulesEngine
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
@@ -128,6 +130,12 @@ object CompletedMatchRecordExtractor {
                     TriviaConstants.GAME_ID,
                     TriviaRulesEngine.toPlayerMatchStandings(snapshot.activeTriviaState.standings),
                     snapshot.activeTriviaState.participants.associateBy { it.playerId }
+                )
+            snapshot.activeGolYaPoochState?.phase == GolYaPoochPhase.MATCH_FINISHED ->
+                Triple(
+                    GolYaPoochConstants.GAME_ID,
+                    snapshot.activeGolYaPoochState.standings,
+                    snapshot.activeGolYaPoochState.participants.associateBy { it.playerId }
                 )
             else -> null
         }
@@ -375,6 +383,12 @@ object CompletedMatchRecordExtractor {
                 TriviaConstants.GAME_ID,
                 TriviaRulesEngine.toPlayerMatchStandings(snapshot.activeTriviaState.standings),
                 snapshot.activeTriviaState.participants.associateBy { it.playerId }
+            )
+        snapshot.activeGolYaPoochState?.phase == GolYaPoochPhase.MATCH_FINISHED ->
+            Triple(
+                GolYaPoochConstants.GAME_ID,
+                snapshot.activeGolYaPoochState.standings,
+                snapshot.activeGolYaPoochState.participants.associateBy { it.playerId }
             )
         else -> null
     }

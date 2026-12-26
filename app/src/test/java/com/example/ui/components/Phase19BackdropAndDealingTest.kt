@@ -32,7 +32,8 @@ class Phase19BackdropAndDealingTest {
             "battleship",
             "football",
             "bluff",
-            "trivia"
+            "trivia",
+            "gol_ya_pooch"
         )
 
         val resNames = gameIds.map { id ->
@@ -54,6 +55,7 @@ class Phase19BackdropAndDealingTest {
         assertEquals("bg_card_football", gameBackdropResName("football"))
         assertEquals("bg_card_bluff", gameBackdropResName("bluff"))
         assertEquals("bg_card_trivia", gameBackdropResName("trivia"))
+        assertEquals("bg_card_gol_ya_pooch", gameBackdropResName("gol_ya_pooch"))
         assertEquals("bg_chahar_barg_crimson_carpet", gameBackdropResName("haft_khabis"))
         assertEquals("bg_chahar_barg_crimson_carpet", gameBackdropResName("hokm"))
         assertNull(gameBackdropResName("unknown_game"))

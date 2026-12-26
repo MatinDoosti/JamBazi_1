@@ -49,6 +49,7 @@ fun gameBackdropResName(gameId: String): String? = when (gameId) {
     "football" -> "bg_card_football"
     "bluff" -> "bg_card_bluff"
     "trivia" -> "bg_card_trivia"
+    "gol_ya_pooch" -> "bg_card_gol_ya_pooch"
     else -> null
 }
 
@@ -77,6 +78,7 @@ fun gameBackdropDrawableRes(gameId: String): Int? = when (gameId) {
     "football" -> R.drawable.bg_card_football
     "bluff" -> R.drawable.bg_card_bluff
     "trivia" -> R.drawable.bg_card_trivia
+    "gol_ya_pooch" -> R.drawable.bg_card_gol_ya_pooch
     else -> null
 }
 

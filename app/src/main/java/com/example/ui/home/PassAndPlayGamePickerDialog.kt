@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -96,6 +97,9 @@ import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.trivia.TriviaVariant
+import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.golyapooch.GolYaPoochRulesConfig
+import com.example.game.golyapooch.GolYaPoochVariant
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballFormation
 import com.example.game.football.FootballRulesConfig
@@ -310,6 +314,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.TABLETOP_TURN_BASED,
         descriptionFa = "مسابقه نوبتی اطلاعات عمومی ۲ تا ۶ نفره بدون پرده حریم خصوصی با ۳۲۰ سوال فارسی و ۴ گونه",
         icon = Icons.Filled.Quiz
+    ),
+    buildPassAndPlayOption(
+        gameId = GolYaPoochConstants.GAME_ID,
+        mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
+        descriptionFa = "گل یا پوچ با پرده حریم خصوصی فقط هنگام پنهان کردن گُل؛ دوئل کلاسیک ۴، حرفه‌ای ۷ و تیمی اصیل ایرانی",
+        icon = Icons.Filled.PanTool
     )
 )
 
@@ -566,7 +576,8 @@ fun PassAndPlaySetupSheet(
     onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null,
     onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null,
     onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null,
-    onStartTriviaMatch: ((playerNames: List<String>, config: TriviaRulesConfig) -> Unit)? = null
+    onStartTriviaMatch: ((playerNames: List<String>, config: TriviaRulesConfig) -> Unit)? = null,
+    onStartGolYaPoochMatch: ((playerNames: List<String>, config: GolYaPoochRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -601,6 +612,7 @@ fun PassAndPlaySetupSheet(
     var footballP1Color by remember(option.gameId) { mutableStateOf(FootballTeamColor.BLUE) }
     var bluffVariant by remember(option.gameId) { mutableStateOf(BluffVariant.CLASSIC_IRANIAN) }
     var triviaVariant by remember(option.gameId) { mutableStateOf(TriviaVariant.CLASSIC_10) }
+    var golYaPoochVariant by remember(option.gameId) { mutableStateOf(GolYaPoochVariant.CLASSIC_DUEL_4) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -846,6 +858,31 @@ fun PassAndPlaySetupSheet(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("bluff_pnp_variant_${variant.wireCode}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == GolYaPoochConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه بازی گل یا پوچ",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GolYaPoochVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = golYaPoochVariant == variant,
+                                onClick = { golYaPoochVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("golyapooch_pnp_variant_${variant.wireCode}")
                             )
                         }
                     }
@@ -1563,6 +1600,21 @@ fun PassAndPlaySetupSheet(
                                 onStartBluffMatch(
                                     sanitizedNames,
                                     BluffRulesConfig(variant = bluffVariant)
+                                )
+                            } else if (option.gameId == GolYaPoochConstants.GAME_ID &&
+                                onStartGolYaPoochMatch != null
+                            ) {
+                                val effectiveVariant = when {
+                                    sanitizedNames.size >= 4 -> GolYaPoochVariant.IRANIAN_TEAM_PARTY
+                                    golYaPoochVariant.isTeamMode -> GolYaPoochVariant.PRO_DUEL_7
+                                    else -> golYaPoochVariant
+                                }
+                                onStartGolYaPoochMatch(
+                                    sanitizedNames,
+                                    GolYaPoochRulesConfig(
+                                        variant = effectiveVariant,
+                                        teamSize = if (effectiveVariant.isTeamMode) (sanitizedNames.size / 2).coerceIn(2, 3) else 1
+                                    )
                                 )
                             } else if (option.gameId == TriviaConstants.GAME_ID &&
                                 onStartTriviaMatch != null

@@ -38,6 +38,7 @@ import com.example.game.sheryadetnare.SherYadetNareConstants
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
+import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.tajershahr.TajerShahrConstants
@@ -71,6 +72,7 @@ import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
 import com.example.ui.battleship.SoloBattleshipSetupDialog
 import com.example.ui.bluff.SoloBluffSetupDialog
 import com.example.ui.trivia.SoloTriviaSetupDialog
+import com.example.ui.golyapooch.SoloGolYaPoochSetupDialog
 import com.example.ui.football.SoloFootballSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
@@ -88,6 +90,7 @@ import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.BattleshipLanActions
 import com.example.ui.session.BluffLanActions
 import com.example.ui.session.TriviaLanActions
+import com.example.ui.session.GolYaPoochLanActions
 import com.example.ui.session.FootballLanActions
 import com.example.ui.session.ChessLanActions
 import com.example.ui.session.TajerShahrLanActions
@@ -544,6 +547,14 @@ fun AppRoot(
                                 humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                             )
                         },
+                        onStartSoloGolYaPooch = { config, difficulty ->
+                            resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                            resolvedPassAndPlayViewModel.startSoloGolYaPoochMatch(
+                                rulesConfig = config,
+                                botDifficulty = difficulty,
+                                humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                            )
+                        },
                         onStartPassAndPlay = if (PASS_AND_PLAY_GAME_OPTIONS.any { it.gameId == game.id }) {
                             { selectedPassAndPlayGameId = game.id }
                         } else {
@@ -881,6 +892,20 @@ fun AppRoot(
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
+            GolYaPoochConstants.GAME_ID -> {
+                SoloGolYaPoochSetupDialog(
+                    onStart = { config, difficulty ->
+                        selectedSoloGameId = null
+                        resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                        resolvedPassAndPlayViewModel.startSoloGolYaPoochMatch(
+                            rulesConfig = config,
+                            botDifficulty = difficulty,
+                            humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        )
+                    },
+                    onDismiss = { selectedSoloGameId = null }
+                )
+            }
         }
         if (showPassAndPlayPicker) {
             PassAndPlayGamePickerDialog(
@@ -975,6 +1000,14 @@ fun AppRoot(
                     selectedPassAndPlayGameId = null
                     showPassAndPlaySetupQuickSettings = false
                     resolvedPassAndPlayViewModel.startTriviaMatch(
+                        playerNames = playerNames,
+                        rulesConfig = config
+                    )
+                },
+                onStartGolYaPoochMatch = { playerNames, config ->
+                    selectedPassAndPlayGameId = null
+                    showPassAndPlaySetupQuickSettings = false
+                    resolvedPassAndPlayViewModel.startGolYaPoochMatch(
                         playerNames = playerNames,
                         rulesConfig = config
                     )
@@ -1187,6 +1220,7 @@ private fun LiveSessionScreenRoute(
         footballActions = remember(resolvedSessionViewModel) { buildFootballLanActions(resolvedSessionViewModel) },
         bluffActions = remember(resolvedSessionViewModel) { buildBluffLanActions(resolvedSessionViewModel) },
         triviaActions = remember(resolvedSessionViewModel) { buildTriviaLanActions(resolvedSessionViewModel) },
+        golYaPoochActions = remember(resolvedSessionViewModel) { buildGolYaPoochLanActions(resolvedSessionViewModel) },
         onSaveGamePreset = resolvedSessionViewModel::saveGameConfigPreset,
         onDeleteGamePreset = resolvedSessionViewModel::deleteGameConfigPreset,
         isChatSheetOpen = sessionState.isChatSheetOpen,
@@ -1271,4 +1305,12 @@ private fun buildTriviaLanActions(vm: SessionViewModel): TriviaLanActions =
         onPickCategory = vm::pickTriviaCategory,
         onAdvanceRound = vm::advanceTriviaRound,
         onTimeout = vm::timeoutTriviaRound
+    )
+
+private fun buildGolYaPoochLanActions(vm: SessionViewModel): GolYaPoochLanActions =
+    GolYaPoochLanActions(
+        onHideGol = vm::hideGolYaPooch,
+        onGuessGol = vm::guessGolYaPooch,
+        onEliminatePooch = vm::eliminatePoochGolYaPooch,
+        onNextRound = vm::nextRoundGolYaPooch
     )

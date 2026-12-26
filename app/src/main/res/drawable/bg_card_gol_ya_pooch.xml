@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="200dp"
+    android:viewportWidth="320"
+    android:viewportHeight="200">
+
+    <!-- Rich Crimson Persian Parlor Backdrop -->
+    <path android:pathData="M0,0 L320,0 L320,200 L0,200 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="92"
+                android:gradientRadius="200">
+                <item android:color="#FF7F1D2C" android:offset="0.0" />
+                <item android:color="#FF4C0D1A" android:offset="0.58" />
+                <item android:color="#FF24060E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ornate Persian Gold Border Frame -->
+    <path
+        android:pathData="M14,14 L306,14 L306,186 L14,186 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#55F59E0B"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M20,20 L300,20 L300,180 L20,180 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#33FDE68A"
+        android:strokeWidth="1" />
+
+    <!-- Subtle Toranj Diamond Medallion -->
+    <path
+        android:pathData="M160,26 L216,100 L160,174 L104,100 Z"
+        android:fillColor="#18F59E0B"
+        android:strokeColor="#35FDE68A"
+        android:strokeWidth="1.2" />
+
+    <!-- Warm Lantern Spotlight Glow -->
+    <path android:pathData="M160,96 m-96,0 a96,74 0 1,0 192,0 a96,74 0 1,0 -192,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="96"
+                android:gradientRadius="96">
+                <item android:color="#55FBBF24" android:offset="0.0" />
+                <item android:color="#1AF59E0B" android:offset="0.6" />
+                <item android:color="#00F59E0B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left Hand: Sculpted Closed Fist -->
+    <!-- Wrist Cuff -->
+    <path
+        android:pathData="M70,136 L114,136 L118,162 L66,162 Z"
+        android:fillColor="#FF115E59"
+        android:strokeColor="#FFD97706"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M68,142 L116,142"
+        android:strokeColor="#FFFDE68A"
+        android:strokeWidth="1.5" />
+    <!-- Fist Palm -->
+    <path
+        android:pathData="M64,96 Q64,74 88,74 L98,74 Q120,74 120,96 L116,136 L68,136 Z"
+        android:strokeColor="#FF7C4A2D"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="68"
+                android:startY="76"
+                android:endX="118"
+                android:endY="134">
+                <item android:color="#FFF5C7A3" android:offset="0.0" />
+                <item android:color="#FFD99B6C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Curled Knuckle Creases -->
+    <path
+        android:pathData="M72,96 Q80,90 88,96 Q96,90 104,96 Q112,90 116,96"
+        android:fillColor="#00000000"
+        android:strokeColor="#AA8A5130"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M72,110 L114,110"
+        android:fillColor="#00000000"
+        android:strokeColor="#888A5130"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <!-- Tucked Thumb -->
+    <path
+        android:pathData="M68,118 Q92,112 104,124 Q90,134 68,128 Z"
+        android:fillColor="#FFEDB992"
+        android:strokeColor="#FF8A5130"
+        android:strokeWidth="1.3" />
+
+    <!-- Right Hand: Open Palm Revealing Golden Gol -->
+    <!-- Wrist Cuff -->
+    <path
+        android:pathData="M206,136 L250,136 L254,162 L202,162 Z"
+        android:fillColor="#FF9F1239"
+        android:strokeColor="#FFD97706"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M204,142 L252,142"
+        android:strokeColor="#FFFDE68A"
+        android:strokeWidth="1.5" />
+    <!-- Spread Fingers -->
+    <path
+        android:pathData="M196,98 Q186,84 192,76 Q200,74 206,92 L208,64 Q212,56 218,64 L218,90 L224,54 Q230,46 235,55 L234,88 L242,60 Q248,54 252,63 L246,96 L256,78 Q263,74 265,83 L252,120 Q246,136 228,136 L208,136 Q196,126 196,98 Z"
+        android:strokeColor="#FF7C4A2D"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="200"
+                android:startY="54"
+                android:endX="252"
+                android:endY="136">
+                <item android:color="#FFFAD6B8" android:offset="0.0" />
+                <item android:color="#FFDC9F71" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Luminous Pearlescent-Gold "Gol" Orb -->
+    <path android:pathData="M228,108 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="228"
+                android:centerY="108"
+                android:gradientRadius="20">
+                <item android:color="#AAFEF08A" android:offset="0.0" />
+                <item android:color="#00F59E0B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M228,108 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="224"
+                android:centerY="103"
+                android:gradientRadius="14">
+                <item android:color="#FFFFFBEB" android:offset="0.0" />
+                <item android:color="#FFFDE047" android:offset="0.45" />
+                <item android:color="#FFD97706" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M223,103 m-3,0 a3,2 0 1,0 6,0 a3,2 0 1,0 -6,0"
+        android:fillColor="#E6FFFFFF" />
+
+    <!-- Subtle Decorative Sparkles -->
+    <path
+        android:pathData="M160,54 L162,60 L168,62 L162,64 L160,70 L158,64 L152,62 L158,60 Z"
+        android:fillColor="#CCFDE047" />
+    <path
+        android:pathData="M258,42 L259.5,46 L263.5,47.5 L259.5,49 L258,53 L256.5,49 L252.5,47.5 L256.5,46 Z"
+        android:fillColor="#AAFEF08A" />
+    <path
+        android:pathData="M62,48 L63.5,52 L67.5,53.5 L63.5,55 L62,59 L60.5,55 L56.5,53.5 L60.5,52 Z"
+        android:fillColor="#88FDE68A" />
+</vector>

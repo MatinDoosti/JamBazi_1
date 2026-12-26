@@ -82,6 +82,8 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffPhase
 import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaPhase
+import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.golyapooch.GolYaPoochPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
@@ -127,6 +129,7 @@ import com.example.ui.tajershahr.TajerShahrGameplayScreen
 import com.example.ui.battleship.BattleshipGameplayScreen
 import com.example.ui.bluff.BluffGameplayScreen
 import com.example.ui.trivia.TriviaGameplayScreen
+import com.example.ui.golyapooch.GolYaPoochGameplayScreen
 import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
@@ -247,7 +250,11 @@ fun PassDeviceHandoffOverlay(
                         }
 
                         Text(
-                            text = "گوشی را به $targetPlayerName بدهید",
+                            text = if (modeLabelFa == "پنهان کردن گُل") {
+                                "گوشی را به $targetPlayerName بدهید تا گل را پنهان کند"
+                            } else {
+                                "گوشی را به $targetPlayerName بدهید"
+                            },
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -564,6 +571,27 @@ fun PassAndPlayHostScreen(
         controller.acknowledgeBluffReveal()
     }
 
+    val golYaPoochStateForLoop = uiState.snapshot.activeGolYaPoochState
+    val isGolYaPoochBotTurn = uiState.gameId == GolYaPoochConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        golYaPoochStateForLoop != null &&
+        ((golYaPoochStateForLoop.phase == GolYaPoochPhase.HIDING && golYaPoochStateForLoop.hiderPlayerId in uiState.botPlayerIds) ||
+            (golYaPoochStateForLoop.phase == GolYaPoochPhase.GUESSING && golYaPoochStateForLoop.guesserPlayerId in uiState.botPlayerIds))
+    val golYaPoochAnimSpeed = com.example.ui.components.LocalGameAnimationSpeed.current
+    LaunchedEffect(
+        isGolYaPoochBotTurn,
+        golYaPoochStateForLoop?.sequenceNumber,
+        golYaPoochStateForLoop?.phase,
+        golYaPoochAnimSpeed
+    ) {
+        if (!isGolYaPoochBotTurn) return@LaunchedEffect
+        val thinkDelay = com.example.ui.motion.GamePacingConfig.botBaseThinkDelayMs(golYaPoochAnimSpeed)
+        if (thinkDelay > 0L) delay(thinkDelay)
+        controller.stepGolYaPoochBotTurn()
+    }
+
     val triviaStateForLoop = uiState.snapshot.activeTriviaState
     val isTriviaBotCategoryTurn = uiState.gameId == TriviaConstants.GAME_ID &&
         uiState.isSoloAiMode &&
@@ -603,7 +631,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -1396,6 +1424,31 @@ private fun PassAndPlayGameContent(
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit,
                 onPlaybackBusyChanged = onFootballAnimationBusyChanged
+            )
+        }
+        GolYaPoochConstants.GAME_ID -> {
+            val state = snapshot.activeGolYaPoochState ?: return
+            val isFinished = state.phase == GolYaPoochPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds } ?: uiState.activePlayerId
+            } else {
+                when (state.phase) {
+                    GolYaPoochPhase.HIDING -> state.hiderPlayerId
+                    GolYaPoochPhase.GUESSING -> state.guesserPlayerId
+                    GolYaPoochPhase.REVEAL, GolYaPoochPhase.MATCH_FINISHED -> state.guesserPlayerId
+                }
+            }
+            GolYaPoochGameplayScreen(
+                state = state.redactedForViewer(viewerId),
+                viewerPlayerId = viewerId,
+                onHideGol = { controller.hideGolYaPooch(it) },
+                onGuessGol = { idx, useTak -> controller.guessGolYaPooch(idx, useTak) },
+                onEliminatePooch = { controller.eliminatePoochGolYaPooch(it) },
+                onNextRound = { controller.nextRoundGolYaPooch() },
+                onOpenGuide = onOpenGuide,
+                onOpenQuickSettings = onOpenQuickSettings,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
             )
         }
         BluffConstants.GAME_ID -> {

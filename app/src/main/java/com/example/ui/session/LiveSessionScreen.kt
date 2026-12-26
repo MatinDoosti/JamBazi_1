@@ -178,6 +178,13 @@ data class BluffLanActions(
     val onAcknowledgeReveal: () -> Unit = {}
 )
 
+data class GolYaPoochLanActions(
+    val onHideGol: (handIndex: Int) -> Unit = {},
+    val onGuessGol: (handIndex: Int, useTakZarb: Boolean) -> Unit = { _, _ -> },
+    val onEliminatePooch: (handIndex: Int) -> Unit = {},
+    val onNextRound: () -> Unit = {}
+)
+
 data class TriviaLanActions(
     val onSubmitAnswer: (questionIndex: Int, optionIndex: Int, elapsedMs: Long) -> Unit = { _, _, _ -> },
     val onUseLifeline: (com.example.game.trivia.TriviaLifeline) -> Unit = {},
@@ -333,6 +340,7 @@ fun LiveSessionScreen(
     battleshipActions: BattleshipLanActions = BattleshipLanActions(),
     footballActions: FootballLanActions = FootballLanActions(),
     bluffActions: BluffLanActions = BluffLanActions(),
+    golYaPoochActions: GolYaPoochLanActions = GolYaPoochLanActions(),
     triviaActions: TriviaLanActions = TriviaLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
@@ -412,6 +420,7 @@ fun LiveSessionScreen(
     val footballState = snapshot.activeFootballState
     val bluffState = snapshot.activeBluffState
     val triviaState = snapshot.activeTriviaState
+    val golYaPoochState = snapshot.activeGolYaPoochState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -479,7 +488,8 @@ fun LiveSessionScreen(
         battleshipState?.phase == BattleshipPhase.MATCH_FINISHED ||
         footballState?.phase == FootballPhase.MATCH_FINISHED ||
         bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED ||
-        triviaState?.phase == com.example.game.trivia.TriviaPhase.MATCH_FINISHED
+        triviaState?.phase == com.example.game.trivia.TriviaPhase.MATCH_FINISHED ||
+        golYaPoochState?.phase == com.example.game.golyapooch.GolYaPoochPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -892,6 +902,20 @@ fun LiveSessionScreen(
             soundEnabled = inGamePreferences.soundEffectsEnabled,
             onFlickShot = footballActions.onFlickShot,
             onResign = footballActions.onResign,
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && golYaPoochState != null) {
+        com.example.ui.golyapooch.GolYaPoochGameplayScreen(
+            state = golYaPoochState.redactedForViewer(snapshot.localPlayerId),
+            viewerPlayerId = snapshot.localPlayerId,
+            onHideGol = golYaPoochActions.onHideGol,
+            onGuessGol = golYaPoochActions.onGuessGol,
+            onEliminatePooch = golYaPoochActions.onEliminatePooch,
+            onNextRound = golYaPoochActions.onNextRound,
+            onOpenGuide = { isQuickGuideOpen = true },
+            onOpenQuickSettings = { isQuickSettingsOpen = true },
             onRematch = effectiveReturnToLobby,
             onExit = onLeaveRoomGracefully,
             modifier = modifier

@@ -712,6 +712,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.FOOTBALL_CAP_PITCH -> drawFootballCapPitchVisual()
                     GuideVisualKind.BLUFF_DECK_REVEAL -> drawBluffDeckRevealVisual()
                     GuideVisualKind.TRIVIA_QUIZ_STAGE -> drawTriviaQuizStageVisual()
+                    GuideVisualKind.GOL_YA_POOCH_HANDS -> drawGolYaPoochHandsVisual()
                 }
             }
 
@@ -829,6 +830,7 @@ private fun guideBackdropColors(
     GuideVisualKind.FOOTBALL_CAP_PITCH -> listOf(Color(0xFF063722), Color(0xFF15803D))
     GuideVisualKind.BLUFF_DECK_REVEAL -> listOf(Color(0xFF093626), Color(0xFF145C42))
     GuideVisualKind.TRIVIA_QUIZ_STAGE -> listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95))
+    GuideVisualKind.GOL_YA_POOCH_HANDS -> listOf(Color(0xFF4C0D1A), Color(0xFF7F1D2C))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1563,6 +1565,21 @@ private fun DrawScope.drawTriviaQuizStageVisual() {
     drawCircle(Color(0xFF0F172A), radius = 11.dp.toPx(), center = Offset(cx, cy))
     drawCircle(Color(0xFFFBBF24), radius = 11.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.6.dp.toPx()))
     drawCircle(Color(0xFFFDE68A), radius = 3.dp.toPx(), center = Offset(cx, cy))
+}
+
+private fun DrawScope.drawGolYaPoochHandsVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    // Two warm fists facing the player, right hand glowing with golden Gol
+    val r = 18.dp.toPx()
+    drawCircle(Color(0xFFE3A676), radius = r, center = Offset(cx - 28.dp.toPx(), cy))
+    drawCircle(Color(0xFF6E3F22), radius = r, center = Offset(cx - 28.dp.toPx(), cy), style = Stroke(width = 1.6.dp.toPx()))
+    drawCircle(Color(0xFFF5C7A3), radius = r, center = Offset(cx + 28.dp.toPx(), cy))
+    drawCircle(Color(0xFFFBBF24), radius = r, center = Offset(cx + 28.dp.toPx(), cy), style = Stroke(width = 2.dp.toPx()))
+    // Luminous Gol orb inside right hand
+    drawCircle(Color(0x66FDE047), radius = 12.dp.toPx(), center = Offset(cx + 28.dp.toPx(), cy))
+    drawCircle(Color(0xFFFBBF24), radius = 7.dp.toPx(), center = Offset(cx + 28.dp.toPx(), cy))
+    drawCircle(Color(0xFFFFFBEB), radius = 2.5.dp.toPx(), center = Offset(cx + 26.dp.toPx(), cy - 2.dp.toPx()))
 }
 
 

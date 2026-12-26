@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.bluff.BluffMatchState
 import com.example.game.trivia.TriviaMatchState
+import com.example.game.golyapooch.GolYaPoochMatchState
 import com.example.game.football.FootballMatchState
 import com.example.game.chaharbarg.ChaharBargLocalCardEntry
 import com.example.game.chaharbarg.ChaharBargMatchState
@@ -244,6 +245,7 @@ data class LiveSessionUiSnapshot(
     val activeFootballState: FootballMatchState? = null,
     val activeBluffState: BluffMatchState? = null,
     val activeTriviaState: TriviaMatchState? = null,
+    val activeGolYaPoochState: GolYaPoochMatchState? = null,
     val verifiedHpkeKeyCount: Int = 0,
     val localDraftSnapshot: LocalPrivateDraftSnapshot? = null,
     val technicalRaftLeaderId: RaftNodeId? = null,

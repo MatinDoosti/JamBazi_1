@@ -15,8 +15,8 @@ class GameRegistryTest {
         assertTrue(emptyRegistry.catalogGames().isEmpty())
 
         val prodRegistry = DefaultGameRegistry.create()
-        assertEquals(21, prodRegistry.allVerifiedPlugins().size)
-        assertEquals(21, prodRegistry.catalogGames().size)
+        assertEquals(22, prodRegistry.allVerifiedPlugins().size)
+        assertEquals(22, prodRegistry.catalogGames().size)
         val byId = prodRegistry.catalogGames().associateBy { it.id }
         val hokm = byId.getValue("hokm")
         assertEquals("حکم", hokm.titleFa)
@@ -129,6 +129,13 @@ class GameRegistryTest {
         assertEquals(2, trivia.playerLimit.minPlayers)
         assertEquals(6, trivia.playerLimit.maxPlayers)
         assertTrue(PluginCapability.TIMED_PHASES in trivia.capabilities)
+        val golYaPooch = requireNotNull(byId["gol_ya_pooch"])
+        assertEquals("گل یا پوچ", golYaPooch.titleFa)
+        assertEquals(PluginReleaseStatus.PRODUCTION_READY, golYaPooch.releaseStatus)
+        assertEquals(GameCategory.PARTY_ACTION, golYaPooch.category)
+        assertEquals(2, golYaPooch.playerLimit.minPlayers)
+        assertEquals(6, golYaPooch.playerLimit.maxPlayers)
+        assertTrue(PluginCapability.HIDDEN_INFORMATION in golYaPooch.capabilities)
     }
 
     @Test

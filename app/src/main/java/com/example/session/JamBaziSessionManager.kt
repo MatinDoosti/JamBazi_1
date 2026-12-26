@@ -368,6 +368,14 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("passBluffTurn not implemented"))
     suspend fun acknowledgeBluffReveal(): Result<Unit> =
         Result.failure(UnsupportedOperationException("acknowledgeBluffReveal not implemented"))
+    suspend fun hideGolYaPooch(handIndex: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("hideGolYaPooch not implemented"))
+    suspend fun guessGolYaPooch(handIndex: Int, useTakZarb: Boolean): Result<Unit> =
+        Result.failure(UnsupportedOperationException("guessGolYaPooch not implemented"))
+    suspend fun eliminatePoochGolYaPooch(handIndex: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("eliminatePoochGolYaPooch not implemented"))
+    suspend fun nextRoundGolYaPooch(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("nextRoundGolYaPooch not implemented"))
     suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
         Result.failure(UnsupportedOperationException("submitTriviaAnswer not implemented"))
     suspend fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline): Result<Unit> =
@@ -1367,6 +1375,22 @@ class JamBaziSessionManager(
 
     override suspend fun acknowledgeBluffReveal(): Result<Unit> =
         activeController?.acknowledgeBluffReveal()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun hideGolYaPooch(handIndex: Int): Result<Unit> =
+        activeController?.hideGolYaPooch(handIndex)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun guessGolYaPooch(handIndex: Int, useTakZarb: Boolean): Result<Unit> =
+        activeController?.guessGolYaPooch(handIndex, useTakZarb)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun eliminatePoochGolYaPooch(handIndex: Int): Result<Unit> =
+        activeController?.eliminatePoochGolYaPooch(handIndex)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun nextRoundGolYaPooch(): Result<Unit> =
+        activeController?.nextRoundGolYaPooch()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =

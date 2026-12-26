@@ -115,7 +115,7 @@ class HaftKhabisSqliteConfidentialityAndRecoveryRobolectricTest {
             PluginVerifier(drawableResourceValidator = validator).verify(plugin)
         )
         val registry = DefaultGameRegistry.create(drawableResourceValidator = validator)
-        assertEquals(21, registry.catalogGames().size)
+        assertEquals(22, registry.catalogGames().size)
         assertTrue(registry.catalogGames().any { it.id == HaftKhabisConstants.GAME_ID })
     }
 

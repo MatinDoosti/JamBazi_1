@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -53,6 +54,7 @@ import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
+import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -183,6 +185,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         descriptionFa = "۳۲۰ سوال فارسی در ۸ دسته، ۴ گونه مسابقه، ۳ راهنمای کلاسیک و ربات‌های تخصصی",
         icon = Icons.Filled.Quiz,
         allowedPlayerCounts = setOf(2, 3, 4)
+    ),
+    SoloAiGameOption(
+        gameId = GolYaPoochConstants.GAME_ID,
+        titleFa = "گل یا پوچ",
+        playerCountFa = "۲، ۴ یا ۶ نفره (ربات)",
+        descriptionFa = "دوئل کلاسیک ۴ امتیازی، دوئل حرفه‌ای ۷ با تک‌ضرب ×۲ و تیمی اصیل ایرانی با هوش مصنوعی ذهن‌خوان",
+        icon = Icons.Filled.PanTool,
+        allowedPlayerCounts = setOf(2, 4, 6)
     )
 )
 

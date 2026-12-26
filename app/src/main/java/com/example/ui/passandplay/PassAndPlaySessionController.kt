@@ -11,6 +11,9 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
 import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaConstants
+import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.golyapooch.GolYaPoochPhase
+import com.example.game.golyapooch.GolYaPoochRulesConfig
 import com.example.game.trivia.TriviaLifeline
 import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
@@ -146,6 +149,7 @@ class PassAndPlaySessionController {
     private var footballRunner: PassAndPlayFootballRunner? = null
     private var bluffRunner: PassAndPlayBluffRunner? = null
     private var triviaRunner: PassAndPlayTriviaRunner? = null
+    private var golYaPoochRunner: PassAndPlayGolYaPoochRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -158,6 +162,7 @@ class PassAndPlaySessionController {
     private var lastFootballRulesConfig: FootballRulesConfig = FootballRulesConfig()
     private var lastBluffRulesConfig: BluffRulesConfig = BluffRulesConfig()
     private var lastTriviaRulesConfig: TriviaRulesConfig = TriviaRulesConfig()
+    private var lastGolYaPoochRulesConfig: GolYaPoochRulesConfig = GolYaPoochRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -445,6 +450,18 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastTriviaRulesConfig.copy(playMode = TriviaPlayMode.HOTSEAT_TURN_BASED),
+                    onOutcome = ::applyOutcome
+                )
+            }
+            GolYaPoochConstants.GAME_ID -> {
+                require(cleanNames.size in listOf(2, 4, 6)) {
+                    "بازی «گل یا پوچ» برای ۲، ۴ یا ۶ بازیکن مجاز است."
+                }
+                golYaPoochRunner = PassAndPlayGolYaPoochRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastGolYaPoochRulesConfig,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -1022,6 +1039,96 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startGolYaPoochMatch(
+        playerNames: List<String>,
+        rulesConfig: GolYaPoochRulesConfig = GolYaPoochRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(GolYaPoochConstants.MAX_PLAYERS)
+        require(cleanNames.size in listOf(2, 4, 6)) {
+            "بازی «گل یا پوچ» برای ۲، ۴ یا ۶ بازیکن مجاز است."
+        }
+        activeGameId = GolYaPoochConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-gol-ya-pooch")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastGolYaPoochRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        golYaPoochRunner = PassAndPlayGolYaPoochRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloGolYaPoochMatch(
+        rulesConfig: GolYaPoochRulesConfig = GolYaPoochRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val totalPlayers = if (rulesConfig.variant.isTeamMode) (rulesConfig.sanitizedTeamSize * 2) else 2
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bots = BotPlayerCatalog.catalog.take(totalPlayers - 1)
+        val ids = listOf(humanId) + bots.map { it.playerId }
+        val namesMap = buildMap {
+            put(humanId, cleanHumanName)
+            bots.forEach { put(it.playerId, it.displayNameFa) }
+        }
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = GolYaPoochConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-gol-ya-pooch")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = bots.map { it.playerId }.toSet()
+        activeBotDifficulty = botDifficulty
+        lastGolYaPoochRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        golYaPoochRunner = PassAndPlayGolYaPoochRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     fun startSoloBluffMatch(
         botCount: Int = 3,
         rulesConfig: BluffRulesConfig = BluffRulesConfig(),
@@ -1307,6 +1414,25 @@ class PassAndPlaySessionController {
             startBattleshipMatch(
                 playerNames = names,
                 rulesConfig = lastBattleshipRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (isSoloAiMode && gameId == GolYaPoochConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloGolYaPoochMatch(
+                rulesConfig = lastGolYaPoochRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == GolYaPoochConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startGolYaPoochMatch(
+                playerNames = names,
+                rulesConfig = lastGolYaPoochRulesConfig,
                 seed = nextSeed
             )
             return
@@ -2295,6 +2421,36 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    fun hideGolYaPooch(handIndex: Int): Boolean {
+        val ok = golYaPoochRunner?.hideGol(handIndex) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun guessGolYaPooch(handIndex: Int, useTakZarb: Boolean = false): Boolean {
+        val ok = golYaPoochRunner?.guessGol(handIndex, useTakZarb) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun eliminatePoochGolYaPooch(handIndex: Int): Boolean {
+        val ok = golYaPoochRunner?.eliminatePooch(handIndex) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun nextRoundGolYaPooch(): Boolean {
+        val ok = golYaPoochRunner?.nextRound() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun stepGolYaPoochBotTurn(): Boolean {
+        val ok = golYaPoochRunner?.stepBotTurn() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Boolean {
         val ok = triviaRunner?.submitAnswer(questionIndex, optionIndex, elapsedMs) ?: return false
         publishSnapshot()
@@ -2417,6 +2573,12 @@ class PassAndPlaySessionController {
             FootballConstants.GAME_ID -> footballRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             BluffConstants.GAME_ID -> bluffRunner?.computeRouting()?.let { r ->
+                val needsCurtain = r.pendingPrivacyPlayerId != null && r.secretContextKey != null
+                r.copy(
+                    pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
+                ).toDecision()
+            } ?: RoutingDecision(defaultPid)
+            GolYaPoochConstants.GAME_ID -> golYaPoochRunner?.computeRouting()?.let { r ->
                 val needsCurtain = r.pendingPrivacyPlayerId != null && r.secretContextKey != null
                 r.copy(
                     pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
@@ -2671,6 +2833,15 @@ class PassAndPlaySessionController {
                 }
                 runner.redactedStateFor(viewer)
             },
+            activeGolYaPoochState = golYaPoochRunner?.let { runner ->
+                val viewer = when {
+                    runner.isSoloMode -> runner.humanPlayerId
+                    runner.state.phase == GolYaPoochPhase.HIDING -> runner.state.hiderPlayerId
+                    runner.state.phase == GolYaPoochPhase.GUESSING -> runner.state.guesserPlayerId
+                    else -> runner.state.guesserPlayerId
+                }
+                runner.redactedStateFor(viewer)
+            },
             activeTriviaState = triviaRunner?.let { runner ->
                 if (runner.isSoloMode) {
                     runner.state.redactedForViewer(runner.humanPlayerId)
@@ -2793,6 +2964,7 @@ class PassAndPlaySessionController {
         footballRunner = null
         bluffRunner = null
         triviaRunner = null
+        golYaPoochRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

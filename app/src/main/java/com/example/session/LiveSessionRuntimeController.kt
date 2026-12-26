@@ -27,6 +27,8 @@ import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
 import com.example.game.bluff.BluffCommand
 import com.example.game.bluff.BluffMatchState
+import com.example.game.golyapooch.GolYaPoochCommand
+import com.example.game.golyapooch.GolYaPoochMatchState
 import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaCommand
 import com.example.game.trivia.TriviaLifeline
@@ -109,6 +111,7 @@ import com.example.session.games.lifecycle.ChaharBargLifecycleDriver
 import com.example.session.games.lifecycle.DotsAndBoxesLifecycleDriver
 import com.example.session.games.lifecycle.BattleshipLifecycleDriver
 import com.example.session.games.lifecycle.BluffLifecycleDriver
+import com.example.session.games.lifecycle.GolYaPoochLifecycleDriver
 import com.example.session.games.lifecycle.TriviaLifecycleDriver
 import com.example.session.games.lifecycle.FootballLifecycleDriver
 import com.example.session.games.lifecycle.ChessLifecycleDriver
@@ -272,6 +275,7 @@ class LiveSessionRuntimeController(
     private val footballDriver = FootballLifecycleDriver(botCoordinator)
     private val bluffDriver = BluffLifecycleDriver(botCoordinator)
     private val triviaDriver = TriviaLifecycleDriver(botCoordinator)
+    private val golYaPoochDriver = GolYaPoochLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -363,7 +367,8 @@ class LiveSessionRuntimeController(
         battleshipState = { stateMachine?.activeGameStateAs(BattleshipMatchState::class.java) },
         footballState = { stateMachine?.activeGameStateAs(FootballMatchState::class.java) },
         bluffState = { stateMachine?.activeGameStateAs(BluffMatchState::class.java) },
-        triviaState = { stateMachine?.activeGameStateAs(TriviaMatchState::class.java) }
+        triviaState = { stateMachine?.activeGameStateAs(TriviaMatchState::class.java) },
+        golYaPoochState = { stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -518,6 +523,7 @@ class LiveSessionRuntimeController(
         footballDriver.reset()
         bluffDriver.reset()
         triviaDriver.reset()
+        golYaPoochDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1380,6 +1386,30 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchTriviaCommand(TriviaCommand.TimeoutRound(questionIndex, now), "to")
     }
 
+    suspend fun hideGolYaPooch(handIndex: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchGolYaPoochCommand(GolYaPoochCommand.HideGol(handIndex, now), "hide")
+    }
+
+    suspend fun guessGolYaPooch(handIndex: Int, useTakZarb: Boolean): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchGolYaPoochCommand(GolYaPoochCommand.GuessGol(handIndex, useTakZarb, now), "guess")
+    }
+
+    suspend fun eliminatePoochGolYaPooch(handIndex: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchGolYaPoochCommand(GolYaPoochCommand.EliminatePooch(handIndex, now), "pooch")
+    }
+
+    suspend fun nextRoundGolYaPooch(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchGolYaPoochCommand(GolYaPoochCommand.NextRound(now), "next")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1562,6 +1592,7 @@ class LiveSessionRuntimeController(
         footballDriver.reset()
         bluffDriver.reset()
         triviaDriver.reset()
+        golYaPoochDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1732,6 +1763,7 @@ class LiveSessionRuntimeController(
             driveFootballLifecycleOnActor(node)
             driveBluffLifecycleOnActor(node)
             driveTriviaLifecycleOnActor(node)
+            driveGolYaPoochLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -1963,6 +1995,7 @@ class LiveSessionRuntimeController(
                     driveFootballLifecycleOnActor(it)
                     driveBluffLifecycleOnActor(it)
                     driveTriviaLifecycleOnActor(it)
+                    driveGolYaPoochLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -2989,6 +3022,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveGolYaPoochLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        golYaPoochDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -3335,6 +3386,17 @@ class LiveSessionRuntimeController(
         return raw?.redactedForViewer(localPlayerId)
     }
 
+    private fun currentGolYaPoochState(): GolYaPoochMatchState? {
+        val sm = stateMachine ?: return null
+        val raw = if (sm.activeGameId != null) {
+            sm.activeGameStateAs(GolYaPoochMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(GolYaPoochMatchState::class.java)
+        }
+        // Strict anti-leak confidentiality: never expose hiddenGolHandIndex to guesser before reveal!
+        return raw?.redactedForViewer(localPlayerId)
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3395,6 +3457,7 @@ class LiveSessionRuntimeController(
                 activeFootballState = currentFootballState(),
                 activeBluffState = currentBluffState(),
                 activeTriviaState = currentTriviaState(),
+                activeGolYaPoochState = currentGolYaPoochState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

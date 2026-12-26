@@ -12,6 +12,10 @@ import com.example.game.trivia.TriviaLifeline
 import com.example.game.trivia.TriviaMatchState
 import com.example.game.trivia.TriviaPhase
 import com.example.game.trivia.TriviaWireCodec
+import com.example.game.golyapooch.GolYaPoochCommand
+import com.example.game.golyapooch.GolYaPoochMatchState
+import com.example.game.golyapooch.GolYaPoochPhase
+import com.example.game.golyapooch.GolYaPoochWireCodec
 import com.example.game.bluff.BluffPhase
 import com.example.game.bluff.BluffWireCodec
 import com.example.game.football.FootballCommand
@@ -150,7 +154,8 @@ internal class SessionGameCommandHandler(
     private val battleshipState: () -> BattleshipMatchState? = { null },
     private val footballState: () -> FootballMatchState? = { null },
     private val bluffState: () -> BluffMatchState? = { null },
-    private val triviaState: () -> TriviaMatchState? = { null }
+    private val triviaState: () -> TriviaMatchState? = { null },
+    private val golYaPoochState: () -> GolYaPoochMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1752,6 +1757,44 @@ internal class SessionGameCommandHandler(
             "trivia-$tagSuffix-m$matchNo-q${tr.currentQuestionIndex}-s${tr.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, TriviaWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Gol ya Pooch (Phase 61 — JBGP wire codec, strict hiddenGolHandIndex redaction)
+    // -------------------------------------------------------------------------
+
+    fun dispatchGolYaPoochCommand(command: GolYaPoochCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val gp = golYaPoochState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «گل یا پوچ» وجود ندارد."))
+        if (gp.phase == GolYaPoochPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «گل یا پوچ» به پایان رسیده است."))
+        }
+        if (!gp.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه نیستید."))
+        }
+        when (command) {
+            is GolYaPoochCommand.HideGol -> {
+                if (gp.phase != GolYaPoochPhase.HIDING || !gp.isOnHidingSide(localPlayerId)) {
+                    return Result.failure(IllegalStateException("الان نوبت پنهان کردن گُل توسط شما نیست."))
+                }
+            }
+            is GolYaPoochCommand.GuessGol, is GolYaPoochCommand.EliminatePooch -> {
+                if (gp.phase != GolYaPoochPhase.GUESSING || !gp.isOnGuessingSide(localPlayerId)) {
+                    return Result.failure(IllegalStateException("الان نوبت حدس زدن شما نیست."))
+                }
+            }
+            is GolYaPoochCommand.SelectVariant -> {
+                if (gp.roundNumber > 1 || gp.history.isNotEmpty()) {
+                    return Result.failure(IllegalStateException("تغییر گونه فقط در ابتدای مسابقه مجاز است."))
+                }
+            }
+            is GolYaPoochCommand.NextRound -> Unit
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "golyapooch-$tagSuffix-m$matchNo-r${gp.roundNumber}-s${gp.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, GolYaPoochWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {
