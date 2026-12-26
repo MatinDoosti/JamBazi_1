@@ -711,6 +711,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> drawBattleshipNavalRadarVisual()
                     GuideVisualKind.FOOTBALL_CAP_PITCH -> drawFootballCapPitchVisual()
                     GuideVisualKind.BLUFF_DECK_REVEAL -> drawBluffDeckRevealVisual()
+                    GuideVisualKind.TRIVIA_QUIZ_STAGE -> drawTriviaQuizStageVisual()
                 }
             }
 
@@ -827,6 +828,7 @@ private fun guideBackdropColors(
     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> listOf(Color(0xFF061E33), Color(0xFF0E456B))
     GuideVisualKind.FOOTBALL_CAP_PITCH -> listOf(Color(0xFF063722), Color(0xFF15803D))
     GuideVisualKind.BLUFF_DECK_REVEAL -> listOf(Color(0xFF093626), Color(0xFF145C42))
+    GuideVisualKind.TRIVIA_QUIZ_STAGE -> listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1544,6 +1546,23 @@ private fun DrawScope.drawBluffDeckRevealVisual() {
         end = Offset(cx, cy + 1.dp.toPx()),
         strokeWidth = 2.2.dp.toPx()
     )
+}
+
+private fun DrawScope.drawTriviaQuizStageVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val w = 36.dp.toPx()
+    val h = 14.dp.toPx()
+    val gap = 6.dp.toPx()
+    // 4 colorful arcade quiz answer pills
+    drawRoundRect(Color(0xFFE11D48), Offset(cx - w - gap / 2f, cy - h - gap / 2f), Size(w, h), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    drawRoundRect(Color(0xFF2563EB), Offset(cx + gap / 2f, cy - h - gap / 2f), Size(w, h), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    drawRoundRect(Color(0xFFD97706), Offset(cx - w - gap / 2f, cy + gap / 2f), Size(w, h), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    drawRoundRect(Color(0xFF10B981), Offset(cx + gap / 2f, cy + gap / 2f), Size(w, h), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    // Golden center star/medallion
+    drawCircle(Color(0xFF0F172A), radius = 11.dp.toPx(), center = Offset(cx, cy))
+    drawCircle(Color(0xFFFBBF24), radius = 11.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.6.dp.toPx()))
+    drawCircle(Color(0xFFFDE68A), radius = 3.dp.toPx(), center = Offset(cx, cy))
 }
 
 

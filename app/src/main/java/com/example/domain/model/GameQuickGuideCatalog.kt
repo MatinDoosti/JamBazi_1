@@ -23,7 +23,8 @@ enum class GuideVisualKind {
     CHESS_BOARD_ROYAL,
     BATTLESHIP_NAVAL_RADAR,
     FOOTBALL_CAP_PITCH,
-    BLUFF_DECK_REVEAL
+    BLUFF_DECK_REVEAL,
+    TRIVIA_QUIZ_STAGE
 }
 
 /**
@@ -945,6 +946,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 1,
                 explanationFa = "وقتی بازیکن متهم راست گفته باشد، جریمه اشتباه به عهده چالش‌کننده است و کل دسته وسط به دست او اضافه می‌شود."
+            )
+        ),
+        GameQuickGuide(
+            gameId = "trivia",
+            titleFa = "اطلاعات عمومی",
+            estimatedReadSeconds = 20,
+            goalFa = "در استیج طلایی مسابقه به سوالات ۴ گزینه‌ای فارسی در ۸ موضوع پاسخ دهید، از ۳ راهنمای کلاسیک بهره ببرید و صدرنشین جدول شوید!",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "سرعت و زنجیره",
+                    titleFa = "پاسخ درست، سریع و پیاپی!",
+                    summaryFa = "هر پاسخ درست ۱۰۰ امتیاز پایه + تا +۵۰ پاداش سرعت + پاداش زنجیره (Streak Bonus) می‌گیرد. در ۵ سوال آخر گونه سرعتی امتیازها دوبرابر می‌شوند!",
+                    concreteExampleFa = "۳ پاسخ درست پیاپی در ۴ ثانیه اول از یک سوال کلاسیک نزدیک ۱۸۵ امتیاز به شما می‌دهد.",
+                    visualKind = GuideVisualKind.TRIVIA_QUIZ_STAGE
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "۳ راهنما",
+                    titleFa = "۵۰/۵۰، زمان اضافه و تعویض",
+                    summaryFa = "در طول هر مسابقه، یک بار می‌توانید دو گزینه غلط را خط بزنید (۵۰/۵۰)، ۱۰ ثانیه زمان اضافه بگیرید (+۱۰ ثانیه)، یا سوال را عوض کنید.",
+                    concreteExampleFa = "در سوال‌های سخت‌تر، ترکیب ۵۰/۵۰ و +۱۰ ثانیه شانس زنجیره پاسخ درستتان را حفظ می‌کند.",
+                    visualKind = GuideVisualKind.TRIVIA_QUIZ_STAGE
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "۴ گونه",
+                    titleFa = "کلاسیک، بقا، سرعتی و موضوعی",
+                    summaryFa = "در حالت بقا با ۳ جان هر اشتباه یک قلب کم می‌کند و در حالت انتخاب موضوعی، هر دور موضوع سوال بعدی از ۳ کارت انتخاب می‌شود.",
+                    concreteExampleFa = "در شبکه محلی پاسخ همه بازیکنان هم‌زمان ثبت و تا پایان تایمر یا پاسخ همه پنهان می‌ماند!",
+                    visualKind = GuideVisualKind.TRIVIA_QUIZ_STAGE
+                )
+            ),
+            proTipFa = "راهنمای ۵۰/۵۰ را برای سوال‌های ۳ ستاره (سخت) و به‌ویژه ۵ سوال آخر دوبرابر گونه سرعتی نگه دارید!",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "در گونه «سرعتی ۸ ثانیه‌ای» امتیاز ۵ سوال آخر چند برابر است؟",
+                optionsFa = listOf(
+                    "همان ۱ برابر عادی",
+                    "۲ برابر (امتیاز دوبرابر!)"
+                ),
+                correctOptionIndex = 1,
+                explanationFa = "در ۵ سوال پایانی گونه سرعتی، تمام امتیاز پایه، سرعت و زنجیره ۲ برابر محاسبه می‌شوند!"
             )
         )
     )

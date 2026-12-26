@@ -80,6 +80,8 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffPhase
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
@@ -124,6 +126,7 @@ import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
 import com.example.ui.battleship.BattleshipGameplayScreen
 import com.example.ui.bluff.BluffGameplayScreen
+import com.example.ui.trivia.TriviaGameplayScreen
 import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
@@ -561,6 +564,20 @@ fun PassAndPlayHostScreen(
         controller.acknowledgeBluffReveal()
     }
 
+    val triviaStateForLoop = uiState.snapshot.activeTriviaState
+    val isTriviaBotCategoryTurn = uiState.gameId == TriviaConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        triviaStateForLoop?.phase == TriviaPhase.CATEGORY_SELECTION &&
+        triviaStateForLoop.categoryPickerPlayerId in uiState.botPlayerIds
+    LaunchedEffect(isTriviaBotCategoryTurn, triviaStateForLoop?.currentQuestionIndex) {
+        if (!isTriviaBotCategoryTurn) return@LaunchedEffect
+        val delayMs = if (com.example.ui.motion.GamePacingConfig.instantForTests) 0L else 950L
+        if (delayMs > 0L) delay(delayMs)
+        controller.stepTriviaBotCategoryIfNeeded()
+    }
+
     AnimatedContent(
         targetState = pendingPlayerId != null,
         transitionSpec = {
@@ -586,7 +603,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -1400,6 +1417,30 @@ private fun PassAndPlayGameContent(
                 onAcknowledgeReveal = { controller.acknowledgeBluffReveal() },
                 onOpenGuide = onOpenGuide,
                 onOpenQuickSettings = onOpenQuickSettings,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
+            )
+        }
+        TriviaConstants.GAME_ID -> {
+            val state = snapshot.activeTriviaState ?: return
+            val isFinished = state.phase == TriviaPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds } ?: uiState.activePlayerId
+            } else {
+                state.activePlayerId
+            }
+            TriviaGameplayScreen(
+                state = state,
+                viewerPlayerId = viewerId,
+                answeredPlayerCount = state.submittedPlayerIds.size.coerceAtLeast(state.currentAnswers.size),
+                answeredPlayerIds = state.submittedPlayerIds.ifEmpty { state.currentAnswers.keys },
+                onSubmitAnswer = { qIdx, optIdx, elapsed ->
+                    controller.submitTriviaAnswer(qIdx, optIdx, elapsed)
+                },
+                onUseLifeline = { controller.useTriviaLifeline(it) },
+                onPickCategory = { controller.pickTriviaCategory(it) },
+                onAdvanceRound = { controller.advanceTriviaRound() },
+                onTimeout = { controller.timeoutTriviaQuestion(it) },
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit
             )

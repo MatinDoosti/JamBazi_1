@@ -15,8 +15,8 @@ class GameRegistryTest {
         assertTrue(emptyRegistry.catalogGames().isEmpty())
 
         val prodRegistry = DefaultGameRegistry.create()
-        assertEquals(20, prodRegistry.allVerifiedPlugins().size)
-        assertEquals(20, prodRegistry.catalogGames().size)
+        assertEquals(21, prodRegistry.allVerifiedPlugins().size)
+        assertEquals(21, prodRegistry.catalogGames().size)
         val byId = prodRegistry.catalogGames().associateBy { it.id }
         val hokm = byId.getValue("hokm")
         assertEquals("حکم", hokm.titleFa)
@@ -122,6 +122,13 @@ class GameRegistryTest {
         assertEquals(2, bluff.playerLimit.minPlayers)
         assertEquals(6, bluff.playerLimit.maxPlayers)
         assertTrue(PluginCapability.HIDDEN_INFORMATION in bluff.capabilities)
+        val trivia = requireNotNull(byId["trivia"])
+        assertEquals("اطلاعات عمومی", trivia.titleFa)
+        assertEquals(PluginReleaseStatus.PRODUCTION_READY, trivia.releaseStatus)
+        assertEquals(GameCategory.STRATEGY, trivia.category)
+        assertEquals(2, trivia.playerLimit.minPlayers)
+        assertEquals(6, trivia.playerLimit.maxPlayers)
+        assertTrue(PluginCapability.TIMED_PHASES in trivia.capabilities)
     }
 
     @Test

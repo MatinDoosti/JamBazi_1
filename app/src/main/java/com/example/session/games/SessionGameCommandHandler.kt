@@ -6,6 +6,12 @@ import com.example.game.battleship.BattleshipPhase
 import com.example.game.battleship.BattleshipWireCodec
 import com.example.game.bluff.BluffCommand
 import com.example.game.bluff.BluffMatchState
+import com.example.game.trivia.TriviaCategory
+import com.example.game.trivia.TriviaCommand
+import com.example.game.trivia.TriviaLifeline
+import com.example.game.trivia.TriviaMatchState
+import com.example.game.trivia.TriviaPhase
+import com.example.game.trivia.TriviaWireCodec
 import com.example.game.bluff.BluffPhase
 import com.example.game.bluff.BluffWireCodec
 import com.example.game.football.FootballCommand
@@ -143,7 +149,8 @@ internal class SessionGameCommandHandler(
     private val chessState: () -> ChessMatchState? = { null },
     private val battleshipState: () -> BattleshipMatchState? = { null },
     private val footballState: () -> FootballMatchState? = { null },
-    private val bluffState: () -> BluffMatchState? = { null }
+    private val bluffState: () -> BluffMatchState? = { null },
+    private val triviaState: () -> TriviaMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1707,6 +1714,44 @@ internal class SessionGameCommandHandler(
             "bluff-$tagSuffix-m$matchNo-s${bl.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, BluffWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Trivia (Phase 60 — JBTR wire codec, simultaneous LAN quiz)
+    // -------------------------------------------------------------------------
+
+    fun dispatchTriviaCommand(command: TriviaCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val tr = triviaState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «اطلاعات عمومی» وجود ندارد."))
+        if (tr.phase == TriviaPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «اطلاعات عمومی» به پایان رسیده است."))
+        }
+        if (localPlayerId !in tr.playersById) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه نیستید."))
+        }
+        when (command) {
+            is TriviaCommand.PickCategory -> {
+                if (tr.categoryPickerPlayerId != localPlayerId) {
+                    return Result.failure(IllegalStateException("نوبت انتخاب موضوع با بازیکن دیگری است."))
+                }
+            }
+            is TriviaCommand.SubmitAnswer, is TriviaCommand.UseLifeline -> {
+                if (tr.phase != TriviaPhase.QUESTION_ACTIVE) {
+                    return Result.failure(IllegalStateException("سوال فعالی وجود ندارد."))
+                }
+            }
+            is TriviaCommand.SelectVariant -> {
+                if (tr.currentQuestionIndex > 0) {
+                    return Result.failure(IllegalStateException("تغییر گونه فقط در ابتدای مسابقه مجاز است."))
+                }
+            }
+            is TriviaCommand.AdvanceRound, is TriviaCommand.TimeoutRound -> Unit
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "trivia-$tagSuffix-m$matchNo-q${tr.currentQuestionIndex}-s${tr.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, TriviaWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

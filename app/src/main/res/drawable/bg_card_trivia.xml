@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="240dp"
+    android:viewportWidth="360"
+    android:viewportHeight="240">
+
+    <!-- Deep royal plum-indigo quiz stage background -->
+    <path android:pathData="M0,0h360v240h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="360"
+                android:endY="240"
+                android:type="linear">
+                <item android:color="#1E1B4B" android:offset="0" />
+                <item android:color="#312E81" android:offset="0.45" />
+                <item android:color="#4C1D95" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm golden stage spotlights -->
+    <path
+        android:pathData="M180,0 L45,240 L155,240 Z"
+        android:fillColor="#FBBF24"
+        android:fillAlpha="0.10" />
+    <path
+        android:pathData="M180,0 L205,240 L315,240 Z"
+        android:fillColor="#FBBF24"
+        android:fillAlpha="0.10" />
+    <path
+        android:pathData="M0,0 L120,240 L185,240 L35,0 Z"
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.06" />
+    <path
+        android:pathData="M360,0 L240,240 L175,240 L325,0 Z"
+        android:fillColor="#F43F5E"
+        android:fillAlpha="0.06" />
+
+    <!-- Center radial golden stage glow -->
+    <path android:pathData="M180,120m-110,0a110,110 0,1 1,220 0a110,110 0,1 1,-220 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="180"
+                android:centerY="120"
+                android:gradientRadius="110"
+                android:type="radial">
+                <item android:color="#66F59E0B" android:offset="0" />
+                <item android:color="#00F59E0B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Decorative arcade trivia option rings (Ruby, Sapphire, Amber, Emerald) -->
+    <!-- Ruby Triangle (Top-left) -->
+    <path
+        android:pathData="M56,52 L84,96 L28,96 Z"
+        android:fillColor="#E11D48"
+        android:fillAlpha="0.88"
+        android:strokeColor="#FDA4AF"
+        android:strokeWidth="2.2" />
+
+    <!-- Sapphire Diamond (Top-right) -->
+    <path
+        android:pathData="M304,48 L330,74 L304,100 L278,74 Z"
+        android:fillColor="#2563EB"
+        android:fillAlpha="0.88"
+        android:strokeColor="#93C5FD"
+        android:strokeWidth="2.2" />
+
+    <!-- Amber Circle (Bottom-left) -->
+    <path
+        android:pathData="M62,172m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"
+        android:fillColor="#D97706"
+        android:fillAlpha="0.88"
+        android:strokeColor="#FDE68A"
+        android:strokeWidth="2.2" />
+
+    <!-- Emerald Square (Bottom-right) -->
+    <path
+        android:pathData="M280,150h44v44h-44z"
+        android:fillColor="#059669"
+        android:fillAlpha="0.88"
+        android:strokeColor="#6EE7B7"
+        android:strokeWidth="2.2" />
+
+    <!-- Golden Millionaire-style hexagonal emblem behind question mark -->
+    <path
+        android:pathData="M180,44 L238,76 L238,148 L180,180 L122,148 L122,76 Z"
+        android:fillColor="#0F172A"
+        android:fillAlpha="0.92"
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M180,54 L228,81 L228,143 L180,170 L132,143 L132,81 Z"
+        android:fillColor="#1E1B4B"
+        android:fillAlpha="0.95"
+        android:strokeColor="#FDE68A"
+        android:strokeWidth="1.5" />
+
+    <!-- Crisp Golden Question Mark -->
+    <path
+        android:pathData="M161,94 C161,79 170,71 182,71 C195,71 203,79 203,91 C203,101 196,107 188,112 C184,115 182,118 182,125 L182,130 L173,130 L173,123 C173,114 176,109 183,104 C189,100 192,96 192,91 C192,85 188,81 181,81 C174,81 171,86 171,94 Z"
+        android:fillColor="#FCD34D" />
+    <path
+        android:pathData="M177.5,146m-6.5,0a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0"
+        android:fillColor="#FCD34D" />
+
+    <!-- Stage floor marquee lights -->
+    <path android:pathData="M0,218h360v22h-360z" android:fillColor="#0F172A" android:fillAlpha="0.55" />
+    <path android:pathData="M30,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M75,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M120,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M165,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M195,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M240,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M285,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+    <path android:pathData="M330,229m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" android:fillColor="#FDE68A" />
+
+    <!-- Subtle golden sparkle stars -->
+    <path android:pathData="M108,34 L110,41 L117,43 L110,45 L108,52 L106,45 L99,43 L106,41 Z" android:fillColor="#FEF3C7" android:fillAlpha="0.8" />
+    <path android:pathData="M254,32 L256,38 L262,40 L256,42 L254,48 L252,42 L246,40 L252,38 Z" android:fillColor="#FEF3C7" android:fillAlpha="0.8" />
+    <path android:pathData="M106,196 L108,201 L113,203 L108,205 L106,210 L104,205 L99,203 L104,201 Z" android:fillColor="#FEF3C7" android:fillAlpha="0.7" />
+    <path android:pathData="M252,190 L254,195 L259,197 L254,199 L252,204 L250,199 L245,197 L250,195 Z" android:fillColor="#FEF3C7" android:fillAlpha="0.7" />
+</vector>

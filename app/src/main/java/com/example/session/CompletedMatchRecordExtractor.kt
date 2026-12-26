@@ -12,6 +12,9 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffPhase
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaPhase
+import com.example.game.trivia.TriviaRulesEngine
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -119,6 +122,12 @@ object CompletedMatchRecordExtractor {
                     BluffConstants.GAME_ID,
                     snapshot.activeBluffState.standings,
                     snapshot.activeBluffState.participants.associateBy { it.playerId }
+                )
+            snapshot.activeTriviaState?.phase == TriviaPhase.MATCH_FINISHED ->
+                Triple(
+                    TriviaConstants.GAME_ID,
+                    TriviaRulesEngine.toPlayerMatchStandings(snapshot.activeTriviaState.standings),
+                    snapshot.activeTriviaState.participants.associateBy { it.playerId }
                 )
             else -> null
         }
@@ -360,6 +369,12 @@ object CompletedMatchRecordExtractor {
                 BluffConstants.GAME_ID,
                 snapshot.activeBluffState.standings,
                 snapshot.activeBluffState.participants.associateBy { it.playerId }
+            )
+        snapshot.activeTriviaState?.phase == TriviaPhase.MATCH_FINISHED ->
+            Triple(
+                TriviaConstants.GAME_ID,
+                TriviaRulesEngine.toPlayerMatchStandings(snapshot.activeTriviaState.standings),
+                snapshot.activeTriviaState.participants.associateBy { it.playerId }
             )
         else -> null
     }

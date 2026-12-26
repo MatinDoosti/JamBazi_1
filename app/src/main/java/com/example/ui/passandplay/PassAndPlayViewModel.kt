@@ -14,6 +14,9 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaPlayMode
+import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
@@ -359,6 +362,46 @@ class PassAndPlayViewModel(
         )
         savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
         savedStateHandle[KEY_LAST_GAME_ID] = BluffConstants.GAME_ID
+    }
+
+    fun startTriviaMatch(
+        playerNames: List<String>,
+        rulesConfig: TriviaRulesConfig = TriviaRulesConfig(playMode = TriviaPlayMode.HOTSEAT_TURN_BASED),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startTriviaMatch(
+            playerNames = playerNames,
+            rulesConfig = rulesConfig,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = TriviaConstants.GAME_ID
+    }
+
+    fun startSoloTriviaMatch(
+        botCount: Int = 2,
+        rulesConfig: TriviaRulesConfig = TriviaRulesConfig(playMode = TriviaPlayMode.SIMULTANEOUS),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startSoloTriviaMatch(
+            botCount = botCount,
+            rulesConfig = rulesConfig,
+            botDifficulty = botDifficulty,
+            humanDisplayName = humanDisplayName,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = TriviaConstants.GAME_ID
     }
 
     fun startMafiaNarratorMatch(

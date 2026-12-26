@@ -83,6 +83,8 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
@@ -101,6 +103,7 @@ import com.example.ui.motion.BeveledGameButton
 import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
 import com.example.ui.battleship.SoloBattleshipSetupDialog
 import com.example.ui.bluff.SoloBluffSetupDialog
+import com.example.ui.trivia.SoloTriviaSetupDialog
 import com.example.ui.football.SoloFootballSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
@@ -137,6 +140,7 @@ fun GameDetailScreen(
     onStartSoloBattleship: ((config: BattleshipRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
     onStartSoloFootball: ((config: FootballRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
     onStartSoloBluff: ((botCount: Int, config: BluffRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
+    onStartSoloTrivia: ((botCount: Int, config: TriviaRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
     onStartPassAndPlay: (() -> Unit)? = null
 ) {
     var showSoloDialog by remember { mutableStateOf(false) }
@@ -350,6 +354,7 @@ fun GameDetailScreen(
                     BattleshipConstants.GAME_ID -> onStartSoloBattleship != null
                     FootballConstants.GAME_ID -> onStartSoloFootball != null
                     BluffConstants.GAME_ID -> onStartSoloBluff != null
+                    TriviaConstants.GAME_ID -> onStartSoloTrivia != null
                     else -> false
                 }
                 if (supportsSolo) {
@@ -367,6 +372,7 @@ fun GameDetailScreen(
                     BattleshipConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (نبرد دریایی)"
                     FootballConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (فوتبال انگشتی)"
                     BluffConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (بلوف)"
+                    TriviaConstants.GAME_ID -> "مسابقه تک‌نفره با هوش مصنوعی (اطلاعات عمومی)"
                         else -> "بازی تک‌نفره با هوش مصنوعی"
                     }
                     item(key = "start_solo_bot_cta") {
@@ -603,6 +609,15 @@ fun GameDetailScreen(
                     onStartSoloMatch = { botCount, config, difficulty ->
                         showSoloDialog = false
                         onStartSoloBluff(botCount, config, difficulty)
+                    },
+                    onDismiss = { showSoloDialog = false }
+                )
+            }
+            TriviaConstants.GAME_ID -> if (onStartSoloTrivia != null) {
+                SoloTriviaSetupDialog(
+                    onStartSoloMatch = { botCount, config, difficulty ->
+                        showSoloDialog = false
+                        onStartSoloTrivia(botCount, config, difficulty)
                     },
                     onDismiss = { showSoloDialog = false }
                 )

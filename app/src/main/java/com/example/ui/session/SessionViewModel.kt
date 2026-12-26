@@ -2028,6 +2028,26 @@ class SessionViewModel(
     fun acknowledgeBluffReveal() =
         launchBluffAction { sessionGateway.acknowledgeBluffReveal() }
 
+    private fun launchTriviaAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long) =
+        launchTriviaAction { sessionGateway.submitTriviaAnswer(questionIndex, optionIndex, elapsedMs) }
+    fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline) =
+        launchTriviaAction { sessionGateway.useTriviaLifeline(lifeline) }
+    fun pickTriviaCategory(category: com.example.game.trivia.TriviaCategory) =
+        launchTriviaAction { sessionGateway.pickTriviaCategory(category) }
+    fun advanceTriviaRound() =
+        launchTriviaAction { sessionGateway.advanceTriviaRound() }
+    fun timeoutTriviaRound(questionIndex: Int) =
+        launchTriviaAction { sessionGateway.timeoutTriviaRound(questionIndex) }
+
     fun saveRelayEndpoint(raw: String) {
         val trimmed = raw.trim().take(256)
         _savedRelayEndpoint.value = trimmed

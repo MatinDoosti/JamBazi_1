@@ -9,6 +9,11 @@ import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
+import com.example.game.trivia.TriviaCategory
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaLifeline
+import com.example.game.trivia.TriviaPlayMode
+import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.carddeck.PlayingRank
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
@@ -140,6 +145,7 @@ class PassAndPlaySessionController {
     private var battleshipRunner: PassAndPlayBattleshipRunner? = null
     private var footballRunner: PassAndPlayFootballRunner? = null
     private var bluffRunner: PassAndPlayBluffRunner? = null
+    private var triviaRunner: PassAndPlayTriviaRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -151,6 +157,7 @@ class PassAndPlaySessionController {
     private var lastBattleshipRulesConfig: BattleshipRulesConfig = BattleshipRulesConfig()
     private var lastFootballRulesConfig: FootballRulesConfig = FootballRulesConfig()
     private var lastBluffRulesConfig: BluffRulesConfig = BluffRulesConfig()
+    private var lastTriviaRulesConfig: TriviaRulesConfig = TriviaRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -426,6 +433,18 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastBluffRulesConfig,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            TriviaConstants.GAME_ID -> {
+                require(cleanNames.size in 2..TriviaConstants.MAX_PLAYERS) {
+                    "مسابقه «اطلاعات عمومی» برای ۲ تا ۶ بازیکن مجاز است."
+                }
+                triviaRunner = PassAndPlayTriviaRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastTriviaRulesConfig.copy(playMode = TriviaPlayMode.HOTSEAT_TURN_BASED),
                     onOutcome = ::applyOutcome
                 )
             }
@@ -1055,6 +1074,99 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startTriviaMatch(
+        playerNames: List<String>,
+        rulesConfig: TriviaRulesConfig = TriviaRulesConfig(playMode = TriviaPlayMode.HOTSEAT_TURN_BASED),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(TriviaConstants.MAX_PLAYERS)
+        require(cleanNames.size in 2..TriviaConstants.MAX_PLAYERS) {
+            "مسابقه «اطلاعات عمومی» برای ۲ تا ۶ بازیکن مجاز است."
+        }
+        activeGameId = TriviaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-trivia")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        val effectiveCfg = rulesConfig.copy(playMode = TriviaPlayMode.HOTSEAT_TURN_BASED)
+        lastTriviaRulesConfig = effectiveCfg
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        triviaRunner = PassAndPlayTriviaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = effectiveCfg,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloTriviaMatch(
+        botCount: Int = 2,
+        rulesConfig: TriviaRulesConfig = TriviaRulesConfig(playMode = TriviaPlayMode.SIMULTANEOUS),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val clampedBots = botCount.coerceIn(1, 3)
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bots = BotPlayerCatalog.catalog.take(clampedBots)
+        val ids = listOf(humanId) + bots.map { it.playerId }
+        val namesMap = buildMap {
+            put(humanId, cleanHumanName)
+            bots.forEach { put(it.playerId, it.displayNameFa) }
+        }
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = TriviaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-trivia")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = bots.map { it.playerId }.toSet()
+        activeBotDifficulty = botDifficulty
+        val effectiveCfg = rulesConfig.copy(playMode = TriviaPlayMode.SIMULTANEOUS)
+        lastTriviaRulesConfig = effectiveCfg
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        triviaRunner = PassAndPlayTriviaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = effectiveCfg,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     /**
      * شروع بازی «مافیا با راوی (دستیار گاد)» روی یک گوشی بدون نیاز به HPKE یا تغییر حالت پیش‌فرض بدون راوی.
      */
@@ -1234,6 +1346,26 @@ class PassAndPlaySessionController {
             startBluffMatch(
                 playerNames = names,
                 rulesConfig = lastBluffRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == TriviaConstants.GAME_ID && isSoloAiMode) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloTriviaMatch(
+                botCount = activeBotPlayerIds.size.coerceIn(1, 3),
+                rulesConfig = lastTriviaRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == TriviaConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startTriviaMatch(
+                playerNames = names,
+                rulesConfig = lastTriviaRulesConfig,
                 seed = nextSeed
             )
             return
@@ -2163,6 +2295,42 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Boolean {
+        val ok = triviaRunner?.submitAnswer(questionIndex, optionIndex, elapsedMs) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun useTriviaLifeline(lifeline: TriviaLifeline): Boolean {
+        val ok = triviaRunner?.useLifeline(lifeline) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun pickTriviaCategory(category: TriviaCategory): Boolean {
+        val ok = triviaRunner?.pickCategory(category) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun advanceTriviaRound(): Boolean {
+        val ok = triviaRunner?.advanceRound() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun timeoutTriviaQuestion(questionIndex: Int): Boolean {
+        val ok = triviaRunner?.timeoutCurrentQuestion(questionIndex) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun stepTriviaBotCategoryIfNeeded(): Boolean {
+        val ok = triviaRunner?.stepBotCategoryIfNeeded() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun stepTajerShahrBotTurn(): Boolean {
         val applied = tajerShahrRunner?.stepBotIfNeeded() ?: return false
         if (applied) {
@@ -2254,6 +2422,8 @@ class PassAndPlaySessionController {
                     pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
                 ).toDecision()
             } ?: RoutingDecision(defaultPid)
+            TriviaConstants.GAME_ID -> triviaRunner?.computeRouting()?.toDecision()
+                ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
     }
@@ -2501,6 +2671,13 @@ class PassAndPlaySessionController {
                 }
                 runner.redactedStateFor(viewer)
             },
+            activeTriviaState = triviaRunner?.let { runner ->
+                if (runner.isSoloMode) {
+                    runner.state.redactedForViewer(runner.humanPlayerId)
+                } else {
+                    runner.state
+                }
+            },
             currentMonotonicMs = logicalClockMs,
             syncedTimerRemainingMsByKey = computeSyncedTimerRemainingMs(gameId)
         )
@@ -2615,6 +2792,7 @@ class PassAndPlaySessionController {
         battleshipRunner = null
         footballRunner = null
         bluffRunner = null
+        triviaRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

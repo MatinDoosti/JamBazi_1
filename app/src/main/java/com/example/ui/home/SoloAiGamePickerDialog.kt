@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -51,6 +52,7 @@ import com.example.domain.model.BotDifficulty
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.bluff.BluffConstants
+import com.example.game.trivia.TriviaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -173,6 +175,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         descriptionFa = "کلاسیک ایرانی، صعودی پشت‌سرهم و سریع ۳۲ کارتی با هوش مصنوعی شمارش کارت و نمایش سه‌بعدی",
         icon = Icons.Filled.Style,
         allowedPlayerCounts = setOf(2, 3, 4, 5, 6)
+    ),
+    SoloAiGameOption(
+        gameId = TriviaConstants.GAME_ID,
+        titleFa = "اطلاعات عمومی",
+        playerCountFa = "۱ تا ۴ نفره (ربات)",
+        descriptionFa = "۳۲۰ سوال فارسی در ۸ دسته، ۴ گونه مسابقه، ۳ راهنمای کلاسیک و ربات‌های تخصصی",
+        icon = Icons.Filled.Quiz,
+        allowedPlayerCounts = setOf(2, 3, 4)
     )
 )
 

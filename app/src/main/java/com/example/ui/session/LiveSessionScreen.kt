@@ -178,6 +178,14 @@ data class BluffLanActions(
     val onAcknowledgeReveal: () -> Unit = {}
 )
 
+data class TriviaLanActions(
+    val onSubmitAnswer: (questionIndex: Int, optionIndex: Int, elapsedMs: Long) -> Unit = { _, _, _ -> },
+    val onUseLifeline: (com.example.game.trivia.TriviaLifeline) -> Unit = {},
+    val onPickCategory: (com.example.game.trivia.TriviaCategory) -> Unit = {},
+    val onAdvanceRound: () -> Unit = {},
+    val onTimeout: (questionIndex: Int) -> Unit = {}
+)
+
 data class ChessLanActions(
     val onMove: (from: Int, to: Int, promotion: ChessPieceType?) -> Unit = { _, _, _ -> },
     val onResign: () -> Unit = {},
@@ -325,6 +333,7 @@ fun LiveSessionScreen(
     battleshipActions: BattleshipLanActions = BattleshipLanActions(),
     footballActions: FootballLanActions = FootballLanActions(),
     bluffActions: BluffLanActions = BluffLanActions(),
+    triviaActions: TriviaLanActions = TriviaLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
     isChatSheetOpen: Boolean = false,
@@ -402,6 +411,7 @@ fun LiveSessionScreen(
     val battleshipState = snapshot.activeBattleshipState
     val footballState = snapshot.activeFootballState
     val bluffState = snapshot.activeBluffState
+    val triviaState = snapshot.activeTriviaState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -468,7 +478,8 @@ fun LiveSessionScreen(
         chessState?.phase == ChessPhase.MATCH_FINISHED ||
         battleshipState?.phase == BattleshipPhase.MATCH_FINISHED ||
         footballState?.phase == FootballPhase.MATCH_FINISHED ||
-        bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED
+        bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED ||
+        triviaState?.phase == com.example.game.trivia.TriviaPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -895,6 +906,21 @@ fun LiveSessionScreen(
             onAcknowledgeReveal = bluffActions.onAcknowledgeReveal,
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && triviaState != null) {
+        com.example.ui.trivia.TriviaGameplayScreen(
+            state = triviaState,
+            viewerPlayerId = snapshot.localPlayerId,
+            answeredPlayerCount = triviaState.submittedPlayerIds.size.coerceAtLeast(triviaState.currentAnswers.size),
+            answeredPlayerIds = triviaState.submittedPlayerIds.ifEmpty { triviaState.currentAnswers.keys },
+            onSubmitAnswer = triviaActions.onSubmitAnswer,
+            onUseLifeline = triviaActions.onUseLifeline,
+            onPickCategory = triviaActions.onPickCategory,
+            onAdvanceRound = triviaActions.onAdvanceRound,
+            onTimeout = triviaActions.onTimeout,
             onRematch = effectiveReturnToLobby,
             onExit = onLeaveRoomGracefully,
             modifier = modifier

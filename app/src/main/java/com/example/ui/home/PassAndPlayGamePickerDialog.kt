@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -91,6 +92,10 @@ import com.example.game.battleship.BattleshipVariant
 import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
 import com.example.game.bluff.BluffVariant
+import com.example.game.trivia.TriviaConstants
+import com.example.game.trivia.TriviaPlayMode
+import com.example.game.trivia.TriviaRulesConfig
+import com.example.game.trivia.TriviaVariant
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballFormation
 import com.example.game.football.FootballRulesConfig
@@ -299,6 +304,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
         descriptionFa = "بازی کارتی بلوف ۲ تا ۶ نفره با پرده حریم خصوصی و ۳ گونه (کلاسیک ایرانی، صعودی و سریع ۳۲ کارتی)",
         icon = Icons.Filled.Style
+    ),
+    buildPassAndPlayOption(
+        gameId = TriviaConstants.GAME_ID,
+        mode = PassAndPlayMode.TABLETOP_TURN_BASED,
+        descriptionFa = "مسابقه نوبتی اطلاعات عمومی ۲ تا ۶ نفره بدون پرده حریم خصوصی با ۳۲۰ سوال فارسی و ۴ گونه",
+        icon = Icons.Filled.Quiz
     )
 )
 
@@ -554,7 +565,8 @@ fun PassAndPlaySetupSheet(
     onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null,
     onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null,
     onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null,
-    onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null
+    onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null,
+    onStartTriviaMatch: ((playerNames: List<String>, config: TriviaRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -588,6 +600,7 @@ fun PassAndPlaySetupSheet(
     var footballFormation by remember(option.gameId) { mutableStateOf(FootballFormation.BALANCED) }
     var footballP1Color by remember(option.gameId) { mutableStateOf(FootballTeamColor.BLUE) }
     var bluffVariant by remember(option.gameId) { mutableStateOf(BluffVariant.CLASSIC_IRANIAN) }
+    var triviaVariant by remember(option.gameId) { mutableStateOf(TriviaVariant.CLASSIC_10) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -833,6 +846,31 @@ fun PassAndPlaySetupSheet(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("bluff_pnp_variant_${variant.wireCode}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == TriviaConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه مسابقه اطلاعات عمومی",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TriviaVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = triviaVariant == variant,
+                                onClick = { triviaVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("trivia_pnp_variant_${variant.wireCode}")
                             )
                         }
                     }
@@ -1525,6 +1563,16 @@ fun PassAndPlaySetupSheet(
                                 onStartBluffMatch(
                                     sanitizedNames,
                                     BluffRulesConfig(variant = bluffVariant)
+                                )
+                            } else if (option.gameId == TriviaConstants.GAME_ID &&
+                                onStartTriviaMatch != null
+                            ) {
+                                onStartTriviaMatch(
+                                    sanitizedNames,
+                                    TriviaRulesConfig(
+                                        variant = triviaVariant,
+                                        playMode = TriviaPlayMode.HOTSEAT_TURN_BASED
+                                    )
                                 )
                             } else {
                                 onStartPassAndPlayMatch(option.gameId, sanitizedNames)

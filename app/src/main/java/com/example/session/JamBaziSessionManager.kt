@@ -368,6 +368,16 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("passBluffTurn not implemented"))
     suspend fun acknowledgeBluffReveal(): Result<Unit> =
         Result.failure(UnsupportedOperationException("acknowledgeBluffReveal not implemented"))
+    suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
+        Result.failure(UnsupportedOperationException("submitTriviaAnswer not implemented"))
+    suspend fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline): Result<Unit> =
+        Result.failure(UnsupportedOperationException("useTriviaLifeline not implemented"))
+    suspend fun pickTriviaCategory(category: com.example.game.trivia.TriviaCategory): Result<Unit> =
+        Result.failure(UnsupportedOperationException("pickTriviaCategory not implemented"))
+    suspend fun advanceTriviaRound(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("advanceTriviaRound not implemented"))
+    suspend fun timeoutTriviaRound(questionIndex: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("timeoutTriviaRound not implemented"))
     suspend fun createOnlineRoom(
         displayName: String,
         mode: RoomGovernanceMode,
@@ -1357,6 +1367,26 @@ class JamBaziSessionManager(
 
     override suspend fun acknowledgeBluffReveal(): Result<Unit> =
         activeController?.acknowledgeBluffReveal()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
+        activeController?.submitTriviaAnswer(questionIndex, optionIndex, elapsedMs)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline): Result<Unit> =
+        activeController?.useTriviaLifeline(lifeline)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun pickTriviaCategory(category: com.example.game.trivia.TriviaCategory): Result<Unit> =
+        activeController?.pickTriviaCategory(category)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun advanceTriviaRound(): Result<Unit> =
+        activeController?.advanceTriviaRound()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun timeoutTriviaRound(questionIndex: Int): Result<Unit> =
+        activeController?.timeoutTriviaRound(questionIndex)?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =
