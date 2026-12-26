@@ -19,3 +19,5 @@ keystore.properties
 debug.keystore
 debug.keystore.base64
 .android-preview/
+
+raw_assets/

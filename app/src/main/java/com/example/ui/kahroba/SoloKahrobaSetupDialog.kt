@@ -84,7 +84,12 @@ fun SoloKahrobaSetupDialog(
                             color = if (isSelected) Color(0xFFD97706) else Color.Transparent
                         )
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = variant.titleFa,
                                 style = MaterialTheme.typography.titleSmall,
@@ -145,7 +150,7 @@ fun SoloKahrobaSetupDialog(
                                 Text(
                                     text = "${PersianDigits.format(totalPlayers)} نفره",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isSelected) Color(0xFF047857) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -185,7 +190,9 @@ fun SoloKahrobaSetupDialog(
                                 text = diff.titleFa,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 8.dp)

@@ -8,12 +8,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -59,13 +62,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaCity
@@ -272,22 +279,52 @@ fun KahrobaGameplayScreen(
         stagedGems = current
     }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.ROYAL_PARLOR,
-        modifier = modifier.fillMaxSize()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF14181D))
     ) {
+        // Authentic carved dark stone tabletop texture with soft atmospheric vignette
+        Image(
+            painter = painterResource(id = R.drawable.bg_table_stone),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.08f),
+                            0.65f to Color.Black.copy(alpha = 0.28f),
+                            1.0f to Color.Black.copy(alpha = 0.62f)
+                        )
+                    )
+                )
+        )
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .testTag("kahroba_gameplay_screen")
         ) {
-            Column(
-                modifier = Modifier
+            val isShortViewport = maxHeight < 560.dp
+            val mainColumnModifier = if (isShortViewport) {
+                Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            }
+            Column(
+                modifier = mainColumnModifier,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 // 1) Compact Top Bar
                 KahrobaTopBar(
@@ -320,19 +357,24 @@ fun KahrobaGameplayScreen(
                     }
                 }
 
-                // 2) Opponent Plate Row
+                // 2) Opponent Plate Row (weighted to always fit up to 3 opponents with zero edge clipping)
                 if (opponents.isNotEmpty()) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        modifier = if (opponents.size <= 3) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         opponents.forEach { opp ->
                             KahrobaOpponentPlate(
                                 player = opp,
                                 isActiveTurn = state.activePlayerId == opp.playerId,
-                                onClick = { inspectedOpponentId = opp.playerId }
+                                onClick = { inspectedOpponentId = opp.playerId },
+                                modifier = if (opponents.size <= 3) Modifier.weight(1f) else Modifier
                             )
                         }
                     }
@@ -342,8 +384,8 @@ fun KahrobaGameplayScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        .height(64.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val myBonuses = localPlayer?.cardBonuses.orEmpty()
@@ -366,8 +408,7 @@ fun KahrobaGameplayScreen(
                                 playerBonuses = myBonuses,
                                 isHighlighted = noble.id in state.eligibleNobleIds,
                                 onClick = { inspectedNoble = noble },
-                                modifier = Modifier
-                                    .size(54.dp)
+                                modifier = Modifier.size(62.dp)
                             )
                         }
                     }
@@ -375,9 +416,15 @@ fun KahrobaGameplayScreen(
 
                 // 4) 3×5 Center Gem Market (Tier 3 -> Tier 2 -> Tier 1)
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = if (isShortViewport) {
+                        Modifier
+                            .fillMaxWidth()
+                            .height(390.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    },
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     for (tier in 3 downTo 1) {
@@ -483,49 +530,77 @@ fun KahrobaGameplayScreen(
                             }
                             Text(
                                 text = hintText,
-                                color = Color(0xFFFEF3C7),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = kahrobaTightTextStyle(
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFFEF3C7),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Start,
+                                    lineHeightMultiplier = 1.25f
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = Color(0xFF334155),
                                 modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(9.dp))
                                     .clickable { stagedGems = emptyMap() }
                                     .testTag("kahroba_cancel_tokens_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "لغو",
-                                    tint = Color.White,
-                                    modifier = Modifier
-                                        .padding(6.dp)
-                                        .size(16.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "لغو",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
                             }
-                            BeveledGameButton(
-                                text = "برداشت ✓",
-                                enabled = canConfirmTokens,
-                                topColor = Color(0xFF10B981),
-                                bottomLipColor = Color(0xFF047857),
-                                cornerRadius = 10.dp,
-                                lipDepth = 3.dp,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (canConfirmTokens) Color(0xFF10B981) else Color(0xFF475569),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (canConfirmTokens) Color(0xFF6EE7B7) else Color(0xFF64748B)
+                                ),
                                 modifier = Modifier
                                     .height(34.dp)
-                                    .testTag("kahroba_confirm_tokens_btn"),
-                                onClick = {
-                                    if (stagedIsDouble) {
-                                        onTakeTwoSameGem(stagedGems.keys.first())
-                                    } else if (stagedIsDiffValid) {
-                                        onTakeDifferentGems(stagedGems.keys)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = canConfirmTokens) {
+                                        if (stagedIsDouble) {
+                                            onTakeTwoSameGem(stagedGems.keys.first())
+                                        } else if (stagedIsDiffValid) {
+                                            onTakeDifferentGems(stagedGems.keys)
+                                        }
+                                        stagedGems = emptyMap()
                                     }
-                                    stagedGems = emptyMap()
+                                    .testTag("kahroba_confirm_tokens_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = if (canConfirmTokens) Color.White else Color(0xFFCBD5E1),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "برداشت",
+                                        style = kahrobaTightTextStyle(
+                                            fontSize = 12.5.sp,
+                                            color = if (canConfirmTokens) Color.White else Color(0xFFCBD5E1),
+                                            fontWeight = FontWeight.Black
+                                        ),
+                                        maxLines = 1
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -704,11 +779,12 @@ fun KahrobaGameplayScreen(
                             }
                             Text(text = netText, style = MaterialTheme.typography.bodySmall)
                             if (payment.goldPaid > 0) {
+                                val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
                                 Text(
                                     text = "کمک خودکار طلا/کهربا: ${PersianDigits.format(payment.goldPaid)} عدد",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFB45309)
+                                    color = if (isDarkSurface) Color(0xFFFCD34D) else Color(0xFFB45309)
                                 )
                             }
                         }
@@ -883,18 +959,23 @@ fun KahrobaGameplayScreen(
             onDismissRequest = { inspectedOpponentId = null },
             title = {
                 Text(
-                    text = "${oppToInspect.displayName} • ${PersianDigits.format(oppToInspect.prestigePoints)} امتیاز",
+                    text = "${oppToInspect.displayName} — ${PersianDigits.format(oppToInspect.prestigePoints)} امتیاز",
                     fontWeight = FontWeight.Black
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "کارت‌های خریداری‌شده: ${PersianDigits.format(oppToInspect.purchasedCount)} • ژتون‌ها: ${PersianDigits.format(oppToInspect.totalTokens)}/۱۰",
+                        text = "کارت‌های خریداری‌شده: ${PersianDigits.format(oppToInspect.purchasedCount)}  |  ژتون‌ها: ${PersianDigits.format(oppToInspect.totalTokens)}/۱۰",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         KahrobaGem.STANDARD_GEMS.forEach { gem ->
                             KahrobaMiniBonusCard(
                                 gem = gem,
@@ -990,8 +1071,11 @@ fun KahrobaGameplayScreen(
                                 KahrobaTokenChip3D(gem = gem, size = 38.dp)
                                 Text(
                                     text = "${PersianDigits.format(selQty)}/${PersianDigits.format(owned)}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    style = kahrobaTightTextStyle(
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
                         }
@@ -1177,16 +1261,23 @@ private fun KahrobaTopBar(
             IconButton(onClick = onExit, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "خروج", tint = Color(0xFFFFFBEB))
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "کهربا",
-                        color = Color(0xFFFEF08A),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black
+                        style = kahrobaTightTextStyle(
+                            fontSize = 15.sp,
+                            color = Color(0xFFFEF08A),
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Start,
+                            lineHeightMultiplier = 1.2f
+                        )
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -1195,19 +1286,26 @@ private fun KahrobaTopBar(
                     ) {
                         Text(
                             text = state.variant.titleFa,
-                            color = Color(0xFFFEF3C7),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = kahrobaTightTextStyle(
+                                fontSize = 10.sp,
+                                color = Color(0xFFFEF3C7),
+                                fontWeight = FontWeight.Bold,
+                                lineHeightMultiplier = 1.25f
+                            ),
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
                 Text(
                     text = if (isMyTurn) "نوبت شماست!" else "نوبت $activePlayerName",
-                    color = if (isMyTurn) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = kahrobaTightTextStyle(
+                        fontSize = 11.sp,
+                        color = if (isMyTurn) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Start,
+                        lineHeightMultiplier = 1.2f
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1226,10 +1324,11 @@ private fun KahrobaTopBar(
 private fun KahrobaOpponentPlate(
     player: KahrobaPlayerState,
     isActiveTurn: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .clickable(onClick = onClick)
             .testTag("kahroba_opponent_${player.playerId.value}"),
         shape = RoundedCornerShape(10.dp),
@@ -1240,47 +1339,79 @@ private fun KahrobaOpponentPlate(
         )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = player.displayName,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    style = kahrobaTightTextStyle(
+                        fontSize = 10.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Start,
+                        lineHeightMultiplier = 1.2f
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFF59E0B)
+                Box(
+                    modifier = Modifier
+                        .size(19.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF59E0B)),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = PersianDigits.format(player.prestigePoints),
-                        color = Color(0xFF451A03),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp)
+                        style = kahrobaTightTextStyle(
+                            fontSize = 10.5.sp,
+                            color = Color(0xFF451A03),
+                            fontWeight = FontWeight.Black
+                        )
                     )
                 }
                 Text(
                     text = "${PersianDigits.format(player.totalTokens)}/۱۰",
-                    color = Color(0xFFCBD5E1),
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold
+                    style = kahrobaTightTextStyle(
+                        fontSize = 9.sp,
+                        color = Color(0xFFE2E8F0),
+                        fontWeight = FontWeight.Bold
+                    )
                 )
                 if (player.reservedCards.isNotEmpty()) {
-                    Text(
-                        text = "🔖${PersianDigits.format(player.reservedCards.size)}",
-                        fontSize = 8.5.sp,
-                        color = Color(0xFFFDE68A)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(0.5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bookmark,
+                            contentDescription = null,
+                            tint = Color(0xFFFDE68A),
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Text(
+                            text = PersianDigits.format(player.reservedCards.size),
+                            style = kahrobaTightTextStyle(
+                                fontSize = 9.sp,
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
                 KahrobaGem.STANDARD_GEMS.forEach { gem ->
                     KahrobaMiniBonusCard(
                         gem = gem,
@@ -1323,25 +1454,31 @@ private fun KahrobaLocalPlayerTray(
             // Prestige Crest
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFFFDE047), Color(0xFFD97706))))
-                    .border(1.5.dp, Color(0xFFFFFBEB), RoundedCornerShape(11.dp)),
+                    .border(1.5.dp, Color(0xFFFFFBEB), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = PersianDigits.format(player.prestigePoints),
-                        color = Color(0xFF451A03),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Black,
-                        lineHeight = 16.sp
+                        style = kahrobaTightTextStyle(
+                            fontSize = 20.sp,
+                            color = Color(0xFF451A03),
+                            fontWeight = FontWeight.Black
+                        )
                     )
                     Text(
                         text = if (usesCities) "شهر" else "/${PersianDigits.format(targetPoints)}",
-                        color = Color(0xFF78350F),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold
+                        style = kahrobaTightTextStyle(
+                            fontSize = 10.sp,
+                            color = Color(0xFF78350F),
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                 }
             }
@@ -1349,33 +1486,42 @@ private fun KahrobaLocalPlayerTray(
             // Permanent bonuses + owned tokens
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${player.displayName} • ژتون ${PersianDigits.format(player.totalTokens)}/۱۰",
-                        color = if (player.totalTokens > 10) Color(0xFFF87171) else Color(0xFFFFFBEB),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "${player.displayName}  |  ژتون ${PersianDigits.format(player.totalTokens)}/۱۰",
+                        style = kahrobaTightTextStyle(
+                            fontSize = 11.sp,
+                            color = if (player.totalTokens > 10) Color(0xFFF87171) else Color(0xFFFFFBEB),
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Start,
+                            lineHeightMultiplier = 1.2f
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                     if (player.tokenCount(KahrobaGem.GOLD) > 0) {
                         Text(
                             text = "طلا: ${PersianDigits.format(player.tokenCount(KahrobaGem.GOLD))}",
-                            color = Color(0xFFFDE047),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Black
+                            style = kahrobaTightTextStyle(
+                                fontSize = 10.5.sp,
+                                color = Color(0xFFFDE047),
+                                fontWeight = FontWeight.Black,
+                                lineHeightMultiplier = 1.2f
+                            )
                         )
                     }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     KahrobaGem.STANDARD_GEMS.forEach { gem ->
                         KahrobaMiniBonusCard(
@@ -1399,20 +1545,23 @@ private fun KahrobaLocalPlayerTray(
                 border = BorderStroke(1.2.dp, Color(0xFFFBBF24))
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Bookmark,
                         contentDescription = "رزروها",
                         tint = Color(0xFFFDE047),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = "${PersianDigits.format(player.reservedCards.size)}/۳",
-                        color = Color(0xFFFFFBEB),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black
+                        style = kahrobaTightTextStyle(
+                            fontSize = 11.sp,
+                            color = Color(0xFFFFFBEB),
+                            fontWeight = FontWeight.Black
+                        )
                     )
                 }
             }
