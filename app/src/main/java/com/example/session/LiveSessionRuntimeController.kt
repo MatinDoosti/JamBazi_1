@@ -21,6 +21,10 @@ import com.example.game.esmfamil.EsmFamilMatchState
 import com.example.game.esmfamil.EsmFamilRoundPhase
 import com.example.game.spy.SpyMatchState
 import com.example.game.carddeck.DeckSlotRef
+import com.example.game.battleship.BattleshipCommand
+import com.example.game.battleship.BattleshipMatchState
+import com.example.game.battleship.GridCell
+import com.example.game.battleship.PlacedShip
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargConfig
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -94,6 +98,7 @@ import com.example.session.games.SessionGameCommandHandler
 import com.example.session.games.lifecycle.CardGameBotPacing
 import com.example.session.games.lifecycle.ChaharBargLifecycleDriver
 import com.example.session.games.lifecycle.DotsAndBoxesLifecycleDriver
+import com.example.session.games.lifecycle.BattleshipLifecycleDriver
 import com.example.session.games.lifecycle.ChessLifecycleDriver
 import com.example.session.games.lifecycle.CodenamesLifecycleDriver
 import com.example.session.games.lifecycle.HaftKhabisLifecycleDriver
@@ -251,6 +256,7 @@ class LiveSessionRuntimeController(
     private val botCoordinator = SessionBotCoordinator()
     private val dotsAndBoxesDriver = DotsAndBoxesLifecycleDriver(botCoordinator)
     private val chessDriver = ChessLifecycleDriver(botCoordinator)
+    private val battleshipDriver = BattleshipLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -338,7 +344,8 @@ class LiveSessionRuntimeController(
         snakesAndLaddersState = { stateMachine?.activeGameStateAs(SnakesAndLaddersState::class.java) },
         sherYadetNareState = { stateMachine?.activeGameStateAs(SherYadetNareState::class.java) },
         tajerShahrState = { stateMachine?.activeGameStateAs(TajerShahrState::class.java) },
-        chessState = { stateMachine?.activeGameStateAs(ChessMatchState::class.java) }
+        chessState = { stateMachine?.activeGameStateAs(ChessMatchState::class.java) },
+        battleshipState = { stateMachine?.activeGameStateAs(BattleshipMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -489,6 +496,7 @@ class LiveSessionRuntimeController(
         unoDriver.reset()
         dotsAndBoxesDriver.reset()
         chessDriver.reset()
+        battleshipDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1246,6 +1254,36 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchChessCommand(ChessCommand.DeclineDraw(now), "ddraw")
     }
 
+    suspend fun submitBattleshipPlacement(ships: List<PlacedShip>): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.SubmitPlacement(ships, now), "place")
+    }
+
+    suspend fun fireBattleshipShot(row: Int, col: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.FireShot(row, col, now), "shot")
+    }
+
+    suspend fun fireBattleshipSalvo(targets: List<GridCell>): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.FireSalvo(targets, now), "salvo")
+    }
+
+    suspend fun useBattleshipSonar(centerRow: Int, centerCol: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.UseSonar(centerRow, centerCol, now), "sonar")
+    }
+
+    suspend fun resignBattleship(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.Resign(now), "resign")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1424,6 +1462,7 @@ class LiveSessionRuntimeController(
                 isSoloAiSession = false
                 dotsAndBoxesDriver.reset()
         chessDriver.reset()
+        battleshipDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1590,6 +1629,7 @@ class LiveSessionRuntimeController(
             driveHaftKhabisLifecycleOnActor(node)
             driveDotsAndBoxesLifecycleOnActor(node)
             driveChessLifecycleOnActor(node)
+            driveBattleshipLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -1817,6 +1857,7 @@ class LiveSessionRuntimeController(
                     driveHaftKhabisLifecycleOnActor(it)
                     driveDotsAndBoxesLifecycleOnActor(it)
                     driveChessLifecycleOnActor(it)
+                    driveBattleshipLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -2771,6 +2812,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveBattleshipLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        battleshipDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(BattleshipMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -3076,6 +3135,17 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentBattleshipState(): BattleshipMatchState? {
+        val sm = stateMachine ?: return null
+        val raw = if (sm.activeGameId != null) {
+            sm.activeGameStateAs(BattleshipMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(BattleshipMatchState::class.java)
+        }
+        // Strict anti-leak confidentiality: strip opponent's unsunk ships from UI snapshot
+        return raw?.redactedForViewer(localPlayerId)
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3132,6 +3202,7 @@ class LiveSessionRuntimeController(
                 activeSherYadetNareState = currentSherYadetNareState(),
                 activeTajerShahrState = currentTajerShahrState(),
                 activeChessState = currentChessState(),
+                activeBattleshipState = currentBattleshipState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

@@ -708,6 +708,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.ILLUMINATED_POETRY_DIVAN -> drawIlluminatedPoetryVisual()
                     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> drawPersianBazaarBoardVisual()
                     GuideVisualKind.CHESS_BOARD_ROYAL -> drawChessBoardRoyalVisual()
+                    GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> drawBattleshipNavalRadarVisual()
                 }
             }
 
@@ -821,6 +822,7 @@ private fun guideBackdropColors(
     GuideVisualKind.ILLUMINATED_POETRY_DIVAN -> listOf(Color(0xFF0E2340), Color(0xFF123E4B))
     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> listOf(Color(0xFF082D22), Color(0xFF144F3B))
     GuideVisualKind.CHESS_BOARD_ROYAL -> listOf(Color(0xFF28160D), Color(0xFF472817))
+    GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> listOf(Color(0xFF061E33), Color(0xFF0E456B))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1421,6 +1423,54 @@ private fun DrawScope.drawChessBoardRoyalVisual() {
         radius = 6.dp.toPx(),
         center = Offset(left + 1.5f * cell, top + 2.5f * cell),
         style = Stroke(width = 1.2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawBattleshipNavalRadarVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val outerR = 32.dp.toPx()
+    drawCircle(
+        color = Color(0x5522D3EE),
+        radius = outerR,
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    drawCircle(
+        color = Color(0x4422D3EE),
+        radius = outerR * 0.62f,
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.1.dp.toPx())
+    )
+    drawLine(
+        color = Color(0x3367E8F9),
+        start = Offset(cx - outerR, cy),
+        end = Offset(cx + outerR, cy),
+        strokeWidth = 1.dp.toPx()
+    )
+    drawLine(
+        color = Color(0x3367E8F9),
+        start = Offset(cx, cy - outerR),
+        end = Offset(cx, cy + outerR),
+        strokeWidth = 1.dp.toPx()
+    )
+    // Stylized top-down vessel silhouette
+    drawRoundRect(
+        color = Color(0xFFCBD5E1),
+        topLeft = Offset(cx - 18.dp.toPx(), cy - 5.dp.toPx()),
+        size = Size(36.dp.toPx(), 10.dp.toPx()),
+        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+    )
+    // Hit burst blip
+    drawCircle(
+        color = Color(0xFFF97316),
+        radius = 4.5.dp.toPx(),
+        center = Offset(cx + 14.dp.toPx(), cy - 12.dp.toPx())
+    )
+    drawCircle(
+        color = Color(0xFFFDE047),
+        radius = 2.dp.toPx(),
+        center = Offset(cx + 14.dp.toPx(), cy - 12.dp.toPx())
     )
 }
 

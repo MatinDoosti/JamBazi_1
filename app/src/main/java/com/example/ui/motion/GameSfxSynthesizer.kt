@@ -28,7 +28,8 @@ enum class GameSfxCue {
     VICTORY_FANFARE,
     CHESS_MOVE,
     CHESS_CAPTURE,
-    CHESS_CHECK
+    CHESS_CHECK,
+    SONAR_PING
 }
 
 /**
@@ -94,6 +95,7 @@ object GameSfxSynthesizer {
         GameSfxCue.CHESS_MOVE -> woodenChessTap(durationMs = 78, gain = 0.30, heavy = false)
         GameSfxCue.CHESS_CAPTURE -> woodenChessTap(durationMs = 115, gain = 0.38, heavy = true)
         GameSfxCue.CHESS_CHECK -> arpeggio(freqs = listOf(698.46, 523.25), stepMs = 70, gain = 0.32)
+        GameSfxCue.SONAR_PING -> sonarPing(durationMs = 360, gain = 0.26)
     }
 
     private fun tone(freqStart: Double, freqEnd: Double, durationMs: Int, gain: Double): ShortArray {
@@ -258,6 +260,22 @@ object GameSfxSynthesizer {
             val rimClick = sin(2.0 * PI * clickFreq * i / SAMPLE_RATE) * exp(-34.0 * t) * (if (heavy) 0.55 else 0.38)
             val scrape = lp * exp(-22.0 * t) * (if (heavy) 0.42 else 0.22)
             val sample = (woodyBody + rimClick + scrape) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Authentic resonant naval sonar ping with gentle harmonic shimmer.
+     */
+    private fun sonarPing(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val fundamental = sin(2.0 * PI * 1320.0 * i / SAMPLE_RATE) * exp(-5.2 * t)
+            val shimmer = sin(2.0 * PI * 2640.0 * i / SAMPLE_RATE) * exp(-9.0 * t) * 0.25
+            val sample = (fundamental + shimmer) * gain * Short.MAX_VALUE
             out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out

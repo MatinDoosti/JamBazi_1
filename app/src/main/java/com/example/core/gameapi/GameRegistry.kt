@@ -87,6 +87,7 @@ object DefaultGameRegistry {
         registry.register(com.example.game.sheryadetnare.SherYadetNareGamePlugin())
         registry.register(com.example.game.tajershahr.TajerShahrGamePlugin())
         registry.register(com.example.game.chess.ChessGamePlugin())
+        registry.register(com.example.game.battleship.BattleshipGamePlugin())
         return registry
     }
 }

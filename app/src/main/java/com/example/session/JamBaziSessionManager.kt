@@ -344,6 +344,16 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("acceptChessDraw not implemented"))
     suspend fun declineChessDraw(): Result<Unit> =
         Result.failure(UnsupportedOperationException("declineChessDraw not implemented"))
+    suspend fun submitBattleshipPlacement(ships: List<com.example.game.battleship.PlacedShip>): Result<Unit> =
+        Result.failure(UnsupportedOperationException("submitBattleshipPlacement not implemented"))
+    suspend fun fireBattleshipShot(row: Int, col: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("fireBattleshipShot not implemented"))
+    suspend fun fireBattleshipSalvo(targets: List<com.example.game.battleship.GridCell>): Result<Unit> =
+        Result.failure(UnsupportedOperationException("fireBattleshipSalvo not implemented"))
+    suspend fun useBattleshipSonar(centerRow: Int, centerCol: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("useBattleshipSonar not implemented"))
+    suspend fun resignBattleship(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("resignBattleship not implemented"))
     suspend fun createOnlineRoom(
         displayName: String,
         mode: RoomGovernanceMode,
@@ -1285,6 +1295,26 @@ class JamBaziSessionManager(
 
     override suspend fun declineChessDraw(): Result<Unit> =
         activeController?.declineChessDraw()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun submitBattleshipPlacement(ships: List<com.example.game.battleship.PlacedShip>): Result<Unit> =
+        activeController?.submitBattleshipPlacement(ships)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun fireBattleshipShot(row: Int, col: Int): Result<Unit> =
+        activeController?.fireBattleshipShot(row, col)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun fireBattleshipSalvo(targets: List<com.example.game.battleship.GridCell>): Result<Unit> =
+        activeController?.fireBattleshipSalvo(targets)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun useBattleshipSonar(centerRow: Int, centerCol: Int): Result<Unit> =
+        activeController?.useBattleshipSonar(centerRow, centerCol)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun resignBattleship(): Result<Unit> =
+        activeController?.resignBattleship()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

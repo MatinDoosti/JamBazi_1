@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Casino
@@ -83,6 +84,9 @@ import com.example.domain.model.PASS_AND_PLAY_GAME_SPECS
 import com.example.domain.model.PartyShuffleEngine
 import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.resolvePartyRandomSeed
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipRulesConfig
+import com.example.game.battleship.BattleshipVariant
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
@@ -268,6 +272,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.TABLETOP_TURN_BASED,
         descriptionFa = "شطرنج دو نفره با ۴ گونه (کلاسیک، بلیتس، رپید، ۹۶۰) و چرخش خودکار تخته",
         icon = Icons.Filled.Extension
+    ),
+    buildPassAndPlayOption(
+        gameId = BattleshipConstants.GAME_ID,
+        mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
+        descriptionFa = "نبرد دریایی دو نفره با پرده حریم خصوصی و ۴ گونه (کلاسیک، سریع، Salvo، رادار سونار)",
+        icon = Icons.Filled.Anchor
     )
 )
 
@@ -520,7 +530,8 @@ fun PassAndPlaySetupSheet(
     onStartSherYadetNareMatch: ((playerNames: List<String>, config: SherYadetNareRulesConfig) -> Unit)? = null,
     onStartSherAudioQuiz: ((sourceType: SongSourceType, playerNames: List<String>) -> Unit)? = null,
     onStartTajerShahrMatch: ((playerNames: List<String>, config: TajerRulesConfig) -> Unit)? = null,
-    onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null
+    onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null,
+    onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -548,6 +559,8 @@ fun PassAndPlaySetupSheet(
     var tajerStartingCash by remember(option.gameId) { mutableIntStateOf(TajerShahrConstants.DEFAULT_STARTING_CASH) }
     var chessVariant by remember(option.gameId) { mutableStateOf(ChessVariant.CLASSIC) }
     var chessAutoRotate by remember(option.gameId) { mutableStateOf(true) }
+    var battleshipVariant by remember(option.gameId) { mutableStateOf(BattleshipVariant.CLASSIC_10X10) }
+    var battleshipNoAdjacent by remember(option.gameId) { mutableStateOf(true) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -719,6 +732,55 @@ fun PassAndPlaySetupSheet(
                                 checked = chessAutoRotate,
                                 onCheckedChange = { chessAutoRotate = it },
                                 modifier = Modifier.testTag("chess_pnp_auto_rotate_switch")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == BattleshipConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه بازی نبرد دریایی",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        BattleshipVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = battleshipVariant == variant,
+                                onClick = { battleshipVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("battleship_pnp_variant_${variant.wireCode.lowercase()}")
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "بدون چسبیدن کشتی‌ها (پاک‌سازی اطراف غرق‌شده)",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = battleshipNoAdjacent,
+                                onCheckedChange = { battleshipNoAdjacent = it },
+                                modifier = Modifier.testTag("battleship_pnp_no_adjacent_switch")
                             )
                         }
                     }
@@ -1315,6 +1377,16 @@ fun PassAndPlaySetupSheet(
                                     ChessRulesConfig(
                                         variant = chessVariant,
                                         autoRotatePassAndPlay = chessAutoRotate
+                                    )
+                                )
+                            } else if (option.gameId == BattleshipConstants.GAME_ID &&
+                                onStartBattleshipMatch != null
+                            ) {
+                                onStartBattleshipMatch(
+                                    sanitizedNames,
+                                    BattleshipRulesConfig(
+                                        variant = battleshipVariant,
+                                        noAdjacentShips = battleshipNoAdjacent
                                     )
                                 )
                             } else {

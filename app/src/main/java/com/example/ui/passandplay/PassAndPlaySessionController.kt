@@ -3,6 +3,10 @@ package com.example.ui.passandplay
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipRulesConfig
+import com.example.game.battleship.GridCell
+import com.example.game.battleship.PlacedShip
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessMove
 import com.example.game.chess.ChessPieceType
@@ -128,6 +132,7 @@ class PassAndPlaySessionController {
     private var sherYadetNareRunner: PassAndPlaySherYadetNareRunner? = null
     private var tajerShahrRunner: PassAndPlayTajerShahrRunner? = null
     private var chessRunner: PassAndPlayChessRunner? = null
+    private var battleshipRunner: PassAndPlayBattleshipRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -136,6 +141,7 @@ class PassAndPlaySessionController {
     private var lastSherRulesConfig: SherYadetNareRulesConfig = SherYadetNareRulesConfig()
     private var lastTajerRulesConfig: TajerRulesConfig = TajerRulesConfig()
     private var lastChessRulesConfig: ChessRulesConfig = ChessRulesConfig()
+    private var lastBattleshipRulesConfig: BattleshipRulesConfig = BattleshipRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -375,6 +381,18 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastChessRulesConfig,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            BattleshipConstants.GAME_ID -> {
+                require(cleanNames.size == BattleshipConstants.MIN_PLAYERS) {
+                    "بازی «نبرد دریایی» دقیقاً برای ۲ بازیکن مجاز است."
+                }
+                battleshipRunner = PassAndPlayBattleshipRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastBattleshipRulesConfig,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -735,6 +753,95 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startBattleshipMatch(
+        playerNames: List<String>,
+        rulesConfig: BattleshipRulesConfig = BattleshipRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(2)
+        require(cleanNames.size == BattleshipConstants.MIN_PLAYERS) {
+            "بازی «نبرد دریایی» دقیقاً برای ۲ بازیکن مجاز است."
+        }
+        activeGameId = BattleshipConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-battleship")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastBattleshipRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        battleshipRunner = PassAndPlayBattleshipRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloBattleshipMatch(
+        rulesConfig: BattleshipRulesConfig = BattleshipRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bot = BotPlayerCatalog.catalog.first()
+        val ids = listOf(humanId, bot.playerId)
+        val namesMap = mapOf(
+            humanId to cleanHumanName,
+            bot.playerId to bot.displayNameFa
+        )
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = BattleshipConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-battleship")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = setOf(bot.playerId)
+        activeBotDifficulty = botDifficulty
+        lastBattleshipRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        battleshipRunner = PassAndPlayBattleshipRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     /**
      * شروع بازی «مافیا با راوی (دستیار گاد)» روی یک گوشی بدون نیاز به HPKE یا تغییر حالت پیش‌فرض بدون راوی.
      */
@@ -856,6 +963,25 @@ class PassAndPlaySessionController {
             startChessMatch(
                 playerNames = names,
                 rulesConfig = lastChessRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (isSoloAiMode && gameId == BattleshipConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloBattleshipMatch(
+                rulesConfig = lastBattleshipRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == BattleshipConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startBattleshipMatch(
+                playerNames = names,
+                rulesConfig = lastBattleshipRulesConfig,
                 seed = nextSeed
             )
             return
@@ -1667,6 +1793,61 @@ class PassAndPlaySessionController {
     val isChessAutoRotateEnabled: Boolean
         get() = lastChessRulesConfig.autoRotatePassAndPlay
 
+    // -------------------------------------------------------------------------
+    // Battleship actions (Solo-AI & Pass-and-Play with strict redaction)
+    // -------------------------------------------------------------------------
+
+    fun submitBattleshipPlacement(ships: List<PlacedShip>): Boolean {
+        val runner = battleshipRunner ?: return false
+        val routing = runner.computeRouting()
+        val ok = runner.submitPlacement(routing.activePlayerId, ships)
+        if (ok) unlockedSecretContextKey = null
+        publishSnapshot()
+        return ok
+    }
+
+    fun fireBattleshipShot(row: Int, col: Int): Boolean {
+        val ok = battleshipRunner?.fireShot(row, col) ?: return false
+        if (ok) {
+            val nextRouting = battleshipRunner?.computeRouting()
+            if (nextRouting?.secretContextKey != unlockedSecretContextKey) {
+                // Only drop privacy curtain when turn actually switches to the other human!
+                val prevPlayer = _uiState.value?.activePlayerId
+                if (nextRouting?.activePlayerId != prevPlayer) {
+                    unlockedSecretContextKey = null
+                } else {
+                    unlockedSecretContextKey = nextRouting?.secretContextKey
+                }
+            }
+        }
+        publishSnapshot()
+        return ok
+    }
+
+    fun fireBattleshipSalvo(targets: List<GridCell>): Boolean {
+        val ok = battleshipRunner?.fireSalvo(targets) ?: return false
+        if (ok) unlockedSecretContextKey = null
+        publishSnapshot()
+        return ok
+    }
+
+    fun useBattleshipSonar(centerRow: Int, centerCol: Int): Boolean {
+        val ok = battleshipRunner?.useSonar(centerRow, centerCol) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun resignBattleship() {
+        battleshipRunner?.resign() ?: return
+        publishSnapshot()
+    }
+
+    fun stepBattleshipBotTurn(): Boolean {
+        val ok = battleshipRunner?.stepBotTurn() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun stepTajerShahrBotTurn(): Boolean {
         val applied = tajerShahrRunner?.stepBotIfNeeded() ?: return false
         if (applied) {
@@ -1744,6 +1925,12 @@ class PassAndPlaySessionController {
                 ?: RoutingDecision(defaultPid)
             ChessConstants.GAME_ID -> chessRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
+            BattleshipConstants.GAME_ID -> battleshipRunner?.computeRouting()?.let { r ->
+                val needsCurtain = r.secretContextKey != null && r.secretContextKey != unlockedSecretContextKey
+                r.copy(
+                    pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
+                ).toDecision()
+            } ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
     }
@@ -1974,6 +2161,14 @@ class PassAndPlaySessionController {
             activeSherYadetNareState = sherYadetNareRunner?.state,
             activeTajerShahrState = tajerShahrRunner?.state,
             activeChessState = chessRunner?.state,
+            activeBattleshipState = battleshipRunner?.let { runner ->
+                val viewer = if (runner.isSoloMode) {
+                    runner.humanPlayerId
+                } else {
+                    runner.computeRouting().activePlayerId
+                }
+                runner.redactedStateFor(viewer)
+            },
             currentMonotonicMs = logicalClockMs,
             syncedTimerRemainingMsByKey = computeSyncedTimerRemainingMs(gameId)
         )
@@ -2085,6 +2280,7 @@ class PassAndPlaySessionController {
         sherYadetNareRunner = null
         tajerShahrRunner = null
         chessRunner = null
+        battleshipRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

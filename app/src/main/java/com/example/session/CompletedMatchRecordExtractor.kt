@@ -8,6 +8,8 @@ import com.example.domain.model.PartyMatchPlayerRecord
 import com.example.domain.model.PartyMatchRecord
 import com.example.domain.model.PlayerMatchRecord
 import com.example.game.bot.BotPlayerCatalog
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipPhase
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.chess.ChessConstants
@@ -96,6 +98,12 @@ object CompletedMatchRecordExtractor {
                 Triple(TajerShahrConstants.GAME_ID, snapshot.activeTajerShahrState.toPlayerMatchStandings(), snapshot.activeTajerShahrState.participants)
             snapshot.activeChessState?.phase == ChessPhase.MATCH_FINISHED ->
                 Triple(ChessConstants.GAME_ID, snapshot.activeChessState.standings, snapshot.activeChessState.participants)
+            snapshot.activeBattleshipState?.phase == BattleshipPhase.MATCH_FINISHED ->
+                Triple(
+                    BattleshipConstants.GAME_ID,
+                    snapshot.activeBattleshipState.standings,
+                    snapshot.activeBattleshipState.participants.associateBy { it.playerId }
+                )
             else -> null
         }
 
@@ -319,6 +327,12 @@ object CompletedMatchRecordExtractor {
             Triple(TajerShahrConstants.GAME_ID, snapshot.activeTajerShahrState.toPlayerMatchStandings(), snapshot.activeTajerShahrState.participants)
         snapshot.activeChessState?.phase == ChessPhase.MATCH_FINISHED ->
             Triple(ChessConstants.GAME_ID, snapshot.activeChessState.standings, snapshot.activeChessState.participants)
+        snapshot.activeBattleshipState?.phase == BattleshipPhase.MATCH_FINISHED ->
+            Triple(
+                BattleshipConstants.GAME_ID,
+                snapshot.activeBattleshipState.standings,
+                snapshot.activeBattleshipState.participants.associateBy { it.playerId }
+            )
         else -> null
     }
 }

@@ -1974,6 +1974,26 @@ class SessionViewModel(
     fun acceptChessDraw() = launchChessAction { sessionGateway.acceptChessDraw() }
     fun declineChessDraw() = launchChessAction { sessionGateway.declineChessDraw() }
 
+    private fun launchBattleshipAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun submitBattleshipPlacement(ships: List<com.example.game.battleship.PlacedShip>) =
+        launchBattleshipAction { sessionGateway.submitBattleshipPlacement(ships) }
+    fun fireBattleshipShot(row: Int, col: Int) =
+        launchBattleshipAction { sessionGateway.fireBattleshipShot(row, col) }
+    fun fireBattleshipSalvo(targets: List<com.example.game.battleship.GridCell>) =
+        launchBattleshipAction { sessionGateway.fireBattleshipSalvo(targets) }
+    fun useBattleshipSonar(centerRow: Int, centerCol: Int) =
+        launchBattleshipAction { sessionGateway.useBattleshipSonar(centerRow, centerCol) }
+    fun resignBattleship() =
+        launchBattleshipAction { sessionGateway.resignBattleship() }
+
     fun saveRelayEndpoint(raw: String) {
         val trimmed = raw.trim().take(256)
         _savedRelayEndpoint.value = trimmed

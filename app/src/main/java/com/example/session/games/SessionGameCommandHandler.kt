@@ -1,5 +1,9 @@
 package com.example.session.games
 
+import com.example.game.battleship.BattleshipCommand
+import com.example.game.battleship.BattleshipMatchState
+import com.example.game.battleship.BattleshipPhase
+import com.example.game.battleship.BattleshipWireCodec
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargBinaryCodec
@@ -128,7 +132,8 @@ internal class SessionGameCommandHandler(
     private val snakesAndLaddersState: () -> SnakesAndLaddersState? = { null },
     private val sherYadetNareState: () -> SherYadetNareState? = { null },
     private val tajerShahrState: () -> TajerShahrState? = { null },
-    private val chessState: () -> ChessMatchState? = { null }
+    private val chessState: () -> ChessMatchState? = { null },
+    private val battleshipState: () -> BattleshipMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1584,6 +1589,48 @@ internal class SessionGameCommandHandler(
         val matchNo = completedMatchCount()
         val unique = nextActionId("ch-$tagSuffix-m$matchNo-s${ch.moveSequenceNumber}")
         return dispatch(unique, ChessWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Battleship (Phase 57 — JBBS wire codec, simultaneous placement + actor tag)
+    // -------------------------------------------------------------------------
+
+    fun dispatchBattleshipCommand(command: BattleshipCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val bs = battleshipState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «نبرد دریایی» وجود ندارد."))
+        if (bs.phase == BattleshipPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «نبرد دریایی» به پایان رسیده است."))
+        }
+        if (!bs.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه نبرد دریایی نیستید."))
+        }
+        when (command) {
+            is BattleshipCommand.SubmitPlacement -> {
+                if (bs.phase != BattleshipPhase.PLACEMENT) {
+                    return Result.failure(IllegalStateException("مرحله چیدمان به پایان رسیده است."))
+                }
+            }
+            is BattleshipCommand.FireShot, is BattleshipCommand.FireSalvo, is BattleshipCommand.UseSonar -> {
+                if (bs.phase != BattleshipPhase.BATTLE) {
+                    return Result.failure(IllegalStateException("هنوز نبرد آغاز نشده است."))
+                }
+                if (bs.activePlayerId != localPlayerId) {
+                    return Result.failure(IllegalStateException("در حال حاضر نوبت شما نیست."))
+                }
+            }
+            is BattleshipCommand.Resign -> Unit
+            is BattleshipCommand.SelectVariant -> {
+                if (bs.phase != BattleshipPhase.PLACEMENT) {
+                    return Result.failure(IllegalStateException("تغییر گونه فقط در مرحله چیدمان مجاز است."))
+                }
+            }
+        }
+        val matchNo = completedMatchCount()
+        // Include explicit actor marker so simultaneous placement resolves deterministically to sender
+        val unique = ActionId(
+            "bs-$tagSuffix-m$matchNo-s${bs.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, BattleshipWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

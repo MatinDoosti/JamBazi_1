@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Anchor
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.domain.model.BotDifficulty
 import com.example.game.chaharbarg.ChaharBargConstants
+import com.example.game.battleship.BattleshipConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.haftkhabis.HaftKhabisConstants
@@ -143,6 +145,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         playerCountFa = "۲ نفره",
         descriptionFa = "کلاسیک، بلیتس ۳+۲، رپید ۱۰ دقیقه و شطرنج ۹۶۰ با هوش مصنوعی",
         icon = Icons.Filled.Extension,
+        allowedPlayerCounts = setOf(2)
+    ),
+    SoloAiGameOption(
+        gameId = BattleshipConstants.GAME_ID,
+        titleFa = "نبرد دریایی",
+        playerCountFa = "۲ نفره",
+        descriptionFa = "کلاسیک ۱۰×۱۰، سریع ۸×۸، رگباری (Salvo) و رادار سونار با هوش مصنوعی هوشمند",
+        icon = Icons.Filled.Anchor,
         allowedPlayerCounts = setOf(2)
     )
 )

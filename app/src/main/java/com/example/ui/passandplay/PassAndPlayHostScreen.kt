@@ -76,6 +76,8 @@ import com.example.domain.model.GlobalCardBackTheme
 import com.example.domain.model.TableThemeOverride
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipPhase
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessPhase
 import com.example.game.codenames.CodenamesConstants
@@ -116,6 +118,7 @@ import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
 import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
+import com.example.ui.battleship.BattleshipGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -310,6 +313,7 @@ fun PassAndPlayHostScreen(
     var isSnakesAnimating by remember { mutableStateOf(false) }
     var isTajerAnimating by remember { mutableStateOf(false) }
     var isChessBotThinking by remember { mutableStateOf(false) }
+    var isBattleshipBotThinking by remember { mutableStateOf(false) }
     val activeAnimSpeed = inGamePreferences.animationSpeed
     val requestExit = { showExitConfirm = true }
     val gameTitleFa = remember(uiState.gameId) {
@@ -323,7 +327,8 @@ fun PassAndPlayHostScreen(
         uiState.gameId == SpyConstants.GAME_ID ||
         uiState.gameId == PantomimeConstants.GAME_ID ||
         uiState.gameId == SherYadetNareConstants.GAME_ID ||
-        uiState.gameId == ChessConstants.GAME_ID
+        uiState.gameId == ChessConstants.GAME_ID ||
+        uiState.gameId == BattleshipConstants.GAME_ID
     val isTimerRunning = isTimedPassAndPlayGame && !uiState.isMatchFinished && pendingPlayerId == null
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, isTimerRunning, uiState.gameId, controller) {
@@ -459,6 +464,32 @@ fun PassAndPlayHostScreen(
         }
     }
 
+    val battleshipStateForBot = uiState.snapshot.activeBattleshipState
+    val isBattleshipBotTurn = uiState.gameId == BattleshipConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        battleshipStateForBot != null &&
+        battleshipStateForBot.phase == BattleshipPhase.BATTLE &&
+        battleshipStateForBot.activePlayerId in uiState.botPlayerIds
+    LaunchedEffect(
+        isBattleshipBotTurn,
+        battleshipStateForBot?.sequenceNumber,
+        battleshipStateForBot?.phase
+    ) {
+        if (!isBattleshipBotTurn) {
+            isBattleshipBotThinking = false
+            return@LaunchedEffect
+        }
+        isBattleshipBotThinking = true
+        try {
+            val thinkMs = GamePacingConfig.botBaseThinkDelayMs(activeAnimSpeed)
+            if (thinkMs > 0L) delay(thinkMs)
+            controller.stepBattleshipBotTurn()
+        } finally {
+            isBattleshipBotThinking = false
+        }
+    }
+
     AnimatedContent(
         targetState = pendingPlayerId != null,
         transitionSpec = {
@@ -484,7 +515,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -508,7 +539,8 @@ fun PassAndPlayHostScreen(
                         onRequestExit = requestExit,
                         onSnakesAnimationBusyChanged = { isSnakesAnimating = it },
                         onTajerAnimationBusyChanged = { isTajerAnimating = it },
-                        isChessBotThinking = isChessBotThinking
+                        isChessBotThinking = isChessBotThinking,
+                        isBattleshipBotThinking = isBattleshipBotThinking
                     )
                 }
             }
@@ -773,7 +805,8 @@ private fun PassAndPlayGameContent(
     onRequestExit: () -> Unit,
     onSnakesAnimationBusyChanged: (Boolean) -> Unit = {},
     onTajerAnimationBusyChanged: (Boolean) -> Unit = {},
-    isChessBotThinking: Boolean = false
+    isChessBotThinking: Boolean = false,
+    isBattleshipBotThinking: Boolean = false
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1219,6 +1252,29 @@ private fun PassAndPlayGameContent(
                 onAcceptDraw = controller::acceptChessDraw,
                 onDeclineDraw = controller::declineChessDraw,
                 onToggleAutoRotate = controller::toggleChessAutoRotate,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
+            )
+        }
+        BattleshipConstants.GAME_ID -> {
+            val state = snapshot.activeBattleshipState ?: return
+            val isFinished = state.phase == BattleshipPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds }
+            } else {
+                uiState.activePlayerId
+            }
+            BattleshipGameplayScreen(
+                state = state,
+                localPlayerId = viewerId,
+                isPassAndPlay = !uiState.isSoloAiMode,
+                isSoloAi = uiState.isSoloAiMode,
+                isBotThinking = isBattleshipBotThinking,
+                onSubmitPlacement = controller::submitBattleshipPlacement,
+                onFireShot = controller::fireBattleshipShot,
+                onFireSalvo = controller::fireBattleshipSalvo,
+                onUseSonar = controller::useBattleshipSonar,
+                onResign = controller::resignBattleship,
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit
             )

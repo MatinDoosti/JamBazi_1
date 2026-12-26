@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.domain.model.BotDifficulty
 import com.example.domain.model.PlayerMatchRecord
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
 import com.example.game.mafia.MafiaConstants
@@ -237,6 +239,44 @@ class PassAndPlayViewModel(
         )
         savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
         savedStateHandle[KEY_LAST_GAME_ID] = ChessConstants.GAME_ID
+    }
+
+    fun startBattleshipMatch(
+        playerNames: List<String>,
+        rulesConfig: BattleshipRulesConfig = BattleshipRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startBattleshipMatch(
+            playerNames = playerNames,
+            rulesConfig = rulesConfig,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = BattleshipConstants.GAME_ID
+    }
+
+    fun startSoloBattleshipMatch(
+        rulesConfig: BattleshipRulesConfig = BattleshipRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startSoloBattleshipMatch(
+            rulesConfig = rulesConfig,
+            botDifficulty = botDifficulty,
+            humanDisplayName = humanDisplayName,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = BattleshipConstants.GAME_ID
     }
 
     fun startMafiaNarratorMatch(

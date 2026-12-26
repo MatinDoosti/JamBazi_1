@@ -79,6 +79,8 @@ import com.example.domain.model.BotDifficulty
 import com.example.domain.model.GameQuickGuideCatalog
 import com.example.game.sheryadetnare.SherYadetNareConstants
 import com.example.game.sheryadetnare.SherYadetNareRulesConfig
+import com.example.game.battleship.BattleshipConstants
+import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
 import com.example.game.tajershahr.TajerRulesConfig
@@ -93,6 +95,7 @@ import com.example.ui.home.PASS_AND_PLAY_GAME_OPTIONS
 import com.example.ui.mensch.SoloMenschSetupDialog
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
+import com.example.ui.battleship.SoloBattleshipSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
 import com.example.ui.snakesandladders.SoloSnakesAndLaddersSetupDialog
@@ -125,6 +128,7 @@ fun GameDetailScreen(
     onOpenSherAudioOnline: (() -> Unit)? = null,
     onStartSoloTajerShahr: ((botCount: Int, config: TajerRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
     onStartSoloChess: ((config: ChessRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
+    onStartSoloBattleship: ((config: BattleshipRulesConfig, difficulty: BotDifficulty) -> Unit)? = null,
     onStartPassAndPlay: (() -> Unit)? = null
 ) {
     var showSoloDialog by remember { mutableStateOf(false) }
@@ -335,6 +339,7 @@ fun GameDetailScreen(
                     SherYadetNareConstants.GAME_ID -> onStartSoloSherYadetNare != null
                     TajerShahrConstants.GAME_ID -> onStartSoloTajerShahr != null
                     ChessConstants.GAME_ID -> onStartSoloChess != null
+                    BattleshipConstants.GAME_ID -> onStartSoloBattleship != null
                     else -> false
                 }
                 if (supportsSolo) {
@@ -349,6 +354,7 @@ fun GameDetailScreen(
                         SherYadetNareConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (شعر یادت نره)"
                         TajerShahrConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (مونوپولی)"
                     ChessConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (شطرنج)"
+                    BattleshipConstants.GAME_ID -> "بازی تک‌نفره با هوش مصنوعی (نبرد دریایی)"
                         else -> "بازی تک‌نفره با هوش مصنوعی"
                     }
                     item(key = "start_solo_bot_cta") {
@@ -558,6 +564,15 @@ fun GameDetailScreen(
                     onStartSoloMatch = { config, difficulty ->
                         showSoloDialog = false
                         onStartSoloChess(config, difficulty)
+                    },
+                    onDismiss = { showSoloDialog = false }
+                )
+            }
+            BattleshipConstants.GAME_ID -> if (onStartSoloBattleship != null) {
+                SoloBattleshipSetupDialog(
+                    onStartSoloMatch = { config, difficulty ->
+                        showSoloDialog = false
+                        onStartSoloBattleship(config, difficulty)
                     },
                     onDismiss = { showSoloDialog = false }
                 )

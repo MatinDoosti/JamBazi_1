@@ -20,7 +20,8 @@ enum class GuideVisualKind {
     SNAKES_AND_LADDERS_BOARD,
     ILLUMINATED_POETRY_DIVAN,
     PERSIAN_BAZAAR_BOARD,
-    CHESS_BOARD_ROYAL
+    CHESS_BOARD_ROYAL,
+    BATTLESHIP_NAVAL_RADAR
 }
 
 /**
@@ -816,6 +817,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 1,
                 explanationFa = "طبق قوانین رسمی فیده، در قلعه‌رفتن نه خانه شروع، نه خانه‌های عبوری و نه خانه مقصد شاه نباید توسط حریف تهدید شوند."
+            )
+        ),
+        GameQuickGuide(
+            gameId = "battleship",
+            titleFa = "نبرد دریایی",
+            estimatedReadSeconds = 30,
+            goalFa = "پیش از آنکه حریف ناوگان شما را غرق کند، تمام کشتی‌های دشمن را کشف و منهدم کنید.",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "چیدمان",
+                    titleFa = "ناوگان خود را مخفیانه بچینید",
+                    summaryFa = "کشتی‌ها را افقی یا عمودی روی صفحه دریا بگذارید یا از دکمه «تصادفی» استفاده کنید. در بازی دو نفره روی یک گوشی، پرده حریم خصوصی از لو رفتن ناوگان جلوگیری می‌کند.",
+                    concreteExampleFa = "در حالت «بدون چسبیدن کشتی‌ها»، هیچ دو کشتی حتی از گوشه هم تماس ندارند.",
+                    visualKind = GuideVisualKind.BATTLESHIP_NAVAL_RADAR
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "شلیک",
+                    titleFa = "اصابت برابر است با شلیک جایزه!",
+                    summaryFa = "با لمس یک خانه روی دریای دشمن شلیک کنید. هر اصابت یک نوبت جایزه می‌دهد و غرق شدن هر کشتی تمام بدنه آن را آشکار می‌کند.",
+                    concreteExampleFa = "در حالت بدون چسبیدن، آب‌های اطراف کشتی غرق‌شده به‌طور خودکار پاک‌سازی می‌شوند.",
+                    visualKind = GuideVisualKind.BATTLESHIP_NAVAL_RADAR
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "گونه‌ها",
+                    titleFa = "۴ گونه تاکتیکی و جذاب",
+                    summaryFa = "بین کلاسیک ۱۰×۱۰، سریع ۸×۸، رگباری (شلیک هم‌زمان به تعداد کشتی‌های سالم) و رادار سونار (۲ اسکن ۳×۳) انتخاب کنید.",
+                    concreteExampleFa = "اسکن سونار فقط تعداد خانه‌های دارای کشتی در ناحیه ۳×۳ را نشان می‌دهد و مکان دقیق را لو نمی‌دهد.",
+                    visualKind = GuideVisualKind.BATTLESHIP_NAVAL_RADAR
+                )
+            ),
+            proTipFa = "کشتی‌ها را کنار هم نگذار و الگوی شطرنجی (یک‌درمیان) را برای پیدا کردن سریع‌تر کشتی‌های بزرگ حریف امتحان کن.",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "در گونه کلاسیک، اگر شلیک شما به یک کشتی دشمن اصابت کند چه می‌شود؟",
+                optionsFa = listOf(
+                    "بلافاصله یک شلیک جایزه می‌گیرید",
+                    "نوبت فوراً به حریف منتقل می‌شود"
+                ),
+                correctOptionIndex = 0,
+                explanationFa = "در نبرد دریایی کلاسیک، سریع و رادار سونار هر اصابت یک شلیک جایزه می‌دهد؛ فقط در گونه رگباری (Salvo) پس از پرتاب کل رگبار نوبت عوض می‌شود."
             )
         )
     )
