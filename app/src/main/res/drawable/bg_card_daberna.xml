@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="200dp"
+    android:viewportWidth="320"
+    android:viewportHeight="200">
+
+    <!-- Warm Walnut & Mahogany Tabletop Backdrop -->
+    <path android:pathData="M0,0 L320,0 L320,200 L0,200 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="92"
+                android:gradientRadius="205">
+                <item android:color="#FF6B3E26" android:offset="0.0" />
+                <item android:color="#FF452414" android:offset="0.58" />
+                <item android:color="#FF241108" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Wood Plank Lines -->
+    <path android:pathData="M0,40 L320,40" android:strokeColor="#22120804" android:strokeWidth="1.2" />
+    <path android:pathData="M0,82 L320,82" android:strokeColor="#22120804" android:strokeWidth="1.2" />
+    <path android:pathData="M0,124 L320,124" android:strokeColor="#22120804" android:strokeWidth="1.2" />
+    <path android:pathData="M0,166 L320,166" android:strokeColor="#22120804" android:strokeWidth="1.2" />
+
+    <!-- Ornate Persian Gold Border Frame -->
+    <path
+        android:pathData="M14,14 L306,14 L306,186 L14,186 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#55F59E0B"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M20,20 L300,20 L300,180 L20,180 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#33FDE68A"
+        android:strokeWidth="1" />
+
+    <!-- Warm Lantern Spotlight Glow -->
+    <path android:pathData="M160,96 m-108,0 a108,76 0 1,0 216,0 a108,76 0 1,0 -216,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="96"
+                android:gradientRadius="108">
+                <item android:color="#48FBBF24" android:offset="0.0" />
+                <item android:color="#16F59E0B" android:offset="0.6" />
+                <item android:color="#00F59E0B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crimson Velvet Draw Pouch (Left) -->
+    <path
+        android:pathData="M56,74 Q50,52 70,48 Q84,42 98,48 Q118,52 112,74 Q124,104 114,138 Q104,154 84,154 Q64,154 54,138 Q44,104 56,74 Z"
+        android:strokeColor="#FF3B0712"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="52"
+                android:startY="50"
+                android:endX="118"
+                android:endY="152">
+                <item android:color="#FFB91C3C" android:offset="0.0" />
+                <item android:color="#FF7F1D2C" android:offset="0.55" />
+                <item android:color="#FF4C0D1A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Gold Drawstring -->
+    <path
+        android:pathData="M56,76 Q84,84 112,76"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFBBF24"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M96,80 L108,96"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF59E0B"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M108,96 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
+        android:fillColor="#FFFDE047" />
+
+    <!-- Vintage Ivory Parchment Daberna Card (Center-Right) -->
+    <path
+        android:pathData="M126,64 L286,52 L292,150 L132,162 Z"
+        android:fillColor="#33000000" />
+    <path
+        android:pathData="M122,58 L282,46 L288,144 L128,156 Z"
+        android:strokeColor="#FF9F1239"
+        android:strokeWidth="2.5">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="122"
+                android:startY="48"
+                android:endX="286"
+                android:endY="156">
+                <item android:color="#FFFDF8EE" android:offset="0.0" />
+                <item android:color="#FFF3E5C8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner Teal Border -->
+    <path
+        android:pathData="M128,63 L276,52 L281,139 L133,150 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF0F766E"
+        android:strokeWidth="1.2" />
+    <!-- 3x5 Grid Lines (rotated subtly with card) -->
+    <path android:pathData="M130,92 L278,81" android:strokeColor="#889F1239" android:strokeWidth="1" />
+    <path android:pathData="M132,121 L280,110" android:strokeColor="#889F1239" android:strokeWidth="1" />
+    <path android:pathData="M158,61 L163,148" android:strokeColor="#660F766E" android:strokeWidth="1" />
+    <path android:pathData="M188,59 L193,146" android:strokeColor="#660F766E" android:strokeWidth="1" />
+    <path android:pathData="M218,57 L223,144" android:strokeColor="#660F766E" android:strokeWidth="1" />
+    <path android:pathData="M248,54 L253,141" android:strokeColor="#660F766E" android:strokeWidth="1" />
+
+    <!-- Floral Blank Cell Accents -->
+    <path android:pathData="M174,74 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#220F766E" />
+    <path android:pathData="M235,99 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#229F1239" />
+    <path android:pathData="M148,136 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#220F766E" />
+    <path android:pathData="M266,126 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#229F1239" />
+
+    <!-- Glossy Ruby & Gold Daub Chips on Card -->
+    <path android:pathData="M144,77 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="141"
+                android:centerY="74"
+                android:gradientRadius="12">
+                <item android:color="#FFFB7185" android:offset="0.0" />
+                <item android:color="#FFBE123C" android:offset="0.55" />
+                <item android:color="#FF7F1D2C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M206,101 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="203"
+                android:centerY="98"
+                android:gradientRadius="12">
+                <item android:color="#FFFEF08A" android:offset="0.0" />
+                <item android:color="#FFF59E0B" android:offset="0.55" />
+                <item android:color="#FFB45309" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M236,127 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="233"
+                android:centerY="124"
+                android:gradientRadius="12">
+                <item android:color="#FFFB7185" android:offset="0.0" />
+                <item android:color="#FFBE123C" android:offset="0.55" />
+                <item android:color="#FF7F1D2C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Sculpted 3D Wooden Barrel Tile (Foreground Hero) -->
+    <path android:pathData="M116,138 m-24,0 a24,20 0 1,0 48,0 a24,20 0 1,0 -48,0" android:fillColor="#55000000" />
+    <path android:pathData="M114,132 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" android:fillColor="#FF7C4A22" />
+    <path android:pathData="M114,128 m-22,0 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0" android:strokeColor="#FF8C5327" android:strokeWidth="2">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="106"
+                android:centerY="120"
+                android:gradientRadius="32">
+                <item android:color="#FFFDF1D6" android:offset="0.0" />
+                <item android:color="#FFE8C88E" android:offset="0.65" />
+                <item android:color="#FFC39350" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M114,128 m-17,0 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF7F1D2C"
+        android:strokeWidth="1.5" />
+    <!-- Bold Burnt-Wood Emblem Dot/Ring Hint -->
+    <path
+        android:pathData="M106,120 L114,134 L122,120"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF3D1E0B"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Subtle Decorative Sparkles -->
+    <path
+        android:pathData="M150,38 L152,44 L158,46 L152,48 L150,54 L148,48 L142,46 L148,44 Z"
+        android:fillColor="#CCFDE047" />
+    <path
+        android:pathData="M276,34 L277.5,38 L281.5,39.5 L277.5,41 L276,45 L274.5,41 L270.5,39.5 L274.5,38 Z"
+        android:fillColor="#AAFEF08A" />
+    <path
+        android:pathData="M42,56 L43.5,60 L47.5,61.5 L43.5,63 L42,67 L40.5,63 L36.5,61.5 L40.5,60 Z"
+        android:fillColor="#88FDE68A" />
+</vector>

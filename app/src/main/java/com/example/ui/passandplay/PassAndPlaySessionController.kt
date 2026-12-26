@@ -14,6 +14,9 @@ import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochPhase
 import com.example.game.golyapooch.GolYaPoochRulesConfig
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaPrizeType
+import com.example.game.daberna.DabernaRulesConfig
 import com.example.game.trivia.TriviaLifeline
 import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
@@ -150,6 +153,7 @@ class PassAndPlaySessionController {
     private var bluffRunner: PassAndPlayBluffRunner? = null
     private var triviaRunner: PassAndPlayTriviaRunner? = null
     private var golYaPoochRunner: PassAndPlayGolYaPoochRunner? = null
+    private var dabernaRunner: PassAndPlayDabernaRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -163,6 +167,7 @@ class PassAndPlaySessionController {
     private var lastBluffRulesConfig: BluffRulesConfig = BluffRulesConfig()
     private var lastTriviaRulesConfig: TriviaRulesConfig = TriviaRulesConfig()
     private var lastGolYaPoochRulesConfig: GolYaPoochRulesConfig = GolYaPoochRulesConfig()
+    private var lastDabernaRulesConfig: DabernaRulesConfig = DabernaRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -462,6 +467,16 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastGolYaPoochRulesConfig,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            DabernaConstants.GAME_ID -> {
+                val cfg = lastDabernaRulesConfig
+                dabernaRunner = PassAndPlayDabernaRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = cfg,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -1129,6 +1144,99 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startDabernaMatch(
+        playerNames: List<String>,
+        rulesConfig: DabernaRulesConfig = DabernaRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val rawNames = sanitizePassAndPlayPlayerNames(playerNames).take(4)
+        val cleanNames = if (rulesConfig.partyCallerMode) {
+            listOf(rawNames.firstOrNull() ?: "میزبان")
+        } else {
+            rawNames.ifEmpty { listOf("بازیکن ۱", "بازیکن ۲") }
+        }
+        activeGameId = DabernaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId(if (rulesConfig.partyCallerMode) "party-caller-daberna" else "pnp-daberna")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastDabernaRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        dabernaRunner = PassAndPlayDabernaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloDabernaMatch(
+        botCount: Int = 3,
+        rulesConfig: DabernaRulesConfig = DabernaRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val safeBots = botCount.coerceIn(2, 5)
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bots = BotPlayerCatalog.catalog.take(safeBots)
+        val ids = listOf(humanId) + bots.map { it.playerId }
+        val namesMap = buildMap {
+            put(humanId, cleanHumanName)
+            bots.forEach { put(it.playerId, it.displayNameFa) }
+        }
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = DabernaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-daberna")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = bots.map { it.playerId }.toSet()
+        activeBotDifficulty = botDifficulty
+        lastDabernaRulesConfig = rulesConfig.copy(partyCallerMode = false)
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        dabernaRunner = PassAndPlayDabernaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = lastDabernaRulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     fun startSoloBluffMatch(
         botCount: Int = 3,
         rulesConfig: BluffRulesConfig = BluffRulesConfig(),
@@ -1433,6 +1541,26 @@ class PassAndPlaySessionController {
             startGolYaPoochMatch(
                 playerNames = names,
                 rulesConfig = lastGolYaPoochRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (isSoloAiMode && gameId == DabernaConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloDabernaMatch(
+                botCount = activeBotPlayerIds.size.coerceIn(2, 5),
+                rulesConfig = lastDabernaRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == DabernaConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startDabernaMatch(
+                playerNames = names,
+                rulesConfig = lastDabernaRulesConfig,
                 seed = nextSeed
             )
             return
@@ -2451,6 +2579,36 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    fun drawDabernaTile(): Boolean {
+        val ok = dabernaRunner?.drawNextTile() ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun toggleDabernaAutoDraw(enabled: Boolean): Boolean {
+        val ok = dabernaRunner?.toggleAutoDraw(enabled) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun markDabernaCell(actorPlayerId: PlayerId, cardIndex: Int, row: Int, col: Int): Boolean {
+        val ok = dabernaRunner?.markCell(actorPlayerId, cardIndex, row, col) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun claimDabernaPrize(actorPlayerId: PlayerId, prizeType: DabernaPrizeType): Boolean {
+        val ok = dabernaRunner?.claimPrize(actorPlayerId, prizeType) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun stepDabernaBotActions(): Boolean {
+        val ok = dabernaRunner?.stepBotActions() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Boolean {
         val ok = triviaRunner?.submitAnswer(questionIndex, optionIndex, elapsedMs) ?: return false
         publishSnapshot()
@@ -2585,6 +2743,8 @@ class PassAndPlaySessionController {
                 ).toDecision()
             } ?: RoutingDecision(defaultPid)
             TriviaConstants.GAME_ID -> triviaRunner?.computeRouting()?.toDecision()
+                ?: RoutingDecision(defaultPid)
+            DabernaConstants.GAME_ID -> dabernaRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
@@ -2842,6 +3002,7 @@ class PassAndPlaySessionController {
                 }
                 runner.redactedStateFor(viewer)
             },
+            activeDabernaState = dabernaRunner?.state,
             activeTriviaState = triviaRunner?.let { runner ->
                 if (runner.isSoloMode) {
                     runner.state.redactedForViewer(runner.humanPlayerId)
@@ -2965,6 +3126,7 @@ class PassAndPlaySessionController {
         bluffRunner = null
         triviaRunner = null
         golYaPoochRunner = null
+        dabernaRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

@@ -34,7 +34,9 @@ enum class GameSfxCue {
     CAP_COLLIDE,
     GOAL_POST_CLANG,
     WHISTLE_BLOW,
-    GOAL_CHEER
+    GOAL_CHEER,
+    DABERNA_TILE_DRAW,
+    DABERNA_CHIP_PLACE
 }
 
 /**
@@ -106,6 +108,8 @@ object GameSfxSynthesizer {
         GameSfxCue.GOAL_POST_CLANG -> metalClang(durationMs = 240, gain = 0.34)
         GameSfxCue.WHISTLE_BLOW -> refereeWhistle(durationMs = 320, gain = 0.28)
         GameSfxCue.GOAL_CHEER -> goalCheer(durationMs = 560, gain = 0.34)
+        GameSfxCue.DABERNA_TILE_DRAW -> woodenBarrelTileDraw(durationMs = 155, gain = 0.34)
+        GameSfxCue.DABERNA_CHIP_PLACE -> rubyChipPlace(durationMs = 72, gain = 0.28)
     }
 
     private fun tone(freqStart: Double, freqEnd: Double, durationMs: Int, gain: Double): ShortArray {
@@ -374,6 +378,46 @@ object GameSfxSynthesizer {
             crowdLp = crowdLp * 0.78 + rng.nextDouble(-1.0, 1.0) * 0.22
             val roar = crowdLp * 0.55 * env
             val sample = (chord + roar) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Warm hollow wooden barrel tile clack with a subtle bounce as it lands from the velvet pouch.
+     */
+    private fun woodenBarrelTileDraw(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        val rng = Random(8847)
+        val bounceStart = (count * 0.44).toInt()
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val mainBody = sin(2.0 * PI * (310.0 - 75.0 * t) * i / SAMPLE_RATE) * exp(-14.0 * t) * 0.62
+            val mainOver = sin(2.0 * PI * 645.0 * i / SAMPLE_RATE) * exp(-26.0 * t) * 0.30
+            val grain = rng.nextDouble(-1.0, 1.0) * exp(-30.0 * t) * 0.16
+            var bounce = 0.0
+            if (i >= bounceStart) {
+                val bt = (i - bounceStart).toDouble() / (count - bounceStart).coerceAtLeast(1)
+                bounce = sin(2.0 * PI * 380.0 * (i - bounceStart) / SAMPLE_RATE) * exp(-18.0 * bt) * 0.36
+            }
+            val sample = (mainBody + mainOver + grain + bounce) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Crisp glossy ruby/acrylic daub chip tap on thick cardstock.
+     */
+    private fun rubyChipPlace(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val body = sin(2.0 * PI * (560.0 + 190.0 * t) * i / SAMPLE_RATE) * exp(-28.0 * t) * 0.62
+            val sparkle = sin(2.0 * PI * 1420.0 * i / SAMPLE_RATE) * exp(-42.0 * t) * 0.28
+            val sample = (body + sparkle) * gain * Short.MAX_VALUE
             out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out

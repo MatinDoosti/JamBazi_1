@@ -185,6 +185,13 @@ data class GolYaPoochLanActions(
     val onNextRound: () -> Unit = {}
 )
 
+data class DabernaLanActions(
+    val onDrawNextTile: () -> Unit = {},
+    val onToggleAutoDraw: (Boolean) -> Unit = {},
+    val onMarkCell: (cardIndex: Int, row: Int, col: Int) -> Unit = { _, _, _ -> },
+    val onClaimPrize: (com.example.game.daberna.DabernaPrizeType) -> Unit = {}
+)
+
 data class TriviaLanActions(
     val onSubmitAnswer: (questionIndex: Int, optionIndex: Int, elapsedMs: Long) -> Unit = { _, _, _ -> },
     val onUseLifeline: (com.example.game.trivia.TriviaLifeline) -> Unit = {},
@@ -341,6 +348,7 @@ fun LiveSessionScreen(
     footballActions: FootballLanActions = FootballLanActions(),
     bluffActions: BluffLanActions = BluffLanActions(),
     golYaPoochActions: GolYaPoochLanActions = GolYaPoochLanActions(),
+    dabernaActions: DabernaLanActions = DabernaLanActions(),
     triviaActions: TriviaLanActions = TriviaLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
@@ -421,6 +429,7 @@ fun LiveSessionScreen(
     val bluffState = snapshot.activeBluffState
     val triviaState = snapshot.activeTriviaState
     val golYaPoochState = snapshot.activeGolYaPoochState
+    val dabernaState = snapshot.activeDabernaState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -489,7 +498,8 @@ fun LiveSessionScreen(
         footballState?.phase == FootballPhase.MATCH_FINISHED ||
         bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED ||
         triviaState?.phase == com.example.game.trivia.TriviaPhase.MATCH_FINISHED ||
-        golYaPoochState?.phase == com.example.game.golyapooch.GolYaPoochPhase.MATCH_FINISHED
+        golYaPoochState?.phase == com.example.game.golyapooch.GolYaPoochPhase.MATCH_FINISHED ||
+        dabernaState?.phase == com.example.game.daberna.DabernaPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -914,6 +924,22 @@ fun LiveSessionScreen(
             onGuessGol = golYaPoochActions.onGuessGol,
             onEliminatePooch = golYaPoochActions.onEliminatePooch,
             onNextRound = golYaPoochActions.onNextRound,
+            onOpenGuide = { isQuickGuideOpen = true },
+            onOpenQuickSettings = { isQuickSettingsOpen = true },
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && dabernaState != null) {
+        com.example.ui.daberna.DabernaGameplayScreen(
+            state = dabernaState,
+            viewerPlayerId = snapshot.localPlayerId,
+            isHotseatMultiPlayer = false,
+            canControlDraw = room.humanHostPlayerId == null || room.humanHostPlayerId == snapshot.localPlayerId,
+            onDrawNextTile = dabernaActions.onDrawNextTile,
+            onToggleAutoDraw = dabernaActions.onToggleAutoDraw,
+            onMarkCell = { _, cardIdx, r, c -> dabernaActions.onMarkCell(cardIdx, r, c) },
+            onClaimPrize = { _, prize -> dabernaActions.onClaimPrize(prize) },
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
             onRematch = effectiveReturnToLobby,

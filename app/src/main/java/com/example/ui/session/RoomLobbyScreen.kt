@@ -129,6 +129,8 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.bluff.BluffRulesConfig
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochRulesConfig
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaRulesConfig
 import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.football.FootballConstants
@@ -844,6 +846,11 @@ fun RoomLobbyScreen(
                                 GolYaPoochRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
                                     .getOrElse { GolYaPoochRulesConfig() }
                             }
+                            val isDaberna = selectedGameId == DabernaConstants.GAME_ID
+                            val dabernaConfig = remember(room.settings?.customOptions) {
+                                DabernaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                                    .getOrElse { DabernaRulesConfig() }
+                            }
                             val isTrivia = selectedGameId == TriviaConstants.GAME_ID
                             val triviaConfig = remember(room.settings?.customOptions) {
                                 TriviaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
@@ -863,6 +870,7 @@ fun RoomLobbyScreen(
                                             isFootball -> "فوتبال انگشتی"
                                             isBluff -> "بلوف"
                                             isGolYaPooch -> "گل یا پوچ"
+                                            isDaberna -> "دبرنا"
                                             isTrivia -> "اطلاعات عمومی"
                                             isSherYadetNare -> "شعر یادت نره"
                                             isSnakesAndLadders -> "مار و پله"
@@ -921,6 +929,14 @@ fun RoomLobbyScreen(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.testTag("lobby_golyapooch_summary")
+                                            )
+                                        }
+                                        isDaberna -> {
+                                            Text(
+                                                text = "گونه «${dabernaConfig.variant.titleFa}» • ${dabernaConfig.daubMode.titleFa} • ۱ تا ۶ بازیکن",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_daberna_summary")
                                             )
                                         }
                                         isTrivia -> {

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -100,6 +101,10 @@ import com.example.game.trivia.TriviaVariant
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochRulesConfig
 import com.example.game.golyapooch.GolYaPoochVariant
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaDaubMode
+import com.example.game.daberna.DabernaRulesConfig
+import com.example.game.daberna.DabernaVariant
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballFormation
 import com.example.game.football.FootballRulesConfig
@@ -320,6 +325,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
         descriptionFa = "گل یا پوچ با پرده حریم خصوصی فقط هنگام پنهان کردن گُل؛ دوئل کلاسیک ۴، حرفه‌ای ۷ و تیمی اصیل ایرانی",
         icon = Icons.Filled.PanTool
+    ),
+    buildPassAndPlayOption(
+        gameId = DabernaConstants.GAME_ID,
+        mode = PassAndPlayMode.TABLETOP_TURN_BASED,
+        descriptionFa = "دبرنای اصیل ایرانی: کارت‌های ۳×۹ روی یک گوشی (۲ تا ۴ نفر) یا «حالت کیسه مهره‌کشی دورهمی» برای کارت‌های کاغذی!",
+        icon = Icons.Filled.GridOn
     )
 )
 
@@ -577,7 +588,8 @@ fun PassAndPlaySetupSheet(
     onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null,
     onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null,
     onStartTriviaMatch: ((playerNames: List<String>, config: TriviaRulesConfig) -> Unit)? = null,
-    onStartGolYaPoochMatch: ((playerNames: List<String>, config: GolYaPoochRulesConfig) -> Unit)? = null
+    onStartGolYaPoochMatch: ((playerNames: List<String>, config: GolYaPoochRulesConfig) -> Unit)? = null,
+    onStartDabernaMatch: ((playerNames: List<String>, config: DabernaRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -613,6 +625,9 @@ fun PassAndPlaySetupSheet(
     var bluffVariant by remember(option.gameId) { mutableStateOf(BluffVariant.CLASSIC_IRANIAN) }
     var triviaVariant by remember(option.gameId) { mutableStateOf(TriviaVariant.CLASSIC_10) }
     var golYaPoochVariant by remember(option.gameId) { mutableStateOf(GolYaPoochVariant.CLASSIC_DUEL_4) }
+    var dabernaVariant by remember(option.gameId) { mutableStateOf(DabernaVariant.CLASSIC_90) }
+    var dabernaDaubMode by remember(option.gameId) { mutableStateOf(DabernaDaubMode.MANUAL) }
+    var dabernaPartyCallerMode by remember(option.gameId) { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -859,6 +874,69 @@ fun PassAndPlaySetupSheet(
                                     .heightIn(min = 48.dp)
                                     .testTag("bluff_pnp_variant_${variant.wireCode}")
                             )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == DabernaConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "حالت و گونه دبرنا",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = !dabernaPartyCallerMode,
+                            onClick = { dabernaPartyCallerMode = false },
+                            label = { Text("کارت روی گوشی (۲ تا ۴ نفر)", maxLines = 1) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("daberna_pnp_mode_cards")
+                        )
+                        FilterChip(
+                            selected = dabernaPartyCallerMode,
+                            onClick = { dabernaPartyCallerMode = true },
+                            label = { Text("حالت کیسه مهره‌کشی دورهمی", maxLines = 1) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("daberna_pnp_mode_party_caller")
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DabernaVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = dabernaVariant == variant,
+                                onClick = { dabernaVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("daberna_pnp_variant_${variant.wireCode}")
+                            )
+                        }
+                    }
+                    if (!dabernaPartyCallerMode) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            DabernaDaubMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = dabernaDaubMode == mode,
+                                    onClick = { dabernaDaubMode = mode },
+                                    label = { Text(mode.titleFa, maxLines = 1) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("daberna_pnp_daub_${mode.wireCode}")
+                                )
+                            }
                         }
                     }
                 }
@@ -1614,6 +1692,19 @@ fun PassAndPlaySetupSheet(
                                     GolYaPoochRulesConfig(
                                         variant = effectiveVariant,
                                         teamSize = if (effectiveVariant.isTeamMode) (sanitizedNames.size / 2).coerceIn(2, 3) else 1
+                                    )
+                                )
+                            } else if (option.gameId == DabernaConstants.GAME_ID &&
+                                onStartDabernaMatch != null
+                            ) {
+                                onStartDabernaMatch(
+                                    sanitizedNames,
+                                    DabernaRulesConfig(
+                                        variant = dabernaVariant,
+                                        cardsPerPlayer = if (dabernaVariant == DabernaVariant.MULTI_CARD_90) 2 else 1,
+                                        daubMode = dabernaDaubMode,
+                                        partyCallerMode = dabernaPartyCallerMode,
+                                        autoDrawEnabled = !dabernaPartyCallerMode
                                     )
                                 )
                             } else if (option.gameId == TriviaConstants.GAME_ID &&

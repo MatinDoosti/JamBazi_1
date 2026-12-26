@@ -25,7 +25,8 @@ enum class GuideVisualKind {
     FOOTBALL_CAP_PITCH,
     BLUFF_DECK_REVEAL,
     TRIVIA_QUIZ_STAGE,
-    GOL_YA_POOCH_HANDS
+    GOL_YA_POOCH_HANDS,
+    DABERNA_LOTTO_BOARD
 }
 
 /**
@@ -1031,6 +1032,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 1,
                 explanationFa = "در دوئل کلاسیک، پس از هر حدس (درست یا اشتباه) نقش پنهان‌کننده و حدس‌زننده جابه‌جا می‌شود!"
+            )
+        ),
+        GameQuickGuide(
+            gameId = "daberna",
+            titleFa = "دبرنا",
+            estimatedReadSeconds = 20,
+            goalFa = "اعداد خارج‌شده از کیسه مهره‌های چوبی ۱ تا ۹۰ را روی کارت اصیل ۳×۹ خود مهره بگذارید و زودتر از همه تک‌خط، دوخط و دبرنا بگیرید!",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "کارت ۳×۹",
+                    titleFa = "آشنایی با کارت اصیل ایرانی",
+                    summaryFa = "هر کارت ۳ ردیف و ۹ ستون دارد: ستون اول ۱ تا ۹، ستون‌های بعدی ده‌دهی و ستون آخر ۸۰ تا ۹۰. هر ردیف دقیقاً ۵ عدد و ۴ خانه خالی تزیینی دارد.",
+                    concreteExampleFa = "در گونه سریع ۶۰ مهره‌ای، کارت فشرده ۳×۶ با ۱۲ عدد برای دست‌های کوتاه و پرهیجان دارید.",
+                    visualKind = GuideVisualKind.DABERNA_LOTTO_BOARD
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "مهره‌گذاری",
+                    titleFa = "دستی یا خودکار!",
+                    summaryFa = "با خروج هر مهره چوبی، در حالت دستی خودتان روی عدد بزنید تا مهره یاقوتی روی آن بنشیند؛ در حالت خودکار اعداد منطبق خودشان علامت می‌خورند.",
+                    concreteExampleFa = "در حالت چندکارته حرفه‌ای می‌توانید هم‌زمان ۲ یا ۳ کارت را با تب‌های بالای کارت مدیریت کنید.",
+                    visualKind = GuideVisualKind.DABERNA_LOTTO_BOARD
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "جوایز",
+                    titleFa = "تک‌خط، دوخط و دبرنا",
+                    summaryFa = "۱ ردیف کامل = تک‌خط (+۱ امتیاز)، ۲ ردیف کامل روی یک کارت = دوخط (+۲ امتیاز)، و تمام ۱۵ عدد یک کارت = دبرنا (+۵ امتیاز و برد بازی!).",
+                    concreteExampleFa = "در «حالت کیسه مهره‌کشی دورهمی»، گوشی تبدیل به کیسه مهره ۱ تا ۹۰ و جدول مرجع برای بازی با کارت‌های کاغذی خانواده می‌شود!",
+                    visualKind = GuideVisualKind.DABERNA_LOTTO_BOARD
+                )
+            ),
+            proTipFa = "مهره را قبل از پایان نوبت علامت بزن و به‌محض کامل شدن ردیف دکمه «تک‌خط!» یا «دبرنا!» را بزن!",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "در یک کارت دبرنای اصیل ۳×۹ چند عدد وجود دارد؟",
+                optionsFa = listOf(
+                    "۱۵ عدد (۵ عدد در هر ردیف)",
+                    "۲۷ عدد (۹ عدد در هر ردیف)"
+                ),
+                correctOptionIndex = 0,
+                explanationFa = "هر کارت اصیل ایرانی دقیقاً ۱۵ عدد یکتا (۵ عدد در هر یک از ۳ ردیف و ۴ خانه خالی تزیینی) دارد!"
             )
         )
     )

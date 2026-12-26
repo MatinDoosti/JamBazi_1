@@ -19,6 +19,8 @@ import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochRulesConfig
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaRulesConfig
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
@@ -380,6 +382,46 @@ class PassAndPlayViewModel(
         )
         savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
         savedStateHandle[KEY_LAST_GAME_ID] = GolYaPoochConstants.GAME_ID
+    }
+
+    fun startDabernaMatch(
+        playerNames: List<String>,
+        rulesConfig: DabernaRulesConfig = DabernaRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startDabernaMatch(
+            playerNames = playerNames,
+            rulesConfig = rulesConfig,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = DabernaConstants.GAME_ID
+    }
+
+    fun startSoloDabernaMatch(
+        botCount: Int = 3,
+        rulesConfig: DabernaRulesConfig = DabernaRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        enqueuePendingFinishedMatchSnapshot()
+        _processDeathNoticeGameId.value = null
+        _lastFinishedMatchRecord.value = null
+        activeMatchRunId = UUID.randomUUID().toString()
+        controller.startSoloDabernaMatch(
+            botCount = botCount,
+            rulesConfig = rulesConfig,
+            botDifficulty = botDifficulty,
+            humanDisplayName = humanDisplayName,
+            seed = seed
+        )
+        savedStateHandle[KEY_HAD_ACTIVE_MATCH] = true
+        savedStateHandle[KEY_LAST_GAME_ID] = DabernaConstants.GAME_ID
     }
 
     fun startSoloBluffMatch(

@@ -16,6 +16,8 @@ import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaPhase
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochPhase
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaPhase
 import com.example.game.trivia.TriviaRulesEngine
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
@@ -136,6 +138,12 @@ object CompletedMatchRecordExtractor {
                     GolYaPoochConstants.GAME_ID,
                     snapshot.activeGolYaPoochState.standings,
                     snapshot.activeGolYaPoochState.participants.associateBy { it.playerId }
+                )
+            snapshot.activeDabernaState?.phase == DabernaPhase.MATCH_FINISHED ->
+                Triple(
+                    DabernaConstants.GAME_ID,
+                    snapshot.activeDabernaState.standings,
+                    snapshot.activeDabernaState.participants.associateBy { it.playerId }
                 )
             else -> null
         }

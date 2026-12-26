@@ -713,6 +713,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.BLUFF_DECK_REVEAL -> drawBluffDeckRevealVisual()
                     GuideVisualKind.TRIVIA_QUIZ_STAGE -> drawTriviaQuizStageVisual()
                     GuideVisualKind.GOL_YA_POOCH_HANDS -> drawGolYaPoochHandsVisual()
+                    GuideVisualKind.DABERNA_LOTTO_BOARD -> drawDabernaLottoBoardVisual()
                 }
             }
 
@@ -831,6 +832,7 @@ private fun guideBackdropColors(
     GuideVisualKind.BLUFF_DECK_REVEAL -> listOf(Color(0xFF093626), Color(0xFF145C42))
     GuideVisualKind.TRIVIA_QUIZ_STAGE -> listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95))
     GuideVisualKind.GOL_YA_POOCH_HANDS -> listOf(Color(0xFF4C0D1A), Color(0xFF7F1D2C))
+    GuideVisualKind.DABERNA_LOTTO_BOARD -> listOf(Color(0xFF3E2212), Color(0xFF6B3E26))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1580,6 +1582,47 @@ private fun DrawScope.drawGolYaPoochHandsVisual() {
     drawCircle(Color(0x66FDE047), radius = 12.dp.toPx(), center = Offset(cx + 28.dp.toPx(), cy))
     drawCircle(Color(0xFFFBBF24), radius = 7.dp.toPx(), center = Offset(cx + 28.dp.toPx(), cy))
     drawCircle(Color(0xFFFFFBEB), radius = 2.5.dp.toPx(), center = Offset(cx + 26.dp.toPx(), cy - 2.dp.toPx()))
+}
+
+private fun DrawScope.drawDabernaLottoBoardVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val cardW = 108.dp.toPx()
+    val cardH = 44.dp.toPx()
+    val left = cx - cardW / 2f + 12.dp.toPx()
+    val top = cy - cardH / 2f
+    drawRoundRect(
+        color = Color(0xFFFDF8EE),
+        topLeft = Offset(left, top),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color(0xFF9F1239),
+        topLeft = Offset(left, top),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+    // Mini 3x5 cells with ruby chips
+    val cellW = cardW / 5f
+    val cellH = cardH / 3f
+    for (r in 0..2) {
+        for (c in 0..4) {
+            val cellCenter = Offset(left + cellW * c + cellW / 2f, top + cellH * r + cellH / 2f)
+            if ((r + c) % 2 == 0) {
+                drawCircle(Color(0xFFBE123C), radius = 4.6.dp.toPx(), center = cellCenter)
+            } else {
+                drawCircle(Color(0x280F766E), radius = 3.2.dp.toPx(), center = cellCenter)
+            }
+        }
+    }
+    // Wooden barrel tile on the left
+    val tileCenter = Offset(left - 22.dp.toPx(), cy)
+    drawCircle(Color(0xFF7C4A22), radius = 15.dp.toPx(), center = Offset(tileCenter.x, tileCenter.y + 2.dp.toPx()))
+    drawCircle(Color(0xFFF4DCAA), radius = 14.dp.toPx(), center = tileCenter)
+    drawCircle(Color(0xFF7F1D2C), radius = 10.5.dp.toPx(), center = tileCenter, style = Stroke(width = 1.4.dp.toPx()))
+    drawCircle(Color(0xFF3D1E0B), radius = 3.dp.toPx(), center = tileCenter)
 }
 
 

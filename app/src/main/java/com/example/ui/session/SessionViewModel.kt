@@ -2046,6 +2046,24 @@ class SessionViewModel(
     fun nextRoundGolYaPooch() =
         launchGolYaPoochAction { sessionGateway.nextRoundGolYaPooch() }
 
+    private fun launchDabernaAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun drawDabernaTile() =
+        launchDabernaAction { sessionGateway.drawDabernaTile() }
+    fun toggleDabernaAutoDraw(enabled: Boolean) =
+        launchDabernaAction { sessionGateway.toggleDabernaAutoDraw(enabled) }
+    fun markDabernaCell(cardIndex: Int, row: Int, col: Int) =
+        launchDabernaAction { sessionGateway.markDabernaCell(cardIndex, row, col) }
+    fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType) =
+        launchDabernaAction { sessionGateway.claimDabernaPrize(prizeType) }
+
     private fun launchTriviaAction(block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
             val res = block()

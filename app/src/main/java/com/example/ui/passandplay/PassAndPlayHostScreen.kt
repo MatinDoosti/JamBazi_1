@@ -84,6 +84,9 @@ import com.example.game.trivia.TriviaConstants
 import com.example.game.trivia.TriviaPhase
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.golyapooch.GolYaPoochPhase
+import com.example.game.daberna.DabernaBotAi
+import com.example.game.daberna.DabernaConstants
+import com.example.game.daberna.DabernaPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
@@ -130,6 +133,7 @@ import com.example.ui.battleship.BattleshipGameplayScreen
 import com.example.ui.bluff.BluffGameplayScreen
 import com.example.ui.trivia.TriviaGameplayScreen
 import com.example.ui.golyapooch.GolYaPoochGameplayScreen
+import com.example.ui.daberna.DabernaGameplayScreen
 import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
@@ -592,6 +596,51 @@ fun PassAndPlayHostScreen(
         controller.stepGolYaPoochBotTurn()
     }
 
+    val dabernaStateForLoop = uiState.snapshot.activeDabernaState
+    val isDabernaAutoRunning = uiState.gameId == DabernaConstants.GAME_ID &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        dabernaStateForLoop != null &&
+        dabernaStateForLoop.phase != DabernaPhase.MATCH_FINISHED &&
+        dabernaStateForLoop.autoDrawEnabled &&
+        dabernaStateForLoop.remainingTilesCount > 0
+    val dabernaAnimSpeed = com.example.ui.components.LocalGameAnimationSpeed.current
+    LaunchedEffect(
+        isDabernaAutoRunning,
+        dabernaStateForLoop?.drawnNumbers?.size,
+        dabernaAnimSpeed
+    ) {
+        if (!isDabernaAutoRunning) return@LaunchedEffect
+        val interval = if (dabernaStateForLoop.drawnNumbers.isEmpty()) {
+            if (com.example.ui.motion.GamePacingConfig.instantForTests) 0L else 900L
+        } else {
+            DabernaBotAi.drawIntervalMs(dabernaAnimSpeed)
+        }
+        if (interval > 0L) delay(interval)
+        controller.drawDabernaTile()
+    }
+
+    val isDabernaBotActive = uiState.gameId == DabernaConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        dabernaStateForLoop != null &&
+        dabernaStateForLoop.phase == DabernaPhase.PLAYING &&
+        dabernaStateForLoop.autoDrawEnabled
+    LaunchedEffect(
+        isDabernaBotActive,
+        dabernaStateForLoop?.sequenceNumber,
+        dabernaAnimSpeed
+    ) {
+        if (!isDabernaBotActive) return@LaunchedEffect
+        val delayMs = DabernaBotAi.markReactionDelayMs(
+            difficulty = com.example.domain.model.BotDifficulty.MEDIUM,
+            speed = dabernaAnimSpeed
+        )
+        if (delayMs > 0L) delay(delayMs)
+        controller.stepDabernaBotActions()
+    }
+
     val triviaStateForLoop = uiState.snapshot.activeTriviaState
     val isTriviaBotCategoryTurn = uiState.gameId == TriviaConstants.GAME_ID &&
         uiState.isSoloAiMode &&
@@ -631,7 +680,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID && uiState.gameId != DabernaConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -1445,8 +1494,35 @@ private fun PassAndPlayGameContent(
                 onGuessGol = { idx, useTak -> controller.guessGolYaPooch(idx, useTak) },
                 onEliminatePooch = { controller.eliminatePoochGolYaPooch(it) },
                 onNextRound = { controller.nextRoundGolYaPooch() },
-                onOpenGuide = onOpenGuide,
-                onOpenQuickSettings = onOpenQuickSettings,
+                onOpenGuide = { onOpenGuide?.invoke() },
+                onOpenQuickSettings = { onOpenQuickSettings?.invoke() },
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
+            )
+        }
+        DabernaConstants.GAME_ID -> {
+            val state = snapshot.activeDabernaState ?: return
+            val isFinished = state.phase == DabernaPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds } ?: uiState.activePlayerId
+            } else {
+                uiState.activePlayerId
+            }
+            DabernaGameplayScreen(
+                state = state,
+                viewerPlayerId = viewerId,
+                isHotseatMultiPlayer = !uiState.isSoloAiMode && !state.config.partyCallerMode && state.players.size > 1,
+                canControlDraw = true,
+                onDrawNextTile = { controller.drawDabernaTile() },
+                onToggleAutoDraw = { controller.toggleDabernaAutoDraw(it) },
+                onMarkCell = { actorId, cardIdx, r, c ->
+                    controller.markDabernaCell(actorId, cardIdx, r, c)
+                },
+                onClaimPrize = { actorId, prize ->
+                    controller.claimDabernaPrize(actorId, prize)
+                },
+                onOpenGuide = { onOpenGuide?.invoke() },
+                onOpenQuickSettings = { onOpenQuickSettings?.invoke() },
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit
             )
@@ -1468,8 +1544,8 @@ private fun PassAndPlayGameContent(
                 onCallBluff = { controller.callBluff() },
                 onPassTurn = { controller.passBluffTurn() },
                 onAcknowledgeReveal = { controller.acknowledgeBluffReveal() },
-                onOpenGuide = onOpenGuide,
-                onOpenQuickSettings = onOpenQuickSettings,
+                onOpenGuide = { onOpenGuide?.invoke() },
+                onOpenQuickSettings = { onOpenQuickSettings?.invoke() },
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit
             )

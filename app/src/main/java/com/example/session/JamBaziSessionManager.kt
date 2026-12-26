@@ -376,6 +376,14 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("eliminatePoochGolYaPooch not implemented"))
     suspend fun nextRoundGolYaPooch(): Result<Unit> =
         Result.failure(UnsupportedOperationException("nextRoundGolYaPooch not implemented"))
+    suspend fun drawDabernaTile(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("drawDabernaTile not implemented"))
+    suspend fun toggleDabernaAutoDraw(enabled: Boolean): Result<Unit> =
+        Result.failure(UnsupportedOperationException("toggleDabernaAutoDraw not implemented"))
+    suspend fun markDabernaCell(cardIndex: Int, row: Int, col: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("markDabernaCell not implemented"))
+    suspend fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType): Result<Unit> =
+        Result.failure(UnsupportedOperationException("claimDabernaPrize not implemented"))
     suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
         Result.failure(UnsupportedOperationException("submitTriviaAnswer not implemented"))
     suspend fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline): Result<Unit> =
@@ -1391,6 +1399,22 @@ class JamBaziSessionManager(
 
     override suspend fun nextRoundGolYaPooch(): Result<Unit> =
         activeController?.nextRoundGolYaPooch()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun drawDabernaTile(): Result<Unit> =
+        activeController?.drawDabernaTile()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun toggleDabernaAutoDraw(enabled: Boolean): Result<Unit> =
+        activeController?.toggleDabernaAutoDraw(enabled)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun markDabernaCell(cardIndex: Int, row: Int, col: Int): Result<Unit> =
+        activeController?.markDabernaCell(cardIndex, row, col)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType): Result<Unit> =
+        activeController?.claimDabernaPrize(prizeType)?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =

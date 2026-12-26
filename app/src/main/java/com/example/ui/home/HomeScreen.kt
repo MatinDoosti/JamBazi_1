@@ -97,6 +97,7 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.daberna.DabernaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargConfig
@@ -167,6 +168,7 @@ private val HOME_POPULARITY_ORDER: List<String> = listOf(
     BluffConstants.GAME_ID,
     TriviaConstants.GAME_ID,
     GolYaPoochConstants.GAME_ID,
+    DabernaConstants.GAME_ID,
     SherYadetNareConstants.GAME_ID,
     PantomimeConstants.GAME_ID,
     KhafashiConstants.GAME_ID,

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
+import com.example.game.daberna.DabernaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -193,6 +195,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         descriptionFa = "دوئل کلاسیک ۴ امتیازی، دوئل حرفه‌ای ۷ با تک‌ضرب ×۲ و تیمی اصیل ایرانی با هوش مصنوعی ذهن‌خوان",
         icon = Icons.Filled.PanTool,
         allowedPlayerCounts = setOf(2, 4, 6)
+    ),
+    SoloAiGameOption(
+        gameId = DabernaConstants.GAME_ID,
+        titleFa = "دبرنا",
+        playerCountFa = "۳ تا ۶ نفره (ربات)",
+        descriptionFa = "دبرنای اصیل ایرانی با مهره‌های چوبی ۱ تا ۹۰، کارت‌های ۳×۹ و ۳ گونه کلاسیک، چندکارته و سریع ۶۰",
+        icon = Icons.Filled.GridOn,
+        allowedPlayerCounts = setOf(3, 4, 5, 6)
     )
 )
 

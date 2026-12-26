@@ -16,6 +16,10 @@ import com.example.game.golyapooch.GolYaPoochCommand
 import com.example.game.golyapooch.GolYaPoochMatchState
 import com.example.game.golyapooch.GolYaPoochPhase
 import com.example.game.golyapooch.GolYaPoochWireCodec
+import com.example.game.daberna.DabernaCommand
+import com.example.game.daberna.DabernaMatchState
+import com.example.game.daberna.DabernaPhase
+import com.example.game.daberna.DabernaWireCodec
 import com.example.game.bluff.BluffPhase
 import com.example.game.bluff.BluffWireCodec
 import com.example.game.football.FootballCommand
@@ -155,7 +159,8 @@ internal class SessionGameCommandHandler(
     private val footballState: () -> FootballMatchState? = { null },
     private val bluffState: () -> BluffMatchState? = { null },
     private val triviaState: () -> TriviaMatchState? = { null },
-    private val golYaPoochState: () -> GolYaPoochMatchState? = { null }
+    private val golYaPoochState: () -> GolYaPoochMatchState? = { null },
+    private val dabernaState: () -> DabernaMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1795,6 +1800,29 @@ internal class SessionGameCommandHandler(
             "golyapooch-$tagSuffix-m$matchNo-r${gp.roundNumber}-s${gp.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, GolYaPoochWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Daberna (Phase 62 — JBDB wire codec, authoritative tile bag)
+    // -------------------------------------------------------------------------
+
+    fun dispatchDabernaCommand(command: DabernaCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val db = dabernaState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «دبرنا» وجود ندارد."))
+        if (db.phase == DabernaPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «دبرنا» به پایان رسیده است."))
+        }
+        if (!db.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه نیستید."))
+        }
+        if (command is DabernaCommand.SelectVariant && db.drawnNumbers.isNotEmpty()) {
+            return Result.failure(IllegalStateException("تغییر گونه فقط پیش از کشیدن اولین مهره مجاز است."))
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "daberna-$tagSuffix-m$matchNo-d${db.drawnNumbers.size}-s${db.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, DabernaWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

@@ -92,6 +92,7 @@ object DefaultGameRegistry {
         registry.register(com.example.game.bluff.BluffGamePlugin())
         registry.register(com.example.game.trivia.TriviaGamePlugin())
         registry.register(com.example.game.golyapooch.GolYaPoochGamePlugin())
+        registry.register(com.example.game.daberna.DabernaGamePlugin())
         return registry
     }
 }
