@@ -1994,6 +1994,22 @@ class SessionViewModel(
     fun resignBattleship() =
         launchBattleshipAction { sessionGateway.resignBattleship() }
 
+    private fun launchFootballAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun flickFootballShot(capIndex: Int, quantizedVx: Int, quantizedVy: Int) =
+        launchFootballAction { sessionGateway.flickFootballShot(capIndex, quantizedVx, quantizedVy) }
+    fun expireFootballClock() =
+        launchFootballAction { sessionGateway.expireFootballClock() }
+    fun resignFootball() =
+        launchFootballAction { sessionGateway.resignFootball() }
+
     fun saveRelayEndpoint(raw: String) {
         val trimmed = raw.trim().take(256)
         _savedRelayEndpoint.value = trimmed

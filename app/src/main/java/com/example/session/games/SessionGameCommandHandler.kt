@@ -4,6 +4,10 @@ import com.example.game.battleship.BattleshipCommand
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.battleship.BattleshipPhase
 import com.example.game.battleship.BattleshipWireCodec
+import com.example.game.football.FootballCommand
+import com.example.game.football.FootballMatchState
+import com.example.game.football.FootballPhase
+import com.example.game.football.FootballWireCodec
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargBinaryCodec
@@ -133,7 +137,8 @@ internal class SessionGameCommandHandler(
     private val sherYadetNareState: () -> SherYadetNareState? = { null },
     private val tajerShahrState: () -> TajerShahrState? = { null },
     private val chessState: () -> ChessMatchState? = { null },
-    private val battleshipState: () -> BattleshipMatchState? = { null }
+    private val battleshipState: () -> BattleshipMatchState? = { null },
+    private val footballState: () -> FootballMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1631,6 +1636,39 @@ internal class SessionGameCommandHandler(
             "bs-$tagSuffix-m$matchNo-s${bs.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, BattleshipWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Flick Football (Phase 58 — JBFB wire codec, deterministic fixed-point physics)
+    // -------------------------------------------------------------------------
+
+    fun dispatchFootballCommand(command: FootballCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val fb = footballState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «فوتبال انگشتی» وجود ندارد."))
+        if (fb.phase == FootballPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «فوتبال انگشتی» به پایان رسیده است."))
+        }
+        if (!fb.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه فوتبال انگشتی نیستید."))
+        }
+        when (command) {
+            is FootballCommand.FlickShot -> {
+                if (fb.activePlayerId != localPlayerId) {
+                    return Result.failure(IllegalStateException("در حال حاضر نوبت شما نیست."))
+                }
+            }
+            is FootballCommand.SelectVariant, is FootballCommand.SelectFormation -> {
+                if (fb.turnNumber > 1 || fb.scoreP1 > 0 || fb.scoreP2 > 0) {
+                    return Result.failure(IllegalStateException("تغییر تنظیمات فقط در ابتدای مسابقه مجاز است."))
+                }
+            }
+            is FootballCommand.ClockExpired, is FootballCommand.Resign -> Unit
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "fb-$tagSuffix-m$matchNo-s${fb.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, FootballWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

@@ -354,6 +354,12 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("useBattleshipSonar not implemented"))
     suspend fun resignBattleship(): Result<Unit> =
         Result.failure(UnsupportedOperationException("resignBattleship not implemented"))
+    suspend fun flickFootballShot(capIndex: Int, quantizedVx: Int, quantizedVy: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("flickFootballShot not implemented"))
+    suspend fun expireFootballClock(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("expireFootballClock not implemented"))
+    suspend fun resignFootball(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("resignFootball not implemented"))
     suspend fun createOnlineRoom(
         displayName: String,
         mode: RoomGovernanceMode,
@@ -1315,6 +1321,18 @@ class JamBaziSessionManager(
 
     override suspend fun resignBattleship(): Result<Unit> =
         activeController?.resignBattleship()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun flickFootballShot(capIndex: Int, quantizedVx: Int, quantizedVy: Int): Result<Unit> =
+        activeController?.flickFootballShot(capIndex, quantizedVx, quantizedVy)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun expireFootballClock(): Result<Unit> =
+        activeController?.expireFootballClock()?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun resignFootball(): Result<Unit> =
+        activeController?.resignFootball()?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun completeMatchReturnToLobby(gameId: String?): Result<Unit> =

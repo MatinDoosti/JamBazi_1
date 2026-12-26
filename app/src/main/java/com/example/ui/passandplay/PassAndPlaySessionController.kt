@@ -7,6 +7,8 @@ import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
+import com.example.game.football.FootballConstants
+import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessMove
 import com.example.game.chess.ChessPieceType
@@ -133,6 +135,7 @@ class PassAndPlaySessionController {
     private var tajerShahrRunner: PassAndPlayTajerShahrRunner? = null
     private var chessRunner: PassAndPlayChessRunner? = null
     private var battleshipRunner: PassAndPlayBattleshipRunner? = null
+    private var footballRunner: PassAndPlayFootballRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -142,6 +145,7 @@ class PassAndPlaySessionController {
     private var lastTajerRulesConfig: TajerRulesConfig = TajerRulesConfig()
     private var lastChessRulesConfig: ChessRulesConfig = ChessRulesConfig()
     private var lastBattleshipRulesConfig: BattleshipRulesConfig = BattleshipRulesConfig()
+    private var lastFootballRulesConfig: FootballRulesConfig = FootballRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -393,6 +397,18 @@ class PassAndPlaySessionController {
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
                     rulesConfig = lastBattleshipRulesConfig,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            FootballConstants.GAME_ID -> {
+                require(cleanNames.size == FootballConstants.MIN_PLAYERS) {
+                    "بازی «فوتبال انگشتی» دقیقاً برای ۲ بازیکن مجاز است."
+                }
+                footballRunner = PassAndPlayFootballRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = lastFootballRulesConfig,
                     onOutcome = ::applyOutcome
                 )
             }
@@ -842,6 +858,95 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startFootballMatch(
+        playerNames: List<String>,
+        rulesConfig: FootballRulesConfig = FootballRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanNames = sanitizePassAndPlayPlayerNames(playerNames).take(2)
+        require(cleanNames.size == FootballConstants.MIN_PLAYERS) {
+            "بازی «فوتبال انگشتی» دقیقاً برای ۲ بازیکن مجاز است."
+        }
+        activeGameId = FootballConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-football")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastFootballRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        footballRunner = PassAndPlayFootballRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloFootballMatch(
+        rulesConfig: FootballRulesConfig = FootballRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bot = BotPlayerCatalog.catalog.first()
+        val ids = listOf(humanId, bot.playerId)
+        val namesMap = mapOf(
+            humanId to cleanHumanName,
+            bot.playerId to bot.displayNameFa
+        )
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = FootballConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-football")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = setOf(bot.playerId)
+        activeBotDifficulty = botDifficulty
+        lastFootballRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        footballRunner = PassAndPlayFootballRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     /**
      * شروع بازی «مافیا با راوی (دستیار گاد)» روی یک گوشی بدون نیاز به HPKE یا تغییر حالت پیش‌فرض بدون راوی.
      */
@@ -986,6 +1091,25 @@ class PassAndPlaySessionController {
             )
             return
         }
+        if (isSoloAiMode && gameId == FootballConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloFootballMatch(
+                rulesConfig = lastFootballRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == FootballConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startFootballMatch(
+                playerNames = names,
+                rulesConfig = lastFootballRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
         if (gameId == MafiaConstants.GAME_ID && mafiaNarratorRunner != null) {
             val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
             startMafiaNarratorMatch(
@@ -1037,6 +1161,14 @@ class PassAndPlaySessionController {
                 SherYadetNareConstants.GAME_ID -> sherYadetNareRunner?.expireTimerIfDue(logicalClockMs) ?: false
                 ChessConstants.GAME_ID -> {
                     val changed = chessRunner?.tickClock(deltaMs) ?: false
+                    if (changed) {
+                        publishSnapshot()
+                        return
+                    }
+                    false
+                }
+                FootballConstants.GAME_ID -> {
+                    val changed = footballRunner?.tickClock(deltaMs) ?: false
                     if (changed) {
                         publishSnapshot()
                         return
@@ -1848,6 +1980,27 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    // -------------------------------------------------------------------------
+    // Flick Football actions (Solo-AI & Pass-and-Play — ZERO privacy curtain)
+    // -------------------------------------------------------------------------
+
+    fun flickFootballShot(capIndex: Int, quantizedVx: Int, quantizedVy: Int): Boolean {
+        val ok = footballRunner?.flickShot(capIndex, quantizedVx, quantizedVy) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun resignFootball() {
+        footballRunner?.resign() ?: return
+        publishSnapshot()
+    }
+
+    fun stepFootballBotTurn(): Boolean {
+        val ok = footballRunner?.stepBotTurn() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun stepTajerShahrBotTurn(): Boolean {
         val applied = tajerShahrRunner?.stepBotIfNeeded() ?: return false
         if (applied) {
@@ -1931,6 +2084,8 @@ class PassAndPlaySessionController {
                     pendingPrivacyPlayerId = if (needsCurtain) r.pendingPrivacyPlayerId else null
                 ).toDecision()
             } ?: RoutingDecision(defaultPid)
+            FootballConstants.GAME_ID -> footballRunner?.computeRouting()?.toDecision()
+                ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
     }
@@ -2169,6 +2324,7 @@ class PassAndPlaySessionController {
                 }
                 runner.redactedStateFor(viewer)
             },
+            activeFootballState = footballRunner?.state,
             currentMonotonicMs = logicalClockMs,
             syncedTimerRemainingMsByKey = computeSyncedTimerRemainingMs(gameId)
         )
@@ -2281,6 +2437,7 @@ class PassAndPlaySessionController {
         tajerShahrRunner = null
         chessRunner = null
         battleshipRunner = null
+        footballRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

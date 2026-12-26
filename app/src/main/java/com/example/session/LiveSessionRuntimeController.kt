@@ -25,6 +25,8 @@ import com.example.game.battleship.BattleshipCommand
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
+import com.example.game.football.FootballCommand
+import com.example.game.football.FootballMatchState
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.chaharbarg.ChaharBargConfig
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -99,6 +101,7 @@ import com.example.session.games.lifecycle.CardGameBotPacing
 import com.example.session.games.lifecycle.ChaharBargLifecycleDriver
 import com.example.session.games.lifecycle.DotsAndBoxesLifecycleDriver
 import com.example.session.games.lifecycle.BattleshipLifecycleDriver
+import com.example.session.games.lifecycle.FootballLifecycleDriver
 import com.example.session.games.lifecycle.ChessLifecycleDriver
 import com.example.session.games.lifecycle.CodenamesLifecycleDriver
 import com.example.session.games.lifecycle.HaftKhabisLifecycleDriver
@@ -257,6 +260,7 @@ class LiveSessionRuntimeController(
     private val dotsAndBoxesDriver = DotsAndBoxesLifecycleDriver(botCoordinator)
     private val chessDriver = ChessLifecycleDriver(botCoordinator)
     private val battleshipDriver = BattleshipLifecycleDriver(botCoordinator)
+    private val footballDriver = FootballLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -345,7 +349,8 @@ class LiveSessionRuntimeController(
         sherYadetNareState = { stateMachine?.activeGameStateAs(SherYadetNareState::class.java) },
         tajerShahrState = { stateMachine?.activeGameStateAs(TajerShahrState::class.java) },
         chessState = { stateMachine?.activeGameStateAs(ChessMatchState::class.java) },
-        battleshipState = { stateMachine?.activeGameStateAs(BattleshipMatchState::class.java) }
+        battleshipState = { stateMachine?.activeGameStateAs(BattleshipMatchState::class.java) },
+        footballState = { stateMachine?.activeGameStateAs(FootballMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -497,6 +502,7 @@ class LiveSessionRuntimeController(
         dotsAndBoxesDriver.reset()
         chessDriver.reset()
         battleshipDriver.reset()
+        footballDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1284,6 +1290,27 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchBattleshipCommand(BattleshipCommand.Resign(now), "resign")
     }
 
+    suspend fun flickFootballShot(capIndex: Int, quantizedVx: Int, quantizedVy: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(FootballMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchFootballCommand(
+            FootballCommand.FlickShot(capIndex, quantizedVx, quantizedVy, now),
+            "shot"
+        )
+    }
+
+    suspend fun expireFootballClock(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(FootballMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchFootballCommand(FootballCommand.ClockExpired(now), "clock")
+    }
+
+    suspend fun resignFootball(): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(FootballMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchFootballCommand(FootballCommand.Resign(now), "resign")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1463,6 +1490,7 @@ class LiveSessionRuntimeController(
                 dotsAndBoxesDriver.reset()
         chessDriver.reset()
         battleshipDriver.reset()
+        footballDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1630,6 +1658,7 @@ class LiveSessionRuntimeController(
             driveDotsAndBoxesLifecycleOnActor(node)
             driveChessLifecycleOnActor(node)
             driveBattleshipLifecycleOnActor(node)
+            driveFootballLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -1858,6 +1887,7 @@ class LiveSessionRuntimeController(
                     driveDotsAndBoxesLifecycleOnActor(it)
                     driveChessLifecycleOnActor(it)
                     driveBattleshipLifecycleOnActor(it)
+                    driveFootballLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -2830,6 +2860,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveFootballLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        footballDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(FootballMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -3146,6 +3194,15 @@ class LiveSessionRuntimeController(
         return raw?.redactedForViewer(localPlayerId)
     }
 
+    private fun currentFootballState(): FootballMatchState? {
+        val sm = stateMachine ?: return null
+        return if (sm.activeGameId != null) {
+            sm.activeGameStateAs(FootballMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(FootballMatchState::class.java)
+        }
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3203,6 +3260,7 @@ class LiveSessionRuntimeController(
                 activeTajerShahrState = currentTajerShahrState(),
                 activeChessState = currentChessState(),
                 activeBattleshipState = currentBattleshipState(),
+                activeFootballState = currentFootballState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

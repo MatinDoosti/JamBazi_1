@@ -29,7 +29,12 @@ enum class GameSfxCue {
     CHESS_MOVE,
     CHESS_CAPTURE,
     CHESS_CHECK,
-    SONAR_PING
+    SONAR_PING,
+    BALL_KICK,
+    CAP_COLLIDE,
+    GOAL_POST_CLANG,
+    WHISTLE_BLOW,
+    GOAL_CHEER
 }
 
 /**
@@ -96,6 +101,11 @@ object GameSfxSynthesizer {
         GameSfxCue.CHESS_CAPTURE -> woodenChessTap(durationMs = 115, gain = 0.38, heavy = true)
         GameSfxCue.CHESS_CHECK -> arpeggio(freqs = listOf(698.46, 523.25), stepMs = 70, gain = 0.32)
         GameSfxCue.SONAR_PING -> sonarPing(durationMs = 360, gain = 0.26)
+        GameSfxCue.BALL_KICK -> ballKick(durationMs = 110, gain = 0.42)
+        GameSfxCue.CAP_COLLIDE -> acrylicClack(durationMs = 58, gain = 0.26)
+        GameSfxCue.GOAL_POST_CLANG -> metalClang(durationMs = 240, gain = 0.34)
+        GameSfxCue.WHISTLE_BLOW -> refereeWhistle(durationMs = 320, gain = 0.28)
+        GameSfxCue.GOAL_CHEER -> goalCheer(durationMs = 560, gain = 0.34)
     }
 
     private fun tone(freqStart: Double, freqEnd: Double, durationMs: Int, gain: Double): ShortArray {
@@ -276,6 +286,94 @@ object GameSfxSynthesizer {
             val fundamental = sin(2.0 * PI * 1320.0 * i / SAMPLE_RATE) * exp(-5.2 * t)
             val shimmer = sin(2.0 * PI * 2640.0 * i / SAMPLE_RATE) * exp(-9.0 * t) * 0.25
             val sample = (fundamental + shimmer) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    private fun ballKick(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val freq = 185.0 * (1.0 - 0.62 * t)
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val thump = sin(phase) * exp(-16.0 * t)
+            val leather = (Random.nextDouble(-1.0, 1.0)) * exp(-42.0 * t) * 0.35
+            val sample = (thump + leather) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    private fun acrylicClack(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val body = sin(2.0 * PI * 980.0 * i / SAMPLE_RATE) * exp(-36.0 * t) * 0.65
+            val harmonic = sin(2.0 * PI * 1840.0 * i / SAMPLE_RATE) * exp(-48.0 * t) * 0.35
+            val sample = (body + harmonic) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    private fun metalClang(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val ring1 = sin(2.0 * PI * 740.0 * i / SAMPLE_RATE) * exp(-8.5 * t) * 0.55
+            val ring2 = sin(2.0 * PI * 1495.0 * i / SAMPLE_RATE) * exp(-11.0 * t) * 0.35
+            val ring3 = sin(2.0 * PI * 2280.0 * i / SAMPLE_RATE) * exp(-16.0 * t) * 0.20
+            val sample = (ring1 + ring2 + ring3) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    private fun refereeWhistle(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val env = when {
+                t < 0.06 -> t / 0.06
+                t > 0.85 -> ((1.0 - t) / 0.15).coerceIn(0.0, 1.0)
+                else -> 1.0
+            }
+            val trill = 0.72 + 0.28 * sin(2.0 * PI * 29.0 * t * (durationMs / 1000.0))
+            val toneA = sin(2.0 * PI * 2820.0 * i / SAMPLE_RATE)
+            val toneB = sin(2.0 * PI * 3040.0 * i / SAMPLE_RATE) * 0.45
+            val sample = (toneA + toneB) * 0.68 * trill * env * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    private fun goalCheer(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        var crowdLp = 0.0
+        val rng = Random(42)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val env = when {
+                t < 0.08 -> t / 0.08
+                t > 0.62 -> ((1.0 - t) / 0.38).coerceIn(0.0, 1.0)
+                else -> 1.0
+            }
+            val chord = (
+                sin(2.0 * PI * 523.25 * i / SAMPLE_RATE) +
+                    sin(2.0 * PI * 659.25 * i / SAMPLE_RATE) +
+                    sin(2.0 * PI * 783.99 * i / SAMPLE_RATE) +
+                    sin(2.0 * PI * 1046.50 * i / SAMPLE_RATE)
+                ) * 0.22 * exp(-2.2 * t)
+            crowdLp = crowdLp * 0.78 + rng.nextDouble(-1.0, 1.0) * 0.22
+            val roar = crowdLp * 0.55 * env
+            val sample = (chord + roar) * gain * Short.MAX_VALUE
             out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out

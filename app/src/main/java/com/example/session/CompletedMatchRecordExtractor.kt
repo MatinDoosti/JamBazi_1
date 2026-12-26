@@ -10,6 +10,8 @@ import com.example.domain.model.PlayerMatchRecord
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
+import com.example.game.football.FootballConstants
+import com.example.game.football.FootballPhase
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.chess.ChessConstants
@@ -103,6 +105,12 @@ object CompletedMatchRecordExtractor {
                     BattleshipConstants.GAME_ID,
                     snapshot.activeBattleshipState.standings,
                     snapshot.activeBattleshipState.participants.associateBy { it.playerId }
+                )
+            snapshot.activeFootballState?.phase == FootballPhase.MATCH_FINISHED ->
+                Triple(
+                    FootballConstants.GAME_ID,
+                    snapshot.activeFootballState.standings,
+                    snapshot.activeFootballState.participants.associateBy { it.playerId }
                 )
             else -> null
         }
@@ -332,6 +340,12 @@ object CompletedMatchRecordExtractor {
                 BattleshipConstants.GAME_ID,
                 snapshot.activeBattleshipState.standings,
                 snapshot.activeBattleshipState.participants.associateBy { it.playerId }
+            )
+        snapshot.activeFootballState?.phase == FootballPhase.MATCH_FINISHED ->
+            Triple(
+                FootballConstants.GAME_ID,
+                snapshot.activeFootballState.standings,
+                snapshot.activeFootballState.participants.associateBy { it.playerId }
             )
         else -> null
     }

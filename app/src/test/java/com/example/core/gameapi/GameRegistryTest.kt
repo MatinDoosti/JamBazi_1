@@ -15,8 +15,8 @@ class GameRegistryTest {
         assertTrue(emptyRegistry.catalogGames().isEmpty())
 
         val prodRegistry = DefaultGameRegistry.create()
-        assertEquals(18, prodRegistry.allVerifiedPlugins().size)
-        assertEquals(18, prodRegistry.catalogGames().size)
+        assertEquals(19, prodRegistry.allVerifiedPlugins().size)
+        assertEquals(19, prodRegistry.catalogGames().size)
         val byId = prodRegistry.catalogGames().associateBy { it.id }
         val hokm = byId.getValue("hokm")
         assertEquals("حکم", hokm.titleFa)
@@ -108,6 +108,13 @@ class GameRegistryTest {
         assertEquals(2, battleship.playerLimit.minPlayers)
         assertEquals(2, battleship.playerLimit.maxPlayers)
         assertTrue(PluginCapability.HIDDEN_INFORMATION in battleship.capabilities)
+        val football = requireNotNull(byId["football"])
+        assertEquals("فوتبال انگشتی", football.titleFa)
+        assertEquals(PluginReleaseStatus.PRODUCTION_READY, football.releaseStatus)
+        assertEquals(GameCategory.PARTY_ACTION, football.category)
+        assertEquals(2, football.playerLimit.minPlayers)
+        assertEquals(2, football.playerLimit.maxPlayers)
+        assertTrue(PluginCapability.TIMED_PHASES in football.capabilities)
     }
 
     @Test

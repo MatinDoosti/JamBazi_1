@@ -36,6 +36,7 @@ import com.example.game.hokm.HokmConstants
 import com.example.game.mensch.MenschConstants
 import com.example.game.sheryadetnare.SherYadetNareConstants
 import com.example.game.battleship.BattleshipConstants
+import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.tajershahr.TajerShahrConstants
 import com.example.game.snakesandladders.SnakesAndLaddersConstants
@@ -66,6 +67,7 @@ import com.example.game.sheryadetnare.audio.SongSourceType
 import com.example.ui.sheryadetnare.SongGuessQuizScreen
 import com.example.ui.sheryadetnare.SoloSherYadetNareSetupDialog
 import com.example.ui.battleship.SoloBattleshipSetupDialog
+import com.example.ui.football.SoloFootballSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
 import com.example.ui.snakesandladders.SoloSnakesAndLaddersSetupDialog
@@ -80,6 +82,7 @@ import com.example.ui.session.InGameQuickSettingsSheet
 import com.example.ui.session.JoinRoomScreen
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.BattleshipLanActions
+import com.example.ui.session.FootballLanActions
 import com.example.ui.session.ChessLanActions
 import com.example.ui.session.TajerShahrLanActions
 import com.example.ui.session.SessionScreenUiState
@@ -509,6 +512,14 @@ fun AppRoot(
                                 humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                             )
                         },
+                        onStartSoloFootball = { config, difficulty ->
+                            resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                            resolvedPassAndPlayViewModel.startSoloFootballMatch(
+                                rulesConfig = config,
+                                botDifficulty = difficulty,
+                                humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                            )
+                        },
                         onStartPassAndPlay = if (PASS_AND_PLAY_GAME_OPTIONS.any { it.gameId == game.id }) {
                             { selectedPassAndPlayGameId = game.id }
                         } else {
@@ -799,6 +810,21 @@ fun AppRoot(
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
+            FootballConstants.GAME_ID -> {
+                SoloFootballSetupDialog(
+                    initialDifficulty = homeState.botDifficulty,
+                    onStartSoloMatch = { config, difficulty ->
+                        selectedSoloGameId = null
+                        resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                        resolvedPassAndPlayViewModel.startSoloFootballMatch(
+                            rulesConfig = config,
+                            botDifficulty = difficulty,
+                            humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        )
+                    },
+                    onDismiss = { selectedSoloGameId = null }
+                )
+            }
         }
         if (showPassAndPlayPicker) {
             PassAndPlayGamePickerDialog(
@@ -869,6 +895,14 @@ fun AppRoot(
                     selectedPassAndPlayGameId = null
                     showPassAndPlaySetupQuickSettings = false
                     resolvedPassAndPlayViewModel.startBattleshipMatch(
+                        playerNames = playerNames,
+                        rulesConfig = config
+                    )
+                },
+                onStartFootballMatch = { playerNames, config ->
+                    selectedPassAndPlayGameId = null
+                    showPassAndPlaySetupQuickSettings = false
+                    resolvedPassAndPlayViewModel.startFootballMatch(
                         playerNames = playerNames,
                         rulesConfig = config
                     )
@@ -1078,6 +1112,7 @@ private fun LiveSessionScreenRoute(
         tajerShahrActions = remember(resolvedSessionViewModel) { buildTajerShahrLanActions(resolvedSessionViewModel) },
         chessActions = remember(resolvedSessionViewModel) { buildChessLanActions(resolvedSessionViewModel) },
         battleshipActions = remember(resolvedSessionViewModel) { buildBattleshipLanActions(resolvedSessionViewModel) },
+        footballActions = remember(resolvedSessionViewModel) { buildFootballLanActions(resolvedSessionViewModel) },
         onSaveGamePreset = resolvedSessionViewModel::saveGameConfigPreset,
         onDeleteGamePreset = resolvedSessionViewModel::deleteGameConfigPreset,
         isChatSheetOpen = sessionState.isChatSheetOpen,
@@ -1139,4 +1174,10 @@ private fun buildBattleshipLanActions(vm: SessionViewModel): BattleshipLanAction
         onFireSalvo = vm::fireBattleshipSalvo,
         onUseSonar = vm::useBattleshipSonar,
         onResign = vm::resignBattleship
+    )
+
+private fun buildFootballLanActions(vm: SessionViewModel): FootballLanActions =
+    FootballLanActions(
+        onFlickShot = vm::flickFootballShot,
+        onResign = vm::resignFootball
     )

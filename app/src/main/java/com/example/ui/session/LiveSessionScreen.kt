@@ -76,6 +76,7 @@ import com.example.game.sheryadetnare.SherYadetNarePhase
 import com.example.game.battleship.BattleshipPhase
 import com.example.game.battleship.GridCell
 import com.example.game.battleship.PlacedShip
+import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessPhase
 import com.example.game.chess.ChessPieceType
 import com.example.game.tajershahr.TajerTurnPhase
@@ -117,6 +118,7 @@ import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.battleship.BattleshipGameplayScreen
+import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
 import com.example.ui.stats.PartyStatsBody
@@ -161,6 +163,11 @@ data class BattleshipLanActions(
     val onFireShot: (row: Int, col: Int) -> Unit = { _, _ -> },
     val onFireSalvo: (targets: List<GridCell>) -> Unit = {},
     val onUseSonar: (centerRow: Int, centerCol: Int) -> Unit = { _, _ -> },
+    val onResign: () -> Unit = {}
+)
+
+data class FootballLanActions(
+    val onFlickShot: (capIndex: Int, quantizedVx: Int, quantizedVy: Int) -> Unit = { _, _, _ -> },
     val onResign: () -> Unit = {}
 )
 
@@ -309,6 +316,7 @@ fun LiveSessionScreen(
     tajerShahrActions: TajerShahrLanActions = TajerShahrLanActions(),
     chessActions: ChessLanActions = ChessLanActions(),
     battleshipActions: BattleshipLanActions = BattleshipLanActions(),
+    footballActions: FootballLanActions = FootballLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
     isChatSheetOpen: Boolean = false,
@@ -384,6 +392,7 @@ fun LiveSessionScreen(
     val tajerState = snapshot.activeTajerShahrState
     val chessState = snapshot.activeChessState
     val battleshipState = snapshot.activeBattleshipState
+    val footballState = snapshot.activeFootballState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -448,7 +457,8 @@ fun LiveSessionScreen(
             sherState?.phase == SherYadetNarePhase.MATCH_FINISHED ||
         tajerState?.phase == TajerTurnPhase.MATCH_FINISHED ||
         chessState?.phase == ChessPhase.MATCH_FINISHED ||
-        battleshipState?.phase == BattleshipPhase.MATCH_FINISHED
+        battleshipState?.phase == BattleshipPhase.MATCH_FINISHED ||
+        footballState?.phase == FootballPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -848,6 +858,19 @@ fun LiveSessionScreen(
             onFireSalvo = battleshipActions.onFireSalvo,
             onUseSonar = battleshipActions.onUseSonar,
             onResign = battleshipActions.onResign,
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && footballState != null) {
+        FootballGameplayScreen(
+            state = footballState,
+            localPlayerId = snapshot.localPlayerId,
+            isPassAndPlay = false,
+            isSoloAi = isSoloAiMode,
+            soundEnabled = inGamePreferences.soundEffectsEnabled,
+            onFlickShot = footballActions.onFlickShot,
+            onResign = footballActions.onResign,
             onRematch = effectiveReturnToLobby,
             onExit = onLeaveRoomGracefully,
             modifier = modifier

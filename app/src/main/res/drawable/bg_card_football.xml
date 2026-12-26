@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="140dp"
+    android:viewportWidth="200"
+    android:viewportHeight="140">
+
+    <!-- Lush stadium emerald mowed-grass backdrop -->
+    <path android:pathData="M0,0h200v140h-200z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="200"
+                android:endY="140">
+                <item android:offset="0" android:color="#FF093B25" />
+                <item android:offset="0.5" android:color="#FF15803D" />
+                <item android:offset="1" android:color="#FF0B4F30" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Alternating mowed turf stripes -->
+    <path android:fillColor="#22052E16" android:pathData="M0,0h28v140h-28z" />
+    <path android:fillColor="#22052E16" android:pathData="M56,0h28v140h-28z" />
+    <path android:fillColor="#22052E16" android:pathData="M112,0h28v140h-28z" />
+    <path android:fillColor="#22052E16" android:pathData="M168,0h32v140h-32z" />
+
+    <!-- Stadium floodlight spotlight glow -->
+    <path android:pathData="M100,4 A92,66 0 1,1 99.9,4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="100"
+                android:centerY="68"
+                android:gradientRadius="86">
+                <item android:offset="0" android:color="#44FEF08A" />
+                <item android:offset="0.55" android:color="#1A86EFAC" />
+                <item android:offset="1" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp white chalk halfway line & center circle -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#AAFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M100,0 L100,140" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#AAFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M100,38 A32,32 0 1,1 99.9,38 Z" />
+    <path
+        android:fillColor="#DDFFFFFF"
+        android:pathData="M100,67 A3,3 0 1,1 99.9,67 Z" />
+
+    <!-- Subtle penalty boxes left & right -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#77FFFFFF"
+        android:strokeWidth="1.3"
+        android:pathData="M0,36 L34,36 L34,104 L0,104 M200,36 L166,36 L166,104 L200,104" />
+
+    <!-- Dotted slingshot aim vector from blue cap toward soccer ball -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EEFDE047"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M62,88 L73,82 M79,79 L87,74" />
+
+    <!-- Blue glossy team cap shadow & body (bottom-left) -->
+    <path
+        android:fillColor="#55000000"
+        android:pathData="M56,74 A18,18 0 1,1 55.9,74 Z" />
+    <path android:pathData="M54,70 A18,18 0 1,1 53.9,70 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="48"
+                android:centerY="81"
+                android:gradientRadius="22">
+                <item android:offset="0" android:color="#FF93C5FD" />
+                <item android:offset="0.55" android:color="#FF2563EB" />
+                <item android:offset="1" android:color="#FF1E3A8A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EEFFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M54,76 A12,12 0 1,1 53.9,76 Z" />
+
+    <!-- Red glossy team cap shadow & body (top-right) -->
+    <path
+        android:fillColor="#55000000"
+        android:pathData="M149,38 A17,17 0 1,1 148.9,38 Z" />
+    <path android:pathData="M147,34 A17,17 0 1,1 146.9,34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="141"
+                android:centerY="45"
+                android:gradientRadius="21">
+                <item android:offset="0" android:color="#FFFCA5A5" />
+                <item android:offset="0.55" android:color="#FFDC2626" />
+                <item android:offset="1" android:color="#FF7F1D1D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EEFFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M147,40 A11,11 0 1,1 146.9,40 Z" />
+
+    <!-- Classic soccer ball center -->
+    <path
+        android:fillColor="#55000000"
+        android:pathData="M102,59 A13,13 0 1,1 101.9,59 Z" />
+    <path android:pathData="M100,56 A13,13 0 1,1 99.9,56 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="95"
+                android:centerY="64"
+                android:gradientRadius="16">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.7" android:color="#FFE2E8F0" />
+                <item android:offset="1" android:color="#FF94A3B8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Center black pentagon panel -->
+    <path
+        android:fillColor="#FF1E293B"
+        android:pathData="M100,63 L105,67 L103,73 L97,73 L95,67 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF334155"
+        android:strokeWidth="0.9"
+        android:pathData="M100,63 L100,56 M105,67 L111,64 M103,73 L107,79 M97,73 L93,79 M95,67 L89,64" />
+</vector>

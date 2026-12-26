@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Anchor
+import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Casino
@@ -87,6 +88,11 @@ import com.example.domain.model.resolvePartyRandomSeed
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
 import com.example.game.battleship.BattleshipVariant
+import com.example.game.football.FootballConstants
+import com.example.game.football.FootballFormation
+import com.example.game.football.FootballRulesConfig
+import com.example.game.football.FootballTeamColor
+import com.example.game.football.FootballVariant
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
@@ -278,6 +284,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         mode = PassAndPlayMode.PASS_WITH_ROLE_SHIELD,
         descriptionFa = "نبرد دریایی دو نفره با پرده حریم خصوصی و ۴ گونه (کلاسیک، سریع، Salvo، رادار سونار)",
         icon = Icons.Filled.Anchor
+    ),
+    buildPassAndPlayOption(
+        gameId = FootballConstants.GAME_ID,
+        mode = PassAndPlayMode.TABLETOP_TURN_BASED,
+        descriptionFa = "فوتبال انگشتی دو نفره بدون پرده حریم خصوصی با فیزیک دوبعدی قطعی و ۴ گونه بازی",
+        icon = Icons.Filled.SportsSoccer
     )
 )
 
@@ -531,7 +543,8 @@ fun PassAndPlaySetupSheet(
     onStartSherAudioQuiz: ((sourceType: SongSourceType, playerNames: List<String>) -> Unit)? = null,
     onStartTajerShahrMatch: ((playerNames: List<String>, config: TajerRulesConfig) -> Unit)? = null,
     onStartChessMatch: ((playerNames: List<String>, config: ChessRulesConfig) -> Unit)? = null,
-    onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null
+    onStartBattleshipMatch: ((playerNames: List<String>, config: BattleshipRulesConfig) -> Unit)? = null,
+    onStartFootballMatch: ((playerNames: List<String>, config: FootballRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -561,6 +574,9 @@ fun PassAndPlaySetupSheet(
     var chessAutoRotate by remember(option.gameId) { mutableStateOf(true) }
     var battleshipVariant by remember(option.gameId) { mutableStateOf(BattleshipVariant.CLASSIC_10X10) }
     var battleshipNoAdjacent by remember(option.gameId) { mutableStateOf(true) }
+    var footballVariant by remember(option.gameId) { mutableStateOf(FootballVariant.CLASSIC_2_GOALS) }
+    var footballFormation by remember(option.gameId) { mutableStateOf(FootballFormation.BALANCED) }
+    var footballP1Color by remember(option.gameId) { mutableStateOf(FootballTeamColor.BLUE) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -781,6 +797,71 @@ fun PassAndPlaySetupSheet(
                                 checked = battleshipNoAdjacent,
                                 onCheckedChange = { battleshipNoAdjacent = it },
                                 modifier = Modifier.testTag("battleship_pnp_no_adjacent_switch")
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == FootballConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه مسابقه فوتبال انگشتی",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FootballVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = footballVariant == variant,
+                                onClick = { footballVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("football_pnp_variant_${variant.wireCode.lowercase()}")
+                            )
+                        }
+                    }
+                    Text(
+                        text = "آرایش تیمی",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FootballFormation.entries.forEach { formation ->
+                            FilterChip(
+                                selected = footballFormation == formation,
+                                onClick = { footballFormation = formation },
+                                label = { Text(formation.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("football_pnp_formation_${formation.wireCode.lowercase()}")
+                            )
+                        }
+                    }
+                    Text(
+                        text = "رنگ مهره تیم اول",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FootballTeamColor.entries.forEach { color ->
+                            FilterChip(
+                                selected = footballP1Color == color,
+                                onClick = { footballP1Color = color },
+                                label = { Text(color.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("football_pnp_color_${color.wireCode.lowercase()}")
                             )
                         }
                     }
@@ -1387,6 +1468,19 @@ fun PassAndPlaySetupSheet(
                                     BattleshipRulesConfig(
                                         variant = battleshipVariant,
                                         noAdjacentShips = battleshipNoAdjacent
+                                    )
+                                )
+                            } else if (option.gameId == FootballConstants.GAME_ID &&
+                                onStartFootballMatch != null
+                            ) {
+                                onStartFootballMatch(
+                                    sanitizedNames,
+                                    FootballRulesConfig(
+                                        variant = footballVariant,
+                                        playerOneFormation = footballFormation,
+                                        playerTwoFormation = FootballFormation.BALANCED,
+                                        playerOneColor = footballP1Color,
+                                        playerTwoColor = FootballTeamColor.pickDistinctOpponent(footballP1Color)
                                     )
                                 )
                             } else {

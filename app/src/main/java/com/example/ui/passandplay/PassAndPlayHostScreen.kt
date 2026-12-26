@@ -78,6 +78,8 @@ import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chaharbarg.ChaharBargPhase
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipPhase
+import com.example.game.football.FootballConstants
+import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessPhase
 import com.example.game.codenames.CodenamesConstants
@@ -119,6 +121,7 @@ import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
 import com.example.ui.tajershahr.TajerShahrGameplayScreen
 import com.example.ui.battleship.BattleshipGameplayScreen
+import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -314,6 +317,8 @@ fun PassAndPlayHostScreen(
     var isTajerAnimating by remember { mutableStateOf(false) }
     var isChessBotThinking by remember { mutableStateOf(false) }
     var isBattleshipBotThinking by remember { mutableStateOf(false) }
+    var isFootballBotThinking by remember { mutableStateOf(false) }
+    var isFootballAnimating by remember { mutableStateOf(false) }
     val activeAnimSpeed = inGamePreferences.animationSpeed
     val requestExit = { showExitConfirm = true }
     val gameTitleFa = remember(uiState.gameId) {
@@ -328,7 +333,8 @@ fun PassAndPlayHostScreen(
         uiState.gameId == PantomimeConstants.GAME_ID ||
         uiState.gameId == SherYadetNareConstants.GAME_ID ||
         uiState.gameId == ChessConstants.GAME_ID ||
-        uiState.gameId == BattleshipConstants.GAME_ID
+        uiState.gameId == BattleshipConstants.GAME_ID ||
+        uiState.gameId == FootballConstants.GAME_ID
     val isTimerRunning = isTimedPassAndPlayGame && !uiState.isMatchFinished && pendingPlayerId == null
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, isTimerRunning, uiState.gameId, controller) {
@@ -490,6 +496,36 @@ fun PassAndPlayHostScreen(
         }
     }
 
+    val footballStateForBot = uiState.snapshot.activeFootballState
+    val isFootballBotTurn = uiState.gameId == FootballConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isFootballAnimating &&
+        footballStateForBot != null &&
+        footballStateForBot.phase == FootballPhase.PLAYING &&
+        footballStateForBot.activePlayerId in uiState.botPlayerIds
+    LaunchedEffect(
+        isFootballBotTurn,
+        footballStateForBot?.sequenceNumber,
+        footballStateForBot?.phase
+    ) {
+        if (!isFootballBotTurn) {
+            isFootballBotThinking = false
+            return@LaunchedEffect
+        }
+        isFootballBotThinking = true
+        try {
+            val thinkMs = GamePacingConfig.botBaseThinkDelayMs(activeAnimSpeed)
+            if (thinkMs > 0L) delay(thinkMs)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                // Compute physics rollout on Default dispatcher so UI thread stays 60fps
+                controller.stepFootballBotTurn()
+            }
+        } finally {
+            isFootballBotThinking = false
+        }
+    }
+
     AnimatedContent(
         targetState = pendingPlayerId != null,
         transitionSpec = {
@@ -515,7 +551,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -540,7 +576,9 @@ fun PassAndPlayHostScreen(
                         onSnakesAnimationBusyChanged = { isSnakesAnimating = it },
                         onTajerAnimationBusyChanged = { isTajerAnimating = it },
                         isChessBotThinking = isChessBotThinking,
-                        isBattleshipBotThinking = isBattleshipBotThinking
+                        isBattleshipBotThinking = isBattleshipBotThinking,
+                        isFootballBotThinking = isFootballBotThinking,
+                        onFootballAnimationBusyChanged = { isFootballAnimating = it }
                     )
                 }
             }
@@ -806,7 +844,9 @@ private fun PassAndPlayGameContent(
     onSnakesAnimationBusyChanged: (Boolean) -> Unit = {},
     onTajerAnimationBusyChanged: (Boolean) -> Unit = {},
     isChessBotThinking: Boolean = false,
-    isBattleshipBotThinking: Boolean = false
+    isBattleshipBotThinking: Boolean = false,
+    isFootballBotThinking: Boolean = false,
+    onFootballAnimationBusyChanged: (Boolean) -> Unit = {}
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1277,6 +1317,29 @@ private fun PassAndPlayGameContent(
                 onResign = controller::resignBattleship,
                 onRematch = controller::rematch,
                 onExit = if (isFinished) onExitToHome else onRequestExit
+            )
+        }
+        FootballConstants.GAME_ID -> {
+            val state = snapshot.activeFootballState ?: return
+            val isFinished = state.phase == FootballPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds }
+            } else {
+                uiState.activePlayerId
+            }
+            FootballGameplayScreen(
+                state = state,
+                localPlayerId = viewerId,
+                isPassAndPlay = !uiState.isSoloAiMode,
+                isSoloAi = uiState.isSoloAiMode,
+                isBotThinking = isFootballBotThinking,
+                onFlickShot = { capIdx, qx, qy ->
+                    controller.flickFootballShot(capIdx, qx, qy)
+                },
+                onResign = controller::resignFootball,
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit,
+                onPlaybackBusyChanged = onFootballAnimationBusyChanged
             )
         }
     }

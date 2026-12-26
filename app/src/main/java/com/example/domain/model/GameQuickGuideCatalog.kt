@@ -21,7 +21,8 @@ enum class GuideVisualKind {
     ILLUMINATED_POETRY_DIVAN,
     PERSIAN_BAZAAR_BOARD,
     CHESS_BOARD_ROYAL,
-    BATTLESHIP_NAVAL_RADAR
+    BATTLESHIP_NAVAL_RADAR,
+    FOOTBALL_CAP_PITCH
 }
 
 /**
@@ -859,6 +860,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 0,
                 explanationFa = "در نبرد دریایی کلاسیک، سریع و رادار سونار هر اصابت یک شلیک جایزه می‌دهد؛ فقط در گونه رگباری (Salvo) پس از پرتاب کل رگبار نوبت عوض می‌شود."
+            )
+        ),
+        GameQuickGuide(
+            gameId = "football",
+            titleFa = "فوتبال انگشتی",
+            estimatedReadSeconds = 25,
+            goalFa = "با کشیدن و پرتاب مهره‌های تیم خود، توپ را از خط دروازه حریف عبور دهید و قهرمان استادیوم شوید!",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "نشانه",
+                    titleFa = "به عقب بکشید، نشانه بگیرید و شوت کنید",
+                    summaryFa = "روی هر مهره تیم خود لمس کنید، به سمت مخالف مسیر دلخواه بکشید و رها کنید. اگر پشیمان شدید، انگشت را روی مرکز مهره برگردانید.",
+                    concreteExampleFa = "حلقه قدرت از سبز (ضربه آرام) به زرد و قرمز (شوت پرقدرت) تغییر رنگ می‌دهد.",
+                    visualKind = GuideVisualKind.FOOTBALL_CAP_PITCH
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "قانون کلیدی",
+                    titleFa = "خطای گل مستقیم از ضربه شروع",
+                    summaryFa = "در ضربه شروع مسابقه و پس از هر گل، نمی‌توانید مستقیماً توپ را وارد دروازه حریف کنید! همچنین کل بدنه توپ باید از خط دروازه عبور کند.",
+                    concreteExampleFa = "اگر در ضربه شروع مستقیماً گل بزنید، گل مردود شده، چیدمان ریست می‌شود و نوبت به حریف می‌رسد.",
+                    visualKind = GuideVisualKind.FOOTBALL_CAP_PITCH
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "گونه‌ها",
+                    titleFa = "۴ گونه پرهیجان و ۳ آرایش",
+                    summaryFa = "کلاسیک (۴ مهره، ۲ گل)، حرفه‌ای (۵ مهره، ۳ گل)، مسابقه ۲ دقیقه‌ای با گل طلایی، و زمین یخی لیز با آرایش‌های ۱-۲-۱، ۱-۱-۲ و ۲-۱-۱.",
+                    concreteExampleFa = "در گونه زمین یخی اصطکاک بسیار کمتر است و توپ و مهره‌ها برای شوت‌های بانکی جذاب سر می‌خورند!",
+                    visualKind = GuideVisualKind.FOOTBALL_CAP_PITCH
+                )
+            ),
+            proTipFa = "روی ضربه شروع به‌جای شوت مستقیم به دروازه، توپ را با زاویه به کناره‌های زمین حریف بفرستید تا هم خطا ندهید و هم حمله بعدی خود را بسازید.",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "اگر در ضربه شروع مسابقه توپ مستقیماً وارد دروازه حریف شود چه اتفاقی می‌افتد؟",
+                optionsFa = listOf(
+                    "گل حساب می‌شود و یک امتیاز می‌گیرید",
+                    "خطای ضربه شروع اعلام شده، گل حساب نمی‌شود و نوبت به حریف می‌رسد"
+                ),
+                correctOptionIndex = 1,
+                explanationFa = "در فوتبال انگشتی، گل مستقیم از ضربه شروع خطاست؛ زمین به چیدمان شروع بازمی‌گردد و حریف بازی را آغاز می‌کند."
             )
         )
     )

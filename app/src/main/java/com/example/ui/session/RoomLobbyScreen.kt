@@ -125,6 +125,8 @@ import com.example.game.snakesandladders.SnakesAndLaddersRulesConfig
 import com.example.game.tajershahr.TajerRulesConfig
 import com.example.game.battleship.BattleshipConstants
 import com.example.game.battleship.BattleshipRulesConfig
+import com.example.game.football.FootballConstants
+import com.example.game.football.FootballRulesConfig
 import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
 import com.example.game.tajershahr.TajerShahrConstants
@@ -821,6 +823,11 @@ fun RoomLobbyScreen(
                                 BattleshipRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
                                     .getOrElse { BattleshipRulesConfig() }
                             }
+                            val isFootball = selectedGameId == FootballConstants.GAME_ID
+                            val footballConfig = remember(room.settings?.customOptions) {
+                                FootballRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                                    .getOrElse { FootballRulesConfig() }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -832,6 +839,7 @@ fun RoomLobbyScreen(
                                             isTajerShahr -> "مونوپولی"
                                             isChess -> "شطرنج"
                                             isBattleship -> "نبرد دریایی"
+                                            isFootball -> "فوتبال انگشتی"
                                             isSherYadetNare -> "شعر یادت نره"
                                             isSnakesAndLadders -> "مار و پله"
                                             isMensch -> "منچ"
@@ -865,6 +873,14 @@ fun RoomLobbyScreen(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.testTag("lobby_battleship_summary")
+                                            )
+                                        }
+                                        isFootball -> {
+                                            Text(
+                                                text = "گونه «${footballConfig.variant.titleFa}» • ${footballConfig.playerOneFormation.titleFa} • ۲ بازیکن",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("lobby_football_summary")
                                             )
                                         }
                                         isTajerShahr -> {

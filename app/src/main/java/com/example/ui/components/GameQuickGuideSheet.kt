@@ -709,6 +709,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> drawPersianBazaarBoardVisual()
                     GuideVisualKind.CHESS_BOARD_ROYAL -> drawChessBoardRoyalVisual()
                     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> drawBattleshipNavalRadarVisual()
+                    GuideVisualKind.FOOTBALL_CAP_PITCH -> drawFootballCapPitchVisual()
                 }
             }
 
@@ -823,6 +824,7 @@ private fun guideBackdropColors(
     GuideVisualKind.PERSIAN_BAZAAR_BOARD -> listOf(Color(0xFF082D22), Color(0xFF144F3B))
     GuideVisualKind.CHESS_BOARD_ROYAL -> listOf(Color(0xFF28160D), Color(0xFF472817))
     GuideVisualKind.BATTLESHIP_NAVAL_RADAR -> listOf(Color(0xFF061E33), Color(0xFF0E456B))
+    GuideVisualKind.FOOTBALL_CAP_PITCH -> listOf(Color(0xFF063722), Color(0xFF15803D))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1472,6 +1474,29 @@ private fun DrawScope.drawBattleshipNavalRadarVisual() {
         radius = 2.dp.toPx(),
         center = Offset(cx + 14.dp.toPx(), cy - 12.dp.toPx())
     )
+}
+
+private fun DrawScope.drawFootballCapPitchVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    drawLine(
+        color = Color(0xAAFFFFFF),
+        start = Offset(cx, 6.dp.toPx()),
+        end = Offset(cx, size.height - 6.dp.toPx()),
+        strokeWidth = 1.5.dp.toPx()
+    )
+    drawCircle(
+        color = Color(0xAAFFFFFF),
+        radius = 20.dp.toPx(),
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    drawCircle(color = Color(0xFF2563EB), radius = 10.dp.toPx(), center = Offset(cx - 26.dp.toPx(), cy + 6.dp.toPx()))
+    drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = Offset(cx - 26.dp.toPx(), cy + 6.dp.toPx()), style = Stroke(width = 1.2.dp.toPx()))
+    drawCircle(color = Color(0xFFDC2626), radius = 10.dp.toPx(), center = Offset(cx + 26.dp.toPx(), cy - 6.dp.toPx()))
+    drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = Offset(cx + 26.dp.toPx(), cy - 6.dp.toPx()), style = Stroke(width = 1.2.dp.toPx()))
+    drawCircle(color = Color.White, radius = 6.dp.toPx(), center = Offset(cx, cy))
+    drawCircle(color = Color(0xFF1E293B), radius = 2.5.dp.toPx(), center = Offset(cx, cy))
 }
 
 
