@@ -2064,6 +2064,32 @@ class SessionViewModel(
     fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType) =
         launchDabernaAction { sessionGateway.claimDabernaPrize(prizeType) }
 
+    private fun launchKahrobaAction(block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            val res = block()
+            if (res.isFailure) {
+                _uiState.update { it.copy(localErrorFa = res.exceptionOrNull()?.message) }
+            }
+        }
+    }
+
+    fun takeKahrobaDifferentGems(gems: Set<com.example.game.kahroba.KahrobaGem>) =
+        launchKahrobaAction { sessionGateway.takeKahrobaDifferentGems(gems) }
+    fun takeKahrobaTwoSameGem(gem: com.example.game.kahroba.KahrobaGem) =
+        launchKahrobaAction { sessionGateway.takeKahrobaTwoSameGem(gem) }
+    fun reserveKahrobaBoardCard(tier: Int, slot: Int) =
+        launchKahrobaAction { sessionGateway.reserveKahrobaBoardCard(tier, slot) }
+    fun reserveKahrobaDeckTop(tier: Int) =
+        launchKahrobaAction { sessionGateway.reserveKahrobaDeckTop(tier) }
+    fun purchaseKahrobaBoardCard(tier: Int, slot: Int) =
+        launchKahrobaAction { sessionGateway.purchaseKahrobaBoardCard(tier, slot) }
+    fun purchaseKahrobaReservedCard(cardId: Int) =
+        launchKahrobaAction { sessionGateway.purchaseKahrobaReservedCard(cardId) }
+    fun discardKahrobaTokens(tokens: Map<com.example.game.kahroba.KahrobaGem, Int>) =
+        launchKahrobaAction { sessionGateway.discardKahrobaTokens(tokens) }
+    fun selectKahrobaNoble(nobleId: Int) =
+        launchKahrobaAction { sessionGateway.selectKahrobaNoble(nobleId) }
+
     private fun launchTriviaAction(block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
             val res = block()

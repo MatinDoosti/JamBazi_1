@@ -5,6 +5,7 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.daberna.DabernaConstants
+import com.example.game.kahroba.KahrobaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.chess.ChessConstants
@@ -233,6 +234,15 @@ val PASS_AND_PLAY_GAME_SPECS: List<PassAndPlayGameSpec> = listOf(
         defaultPlayers = 2,
         category = TournamentGameCategory.PARTY_ACTION,
         allowedPlayerCounts = listOf(1, 2, 3, 4)
+    ),
+    PassAndPlayGameSpec(
+        gameId = KahrobaConstants.GAME_ID,
+        titleFa = "کهربا",
+        minPlayers = 2,
+        maxPlayers = 4,
+        defaultPlayers = 3,
+        category = TournamentGameCategory.BOARD_STRATEGY,
+        allowedPlayerCounts = listOf(2, 3, 4)
     )
 )
 

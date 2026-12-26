@@ -32,6 +32,9 @@ import com.example.game.golyapooch.GolYaPoochMatchState
 import com.example.game.daberna.DabernaCommand
 import com.example.game.daberna.DabernaMatchState
 import com.example.game.daberna.DabernaPrizeType
+import com.example.game.kahroba.KahrobaCommand
+import com.example.game.kahroba.KahrobaGem
+import com.example.game.kahroba.KahrobaMatchState
 import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaCommand
 import com.example.game.trivia.TriviaLifeline
@@ -116,6 +119,7 @@ import com.example.session.games.lifecycle.BattleshipLifecycleDriver
 import com.example.session.games.lifecycle.BluffLifecycleDriver
 import com.example.session.games.lifecycle.GolYaPoochLifecycleDriver
 import com.example.session.games.lifecycle.DabernaLifecycleDriver
+import com.example.session.games.lifecycle.KahrobaLifecycleDriver
 import com.example.session.games.lifecycle.TriviaLifecycleDriver
 import com.example.session.games.lifecycle.FootballLifecycleDriver
 import com.example.session.games.lifecycle.ChessLifecycleDriver
@@ -281,6 +285,7 @@ class LiveSessionRuntimeController(
     private val triviaDriver = TriviaLifecycleDriver(botCoordinator)
     private val golYaPoochDriver = GolYaPoochLifecycleDriver(botCoordinator)
     private val dabernaDriver = DabernaLifecycleDriver(botCoordinator)
+    private val kahrobaDriver = KahrobaLifecycleDriver(botCoordinator)
     private val menschDriver = MenschLifecycleDriver(botCoordinator)
     private val unoDriver = UnoLifecycleDriver(botCoordinator)
     private val haftKhabisDriver = HaftKhabisLifecycleDriver(botCoordinator)
@@ -374,7 +379,8 @@ class LiveSessionRuntimeController(
         bluffState = { stateMachine?.activeGameStateAs(BluffMatchState::class.java) },
         triviaState = { stateMachine?.activeGameStateAs(TriviaMatchState::class.java) },
         golYaPoochState = { stateMachine?.activeGameStateAs(GolYaPoochMatchState::class.java) },
-        dabernaState = { stateMachine?.activeGameStateAs(DabernaMatchState::class.java) }
+        dabernaState = { stateMachine?.activeGameStateAs(DabernaMatchState::class.java) },
+        kahrobaState = { stateMachine?.activeGameStateAs(KahrobaMatchState::class.java) }
     )
     private val lastBotGovProposedMs = HashMap<String, Long>()
     private var joiningAsGuest: Boolean = false
@@ -531,6 +537,7 @@ class LiveSessionRuntimeController(
         triviaDriver.reset()
         golYaPoochDriver.reset()
         dabernaDriver.reset()
+        kahrobaDriver.reset()
         hokmDriver.reset()
         menschDriver.reset()
         mafiaDriver.reset()
@@ -1441,6 +1448,54 @@ class LiveSessionRuntimeController(
         gameCommandHandler.dispatchDabernaCommand(DabernaCommand.ClaimPrize(prizeType, now), "claim")
     }
 
+    suspend fun takeKahrobaDifferentGems(gems: Set<KahrobaGem>): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.TakeDifferentGems(gems, now), "take3")
+    }
+
+    suspend fun takeKahrobaTwoSameGem(gem: KahrobaGem): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.TakeTwoSameGem(gem, now), "take2")
+    }
+
+    suspend fun reserveKahrobaBoardCard(tier: Int, slot: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.ReserveBoardCard(tier, slot, now), "resb")
+    }
+
+    suspend fun reserveKahrobaDeckTop(tier: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.ReserveDeckTop(tier, now), "resd")
+    }
+
+    suspend fun purchaseKahrobaBoardCard(tier: Int, slot: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.PurchaseBoardCard(tier, slot, now), "buyb")
+    }
+
+    suspend fun purchaseKahrobaReservedCard(cardId: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.PurchaseReservedCard(cardId, now), "buyr")
+    }
+
+    suspend fun discardKahrobaTokens(tokens: Map<KahrobaGem, Int>): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.DiscardTokens(tokens, now), "disc")
+    }
+
+    suspend fun selectKahrobaNoble(nobleId: Int): Result<ActionId> = onActor {
+        val st = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java)
+        val now = maxOf((st?.lastEventLogicalMs ?: 0L) + 1L, clock.nowMs())
+        gameCommandHandler.dispatchKahrobaCommand(KahrobaCommand.SelectNoble(nobleId, now), "noble")
+    }
+
     suspend fun completeKhafashiCountStep(expectedStep: Int): Result<ActionId> = onActor {
         gameCommandHandler.completeKhafashiCountStep(expectedStep)
     }
@@ -1625,6 +1680,7 @@ class LiveSessionRuntimeController(
         triviaDriver.reset()
         golYaPoochDriver.reset()
         dabernaDriver.reset()
+        kahrobaDriver.reset()
                 menschDriver.reset()
                 seenSocialEventIds.clear()
                 spyDriver.clearSecrets()
@@ -1797,6 +1853,7 @@ class LiveSessionRuntimeController(
             driveTriviaLifecycleOnActor(node)
             driveGolYaPoochLifecycleOnActor(node)
             driveDabernaLifecycleOnActor(node)
+            driveKahrobaLifecycleOnActor(node)
             driveChaharBargLifecycleOnActor(node)
             driveHokmLifecycleOnActor(node)
             driveMenschLifecycleOnActor(node)
@@ -2030,6 +2087,7 @@ class LiveSessionRuntimeController(
                     driveTriviaLifecycleOnActor(it)
                     driveGolYaPoochLifecycleOnActor(it)
                     driveDabernaLifecycleOnActor(it)
+                    driveKahrobaLifecycleOnActor(it)
                     driveChaharBargLifecycleOnActor(it)
                     driveHokmLifecycleOnActor(it)
                     driveMenschLifecycleOnActor(it)
@@ -3092,6 +3150,24 @@ class LiveSessionRuntimeController(
         )
     }
 
+    private fun driveKahrobaLifecycleOnActor(node: RaftNode) {
+        val roomId = activeRoomId ?: return
+        val room = stateMachine?.roomState ?: return
+        kahrobaDriver.drive(
+            roomId = roomId,
+            roomPhase = room.phase,
+            completedMatchCount = room.completedMatchCount,
+            state = stateMachine?.activeGameStateAs(KahrobaMatchState::class.java),
+            isLeaderWithCommittedNoOp = node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm,
+            nowMs = clock.nowMs(),
+            isActionPendingOrApplied = { actionId ->
+                node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
+            },
+            enqueueCommand = ::enqueueCommandOnActor,
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+        )
+    }
+
     private fun driveChaharBargLifecycleOnActor(node: RaftNode) {
         val roomId = activeRoomId ?: return
         val room = stateMachine?.roomState ?: return
@@ -3458,6 +3534,16 @@ class LiveSessionRuntimeController(
         }
     }
 
+    private fun currentKahrobaState(): KahrobaMatchState? {
+        val sm = stateMachine ?: return null
+        val raw = if (sm.activeGameId != null) {
+            sm.activeGameStateAs(KahrobaMatchState::class.java)
+        } else {
+            sm.lastCompletedGameStateAs(KahrobaMatchState::class.java)
+        }
+        return raw?.redactedForViewer(localPlayerId)
+    }
+
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
@@ -3520,6 +3606,7 @@ class LiveSessionRuntimeController(
                 activeTriviaState = currentTriviaState(),
                 activeGolYaPoochState = currentGolYaPoochState(),
                 activeDabernaState = currentDabernaState(),
+                activeKahrobaState = currentKahrobaState(),
                 verifiedHpkeKeyCount = verifiedHpkePublicKeys.size,
                 localDraftSnapshot = localDraftController.snapshot(),
                 technicalRaftLeaderId = raftNode?.leaderId,

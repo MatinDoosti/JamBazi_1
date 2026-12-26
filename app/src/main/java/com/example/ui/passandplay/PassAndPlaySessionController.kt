@@ -17,6 +17,9 @@ import com.example.game.golyapooch.GolYaPoochRulesConfig
 import com.example.game.daberna.DabernaConstants
 import com.example.game.daberna.DabernaPrizeType
 import com.example.game.daberna.DabernaRulesConfig
+import com.example.game.kahroba.KahrobaConstants
+import com.example.game.kahroba.KahrobaGem
+import com.example.game.kahroba.KahrobaRulesConfig
 import com.example.game.trivia.TriviaLifeline
 import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
@@ -154,6 +157,7 @@ class PassAndPlaySessionController {
     private var triviaRunner: PassAndPlayTriviaRunner? = null
     private var golYaPoochRunner: PassAndPlayGolYaPoochRunner? = null
     private var dabernaRunner: PassAndPlayDabernaRunner? = null
+    private var kahrobaRunner: PassAndPlayKahrobaRunner? = null
     private var mafiaNarratorRunner: PassAndPlayMafiaNarratorRunner? = null
     private var isSoloAiMode: Boolean = false
     private var activeBotPlayerIds: Set<PlayerId> = emptySet()
@@ -168,6 +172,7 @@ class PassAndPlaySessionController {
     private var lastTriviaRulesConfig: TriviaRulesConfig = TriviaRulesConfig()
     private var lastGolYaPoochRulesConfig: GolYaPoochRulesConfig = GolYaPoochRulesConfig()
     private var lastDabernaRulesConfig: DabernaRulesConfig = DabernaRulesConfig()
+    private var lastKahrobaRulesConfig: KahrobaRulesConfig = KahrobaRulesConfig()
     private var lastNarratorName: String = "راوی"
     private var lastNarratorConfig: MafiaNarratorConfig = MafiaNarratorConfig()
 
@@ -473,6 +478,16 @@ class PassAndPlaySessionController {
             DabernaConstants.GAME_ID -> {
                 val cfg = lastDabernaRulesConfig
                 dabernaRunner = PassAndPlayDabernaRunner(
+                    participantsList = snapshotsList,
+                    matchSeed = matchSeed,
+                    orderedPlayerIds = ids,
+                    rulesConfig = cfg,
+                    onOutcome = ::applyOutcome
+                )
+            }
+            KahrobaConstants.GAME_ID -> {
+                val cfg = lastKahrobaRulesConfig
+                kahrobaRunner = PassAndPlayKahrobaRunner(
                     participantsList = snapshotsList,
                     matchSeed = matchSeed,
                     orderedPlayerIds = ids,
@@ -1237,6 +1252,95 @@ class PassAndPlaySessionController {
         publishSnapshot()
     }
 
+    fun startKahrobaMatch(
+        playerNames: List<String>,
+        rulesConfig: KahrobaRulesConfig = KahrobaRulesConfig(),
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val rawNames = sanitizePassAndPlayPlayerNames(playerNames).take(4)
+        val cleanNames = if (rawNames.size >= 2) rawNames else listOf("بازیکن ۱", "بازیکن ۲")
+        activeGameId = KahrobaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("pnp-kahroba")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        val ids = cleanNames.indices.map { PlayerId("pnp_$it") }
+        orderedPlayerIds = ids
+        playerNamesById = ids.zip(cleanNames).toMap()
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = cleanNames[idx],
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        lastKahrobaRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        kahrobaRunner = PassAndPlayKahrobaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
+    fun startSoloKahrobaMatch(
+        botCount: Int = 3,
+        rulesConfig: KahrobaRulesConfig = KahrobaRulesConfig(),
+        botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        humanDisplayName: String = "شما",
+        seed: Long = SecureRandom().nextLong()
+    ) {
+        clearState()
+        val safeBots = botCount.coerceIn(1, 3)
+        val cleanHumanName = humanDisplayName.replace('\r', ' ').replace('\n', ' ').trim()
+            .ifEmpty { "شما" }
+            .take(24)
+        val humanId = PlayerId("pnp_human")
+        val bots = BotPlayerCatalog.catalog.take(safeBots)
+        val ids = listOf(humanId) + bots.map { it.playerId }
+        val namesMap = buildMap {
+            put(humanId, cleanHumanName)
+            bots.forEach { put(it.playerId, it.displayNameFa) }
+        }
+        val snapshotsList = ids.mapIndexed { idx, pid ->
+            GameParticipantSnapshot(
+                playerId = pid,
+                displayName = namesMap[pid] ?: pid.value,
+                joinOrder = (idx + 1).toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        activeGameId = KahrobaConstants.GAME_ID
+        currentSeed = seed
+        roomId = RoomId("solo-kahroba")
+        logicalClockMs = 10_000L
+        commandSeq = 1L
+        orderedPlayerIds = ids
+        playerNamesById = namesMap
+        participantSnapshots = snapshotsList.associateBy { it.playerId }
+        isSoloAiMode = true
+        activeBotPlayerIds = bots.map { it.playerId }.toSet()
+        activeBotDifficulty = botDifficulty
+        lastKahrobaRulesConfig = rulesConfig
+        val matchSeed = ByteBuffer.allocate(8).putLong(seed).array()
+        kahrobaRunner = PassAndPlayKahrobaRunner(
+            participantsList = snapshotsList,
+            matchSeed = matchSeed,
+            orderedPlayerIds = ids,
+            rulesConfig = rulesConfig,
+            botPlayerIds = activeBotPlayerIds,
+            botDifficulty = botDifficulty,
+            onOutcome = ::applyOutcome
+        )
+        publishSnapshot()
+    }
+
     fun startSoloBluffMatch(
         botCount: Int = 3,
         rulesConfig: BluffRulesConfig = BluffRulesConfig(),
@@ -1561,6 +1665,26 @@ class PassAndPlaySessionController {
             startDabernaMatch(
                 playerNames = names,
                 rulesConfig = lastDabernaRulesConfig,
+                seed = nextSeed
+            )
+            return
+        }
+        if (isSoloAiMode && gameId == KahrobaConstants.GAME_ID) {
+            val humanName = orderedPlayerIds.firstOrNull()?.let { playerNamesById[it] } ?: "شما"
+            startSoloKahrobaMatch(
+                botCount = activeBotPlayerIds.size.coerceIn(1, 3),
+                rulesConfig = lastKahrobaRulesConfig,
+                botDifficulty = activeBotDifficulty ?: BotDifficulty.MEDIUM,
+                humanDisplayName = humanName,
+                seed = nextSeed
+            )
+            return
+        }
+        if (gameId == KahrobaConstants.GAME_ID) {
+            val names = orderedPlayerIds.map { playerNamesById[it] ?: it.value }
+            startKahrobaMatch(
+                playerNames = names,
+                rulesConfig = lastKahrobaRulesConfig,
                 seed = nextSeed
             )
             return
@@ -2609,6 +2733,60 @@ class PassAndPlaySessionController {
         return ok
     }
 
+    fun takeKahrobaDifferentGems(gems: Set<KahrobaGem>): Boolean {
+        val ok = kahrobaRunner?.takeDifferentGems(gems) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun takeKahrobaTwoSameGem(gem: KahrobaGem): Boolean {
+        val ok = kahrobaRunner?.takeTwoSameGem(gem) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun reserveKahrobaBoardCard(tier: Int, slot: Int): Boolean {
+        val ok = kahrobaRunner?.reserveBoardCard(tier, slot) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun reserveKahrobaDeckTop(tier: Int): Boolean {
+        val ok = kahrobaRunner?.reserveDeckTop(tier) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun purchaseKahrobaBoardCard(tier: Int, slot: Int): Boolean {
+        val ok = kahrobaRunner?.purchaseBoardCard(tier, slot) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun purchaseKahrobaReservedCard(cardId: Int): Boolean {
+        val ok = kahrobaRunner?.purchaseReservedCard(cardId) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun discardKahrobaTokens(tokens: Map<KahrobaGem, Int>): Boolean {
+        val ok = kahrobaRunner?.discardTokens(tokens) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun selectKahrobaNoble(nobleId: Int): Boolean {
+        val ok = kahrobaRunner?.selectNoble(nobleId) ?: return false
+        publishSnapshot()
+        return ok
+    }
+
+    fun stepKahrobaBotTurn(): Boolean {
+        val ok = kahrobaRunner?.stepBotTurnIfReady() ?: return false
+        if (ok) publishSnapshot()
+        return ok
+    }
+
     fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Boolean {
         val ok = triviaRunner?.submitAnswer(questionIndex, optionIndex, elapsedMs) ?: return false
         publishSnapshot()
@@ -2745,6 +2923,8 @@ class PassAndPlaySessionController {
             TriviaConstants.GAME_ID -> triviaRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             DabernaConstants.GAME_ID -> dabernaRunner?.computeRouting()?.toDecision()
+                ?: RoutingDecision(defaultPid)
+            KahrobaConstants.GAME_ID -> kahrobaRunner?.computeRouting()?.toDecision()
                 ?: RoutingDecision(defaultPid)
             else -> RoutingDecision(defaultPid)
         }
@@ -3003,6 +3183,10 @@ class PassAndPlaySessionController {
                 runner.redactedStateFor(viewer)
             },
             activeDabernaState = dabernaRunner?.state,
+            activeKahrobaState = kahrobaRunner?.let { runner ->
+                val viewer = if (runner.isSoloMode) runner.humanPlayerId else runner.state.activePlayerId
+                runner.redactedStateFor(viewer)
+            },
             activeTriviaState = triviaRunner?.let { runner ->
                 if (runner.isSoloMode) {
                     runner.state.redactedForViewer(runner.humanPlayerId)
@@ -3127,6 +3311,7 @@ class PassAndPlaySessionController {
         triviaRunner = null
         golYaPoochRunner = null
         dabernaRunner = null
+        kahrobaRunner = null
         mafiaNarratorRunner = null
         isSoloAiMode = false
         activeBotPlayerIds = emptySet()

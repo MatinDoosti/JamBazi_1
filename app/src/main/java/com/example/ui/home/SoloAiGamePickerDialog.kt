@@ -57,6 +57,7 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.daberna.DabernaConstants
+import com.example.game.kahroba.KahrobaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
@@ -203,6 +204,14 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         descriptionFa = "دبرنای اصیل ایرانی با مهره‌های چوبی ۱ تا ۹۰، کارت‌های ۳×۹ و ۳ گونه کلاسیک، چندکارته و سریع ۶۰",
         icon = Icons.Filled.GridOn,
         allowedPlayerCounts = setOf(3, 4, 5, 6)
+    ),
+    SoloAiGameOption(
+        gameId = KahrobaConstants.GAME_ID,
+        titleFa = "کهربا",
+        playerCountFa = "۲ تا ۴ نفره (ربات)",
+        descriptionFa = "موتورسازی استراتژیک گوهرها با دسته دقیق ۹۰ کارتی، ۱۰ اشراف‌زاده، ۴ گونه و ژتون‌های سه‌بعدی",
+        icon = Icons.Filled.GridOn,
+        allowedPlayerCounts = setOf(2, 3, 4)
     )
 )
 

@@ -714,6 +714,7 @@ fun GuideMiniVisualCanvas(
                     GuideVisualKind.TRIVIA_QUIZ_STAGE -> drawTriviaQuizStageVisual()
                     GuideVisualKind.GOL_YA_POOCH_HANDS -> drawGolYaPoochHandsVisual()
                     GuideVisualKind.DABERNA_LOTTO_BOARD -> drawDabernaLottoBoardVisual()
+                    GuideVisualKind.KAHROBA_GEM_MARKET -> drawKahrobaGemMarketVisual()
                 }
             }
 
@@ -833,6 +834,7 @@ private fun guideBackdropColors(
     GuideVisualKind.TRIVIA_QUIZ_STAGE -> listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95))
     GuideVisualKind.GOL_YA_POOCH_HANDS -> listOf(Color(0xFF4C0D1A), Color(0xFF7F1D2C))
     GuideVisualKind.DABERNA_LOTTO_BOARD -> listOf(Color(0xFF3E2212), Color(0xFF6B3E26))
+    GuideVisualKind.KAHROBA_GEM_MARKET -> listOf(Color(0xFF0E1B33), Color(0xFF243B55))
 }
 
 private fun DrawScope.drawMiniPlayingCard(
@@ -1623,6 +1625,52 @@ private fun DrawScope.drawDabernaLottoBoardVisual() {
     drawCircle(Color(0xFFF4DCAA), radius = 14.dp.toPx(), center = tileCenter)
     drawCircle(Color(0xFF7F1D2C), radius = 10.5.dp.toPx(), center = tileCenter, style = Stroke(width = 1.4.dp.toPx()))
     drawCircle(Color(0xFF3D1E0B), radius = 3.dp.toPx(), center = tileCenter)
+}
+
+private fun DrawScope.drawKahrobaGemMarketVisual() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val cardW = 40.dp.toPx()
+    val cardH = 52.dp.toPx()
+    // Two miniature gem development cards
+    listOf(
+        Triple(cx - 42.dp.toPx(), Color(0xFF047857), Color(0xFF10B981)),
+        Triple(cx + 2.dp.toPx(), Color(0xFF1D4ED8), Color(0xFF3B82F6))
+    ).forEach { (left, dark, light) ->
+        drawRoundRect(
+            color = Color(0xFFFDF8EE),
+            topLeft = Offset(left, cy - cardH / 2f),
+            size = Size(cardW, cardH),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        )
+        drawRoundRect(
+            color = dark,
+            topLeft = Offset(left + 3.dp.toPx(), cy - cardH / 2f + 12.dp.toPx()),
+            size = Size(cardW - 6.dp.toPx(), cardH - 15.dp.toPx()),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+        )
+        drawCircle(
+            color = light,
+            radius = 5.dp.toPx(),
+            center = Offset(left + cardW - 9.dp.toPx(), cy - cardH / 2f + 7.dp.toPx())
+        )
+        drawRoundRect(
+            color = Color(0xFFD97706),
+            topLeft = Offset(left, cy - cardH / 2f),
+            size = Size(cardW, cardH),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+            style = Stroke(width = 1.4.dp.toPx())
+        )
+    }
+    // 3D poker-chip tokens stacked on the right
+    val chipColors = listOf(Color(0xFFDC2626), Color(0xFFF59E0B), Color(0xFFE2E8F0))
+    chipColors.forEachIndexed { idx, col ->
+        val x = cx + 62.dp.toPx() + idx * 10.dp.toPx()
+        val y = cy + 6.dp.toPx() - idx * 8.dp.toPx()
+        drawCircle(Color(0xFF1E293B), radius = 12.dp.toPx(), center = Offset(x, y + 2.dp.toPx()))
+        drawCircle(col, radius = 12.dp.toPx(), center = Offset(x, y))
+        drawCircle(Color.White.copy(alpha = 0.85f), radius = 9.5.dp.toPx(), center = Offset(x, y), style = Stroke(1.6.dp.toPx()))
+    }
 }
 
 

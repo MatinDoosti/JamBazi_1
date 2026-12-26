@@ -1,0 +1,373 @@
+package com.example.game.kahroba
+
+import com.example.domain.model.BotDifficulty
+import com.example.domain.model.GameAnimationSpeed
+import com.example.governance.PlayerId
+import com.example.ui.motion.GamePacingConfig
+import kotlin.random.Random
+
+/**
+ * هوش مصنوعی موتورسازی راهبردی برای «کهربا» (Splendor).
+ *
+ * - ارزیابی کارت‌های قابل خرید (اولویت برد فوری، آزادسازی اشراف‌زاده/شهر، و بازده امتیاز به هزینه).
+ * - برنامه‌ریزی برداشت گوهرهای هدفمند به سمت بهترین کارت دسترس‌پذیر سطح ۱/۲/۳ و نزدیک‌ترین اشراف‌زاده.
+ * - رزرو هوشمند کارت‌های کلیدی (و مسدود کردن کارت برنده حریف در سطح `HARD`).
+ * - بازگشت دقیق ژتون‌های کم‌ارزش‌ترین هنگام عبور از سقف ۱۰ ژتون.
+ */
+object KahrobaBotAi {
+
+    fun turnThinkDelayMs(difficulty: BotDifficulty, speed: GameAnimationSpeed): Long {
+        if (GamePacingConfig.instantForTests) return 0L
+        val speedFactor = when (speed) {
+            GameAnimationSpeed.SLOW -> 1.3
+            GameAnimationSpeed.NORMAL -> 1.0
+            GameAnimationSpeed.FAST -> 0.65
+        }
+        val base = when (difficulty) {
+            BotDifficulty.EASY -> 980L
+            BotDifficulty.MEDIUM -> 1_150L
+            BotDifficulty.HARD -> 1_280L
+        }
+        return (base * speedFactor).toLong().coerceAtLeast(320L)
+    }
+
+    fun chooseNextAction(
+        state: KahrobaMatchState,
+        botPlayerId: PlayerId,
+        difficulty: BotDifficulty,
+        isPaused: Boolean = false,
+        rng: Random = Random.Default
+    ): KahrobaCommand? {
+        if (isPaused || state.phase != KahrobaPhase.PLAYING) return null
+        val bot = state.activePlayer ?: return null
+        if (bot.playerId != botPlayerId) return null
+        val logicalMs = state.lastEventLogicalMs + 1L
+
+        return when (state.subPhase) {
+            KahrobaSubPhase.DISCARD_TOKENS -> chooseDiscardTokens(state, bot, difficulty, logicalMs)
+            KahrobaSubPhase.CHOOSE_NOBLE -> chooseNoble(state, bot, difficulty, logicalMs, rng)
+            KahrobaSubPhase.NORMAL_TURN -> chooseNormalTurnAction(state, bot, difficulty, logicalMs, rng)
+        }
+    }
+
+    private fun chooseDiscardTokens(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState,
+        difficulty: BotDifficulty,
+        logicalMs: Long
+    ): KahrobaCommand.DiscardTokens {
+        val excess = state.excessTokensToDiscard(bot)
+        val pool = LinkedHashMap(bot.tokens)
+        val targetCard = selectTargetCard(state, bot, difficulty)
+        val returned = LinkedHashMap<KahrobaGem, Int>()
+
+        repeat(excess) {
+            val candidate = KahrobaGem.ALL_GEMS
+                .filter { (pool[it] ?: 0) > 0 }
+                .minByOrNull { gem ->
+                    if (gem == KahrobaGem.GOLD) {
+                        1000 // Preserve gold jokers whenever possible
+                    } else {
+                        val neededForTarget = targetCard?.let {
+                            (it.costOf(gem) - bot.bonusCount(gem)).coerceAtLeast(0)
+                        } ?: 0
+                        val owned = pool[gem] ?: 0
+                        // Higher priority to return gems that exceed target need
+                        (neededForTarget * 10) - owned
+                    }
+                } ?: return@repeat
+            pool[candidate] = (pool[candidate] ?: 0) - 1
+            returned[candidate] = (returned[candidate] ?: 0) + 1
+        }
+        return KahrobaCommand.DiscardTokens(tokens = returned, nowLogicalMs = logicalMs)
+    }
+
+    private fun chooseNoble(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState,
+        difficulty: BotDifficulty,
+        logicalMs: Long,
+        rng: Random
+    ): KahrobaCommand.SelectNoble {
+        val ids = state.eligibleNobleIds
+        val chosenId = if (difficulty == BotDifficulty.EASY && ids.size > 1) {
+            ids[rng.nextInt(ids.size)]
+        } else {
+            ids.maxByOrNull { id ->
+                val noble = KahrobaDeckCatalog.noblesById[id]
+                noble?.requiredBonuses?.values?.sum() ?: 0
+            } ?: ids.first()
+        }
+        return KahrobaCommand.SelectNoble(nobleId = chosenId, nowLogicalMs = logicalMs)
+    }
+
+    private fun chooseNormalTurnAction(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState,
+        difficulty: BotDifficulty,
+        logicalMs: Long,
+        rng: Random
+    ): KahrobaCommand? {
+        // ۱) بررسی کارت‌های قابل خرید (روی میز + رزروشده)
+        val affordablePurchases = collectAffordablePurchases(state, bot)
+        if (affordablePurchases.isNotEmpty()) {
+            val best = if (difficulty == BotDifficulty.EASY && affordablePurchases.size > 1 && rng.nextDouble() < 0.35) {
+                affordablePurchases[rng.nextInt(affordablePurchases.size)]
+            } else {
+                affordablePurchases.maxByOrNull { scoreCardForPurchase(state, bot, it.card, difficulty) }!!
+            }
+            val shouldBuyNow = difficulty != BotDifficulty.EASY || best.card.prestigePoints > 0 || rng.nextDouble() < 0.85
+            if (shouldBuyNow) {
+                return best.command(logicalMs)
+            }
+        }
+
+        // ۲) در سطح سخت: اگر حریف در آستانه خرید کارت برنده است و جای رزرو داریم، آن را مسدود کن
+        if (difficulty == BotDifficulty.HARD && bot.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS) {
+            val blockTarget = findOpponentThreatCardToReserve(state, bot)
+            if (blockTarget != null) {
+                return KahrobaCommand.ReserveBoardCard(
+                    tier = blockTarget.first,
+                    slot = blockTarget.second,
+                    nowLogicalMs = logicalMs
+                )
+            }
+        }
+
+        // ۳) انتخاب کارت هدف و محاسبه کسری گوهرها برای برداشت هوشمند
+        val targetCard = selectTargetCard(state, bot, difficulty)
+        val deficitByGem = computeDeficitMap(bot, targetCard)
+        val availableColors = state.availableNonGoldGems()
+
+        // ۴) اگر یک گوهر بیشترین نیاز را دارد و >= 4 در بانک است، در حالت MEDIUM/HARD احتمال برداشت ۲ هم‌رنگ
+        if (availableColors.isNotEmpty()) {
+            val doubleCandidate = KahrobaGem.STANDARD_GEMS
+                .filter { state.bankCount(it) >= KahrobaConstants.MIN_BANK_FOR_DOUBLE_PICK }
+                .filter { (deficitByGem[it] ?: 0) >= 2 }
+                .maxByOrNull { deficitByGem[it] ?: 0 }
+
+            if (doubleCandidate != null && difficulty != BotDifficulty.EASY &&
+                (bot.totalTokens <= 8 || state.availableNonGoldGems().size < 3)
+            ) {
+                return KahrobaCommand.TakeTwoSameGem(gem = doubleCandidate, nowLogicalMs = logicalMs)
+            }
+
+            // ۵) برداشت ۳ گوهر متفاوت (یا تمام رنگ‌های موجود اگر < 3)
+            val pickCount = minOf(3, availableColors.size)
+            val rankedGems = if (difficulty == BotDifficulty.EASY && rng.nextDouble() < 0.45) {
+                availableColors.shuffled(rng)
+            } else {
+                val nobleNeed = computeNobleAndCityGemWeights(state, bot)
+                availableColors.sortedByDescending { gem ->
+                    (deficitByGem[gem] ?: 0) * 18 +
+                        (nobleNeed[gem] ?: 0) * 5 +
+                        if (state.bankCount(gem) <= 2) 3 else 0
+                }
+            }
+            return KahrobaCommand.TakeDifferentGems(
+                gems = rankedGems.take(pickCount).toSet(),
+                nowLogicalMs = logicalMs
+            )
+        }
+
+        // ۶) اگر بانک خالی بود، یک کارت باارزش را رزرو کن
+        if (bot.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS) {
+            for (tier in 3 downTo 1) {
+                val row = state.boardByTier[tier].orEmpty()
+                val slotIdx = row.indexOfFirst { it != null }
+                if (slotIdx >= 0) {
+                    return KahrobaCommand.ReserveBoardCard(tier = tier, slot = slotIdx, nowLogicalMs = logicalMs)
+                }
+                if (state.deckCount(tier) > 0) {
+                    return KahrobaCommand.ReserveDeckTop(tier = tier, nowLogicalMs = logicalMs)
+                }
+            }
+        }
+
+        return null
+    }
+
+    private data class PurchaseCandidate(
+        val card: KahrobaCard,
+        val tier: Int,
+        val slot: Int?,
+        val isReserved: Boolean
+    ) {
+        fun command(logicalMs: Long): KahrobaCommand =
+            if (isReserved) {
+                KahrobaCommand.PurchaseReservedCard(cardId = card.id, nowLogicalMs = logicalMs)
+            } else {
+                KahrobaCommand.PurchaseBoardCard(tier = tier, slot = slot ?: 0, nowLogicalMs = logicalMs)
+            }
+    }
+
+    private fun collectAffordablePurchases(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState
+    ): List<PurchaseCandidate> {
+        val list = mutableListOf<PurchaseCandidate>()
+        for (tier in 1..3) {
+            val row = state.boardByTier[tier].orEmpty()
+            row.forEachIndexed { slot, card ->
+                if (card != null && bot.canAfford(card)) {
+                    list += PurchaseCandidate(card = card, tier = tier, slot = slot, isReserved = false)
+                }
+            }
+        }
+        bot.reservedCards.forEach { entry ->
+            if (!entry.card.isRedacted && bot.canAfford(entry.card)) {
+                list += PurchaseCandidate(card = entry.card, tier = entry.tier, slot = null, isReserved = true)
+            }
+        }
+        return list
+    }
+
+    private fun scoreCardForPurchase(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState,
+        card: KahrobaCard,
+        difficulty: BotDifficulty
+    ): Double {
+        val payment = KahrobaRulesEngine.computePayment(bot, card)
+        var score = card.prestigePoints * 26.0
+        val newPoints = bot.prestigePoints + card.prestigePoints
+        val target = if (state.variant.usesCities) 15 else state.variant.targetPoints
+
+        // برد فوری یا فعال کردن دور آخر
+        if (!state.variant.usesCities && newPoints >= target) {
+            score += 500.0
+        }
+
+        // ارزش تخفیف دائمی در مراحل ابتدایی و میانی
+        val enginePhaseBoost = if (bot.purchasedCount < 6) 16.0 else 9.0
+        score += enginePhaseBoost
+
+        // ارزش کمک به اشراف‌زادگان و شهرها
+        val nobleWeight = computeNobleAndCityGemWeights(state, bot)[card.bonusGem] ?: 0
+        score += nobleWeight * if (difficulty == BotDifficulty.HARD) 9.5 else 6.0
+
+        // اگر این کارت فوراً یک اشراف‌زاده را آزاد می‌کند!
+        if (!state.variant.usesCities) {
+            val hypothetical = bot.copy(purchasedCards = bot.purchasedCards + card)
+            if (state.availableNobles.any { hypothetical.meetsNoble(it) }) {
+                score += 95.0
+            }
+        }
+
+        // اگر این کارت فوراً یک شهر را فتح می‌کند!
+        if (state.variant.usesCities) {
+            val hypothetical = bot.copy(purchasedCards = bot.purchasedCards + card)
+            if (state.availableCities.any { hypothetical.meetsCity(it) }) {
+                score += 450.0
+            }
+        }
+
+        // کارایی هزینه (پرداخت کمتر + حفظ ژتون طلا)
+        score -= payment.totalTokensPaid * 2.2
+        score -= payment.goldPaid * 2.5
+
+        // بهینه‌سازی Tier 1 در شروع بازی
+        if (bot.purchasedCount < 4 && card.tier == 1) {
+            score += 8.0
+        }
+        return score
+    }
+
+    private fun selectTargetCard(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState,
+        difficulty: BotDifficulty
+    ): KahrobaCard? {
+        val candidates = mutableListOf<KahrobaCard>()
+        for (tier in 1..3) {
+            state.boardByTier[tier].orEmpty().filterNotNull().let { candidates += it }
+        }
+        bot.reservedCards.filterNot { it.card.isRedacted }.forEach { candidates += it.card }
+        if (candidates.isEmpty()) return null
+
+        val nobleWeights = computeNobleAndCityGemWeights(state, bot)
+        return candidates.maxByOrNull { card ->
+            val payment = KahrobaRulesEngine.computePayment(bot, card)
+            val deficit = card.cost.entries.sumOf { (gem, req) ->
+                (req - bot.bonusCount(gem) - bot.tokenCount(gem)).coerceAtLeast(0)
+            } - bot.tokenCount(KahrobaGem.GOLD)
+            val clampedDeficit = deficit.coerceAtLeast(0)
+            val reachScore = 60.0 - clampedDeficit * 14.0
+            val valueScore = card.prestigePoints * (if (difficulty == BotDifficulty.HARD) 22.0 else 16.0) +
+                (nobleWeights[card.bonusGem] ?: 0) * 6.0 -
+                payment.netCostAfterBonuses.values.sum() * 1.5
+            reachScore + valueScore
+        }
+    }
+
+    private fun computeDeficitMap(
+        bot: KahrobaPlayerState,
+        target: KahrobaCard?
+    ): Map<KahrobaGem, Int> {
+        val out = LinkedHashMap<KahrobaGem, Int>()
+        if (target == null) return out
+        for (gem in KahrobaGem.STANDARD_GEMS) {
+            val need = (target.costOf(gem) - bot.bonusCount(gem) - bot.tokenCount(gem)).coerceAtLeast(0)
+            if (need > 0) out[gem] = need
+        }
+        return out
+    }
+
+    private fun computeNobleAndCityGemWeights(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState
+    ): Map<KahrobaGem, Int> {
+        val weights = LinkedHashMap<KahrobaGem, Int>()
+        if (state.variant.usesCities) {
+            for (city in state.availableCities) {
+                for ((gem, req) in city.requiredBonuses) {
+                    val missing = (req - bot.bonusCount(gem)).coerceAtLeast(0)
+                    if (missing > 0) {
+                        weights[gem] = (weights[gem] ?: 0) + (5 - missing.coerceAtMost(4))
+                    }
+                }
+            }
+        } else {
+            for (noble in state.availableNobles) {
+                for ((gem, req) in noble.requiredBonuses) {
+                    val missing = (req - bot.bonusCount(gem)).coerceAtLeast(0)
+                    if (missing > 0) {
+                        weights[gem] = (weights[gem] ?: 0) + (5 - missing.coerceAtMost(4))
+                    }
+                }
+            }
+        }
+        return weights
+    }
+
+    private fun findOpponentThreatCardToReserve(
+        state: KahrobaMatchState,
+        bot: KahrobaPlayerState
+    ): Pair<Int, Int>? {
+        val target = if (state.variant.usesCities) 13 else state.variant.targetPoints
+        val threats = state.players.filter {
+            it.playerId != bot.playerId && it.prestigePoints >= target - 5
+        }
+        if (threats.isEmpty()) return null
+
+        var bestScore = 0
+        var bestPos: Pair<Int, Int>? = null
+        for (tier in 3 downTo 2) {
+            val row = state.boardByTier[tier].orEmpty()
+            row.forEachIndexed { slot, card ->
+                if (card != null && card.prestigePoints >= 3) {
+                    for (opp in threats) {
+                        if (opp.canAfford(card) && (opp.prestigePoints + card.prestigePoints >= target || card.prestigePoints >= 4)) {
+                            val threatVal = card.prestigePoints * 10 + opp.prestigePoints
+                            if (threatVal > bestScore) {
+                                bestScore = threatVal
+                                bestPos = tier to slot
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return bestPos
+    }
+}

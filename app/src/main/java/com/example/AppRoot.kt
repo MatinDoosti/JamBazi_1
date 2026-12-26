@@ -40,6 +40,7 @@ import com.example.game.bluff.BluffConstants
 import com.example.game.trivia.TriviaConstants
 import com.example.game.golyapooch.GolYaPoochConstants
 import com.example.game.daberna.DabernaConstants
+import com.example.game.kahroba.KahrobaConstants
 import com.example.game.football.FootballConstants
 import com.example.game.chess.ChessConstants
 import com.example.game.tajershahr.TajerShahrConstants
@@ -75,6 +76,7 @@ import com.example.ui.bluff.SoloBluffSetupDialog
 import com.example.ui.trivia.SoloTriviaSetupDialog
 import com.example.ui.golyapooch.SoloGolYaPoochSetupDialog
 import com.example.ui.daberna.SoloDabernaSetupDialog
+import com.example.ui.kahroba.SoloKahrobaSetupDialog
 import com.example.ui.football.SoloFootballSetupDialog
 import com.example.ui.chess.SoloChessSetupDialog
 import com.example.ui.tajershahr.SoloTajerShahrSetupDialog
@@ -94,6 +96,7 @@ import com.example.ui.session.BluffLanActions
 import com.example.ui.session.TriviaLanActions
 import com.example.ui.session.GolYaPoochLanActions
 import com.example.ui.session.DabernaLanActions
+import com.example.ui.session.KahrobaLanActions
 import com.example.ui.session.FootballLanActions
 import com.example.ui.session.ChessLanActions
 import com.example.ui.session.TajerShahrLanActions
@@ -567,6 +570,15 @@ fun AppRoot(
                                 humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                             )
                         },
+                        onStartSoloKahroba = { botCount, config, difficulty ->
+                            resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                            resolvedPassAndPlayViewModel.startSoloKahrobaMatch(
+                                botCount = botCount,
+                                rulesConfig = config,
+                                botDifficulty = difficulty,
+                                humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                            )
+                        },
                         onStartPassAndPlay = if (PASS_AND_PLAY_GAME_OPTIONS.any { it.gameId == game.id }) {
                             { selectedPassAndPlayGameId = game.id }
                         } else {
@@ -933,6 +945,21 @@ fun AppRoot(
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
+            KahrobaConstants.GAME_ID -> {
+                SoloKahrobaSetupDialog(
+                    onStart = { botCount, config, difficulty ->
+                        selectedSoloGameId = null
+                        resolvedHomeViewModel.onBotDifficultySelected(difficulty)
+                        resolvedPassAndPlayViewModel.startSoloKahrobaMatch(
+                            botCount = botCount,
+                            rulesConfig = config,
+                            botDifficulty = difficulty,
+                            humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        )
+                    },
+                    onDismiss = { selectedSoloGameId = null }
+                )
+            }
         }
         if (showPassAndPlayPicker) {
             PassAndPlayGamePickerDialog(
@@ -1043,6 +1070,14 @@ fun AppRoot(
                     selectedPassAndPlayGameId = null
                     showPassAndPlaySetupQuickSettings = false
                     resolvedPassAndPlayViewModel.startDabernaMatch(
+                        playerNames = playerNames,
+                        rulesConfig = config
+                    )
+                },
+                onStartKahrobaMatch = { playerNames, config ->
+                    selectedPassAndPlayGameId = null
+                    showPassAndPlaySetupQuickSettings = false
+                    resolvedPassAndPlayViewModel.startKahrobaMatch(
                         playerNames = playerNames,
                         rulesConfig = config
                     )
@@ -1257,6 +1292,7 @@ private fun LiveSessionScreenRoute(
         triviaActions = remember(resolvedSessionViewModel) { buildTriviaLanActions(resolvedSessionViewModel) },
         golYaPoochActions = remember(resolvedSessionViewModel) { buildGolYaPoochLanActions(resolvedSessionViewModel) },
         dabernaActions = remember(resolvedSessionViewModel) { buildDabernaLanActions(resolvedSessionViewModel) },
+        kahrobaActions = remember(resolvedSessionViewModel) { buildKahrobaLanActions(resolvedSessionViewModel) },
         onSaveGamePreset = resolvedSessionViewModel::saveGameConfigPreset,
         onDeleteGamePreset = resolvedSessionViewModel::deleteGameConfigPreset,
         isChatSheetOpen = sessionState.isChatSheetOpen,
@@ -1357,4 +1393,16 @@ private fun buildDabernaLanActions(vm: SessionViewModel): DabernaLanActions =
         onToggleAutoDraw = vm::toggleDabernaAutoDraw,
         onMarkCell = vm::markDabernaCell,
         onClaimPrize = vm::claimDabernaPrize
+    )
+
+private fun buildKahrobaLanActions(vm: SessionViewModel): KahrobaLanActions =
+    KahrobaLanActions(
+        onTakeDifferentGems = vm::takeKahrobaDifferentGems,
+        onTakeTwoSameGem = vm::takeKahrobaTwoSameGem,
+        onReserveBoardCard = vm::reserveKahrobaBoardCard,
+        onReserveDeckTop = vm::reserveKahrobaDeckTop,
+        onPurchaseBoardCard = vm::purchaseKahrobaBoardCard,
+        onPurchaseReservedCard = vm::purchaseKahrobaReservedCard,
+        onDiscardTokens = vm::discardKahrobaTokens,
+        onSelectNoble = vm::selectKahrobaNoble
     )

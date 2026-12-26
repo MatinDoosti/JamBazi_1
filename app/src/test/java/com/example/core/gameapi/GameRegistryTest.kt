@@ -15,8 +15,8 @@ class GameRegistryTest {
         assertTrue(emptyRegistry.catalogGames().isEmpty())
 
         val prodRegistry = DefaultGameRegistry.create()
-        assertEquals(23, prodRegistry.allVerifiedPlugins().size)
-        assertEquals(23, prodRegistry.catalogGames().size)
+        assertEquals(24, prodRegistry.allVerifiedPlugins().size)
+        assertEquals(24, prodRegistry.catalogGames().size)
         val byId = prodRegistry.catalogGames().associateBy { it.id }
         val hokm = byId.getValue("hokm")
         assertEquals("حکم", hokm.titleFa)
@@ -143,6 +143,13 @@ class GameRegistryTest {
         assertEquals(2, daberna.playerLimit.minPlayers)
         assertEquals(6, daberna.playerLimit.maxPlayers)
         assertTrue(PluginCapability.TIMED_PHASES in daberna.capabilities)
+        val kahroba = requireNotNull(byId["kahroba"])
+        assertEquals("کهربا", kahroba.titleFa)
+        assertEquals(PluginReleaseStatus.PRODUCTION_READY, kahroba.releaseStatus)
+        assertEquals(GameCategory.STRATEGY, kahroba.category)
+        assertEquals(2, kahroba.playerLimit.minPlayers)
+        assertEquals(4, kahroba.playerLimit.maxPlayers)
+        assertTrue(PluginCapability.HIDDEN_INFORMATION in kahroba.capabilities)
     }
 
     @Test

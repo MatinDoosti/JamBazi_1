@@ -26,7 +26,8 @@ enum class GuideVisualKind {
     BLUFF_DECK_REVEAL,
     TRIVIA_QUIZ_STAGE,
     GOL_YA_POOCH_HANDS,
-    DABERNA_LOTTO_BOARD
+    DABERNA_LOTTO_BOARD,
+    KAHROBA_GEM_MARKET
 }
 
 /**
@@ -1074,6 +1075,48 @@ object GameQuickGuideCatalog {
                 ),
                 correctOptionIndex = 0,
                 explanationFa = "هر کارت اصیل ایرانی دقیقاً ۱۵ عدد یکتا (۵ عدد در هر یک از ۳ ردیف و ۴ خانه خالی تزیینی) دارد!"
+            )
+        ),
+        GameQuickGuide(
+            gameId = "kahroba",
+            titleFa = "کهربا",
+            estimatedReadSeconds = 25,
+            goalFa = "با جمع‌آوری ژتون‌های گوهر، خرید کارت‌های معدن/کاروان/کاخ و ساخت تخفیف‌های دائمی، اشراف‌زادگان را جذب کنید و به امتیاز هدف برسید!",
+            steps = listOf(
+                GameGuideStep(
+                    stepNumber = 1,
+                    badgeFa = "۴ حرکت",
+                    titleFa = "در هر نوبت یک انتخاب هوشمند",
+                    summaryFa = "برداشت ۳ گوهر متفاوت، برداشت ۲ گوهر هم‌رنگ (فقط اگر حداقل ۴ عدد در بانک باشد)، رزرو کارت (+۱ طلا در صورت موجودی)، یا خرید کارت.",
+                    concreteExampleFa = "ژتون طلا/کهربا نقش ژوکر دارد و جای هر گوهر را پر می‌کند؛ سقف ژتون‌ها ۱۰ عدد است.",
+                    visualKind = GuideVisualKind.KAHROBA_GEM_MARKET
+                ),
+                GameGuideStep(
+                    stepNumber = 2,
+                    badgeFa = "تخفیف دائمی",
+                    titleFa = "موتور جواهرات خود را بسازید",
+                    summaryFa = "هر کارتی که می‌خرید یک گوهر دائمی می‌دهد و قیمت کارت‌های بعدی را برای همیشه کم می‌کند. رزرو کور از بالای دسته تا زمان خرید از رقبا پنهان است!",
+                    concreteExampleFa = "اگر ۳ کارت زمرد دائمی دارید، خرید یک کارت با هزینه ۵ زمرد فقط ۲ ژتون زمرد می‌خواهد.",
+                    visualKind = GuideVisualKind.KAHROBA_GEM_MARKET
+                ),
+                GameGuideStep(
+                    stepNumber = 3,
+                    badgeFa = "اشراف‌زاده",
+                    titleFa = "دیدار اشراف و دور آخر برابر",
+                    summaryFa = "فقط کارت‌های دائمی (نه ژتون‌ها!) اشراف‌زادگان (+۳ امتیاز) یا شهرهای باستانی را جذب می‌کنند. در تساوی، کارت خریداری‌شده کمتر برنده است!",
+                    concreteExampleFa = "پس از رسیدن یک بازیکن به ۱۵ امتیاز (۱۲/۱۸ در گونه‌های سریع/حرفه‌ای)، نوبت‌ها تا آخرین نفر برابر ادامه می‌یابد.",
+                    visualKind = GuideVisualKind.KAHROBA_GEM_MARKET
+                )
+            ),
+            proTipFa = "در اوایل بازی روی کارت‌های ارزان سطح ۱ که با اشراف‌زادگان هم‌رنگ هستند سرمایه‌گذاری کنید!",
+            quickCheck = GameGuideQuickCheck(
+                questionFa = "چه زمانی مجاز هستید ۲ ژتون هم‌رنگ بردارید؟",
+                optionsFa = listOf(
+                    "فقط وقتی حداقل ۴ ژتون از آن رنگ در بانک باشد",
+                    "هر زمان که حداقل ۲ ژتون در بانک باقی باشد"
+                ),
+                correctOptionIndex = 0,
+                explanationFa = "طبق قوانین رسمی کهربا، برداشت ۲ ژتون هم‌رنگ فقط وقتی ≥ ۴ ژتون از آن رنگ در بانک موجود باشد مجاز است!"
             )
         )
     )

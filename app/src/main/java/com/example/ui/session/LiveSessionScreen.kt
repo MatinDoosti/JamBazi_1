@@ -192,6 +192,17 @@ data class DabernaLanActions(
     val onClaimPrize: (com.example.game.daberna.DabernaPrizeType) -> Unit = {}
 )
 
+data class KahrobaLanActions(
+    val onTakeDifferentGems: (Set<com.example.game.kahroba.KahrobaGem>) -> Unit = {},
+    val onTakeTwoSameGem: (com.example.game.kahroba.KahrobaGem) -> Unit = {},
+    val onReserveBoardCard: (tier: Int, slot: Int) -> Unit = { _, _ -> },
+    val onReserveDeckTop: (tier: Int) -> Unit = {},
+    val onPurchaseBoardCard: (tier: Int, slot: Int) -> Unit = { _, _ -> },
+    val onPurchaseReservedCard: (cardId: Int) -> Unit = {},
+    val onDiscardTokens: (Map<com.example.game.kahroba.KahrobaGem, Int>) -> Unit = {},
+    val onSelectNoble: (nobleId: Int) -> Unit = {}
+)
+
 data class TriviaLanActions(
     val onSubmitAnswer: (questionIndex: Int, optionIndex: Int, elapsedMs: Long) -> Unit = { _, _, _ -> },
     val onUseLifeline: (com.example.game.trivia.TriviaLifeline) -> Unit = {},
@@ -349,6 +360,7 @@ fun LiveSessionScreen(
     bluffActions: BluffLanActions = BluffLanActions(),
     golYaPoochActions: GolYaPoochLanActions = GolYaPoochLanActions(),
     dabernaActions: DabernaLanActions = DabernaLanActions(),
+    kahrobaActions: KahrobaLanActions = KahrobaLanActions(),
     triviaActions: TriviaLanActions = TriviaLanActions(),
     onSaveGamePreset: ((gameId: String, presetNameFa: String, schemaVersion: Int, entries: Map<String, String>) -> Unit)? = null,
     onDeleteGamePreset: ((Long) -> Unit)? = null,
@@ -430,6 +442,7 @@ fun LiveSessionScreen(
     val triviaState = snapshot.activeTriviaState
     val golYaPoochState = snapshot.activeGolYaPoochState
     val dabernaState = snapshot.activeDabernaState
+    val kahrobaState = snapshot.activeKahrobaState
 
     val resolvedReplaySoloMatch = onReplaySoloMatch ?: onReplaySoloChaharBargMatch
     LiveGameplayFeedbackEffect(
@@ -499,7 +512,8 @@ fun LiveSessionScreen(
         bluffState?.phase == com.example.game.bluff.BluffPhase.MATCH_FINISHED ||
         triviaState?.phase == com.example.game.trivia.TriviaPhase.MATCH_FINISHED ||
         golYaPoochState?.phase == com.example.game.golyapooch.GolYaPoochPhase.MATCH_FINISHED ||
-        dabernaState?.phase == com.example.game.daberna.DabernaPhase.MATCH_FINISHED
+        dabernaState?.phase == com.example.game.daberna.DabernaPhase.MATCH_FINISHED ||
+        kahrobaState?.phase == com.example.game.kahroba.KahrobaPhase.MATCH_FINISHED
         )
 
     var isQuickSettingsOpen by remember { mutableStateOf(false) }
@@ -940,6 +954,26 @@ fun LiveSessionScreen(
             onToggleAutoDraw = dabernaActions.onToggleAutoDraw,
             onMarkCell = { _, cardIdx, r, c -> dabernaActions.onMarkCell(cardIdx, r, c) },
             onClaimPrize = { _, prize -> dabernaActions.onClaimPrize(prize) },
+            onOpenGuide = { isQuickGuideOpen = true },
+            onOpenQuickSettings = { isQuickSettingsOpen = true },
+            onRematch = effectiveReturnToLobby,
+            onExit = onLeaveRoomGracefully,
+            modifier = modifier
+        )
+    } else if (room.phase == RoomPhase.IN_MATCH && kahrobaState != null) {
+        com.example.ui.kahroba.KahrobaGameplayScreen(
+            state = kahrobaState,
+            viewerPlayerId = snapshot.localPlayerId,
+            isHotseatMultiPlayer = false,
+            soundEffectsEnabled = inGamePreferences.soundEffectsEnabled,
+            onTakeDifferentGems = kahrobaActions.onTakeDifferentGems,
+            onTakeTwoSameGem = kahrobaActions.onTakeTwoSameGem,
+            onReserveBoardCard = kahrobaActions.onReserveBoardCard,
+            onReserveDeckTop = kahrobaActions.onReserveDeckTop,
+            onPurchaseBoardCard = kahrobaActions.onPurchaseBoardCard,
+            onPurchaseReservedCard = kahrobaActions.onPurchaseReservedCard,
+            onDiscardTokens = kahrobaActions.onDiscardTokens,
+            onSelectNoble = kahrobaActions.onSelectNoble,
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
             onRematch = effectiveReturnToLobby,

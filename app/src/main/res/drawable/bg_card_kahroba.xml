@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="200dp"
+    android:viewportWidth="320"
+    android:viewportHeight="200">
+
+    <!-- Deep Royal Velvet Parlor Backdrop -->
+    <path android:pathData="M0,0 L320,0 L320,200 L0,200 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="92"
+                android:gradientRadius="215">
+                <item android:color="#FF243B55" android:offset="0.0" />
+                <item android:color="#FF111D32" android:offset="0.58" />
+                <item android:color="#FF070C18" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm Amber Spotlight Glow -->
+    <path android:pathData="M160,96 m-116,0 a116,80 0 1,0 232,0 a116,80 0 1,0 -232,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="160"
+                android:centerY="96"
+                android:gradientRadius="116">
+                <item android:color="#40FBBF24" android:offset="0.0" />
+                <item android:color="#16D97706" android:offset="0.58" />
+                <item android:color="#00D97706" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ornate Double Gilded Border -->
+    <path
+        android:pathData="M14,14 L306,14 L306,186 L14,186 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#66F59E0B"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M20,20 L300,20 L300,180 L20,180 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#38FDE68A"
+        android:strokeWidth="1" />
+
+    <!-- Subtle Diamond Lattice Filigree -->
+    <path
+        android:pathData="M160,20 L300,100 L160,180 L20,100 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#1CFDE68A"
+        android:strokeWidth="1.2" />
+
+    <!-- Central Faceted Amber / Gold Jewel (Kahroba) -->
+    <path
+        android:pathData="M160,40 L196,68 L184,116 L160,136 L136,116 L124,68 Z"
+        android:strokeColor="#FFFEF3C7"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="128"
+                android:startY="42"
+                android:endX="192"
+                android:endY="134">
+                <item android:color="#FFFDE68A" android:offset="0.0" />
+                <item android:color="#FFF59E0B" android:offset="0.48" />
+                <item android:color="#FFB45309" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner facets -->
+    <path
+        android:pathData="M160,54 L182,74 L174,106 L160,118 L146,106 L138,74 Z"
+        android:fillColor="#44FFFBEB" />
+    <path
+        android:pathData="M160,40 L160,136 M124,68 L196,68 M136,116 L184,116"
+        android:fillColor="#00000000"
+        android:strokeColor="#66FFFBEB"
+        android:strokeWidth="1" />
+
+    <!-- Left Poker Chip: Ruby -->
+    <path
+        android:pathData="M94,122 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"
+        android:fillColor="#FF7F1D1D"
+        android:strokeColor="#FFFDE68A"
+        android:strokeWidth="2.5" />
+    <path
+        android:pathData="M94,118 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"
+        android:fillColor="#FFDC2626"
+        android:strokeColor="#FFFEF2F2"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M94,106 L104,118 L94,130 L84,118 Z"
+        android:fillColor="#FFFCA5A5" />
+
+    <!-- Right Poker Chip: Emerald -->
+    <path
+        android:pathData="M226,122 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"
+        android:fillColor="#FF064E3B"
+        android:strokeColor="#FFFDE68A"
+        android:strokeWidth="2.5" />
+    <path
+        android:pathData="M226,118 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0"
+        android:fillColor="#FF10B981"
+        android:strokeColor="#FFECFDF5"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M226,106 L236,118 L226,130 L216,118 Z"
+        android:fillColor="#FFA7F3D0" />
+
+    <!-- Small Sapphire Token (Top Left) -->
+    <path
+        android:pathData="M62,64 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0"
+        android:fillColor="#FF1D4ED8"
+        android:strokeColor="#FFDBEAFE"
+        android:strokeWidth="1.8" />
+    <path
+        android:pathData="M62,55 L70,64 L62,73 L54,64 Z"
+        android:fillColor="#FF93C5FD" />
+
+    <!-- Small Diamond Token (Top Right) -->
+    <path
+        android:pathData="M258,64 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0"
+        android:fillColor="#FFE2E8F0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8" />
+    <path
+        android:pathData="M258,55 L266,64 L258,73 L250,64 Z"
+        android:fillColor="#FF38BDF8" />
+
+    <!-- Sparkle stars -->
+    <path android:pathData="M126,44 L128,49 L133,51 L128,53 L126,58 L124,53 L119,51 L124,49 Z" android:fillColor="#FFFEF08A" />
+    <path android:pathData="M204,48 L206,52 L210,54 L206,56 L204,60 L202,56 L198,54 L202,52 Z" android:fillColor="#FFFEF08A" />
+    <path android:pathData="M160,156 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" android:fillColor="#FFFDE047" />
+</vector>

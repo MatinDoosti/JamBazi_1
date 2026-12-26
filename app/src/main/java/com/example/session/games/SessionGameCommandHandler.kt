@@ -20,6 +20,10 @@ import com.example.game.daberna.DabernaCommand
 import com.example.game.daberna.DabernaMatchState
 import com.example.game.daberna.DabernaPhase
 import com.example.game.daberna.DabernaWireCodec
+import com.example.game.kahroba.KahrobaCommand
+import com.example.game.kahroba.KahrobaMatchState
+import com.example.game.kahroba.KahrobaPhase
+import com.example.game.kahroba.KahrobaWireCodec
 import com.example.game.bluff.BluffPhase
 import com.example.game.bluff.BluffWireCodec
 import com.example.game.football.FootballCommand
@@ -160,7 +164,8 @@ internal class SessionGameCommandHandler(
     private val bluffState: () -> BluffMatchState? = { null },
     private val triviaState: () -> TriviaMatchState? = { null },
     private val golYaPoochState: () -> GolYaPoochMatchState? = { null },
-    private val dabernaState: () -> DabernaMatchState? = { null }
+    private val dabernaState: () -> DabernaMatchState? = { null },
+    private val kahrobaState: () -> KahrobaMatchState? = { null }
 ) {
 
     // -------------------------------------------------------------------------
@@ -1823,6 +1828,32 @@ internal class SessionGameCommandHandler(
             "daberna-$tagSuffix-m$matchNo-d${db.drawnNumbers.size}-s${db.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
         )
         return dispatch(unique, DabernaWireCodec.encodeToEnvelope(command))
+    }
+
+    // -------------------------------------------------------------------------
+    // Kahroba / Splendor (Phase 63 — JBKH wire codec, blind-reserve redaction)
+    // -------------------------------------------------------------------------
+
+    fun dispatchKahrobaCommand(command: KahrobaCommand, tagSuffix: String = "cmd"): Result<ActionId> {
+        val kh = kahrobaState()
+            ?: return Result.failure(IllegalStateException("مسابقه فعال «کهربا» وجود ندارد."))
+        if (kh.phase == KahrobaPhase.MATCH_FINISHED) {
+            return Result.failure(IllegalStateException("مسابقه «کهربا» به پایان رسیده است."))
+        }
+        if (!kh.isParticipant(localPlayerId)) {
+            return Result.failure(IllegalStateException("شما عضو این مسابقه نیستید."))
+        }
+        if (command is KahrobaCommand.SelectVariant && kh.sequenceNumber > 0L) {
+            return Result.failure(IllegalStateException("تغییر گونه فقط پیش از اولین حرکت مجاز است."))
+        }
+        if (command !is KahrobaCommand.SelectVariant && kh.activePlayerId != localPlayerId) {
+            return Result.failure(IllegalStateException("الان نوبت شما نیست."))
+        }
+        val matchNo = completedMatchCount()
+        val unique = ActionId(
+            "kahroba-$tagSuffix-m$matchNo-s${kh.sequenceNumber}-actor:${localPlayerId.value}|${nextActionId("seq").value}"
+        )
+        return dispatch(unique, KahrobaWireCodec.encodeToEnvelope(command))
     }
 
     private fun dispatch(actionId: ActionId, envelope: VersionedPayloadEnvelope): Result<ActionId> {

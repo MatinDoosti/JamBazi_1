@@ -105,6 +105,9 @@ import com.example.game.daberna.DabernaConstants
 import com.example.game.daberna.DabernaDaubMode
 import com.example.game.daberna.DabernaRulesConfig
 import com.example.game.daberna.DabernaVariant
+import com.example.game.kahroba.KahrobaConstants
+import com.example.game.kahroba.KahrobaRulesConfig
+import com.example.game.kahroba.KahrobaVariant
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballFormation
 import com.example.game.football.FootballRulesConfig
@@ -330,6 +333,12 @@ val PASS_AND_PLAY_GAME_OPTIONS: List<PassAndPlayGameOption> = listOf(
         gameId = DabernaConstants.GAME_ID,
         mode = PassAndPlayMode.TABLETOP_TURN_BASED,
         descriptionFa = "دبرنای اصیل ایرانی: کارت‌های ۳×۹ روی یک گوشی (۲ تا ۴ نفر) یا «حالت کیسه مهره‌کشی دورهمی» برای کارت‌های کاغذی!",
+        icon = Icons.Filled.GridOn
+    ),
+    buildPassAndPlayOption(
+        gameId = KahrobaConstants.GAME_ID,
+        mode = PassAndPlayMode.TABLETOP_TURN_BASED,
+        descriptionFa = "کهربا (Splendor) روی یک گوشی: دسته دقیق ۹۰ کارتی، ۱۰ اشراف‌زاده، ۴ گونه و ژتون‌های سه‌بعدی (کارت رزرو کور فقط برای مالک نمایش داده می‌شود)!",
         icon = Icons.Filled.GridOn
     )
 )
@@ -589,7 +598,8 @@ fun PassAndPlaySetupSheet(
     onStartBluffMatch: ((playerNames: List<String>, config: BluffRulesConfig) -> Unit)? = null,
     onStartTriviaMatch: ((playerNames: List<String>, config: TriviaRulesConfig) -> Unit)? = null,
     onStartGolYaPoochMatch: ((playerNames: List<String>, config: GolYaPoochRulesConfig) -> Unit)? = null,
-    onStartDabernaMatch: ((playerNames: List<String>, config: DabernaRulesConfig) -> Unit)? = null
+    onStartDabernaMatch: ((playerNames: List<String>, config: DabernaRulesConfig) -> Unit)? = null,
+    onStartKahrobaMatch: ((playerNames: List<String>, config: KahrobaRulesConfig) -> Unit)? = null
 ) {
     val option = remember(gameId) {
         PASS_AND_PLAY_GAME_OPTIONS.firstOrNull { it.gameId == gameId }
@@ -628,6 +638,7 @@ fun PassAndPlaySetupSheet(
     var dabernaVariant by remember(option.gameId) { mutableStateOf(DabernaVariant.CLASSIC_90) }
     var dabernaDaubMode by remember(option.gameId) { mutableStateOf(DabernaDaubMode.MANUAL) }
     var dabernaPartyCallerMode by remember(option.gameId) { mutableStateOf(false) }
+    var kahrobaVariant by remember(option.gameId) { mutableStateOf(KahrobaVariant.CLASSIC_15) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -937,6 +948,31 @@ fun PassAndPlaySetupSheet(
                                         .testTag("daberna_pnp_daub_${mode.wireCode}")
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            if (option.gameId == KahrobaConstants.GAME_ID) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "گونه بازی کهربا",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        KahrobaVariant.entries.forEach { variant ->
+                            FilterChip(
+                                selected = kahrobaVariant == variant,
+                                onClick = { kahrobaVariant = variant },
+                                label = { Text(variant.titleFa, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("kahroba_pnp_variant_${variant.wireCode}")
+                            )
                         }
                     }
                 }
@@ -1706,6 +1742,13 @@ fun PassAndPlaySetupSheet(
                                         partyCallerMode = dabernaPartyCallerMode,
                                         autoDrawEnabled = !dabernaPartyCallerMode
                                     )
+                                )
+                            } else if (option.gameId == KahrobaConstants.GAME_ID &&
+                                onStartKahrobaMatch != null
+                            ) {
+                                onStartKahrobaMatch(
+                                    sanitizedNames,
+                                    KahrobaRulesConfig(variant = kahrobaVariant)
                                 )
                             } else if (option.gameId == TriviaConstants.GAME_ID &&
                                 onStartTriviaMatch != null

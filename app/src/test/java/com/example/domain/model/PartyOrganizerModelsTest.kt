@@ -86,7 +86,7 @@ class PartyOrganizerModelsTest {
     @Test
     fun pickerEngine_filtersAllFourteenGamesAndAvoidsImmediateRepeat() {
         val candidates = buildPartyGameCandidates(DefaultGameRegistry.create().catalogGames())
-        assertEquals(23, candidates.size)
+        assertEquals(24, candidates.size)
 
         val fourPlayerPassAndPlay = PartyGamePickerEngine.eligibleGames(
             candidates = candidates,

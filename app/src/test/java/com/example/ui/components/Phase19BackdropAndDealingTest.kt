@@ -34,7 +34,8 @@ class Phase19BackdropAndDealingTest {
             "bluff",
             "trivia",
             "gol_ya_pooch",
-            "daberna"
+            "daberna",
+            "kahroba"
         )
 
         val resNames = gameIds.map { id ->
@@ -44,9 +45,9 @@ class Phase19BackdropAndDealingTest {
             name!!
         }
 
-        assertEquals(22, resNames.size)
+        assertEquals(23, resNames.size)
         // Phase 37A: haft_khabis and hokm intentionally share the crimson Persian carpet backdrop.
-        assertEquals(21, resNames.toSet().size)
+        assertEquals(22, resNames.toSet().size)
         assertEquals("bg_card_pantomime", gameBackdropResName("pantomime"))
         assertEquals("bg_card_snakes_and_ladders", gameBackdropResName("snakes_and_ladders"))
         assertEquals("bg_card_sher_yadet_nare", gameBackdropResName("sher_yadet_nare"))
@@ -58,6 +59,7 @@ class Phase19BackdropAndDealingTest {
         assertEquals("bg_card_trivia", gameBackdropResName("trivia"))
         assertEquals("bg_card_gol_ya_pooch", gameBackdropResName("gol_ya_pooch"))
         assertEquals("bg_card_daberna", gameBackdropResName("daberna"))
+        assertEquals("bg_card_kahroba", gameBackdropResName("kahroba"))
         assertEquals("bg_chahar_barg_crimson_carpet", gameBackdropResName("haft_khabis"))
         assertEquals("bg_chahar_barg_crimson_carpet", gameBackdropResName("hokm"))
         assertNull(gameBackdropResName("unknown_game"))

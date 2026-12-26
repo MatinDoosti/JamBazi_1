@@ -87,6 +87,9 @@ import com.example.game.golyapooch.GolYaPoochPhase
 import com.example.game.daberna.DabernaBotAi
 import com.example.game.daberna.DabernaConstants
 import com.example.game.daberna.DabernaPhase
+import com.example.game.kahroba.KahrobaBotAi
+import com.example.game.kahroba.KahrobaConstants
+import com.example.game.kahroba.KahrobaPhase
 import com.example.game.football.FootballConstants
 import com.example.game.football.FootballPhase
 import com.example.game.chess.ChessConstants
@@ -134,6 +137,7 @@ import com.example.ui.bluff.BluffGameplayScreen
 import com.example.ui.trivia.TriviaGameplayScreen
 import com.example.ui.golyapooch.GolYaPoochGameplayScreen
 import com.example.ui.daberna.DabernaGameplayScreen
+import com.example.ui.kahroba.KahrobaGameplayScreen
 import com.example.ui.football.FootballGameplayScreen
 import com.example.ui.chess.ChessGameplayScreen
 import kotlinx.coroutines.Dispatchers
@@ -641,6 +645,32 @@ fun PassAndPlayHostScreen(
         controller.stepDabernaBotActions()
     }
 
+    val kahrobaStateForLoop = uiState.snapshot.activeKahrobaState
+    val isKahrobaBotTurn = uiState.gameId == KahrobaConstants.GAME_ID &&
+        uiState.isSoloAiMode &&
+        !isQuickSettingsOpen &&
+        !isQuickGuideOpen &&
+        kahrobaStateForLoop != null &&
+        kahrobaStateForLoop.phase == KahrobaPhase.PLAYING &&
+        kahrobaStateForLoop.activePlayerId != null &&
+        kahrobaStateForLoop.activePlayerId in uiState.botPlayerIds
+    val kahrobaAnimSpeed = com.example.ui.components.LocalGameAnimationSpeed.current
+    LaunchedEffect(
+        isKahrobaBotTurn,
+        kahrobaStateForLoop?.sequenceNumber,
+        kahrobaStateForLoop?.subPhase,
+        kahrobaStateForLoop?.activePlayerId,
+        kahrobaAnimSpeed
+    ) {
+        if (!isKahrobaBotTurn) return@LaunchedEffect
+        val delayMs = KahrobaBotAi.turnThinkDelayMs(
+            difficulty = com.example.domain.model.BotDifficulty.MEDIUM,
+            speed = kahrobaAnimSpeed
+        )
+        if (delayMs > 0L) delay(delayMs)
+        controller.stepKahrobaBotTurn()
+    }
+
     val triviaStateForLoop = uiState.snapshot.activeTriviaState
     val isTriviaBotCategoryTurn = uiState.gameId == TriviaConstants.GAME_ID &&
         uiState.isSoloAiMode &&
@@ -680,7 +710,7 @@ fun PassAndPlayHostScreen(
                     .fillMaxSize()
                     .testTag("pnp_host_screen")
             ) {
-                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID && uiState.gameId != DabernaConstants.GAME_ID) {
+                if (uiState.gameId != ChessConstants.GAME_ID && uiState.gameId != BattleshipConstants.GAME_ID && uiState.gameId != FootballConstants.GAME_ID && uiState.gameId != BluffConstants.GAME_ID && uiState.gameId != TriviaConstants.GAME_ID && uiState.gameId != GolYaPoochConstants.GAME_ID && uiState.gameId != DabernaConstants.GAME_ID && uiState.gameId != KahrobaConstants.GAME_ID) {
                     PassAndPlayTurnStrip(
                         gameTitleFa = gameTitleFa,
                         activePlayerName = uiState.activePlayerName,
@@ -709,7 +739,8 @@ fun PassAndPlayHostScreen(
                         isFootballBotThinking = isFootballBotThinking,
                         onFootballAnimationBusyChanged = { isFootballAnimating = it },
                         onOpenGuide = { isQuickGuideOpen = true },
-                        onOpenQuickSettings = { isQuickSettingsOpen = true }
+                        onOpenQuickSettings = { isQuickSettingsOpen = true },
+                        soundEffectsEnabled = inGamePreferences.soundEffectsEnabled
                     )
                 }
             }
@@ -979,7 +1010,8 @@ private fun PassAndPlayGameContent(
     isFootballBotThinking: Boolean = false,
     onFootballAnimationBusyChanged: (Boolean) -> Unit = {},
     onOpenGuide: (() -> Unit)? = null,
-    onOpenQuickSettings: (() -> Unit)? = null
+    onOpenQuickSettings: (() -> Unit)? = null,
+    soundEffectsEnabled: Boolean = true
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1521,6 +1553,33 @@ private fun PassAndPlayGameContent(
                 onClaimPrize = { actorId, prize ->
                     controller.claimDabernaPrize(actorId, prize)
                 },
+                onOpenGuide = { onOpenGuide?.invoke() },
+                onOpenQuickSettings = { onOpenQuickSettings?.invoke() },
+                onRematch = controller::rematch,
+                onExit = if (isFinished) onExitToHome else onRequestExit
+            )
+        }
+        KahrobaConstants.GAME_ID -> {
+            val state = snapshot.activeKahrobaState ?: return
+            val isFinished = state.phase == KahrobaPhase.MATCH_FINISHED
+            val viewerId = if (uiState.isSoloAiMode) {
+                uiState.playerIds.firstOrNull { it !in uiState.botPlayerIds } ?: uiState.activePlayerId
+            } else {
+                state.activePlayerId ?: uiState.activePlayerId
+            }
+            KahrobaGameplayScreen(
+                state = state,
+                viewerPlayerId = viewerId,
+                isHotseatMultiPlayer = !uiState.isSoloAiMode && state.players.size > 1,
+                soundEffectsEnabled = soundEffectsEnabled,
+                onTakeDifferentGems = { controller.takeKahrobaDifferentGems(it) },
+                onTakeTwoSameGem = { controller.takeKahrobaTwoSameGem(it) },
+                onReserveBoardCard = { t, s -> controller.reserveKahrobaBoardCard(t, s) },
+                onReserveDeckTop = { t -> controller.reserveKahrobaDeckTop(t) },
+                onPurchaseBoardCard = { t, s -> controller.purchaseKahrobaBoardCard(t, s) },
+                onPurchaseReservedCard = { id -> controller.purchaseKahrobaReservedCard(id) },
+                onDiscardTokens = { controller.discardKahrobaTokens(it) },
+                onSelectNoble = { controller.selectKahrobaNoble(it) },
                 onOpenGuide = { onOpenGuide?.invoke() },
                 onOpenQuickSettings = { onOpenQuickSettings?.invoke() },
                 onRematch = controller::rematch,

@@ -36,7 +36,10 @@ enum class GameSfxCue {
     WHISTLE_BLOW,
     GOAL_CHEER,
     DABERNA_TILE_DRAW,
-    DABERNA_CHIP_PLACE
+    DABERNA_CHIP_PLACE,
+    GEM_CHIP_CLINK,
+    CARD_PURCHASE_CHIME,
+    NOBLE_VISIT_FANFARE
 }
 
 /**
@@ -110,6 +113,9 @@ object GameSfxSynthesizer {
         GameSfxCue.GOAL_CHEER -> goalCheer(durationMs = 560, gain = 0.34)
         GameSfxCue.DABERNA_TILE_DRAW -> woodenBarrelTileDraw(durationMs = 155, gain = 0.34)
         GameSfxCue.DABERNA_CHIP_PLACE -> rubyChipPlace(durationMs = 72, gain = 0.28)
+        GameSfxCue.GEM_CHIP_CLINK -> gemChipClink(durationMs = 68, gain = 0.26)
+        GameSfxCue.CARD_PURCHASE_CHIME -> cardPurchaseChime(durationMs = 290, gain = 0.30)
+        GameSfxCue.NOBLE_VISIT_FANFARE -> nobleVisitFanfare(durationMs = 460, gain = 0.34)
     }
 
     private fun tone(freqStart: Double, freqEnd: Double, durationMs: Int, gain: Double): ShortArray {
@@ -422,6 +428,57 @@ object GameSfxSynthesizer {
         }
         return out
     }
+
+    /**
+     * Crisp ceramic poker-chip click for Kahroba gem token pickups.
+     */
+    private fun gemChipClink(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            val ceramic = sin(2.0 * PI * 1980.0 * i / SAMPLE_RATE) * exp(-36.0 * t) * 0.45
+            val body = sin(2.0 * PI * (820.0 + 180.0 * t) * i / SAMPLE_RATE) * exp(-24.0 * t) * 0.40
+            val tick = sin(2.0 * PI * 3240.0 * i / SAMPLE_RATE) * exp(-60.0 * t) * 0.22
+            val sample = (ceramic + body + tick) * gain * Short.MAX_VALUE
+            out[i] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Shimmering jewel chord when purchasing a development card in Kahroba.
+     */
+    private fun cardPurchaseChime(durationMs: Int, gain: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationMs) / 1000
+        val out = ShortArray(count)
+        val freqs = listOf(587.33, 880.0, 1174.66, 1760.0)
+        for (i in 0 until count) {
+            val t = i.toDouble() / count.coerceAtLeast(1)
+            var sum = 0.0
+            freqs.forEachIndexed { idx, freq ->
+                val delay = idx * 0.09
+                if (t >= delay) {
+                    val lt = (t - delay) / (1.0 - delay).coerceAtLeast(0.01)
+                    val env = (if (lt < 0.04) lt / 0.04 else 1.0) * exp(-4.8 * lt)
+                    sum += sin(2.0 * PI * freq * i / SAMPLE_RATE) * env * 0.28
+                }
+            }
+            out[i] = (sum * gain * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Regal golden brass/harp flourish for Noble visits and City claims.
+     */
+    private fun nobleVisitFanfare(durationMs: Int, gain: Double): ShortArray =
+        arpeggio(
+            freqs = listOf(440.0, 554.37, 659.25, 880.0, 1108.73),
+            stepMs = durationMs / 5,
+            gain = gain
+        )
 
     private fun playPcm(samples: ShortArray) {
         val bufferBytes = samples.size * 2

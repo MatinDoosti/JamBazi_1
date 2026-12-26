@@ -384,6 +384,22 @@ interface SessionGateway {
         Result.failure(UnsupportedOperationException("markDabernaCell not implemented"))
     suspend fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType): Result<Unit> =
         Result.failure(UnsupportedOperationException("claimDabernaPrize not implemented"))
+    suspend fun takeKahrobaDifferentGems(gems: Set<com.example.game.kahroba.KahrobaGem>): Result<Unit> =
+        Result.failure(UnsupportedOperationException("takeKahrobaDifferentGems not implemented"))
+    suspend fun takeKahrobaTwoSameGem(gem: com.example.game.kahroba.KahrobaGem): Result<Unit> =
+        Result.failure(UnsupportedOperationException("takeKahrobaTwoSameGem not implemented"))
+    suspend fun reserveKahrobaBoardCard(tier: Int, slot: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("reserveKahrobaBoardCard not implemented"))
+    suspend fun reserveKahrobaDeckTop(tier: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("reserveKahrobaDeckTop not implemented"))
+    suspend fun purchaseKahrobaBoardCard(tier: Int, slot: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("purchaseKahrobaBoardCard not implemented"))
+    suspend fun purchaseKahrobaReservedCard(cardId: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("purchaseKahrobaReservedCard not implemented"))
+    suspend fun discardKahrobaTokens(tokens: Map<com.example.game.kahroba.KahrobaGem, Int>): Result<Unit> =
+        Result.failure(UnsupportedOperationException("discardKahrobaTokens not implemented"))
+    suspend fun selectKahrobaNoble(nobleId: Int): Result<Unit> =
+        Result.failure(UnsupportedOperationException("selectKahrobaNoble not implemented"))
     suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
         Result.failure(UnsupportedOperationException("submitTriviaAnswer not implemented"))
     suspend fun useTriviaLifeline(lifeline: com.example.game.trivia.TriviaLifeline): Result<Unit> =
@@ -1415,6 +1431,38 @@ class JamBaziSessionManager(
 
     override suspend fun claimDabernaPrize(prizeType: com.example.game.daberna.DabernaPrizeType): Result<Unit> =
         activeController?.claimDabernaPrize(prizeType)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun takeKahrobaDifferentGems(gems: Set<com.example.game.kahroba.KahrobaGem>): Result<Unit> =
+        activeController?.takeKahrobaDifferentGems(gems)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun takeKahrobaTwoSameGem(gem: com.example.game.kahroba.KahrobaGem): Result<Unit> =
+        activeController?.takeKahrobaTwoSameGem(gem)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun reserveKahrobaBoardCard(tier: Int, slot: Int): Result<Unit> =
+        activeController?.reserveKahrobaBoardCard(tier, slot)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun reserveKahrobaDeckTop(tier: Int): Result<Unit> =
+        activeController?.reserveKahrobaDeckTop(tier)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun purchaseKahrobaBoardCard(tier: Int, slot: Int): Result<Unit> =
+        activeController?.purchaseKahrobaBoardCard(tier, slot)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun purchaseKahrobaReservedCard(cardId: Int): Result<Unit> =
+        activeController?.purchaseKahrobaReservedCard(cardId)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun discardKahrobaTokens(tokens: Map<com.example.game.kahroba.KahrobaGem, Int>): Result<Unit> =
+        activeController?.discardKahrobaTokens(tokens)?.map {}
+            ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
+
+    override suspend fun selectKahrobaNoble(nobleId: Int): Result<Unit> =
+        activeController?.selectKahrobaNoble(nobleId)?.map {}
             ?: Result.failure(IllegalStateException("نشست فعالی وجود ندارد."))
 
     override suspend fun submitTriviaAnswer(questionIndex: Int, optionIndex: Int, elapsedMs: Long): Result<Unit> =
