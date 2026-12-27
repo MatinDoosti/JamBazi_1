@@ -1,8 +1,10 @@
 package com.example.ui.daberna
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.domain.model.BotDifficulty
@@ -217,5 +219,218 @@ class DabernaUiRobolectricTest {
         assertEquals(DabernaVariant.FAST_60, capturedConfig?.variant)
         assertEquals(DabernaDaubMode.AUTO, capturedConfig?.daubMode)
         assertEquals(BotDifficulty.HARD, capturedDiff)
+    }
+
+    @Test
+    fun togglesMasterBoardDialogAndClosesCleanly() {
+        val ps = participants(2)
+        val sm = DabernaStateMachine(
+            config = DabernaRulesConfig(
+                variant = DabernaVariant.CLASSIC_90,
+                daubMode = DabernaDaubMode.MANUAL
+            ),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(9, 8, 7, 6, 5, 4, 3, 2)
+        )
+        sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(1L))
+        sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(2L))
+
+        composeRule.setContent {
+            JamBaziTheme {
+                DabernaGameplayScreen(
+                    state = sm.state,
+                    viewerPlayerId = ps[0].playerId,
+                    onDrawNextTile = {},
+                    onToggleAutoDraw = {},
+                    onMarkCell = { _, _, _, _ -> },
+                    onClaimPrize = { _, _ -> },
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("daberna_master_board_button").performClick()
+        composeRule.onNodeWithTag("daberna_master_board_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_party_caller_board").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_master_board_close").performClick()
+        composeRule.onNodeWithTag("daberna_card_grid").assertIsDisplayed()
+    }
+
+    @Test
+    fun nineColumnTicketPreservesStrictLtrColumnOrder() {
+        val ps = participants(2)
+        val sm = DabernaStateMachine(
+            config = DabernaRulesConfig(
+                variant = DabernaVariant.CLASSIC_90,
+                daubMode = DabernaDaubMode.MANUAL
+            ),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(4, 5, 6, 7, 8, 9, 1, 2)
+        )
+        val card = sm.state.players.first().cards.first()
+        val firstColNum = (0 until card.rows).firstNotNullOf { card.valueAt(it, 0) }
+        val lastColNum = (0 until card.rows).firstNotNullOf { card.valueAt(it, 8) }
+
+        composeRule.setContent {
+            JamBaziTheme {
+                DabernaGameplayScreen(
+                    state = sm.state,
+                    viewerPlayerId = ps[0].playerId,
+                    onDrawNextTile = {},
+                    onToggleAutoDraw = {},
+                    onMarkCell = { _, _, _, _ -> },
+                    onClaimPrize = { _, _ -> },
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        val leftBounds = composeRule.onNodeWithTag("daberna_cell_$firstColNum").getUnclippedBoundsInRoot()
+        val rightBounds = composeRule.onNodeWithTag("daberna_cell_$lastColNum").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Expected column 0 ($firstColNum) left=${leftBounds.left} < column 8 ($lastColNum) left=${rightBounds.left}",
+            leftBounds.left < rightBounds.left
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeTabletopRendersAllZonesWithoutClipping() {
+        val ps = participants(3)
+        val sm = DabernaStateMachine(
+            config = DabernaRulesConfig(
+                variant = DabernaVariant.CLASSIC_90,
+                daubMode = DabernaDaubMode.MANUAL
+            ),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(11, 13, 17, 19, 23, 29, 31, 37)
+        )
+        sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(1L))
+        sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(2L))
+
+        composeRule.setContent {
+            JamBaziTheme {
+                DabernaGameplayScreen(
+                    state = sm.state,
+                    viewerPlayerId = ps[0].playerId,
+                    onDrawNextTile = {},
+                    onToggleAutoDraw = {},
+                    onMarkCell = { _, _, _, _ -> },
+                    onClaimPrize = { _, _ -> },
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("daberna_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_current_tile").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_recent_calls_rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_opponent_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_card_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_claim_single_line").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_claim_double_line").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_claim_daberna").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_draw_tile_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactViewportRendersCoreControlsAndTicket() {
+        val ps = participants(2)
+        val sm = DabernaStateMachine(
+            config = DabernaRulesConfig(
+                variant = DabernaVariant.CLASSIC_90,
+                daubMode = DabernaDaubMode.MANUAL
+            ),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(3, 1, 4, 1, 5, 9, 2, 6)
+        )
+        sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(1L))
+
+        composeRule.setContent {
+            JamBaziTheme {
+                DabernaGameplayScreen(
+                    state = sm.state,
+                    viewerPlayerId = ps[0].playerId,
+                    onDrawNextTile = {},
+                    onToggleAutoDraw = {},
+                    onMarkCell = { _, _, _, _ -> },
+                    onClaimPrize = { _, _ -> },
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("daberna_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_current_tile").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_card_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_claim_daberna").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_draw_tile_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryModalShowsRankingsAndActionButtons() {
+        val ps = participants(3)
+        val sm = DabernaStateMachine(
+            config = DabernaRulesConfig(
+                variant = DabernaVariant.CLASSIC_90,
+                daubMode = DabernaDaubMode.AUTO
+            ),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(21, 22, 23, 24, 25, 26, 27, 28)
+        )
+        var guard = 0
+        while (sm.state.phase != com.example.game.daberna.DabernaPhase.MATCH_FINISHED && guard < 95) {
+            guard++
+            sm.applyCommandForActor(ps[0].playerId, DabernaCommand.DrawNextTile(guard.toLong()))
+            val p1 = sm.state.players.first()
+            DabernaPrizeType.entries.forEach { prize ->
+                if (!sm.state.isPrizeAwarded(prize) && p1.canClaimPrize(prize, sm.state.drawnSet)) {
+                    sm.applyCommandForActor(p1.playerId, DabernaCommand.ClaimPrize(prize, guard.toLong()))
+                }
+            }
+        }
+        assertEquals(com.example.game.daberna.DabernaPhase.MATCH_FINISHED, sm.state.phase)
+
+        var rematchClicked = false
+        var exitClicked = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                DabernaGameplayScreen(
+                    state = sm.state,
+                    viewerPlayerId = ps[0].playerId,
+                    onDrawNextTile = {},
+                    onToggleAutoDraw = {},
+                    onMarkCell = { _, _, _, _ -> },
+                    onClaimPrize = { _, _ -> },
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = { rematchClicked = true },
+                    onExit = { exitClicked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("daberna_result_overlay").assertIsDisplayed()
+        composeRule.onNodeWithText("دست دوباره").assertIsDisplayed()
+        composeRule.onNodeWithText("خروج").assertIsDisplayed()
+        composeRule.onNodeWithTag("daberna_victory_rematch_btn").performClick()
+        composeRule.onNodeWithTag("daberna_victory_exit_btn").performClick()
+        assertTrue(rematchClicked)
+        assertTrue(exitClicked)
     }
 }
