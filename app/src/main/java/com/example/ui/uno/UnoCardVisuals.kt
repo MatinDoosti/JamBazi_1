@@ -32,12 +32,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.SaffronGoldLight
 import androidx.compose.material3.Button
@@ -733,14 +736,15 @@ internal fun MattelUnoCardBack(
             Surface(
                 shape = CircleShape,
                 color = UnoPenaltyCrimson,
-                border = BorderStroke(1.5.dp, Color.White),
+                border = BorderStroke(1.5.dp, UnoPalette.BrassBright),
+                shadowElevation = 5.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(2.dp)
                     .testTag("uno_pending_penalty_badge")
             ) {
                 Text(
-                    text = "+${PersianDigits.format(pendingDrawCount)}",
+                    text = unoBidiIsolate("+${PersianDigits.format(pendingDrawCount)}"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Black,
                     color = UnoCardOnColor,
@@ -778,6 +782,257 @@ internal fun UnoWildQuadrantsMiniBadge(
 }
 
 @Composable
+internal fun UnoWildColorPickerCard(
+    title: String,
+    subtitle: String,
+    colors: List<UnoCardColor> = UnoCardColor.PLAYABLE_COLORS,
+    compact: Boolean = false,
+    landscape: Boolean = false,
+    onSelectColor: (UnoCardColor) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val hubSpin = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!animationsEnabled || GamePacingConfig.instantForTests) {
+            hubSpin.snapTo(360f)
+        } else {
+            hubSpin.snapTo(0f)
+            hubSpin.animateTo(
+                targetValue = 360f,
+                animationSpec = tween(durationMillis = 640, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val wheelSize = when {
+        landscape -> 154.dp
+        compact -> 174.dp
+        else -> 212.dp
+    }
+    val hubSize = when {
+        landscape -> 36.dp
+        compact -> 42.dp
+        else -> 48.dp
+    }
+    val cardWidthMax = when {
+        landscape -> 292.dp
+        compact -> 278.dp
+        else -> 328.dp
+    }
+    val fourColors = remember(colors) {
+        if (colors.size >= 4) colors.take(4) else UnoCardColor.PLAYABLE_COLORS
+    }
+
+    Surface(
+        shape = RoundedCornerShape(if (compact || landscape) 22.dp else 26.dp),
+        color = UnoPalette.WalnutCard,
+        border = BorderStroke(width = 1.8.dp, brush = unoBrassBorderBrush()),
+        shadowElevation = 18.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = cardWidthMax)
+            .testTag("uno_wild_color_dialog")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (compact || landscape) 14.dp else 20.dp,
+                    vertical = if (landscape) 10.dp else if (compact) 12.dp else 18.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (landscape) 7.dp else if (compact) 9.dp else 13.dp)
+        ) {
+            Text(
+                text = title,
+                style = unoTightTextStyle(
+                    MaterialTheme.typography.titleMedium,
+                    if (compact || landscape) 14.5.sp else 18.sp,
+                    if (compact || landscape) 17.5.sp else 22.sp
+                ),
+                fontWeight = FontWeight.Black,
+                color = UnoPalette.BrassBright,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!landscape) {
+                Text(
+                    text = subtitle,
+                    style = unoTightTextStyle(
+                        MaterialTheme.typography.bodySmall,
+                        if (compact) 10.sp else 12.sp,
+                        if (compact) 13.sp else 16.sp
+                    ),
+                    color = UnoPalette.TextMutedWarm,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+
+            // چرخ ۴ربعی سلطنتی انتخاب رنگ وحشی با قاب گردو و برنج + نشانه هندسی کوررنگی
+            Box(
+                modifier = Modifier
+                    .size(wheelSize)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF2B3E66), UnoPalette.WalnutDeep)
+                        )
+                    )
+                    .padding(if (landscape) 6.dp else 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        UnoColorWheelQuadrant(
+                            color = fourColors[0],
+                            cornerShape = RoundedCornerShape(topStart = 100.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectColor(fourColors[0]) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                        UnoColorWheelQuadrant(
+                            color = fourColors[1],
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 100.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectColor(fourColors[1]) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        UnoColorWheelQuadrant(
+                            color = fourColors[2],
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 100.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectColor(fourColors[2]) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                        UnoColorWheelQuadrant(
+                            color = fourColors[3],
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 100.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectColor(fourColors[3]) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                }
+
+                // مرکز طلایی چرخ رنگ
+                Surface(
+                    shape = CircleShape,
+                    color = UnoPalette.WalnutCardInner,
+                    border = BorderStroke(2.dp, UnoPalette.BrassBright),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .size(hubSize)
+                        .graphicsLayer { rotationZ = hubSpin.value }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        UnoColorBlindShapeGlyph(
+                            color = UnoCardColor.WILD,
+                            tint = UnoPalette.BrassBright,
+                            sizeDp = if (landscape) 18.dp else if (compact) 21.dp else 24.dp
+                        )
+                    }
+                }
+            }
+
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "انصراف",
+                    fontWeight = FontWeight.Bold,
+                    color = UnoPalette.IvoryCream
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnoColorWheelQuadrant(
+    color: UnoCardColor,
+    cornerShape: RoundedCornerShape,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = unoColorStyle(color)
+    Surface(
+        shape = cornerShape,
+        color = Color.Transparent,
+        border = BorderStroke(1.3.dp, UnoPalette.BrassBright.copy(alpha = 0.78f)),
+        shadowElevation = 5.dp,
+        modifier = modifier
+            .clip(cornerShape)
+            .clickable(onClick = onClick)
+            .testTag("uno_wild_color_${color.wireCode}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            lerp(style.fill, Color.White, 0.14f),
+                            style.deepBorder
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
+            ) {
+                UnoColorBlindShapeGlyph(
+                    color = color,
+                    tint = style.onFill,
+                    sizeDp = if (compact) 16.dp else 22.dp
+                )
+                Text(
+                    text = color.titleFa,
+                    style = unoTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        if (compact) 9.5.sp else 11.5.sp,
+                        if (compact) 11.sp else 13.5.sp
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = style.onFill,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun UnoWildColorPickerDialog(
     title: String,
     subtitle: String,
@@ -785,114 +1040,17 @@ internal fun UnoWildColorPickerDialog(
     onSelectColor: (UnoCardColor) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val wheelSpin = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (GamePacingConfig.instantForTests) {
-            wheelSpin.snapTo(360f)
-        } else {
-            wheelSpin.snapTo(0f)
-            wheelSpin.animateTo(
-                targetValue = 360f,
-                animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
-            )
-        }
+    Dialog(onDismissRequest = onDismiss) {
+        UnoWildColorPickerCard(
+            title = title,
+            subtitle = subtitle,
+            colors = colors,
+            compact = false,
+            landscape = false,
+            onSelectColor = onSelectColor,
+            onDismiss = onDismiss
+        )
     }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xF7240D1A),
-        titleContentColor = Color(0xFFFFEFC8),
-        textContentColor = Color(0xFFF3E7ED),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.testTag("uno_wild_color_dialog"),
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = Color(0xFFFFEFC8)
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE5D2DC))
-                // Vivid spinning 4-color casino wheel emblem
-                val wheelColors = colors.map { unoColorStyle(it).fill }
-                Box(
-                    modifier = Modifier.size(112.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(
-                        modifier = Modifier
-                            .size(112.dp)
-                            .graphicsLayer { rotationZ = wheelSpin.value }
-                    ) {
-                        val sweep = 360f / wheelColors.size.coerceAtLeast(1)
-                        val pad = 6.dp.toPx()
-                        val arcSize = Size(size.width - pad * 2f, size.height - pad * 2f)
-                        val arcTopLeft = Offset(pad, pad)
-                        wheelColors.forEachIndexed { idx, fill ->
-                            drawArc(
-                                color = fill,
-                                startAngle = idx * sweep - 90f,
-                                sweepAngle = sweep,
-                                useCenter = true,
-                                topLeft = arcTopLeft,
-                                size = arcSize
-                            )
-                            drawArc(
-                                color = Color.White.copy(alpha = 0.72f),
-                                startAngle = idx * sweep - 90f,
-                                sweepAngle = sweep,
-                                useCenter = true,
-                                topLeft = arcTopLeft,
-                                size = arcSize,
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                        }
-                        drawCircle(
-                            color = SaffronGoldLight,
-                            radius = size.minDimension * 0.5f - 3.dp.toPx(),
-                            style = Stroke(width = 3.dp.toPx())
-                        )
-                        drawCircle(
-                            color = Color(0xFF1F0A16),
-                            radius = size.minDimension * 0.16f
-                        )
-                        drawCircle(
-                            color = SaffronGoldLight,
-                            radius = size.minDimension * 0.16f,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-                    }
-                    Text(
-                        text = "🎨",
-                        fontSize = 18.sp
-                    )
-                }
-                UnoColorGridSelector(
-                    testTagPrefix = "uno_wild_color",
-                    colors = colors,
-                    onSelectColor = onSelectColor
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("انصراف", color = SaffronGoldLight)
-            }
-        }
-    )
 }
 
 @Composable
@@ -951,9 +1109,19 @@ internal fun UnoTargetPlayerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = UnoPalette.WalnutCard,
+        titleContentColor = UnoPalette.BrassBright,
+        textContentColor = UnoPalette.IvoryCream,
+        iconContentColor = UnoPalette.BrassBright,
         modifier = Modifier.testTag(dialogTestTag),
         icon = { Icon(icon, contentDescription = null) },
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -961,35 +1129,39 @@ internal fun UnoTargetPlayerDialog(
             ) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UnoPalette.TextMutedWarm
                 )
                 candidates.forEach { p ->
                     val count = handCountsByPlayer[p.playerId] ?: 0
-                    ElevatedCard(
+                    OutlinedButton(
                         onClick = { onSelectTarget(p.playerId) },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = UnoPalette.WalnutCardInner,
+                            contentColor = UnoPalette.IvoryCream
+                        ),
+                        border = BorderStroke(1.dp, UnoPalette.BrassMid.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("${itemTagPrefix}_${p.playerId.value}"),
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                        )
+                            .heightIn(min = 48.dp)
+                            .testTag("${itemTagPrefix}_${p.playerId.value}")
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = p.displayName,
-                                style = MaterialTheme.typography.titleSmall
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${PersianDigits.format(count)} کارت",
+                                text = "${unoBidiIsolate(PersianDigits.format(count))} کارت",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.SemiBold,
+                                color = UnoPalette.BrassBright
                             )
                         }
                     }
@@ -1002,7 +1174,7 @@ internal fun UnoTargetPlayerDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف")
+                Text("انصراف", color = UnoPalette.IvoryCream)
             }
         }
     )
@@ -1044,10 +1216,10 @@ internal fun UnoWildDrawFourChallengeDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = UnoPalette.WalnutCard,
             tonalElevation = 8.dp,
-            shadowElevation = 10.dp,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 14.dp,
+            border = BorderStroke(1.8.dp, unoBrassBorderBrush()),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 420.dp)
@@ -1067,34 +1239,35 @@ internal fun UnoWildDrawFourChallengeDialog(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = UnoPalette.PenaltyRed.copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, UnoPalette.BrassBright.copy(alpha = 0.7f)),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Gavel,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                tint = UnoPalette.BrassBright
                             )
                         }
                     }
                     Text(
-                        text = "چالش بلوف +۴ وحشی",
+                        text = "چالش بلوف ${unoBidiIsolate("+۴")} وحشی",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontWeight = FontWeight.Black,
+                        color = UnoPalette.BrassBright
                     )
                 }
 
                 Text(
-                    text = "بازیکن «$offenderName» کارت +۴ وحشی بازی کرد (رنگ قبلی میز: ${challenge.priorActiveColor.titleFa}).",
+                    text = "بازیکن «$offenderName» کارت ${unoBidiIsolate("+۴")} وحشی بازی کرد (رنگ قبلی میز: ${challenge.priorActiveColor.titleFa}).",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = UnoPalette.IvoryCream
                 )
                 Text(
-                    text = "اگر کارت هم‌رنگ ${challenge.priorActiveColor.titleFa} در دست داشت (بلوف)، او +${PersianDigits.format(offenderPenalty)} کارت جریمه می‌کشد؛ در غیر این صورت شما +۶ کارت می‌کشید!",
+                    text = "اگر کارت هم‌رنگ ${challenge.priorActiveColor.titleFa} در دست داشت (بلوف)، او ${unoBidiIsolate("+${PersianDigits.format(offenderPenalty)}")} کارت جریمه می‌کشد؛ در غیر این صورت شما ${unoBidiIsolate("+۶")} کارت می‌کشید!",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = UnoPalette.TextMutedWarm
                 )
 
                 Column(
@@ -1103,13 +1276,18 @@ internal fun UnoWildDrawFourChallengeDialog(
                 ) {
                     Button(
                         onClick = onChallenge,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = UnoPalette.EmeraldAccent,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .testTag("uno_wd4_challenge_button")
                     ) {
                         Text(
-                            text = "به چالش کشیدن (+۴ بلوف!)",
+                            text = "به چالش کشیدن (${unoBidiIsolate("+۴")} بلوف!)",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1117,17 +1295,18 @@ internal fun UnoWildDrawFourChallengeDialog(
                     OutlinedButton(
                         onClick = onDecline,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            containerColor = UnoPalette.PenaltyRed.copy(alpha = 0.24f),
+                            contentColor = UnoPalette.IvoryCream
                         ),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                        border = BorderStroke(1.3.dp, UnoPalette.PenaltyRed),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .testTag("uno_wd4_decline_button")
                     ) {
                         Text(
-                            text = "پذیرش جریمه (+۴)",
+                            text = "پذیرش جریمه (${unoBidiIsolate("+۴")})",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1136,9 +1315,11 @@ internal fun UnoWildDrawFourChallengeDialog(
                         FilledTonalButton(
                             onClick = onDismissToStack,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                containerColor = UnoPalette.ObsidianPlaque,
+                                contentColor = UnoPalette.BrassBright
                             ),
+                            border = BorderStroke(1.dp, UnoPalette.BrassMid.copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -1151,7 +1332,7 @@ internal fun UnoWildDrawFourChallengeDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "یا انباشتن +۴ از دست",
+                                text = "یا انباشتن ${unoBidiIsolate("+۴")} از دست",
                                 fontWeight = FontWeight.Bold
                             )
                         }

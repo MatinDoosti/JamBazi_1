@@ -4,15 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import com.example.ui.theme.SaffronGoldLight
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,9 +21,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -43,21 +39,16 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,21 +56,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
-import com.example.ui.components.GameAtmosphereOverlay
-import com.example.ui.components.GameBackdropScaffold
-import com.example.ui.components.GameTableAtmosphere
-import com.example.ui.components.MatchVictoryHeader
-import com.example.ui.components.LocalTabletopAnimationsEnabled
-import com.example.ui.motion.ConfettiCannonOverlay
-import com.example.ui.motion.GameSfxCue
-import com.example.ui.motion.GameSfxSynthesizer
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.haftkhabis.HaftKhabisMatchState
 import com.example.game.haftkhabis.HaftKhabisPhase
@@ -88,13 +79,16 @@ import com.example.governance.PlayerId
 import com.example.governance.RoomGovernanceMode
 import com.example.governance.RoomParticipant
 import com.example.session.LiveSessionUiSnapshot
-import com.example.ui.theme.PlayingCardBlackSuit
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.motion.ConfettiCannonOverlay
+import com.example.ui.motion.GameSfxCue
+import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.theme.PlayingCardIvoryFace
-import com.example.ui.theme.PlayingCardRedSuit
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldInkFallback
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HaftKhabisResultsScreen(
     snapshot: LiveSessionUiSnapshot,
@@ -112,8 +106,10 @@ fun HaftKhabisResultsScreen(
     val room = snapshot.roomState
     val isMatchFinished = hkState.phase == HaftKhabisPhase.MATCH_FINISHED
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val haptics = rememberTabletopHaptics()
     LaunchedEffect(isMatchFinished) {
         if (isMatchFinished) {
+            haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
         }
     }
@@ -124,179 +120,535 @@ fun HaftKhabisResultsScreen(
         it.playerId != snapshot.localPlayerId && BotPlayerCatalog.isBotPlayerId(it.playerId)
     } && room.participants.values.count { !BotPlayerCatalog.isBotPlayerId(it.playerId) } <= 1
     val lastRound = hkState.completedRounds.lastOrNull()
+    val brassBorder = remember { hkBrassBorderBrush() }
 
-    GameBackdropScaffold(gameId = "haft_khabis") {
-        GameAtmosphereOverlay(
-            atmosphere = if (isMatchFinished) {
-                GameTableAtmosphere.VICTORY_GOLD
-            } else {
-                GameTableAtmosphere.MIDNIGHT_TABLE
-            },
-            overlayAlpha = if (isMatchFinished) 0.72f else 0.44f
+    HaftKhabisWoodFeltTableShell(victoryGlow = isMatchFinished) {
+        // لایه تاریک‌کننده مستقل (بدون ادغام semantics)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = if (isMatchFinished) 0.44f else 0.26f))
         )
         ConfettiCannonOverlay(
             active = isMatchFinished && animationsEnabled,
             modifier = Modifier.zIndex(20f)
         )
+
         Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("haft_khabis_results_screen"),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                ),
-                title = {
-                    Text(
-                        text = if (isMatchFinished) {
-                            "نتیجه نهایی هفت خبیث"
-                        } else {
-                            "نتایج راند ${PersianDigits.format(hkState.roundIndex)}"
-                        },
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                actions = {
-                    IconButton(
-                        onClick = { showLeaveDialog = true },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "خروج از اتاق"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
+                .testTag("haft_khabis_results_screen"),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing
+        ) { innerPadding ->
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("haft_khabis_results_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(innerPadding)
             ) {
-                if (room.activeVote?.isOpen == true) {
-                    item(key = "hk_res_early_vote") {
-                        HaftKhabisEarlyTerminationBanner(
-                            vote = room.activeVote,
-                            localPlayerId = snapshot.localPlayerId,
-                            onVote = onCastEarlyTerminationVote
-                        )
-                    }
-                }
+                val isLandscape = maxWidth >= maxHeight
+                val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+                val isCompactViewport = isLandscape || isCompactPortrait
 
-                item(key = "hk_winner_card") {
-                    val topWinner = if (isMatchFinished) {
-                        hkState.standings.firstOrNull()?.playerId
-                    } else {
-                        lastRound?.winnerPlayerId
-                    }
-                    val winnerName = topWinner?.let {
-                        room.participants[it]?.displayName ?: it.value
-                    } ?: "نامشخص"
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // نوار عنوان باریک بالای صفحه
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 720.dp)
+                            .statusBarsPadding()
+                            .padding(
+                                horizontal = if (isCompactViewport) 10.dp else 14.dp,
+                                vertical = if (isCompactViewport) 2.dp else 6.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        MatchVictoryHeader(
-                            titleFa = if (isMatchFinished) {
-                                "برنده نهایی (کمترین منفی): $winnerName"
+                        Text(
+                            text = if (isMatchFinished) {
+                                "نتیجه نهایی هفت خبیث"
                             } else {
-                                "برنده راند ${PersianDigits.format(hkState.roundIndex)}: $winnerName"
+                                "نتایج راند ${hkBidiIsolate(PersianDigits.format(hkState.roundIndex))}"
                             },
-                            subtitleFa = lastRound?.finishReasonFa
-                                ?: "نتیجه راند ${PersianDigits.format(hkState.roundIndex)}",
-                            accentColor = SaffronGold,
-                            icon = Icons.Filled.EmojiEvents,
-                            modifier = Modifier.testTag("haft_khabis_winner_banner")
+                            style = hkTightTextStyle(
+                                if (isCompactViewport) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                if (isCompactViewport) 14.sp else 18.sp,
+                                if (isCompactViewport) 17.sp else 22.sp
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = HkPalette.BrassBright,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                        if (lastRound != null && lastRound.jackFinishMultiplierApplied) {
+                        IconButton(
+                            onClick = { showLeaveDialog = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = SaffronGold,
-                                modifier = Modifier.testTag("hk_jack_multiplier_banner")
+                                shape = CircleShape,
+                                color = HkPalette.ObsidianPlaque,
+                                border = BorderStroke(0.9.dp, HkPalette.BrassMid.copy(alpha = 0.6f)),
+                                modifier = Modifier.size(if (isCompactViewport) 34.dp else 40.dp)
                             ) {
-                                Text(
-                                    text = "پایان با سرباز (امتیاز منفی ۲×)!",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = SaffronGoldInkFallback,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = "خروج از اتاق",
+                                        tint = HkPalette.IvoryCream,
+                                        modifier = Modifier.size(if (isCompactViewport) 16.dp else 18.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (lastRound != null && lastRound.revealedRemainingHands.isNotEmpty()) {
-                    item(key = "hk_revealed_hands") {
-                        ElevatedCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large
-                        ) {
-                            Column(
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .widthIn(max = if (isLandscape) 660.dp else 720.dp)
+                            .navigationBarsPadding()
+                            .testTag("haft_khabis_results_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (isCompactViewport) 10.dp else 16.dp,
+                            vertical = if (isCompactViewport) 6.dp else 12.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactViewport) 8.dp else 12.dp)
+                    ) {
+                        if (room.activeVote?.isOpen == true) {
+                            item(key = "hk_res_early_vote") {
+                                HaftKhabisEarlyTerminationBanner(
+                                    vote = room.activeVote,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    onVote = onCastEarlyTerminationVote
+                                )
+                            }
+                        }
+
+                        // کارت اصلی پیروزی چوب گردو و برنج دوبل + دکمه‌های اقدام (همیشه بدون اسکرول در دید)
+                        item(key = "hk_winner_card") {
+                            val topWinner = if (isMatchFinished) {
+                                hkState.standings.firstOrNull()?.playerId
+                            } else {
+                                lastRound?.winnerPlayerId
+                            }
+                            val winnerName = topWinner?.let {
+                                room.participants[it]?.displayName ?: it.value
+                            } ?: "نامشخص"
+
+                            Surface(
+                                shape = RoundedCornerShape(if (isCompactViewport) 18.dp else 22.dp),
+                                color = HkPalette.WalnutCard,
+                                border = BorderStroke(1.6.dp, brassBorder),
+                                shadowElevation = 14.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .testTag("haft_khabis_winner_banner")
                             ) {
-                                Text(
-                                    text = "کارت‌های باقی‌مانده و امتیاز منفی راند",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                lastRound.revealedRemainingHands.forEach { (pid, cards) ->
-                                    val pName = room.participants[pid]?.displayName ?: pid.value
-                                    val pts = lastRound.opponentPenaltyPoints[pid] ?: 0
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = if (isCompactViewport) 12.dp else 18.dp,
+                                            vertical = if (isCompactViewport) 10.dp else 16.dp
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(if (isCompactViewport) 7.dp else 10.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = SaffronGold.copy(alpha = 0.22f),
+                                            border = BorderStroke(1.dp, HkPalette.BrassBright.copy(alpha = 0.78f)),
+                                            modifier = Modifier.size(if (isCompactViewport) 32.dp else 42.dp)
                                         ) {
-                                            Text(pName, style = MaterialTheme.typography.titleSmall)
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.EmojiEvents,
+                                                    contentDescription = null,
+                                                    tint = HkPalette.BrassBright,
+                                                    modifier = Modifier.size(if (isCompactViewport) 18.dp else 22.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            horizontalAlignment = Alignment.Start,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        ) {
                                             Text(
-                                                text = "+${PersianDigits.format(pts)} امتیاز منفی",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.error
+                                                text = if (isMatchFinished) {
+                                                    "برنده نهایی (کمترین منفی): $winnerName"
+                                                } else {
+                                                    "برنده راند ${hkBidiIsolate(PersianDigits.format(hkState.roundIndex))}: $winnerName"
+                                                },
+                                                style = hkTightTextStyle(
+                                                    MaterialTheme.typography.titleMedium,
+                                                    if (isCompactViewport) 13.5.sp else 17.sp,
+                                                    if (isCompactViewport) 16.sp else 21.sp
+                                                ),
+                                                fontWeight = FontWeight.Black,
+                                                color = HkPalette.BrassBright,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = lastRound?.finishReasonFa
+                                                    ?: "نتیجه راند ${hkBidiIsolate(PersianDigits.format(hkState.roundIndex))}",
+                                                style = hkTightTextStyle(
+                                                    MaterialTheme.typography.bodySmall,
+                                                    if (isCompactViewport) 10.sp else 12.sp,
+                                                    if (isCompactViewport) 13.sp else 16.sp
+                                                ),
+                                                color = HkPalette.TextMutedWarm,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    }
+
+                                    if (lastRound != null && lastRound.jackFinishMultiplierApplied) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = SaffronGold,
+                                            border = BorderStroke(1.dp, HkPalette.BrassBright),
+                                            modifier = Modifier.testTag("hk_jack_multiplier_banner")
                                         ) {
-                                            cards.forEach { card ->
-                                                val suitColor = if (card.suit.isRed) {
-                                                    PlayingCardRedSuit
-                                                } else {
-                                                    PlayingCardBlackSuit
+                                            Text(
+                                                text = "پایان با سرباز (امتیاز منفی ${hkBidiIsolate("۲×")})!",
+                                                style = hkTightTextStyle(
+                                                    MaterialTheme.typography.labelMedium,
+                                                    if (isCompactViewport) 10.5.sp else 12.sp,
+                                                    if (isCompactViewport) 13.sp else 15.sp
+                                                ),
+                                                fontWeight = FontWeight.Black,
+                                                color = SaffronGoldInkFallback,
+                                                modifier = Modifier.padding(
+                                                    horizontal = if (isCompactViewport) 10.dp else 12.dp,
+                                                    vertical = if (isCompactViewport) 4.dp else 6.dp
+                                                )
+                                            )
+                                        }
+                                    }
+
+                                    // خلاصه فشرده امتیازات رده‌بندی بالای کارت پیروزی با BiDi ایمن
+                                    if (hkState.standings.isNotEmpty()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = HkPalette.WalnutCardInner,
+                                            border = BorderStroke(0.9.dp, HkPalette.BrassMid.copy(alpha = 0.4f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            FlowRow(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        horizontal = if (isCompactViewport) 8.dp else 12.dp,
+                                                        vertical = if (isCompactViewport) 6.dp else 8.dp
+                                                    ),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                hkState.standings.take(4).forEachIndexed { idx, st ->
+                                                    val pName = room.participants[st.playerId]?.displayName
+                                                        ?: st.playerId.value
+                                                    val isLeader = idx == 0
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = if (isLeader) {
+                                                            HkPalette.EmeraldAccent.copy(alpha = 0.36f)
+                                                        } else {
+                                                            HkPalette.ObsidianPlaque
+                                                        },
+                                                        border = BorderStroke(
+                                                            0.8.dp,
+                                                            if (isLeader) {
+                                                                HkPalette.EmeraldBright.copy(alpha = 0.6f)
+                                                            } else {
+                                                                HkPalette.BrassMid.copy(alpha = 0.32f)
+                                                            }
+                                                        )
+                                                    ) {
+                                                        Text(
+                                                            text = "$pName: ${hkBidiIsolate(PersianDigits.format(st.totalScore))}",
+                                                            style = hkTightTextStyle(
+                                                                MaterialTheme.typography.labelSmall,
+                                                                if (isCompactViewport) 10.sp else 11.sp,
+                                                                if (isCompactViewport) 12.sp else 14.sp
+                                                            ),
+                                                            fontWeight = if (isLeader) FontWeight.Black else FontWeight.SemiBold,
+                                                            color = if (isLeader) HkPalette.EmeraldBright else HkPalette.IvoryCream,
+                                                            maxLines = 1,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
                                                 }
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = PlayingCardIvoryFace,
-                                                    border = BorderStroke(1.dp, suitColor.copy(alpha = 0.45f))
+                                            }
+                                        }
+                                    }
+
+                                    // دکمه‌های اقدام بلافاصله قابل‌دیدن و کلیک بدون نیاز به اسکرول
+                                    when {
+                                        isMatchFinished && isSoloAiSession -> {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Button(
+                                                    onClick = onReplaySoloMatch,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = HkPalette.EmeraldAccent,
+                                                        contentColor = Color.White
+                                                    ),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("hk_replay_solo_button")
                                                 ) {
-                                                    Text(
-                                                        text = card.displayTitleFa(),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = suitColor,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                    )
+                                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("دست دوباره", fontWeight = FontWeight.Bold, maxLines = 1)
                                                 }
+                                                OutlinedButton(
+                                                    onClick = onRequestLeaveRoom,
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        containerColor = HkPalette.ObsidianPlaque,
+                                                        contentColor = HkPalette.IvoryCream
+                                                    ),
+                                                    border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = 0.72f)),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("hk_return_home_button")
+                                                ) {
+                                                    Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("خروج", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
+                                            }
+                                        }
+
+                                        isMatchFinished -> {
+                                            Button(
+                                                onClick = onReturnToLobby,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = HkPalette.BurgundyCore,
+                                                    contentColor = HkPalette.IvoryCream
+                                                ),
+                                                border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = 0.7f)),
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("hk_return_to_lobby_button")
+                                            ) {
+                                                Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("بازگشت به لابی اتاق", fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
+                                        }
+
+                                        else -> {
+                                            Button(
+                                                onClick = onAdvanceNextRound,
+                                                enabled = canControlMatch,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = HkPalette.BurgundyCore,
+                                                    contentColor = HkPalette.IvoryCream,
+                                                    disabledContainerColor = Color(0xFF423033),
+                                                    disabledContentColor = Color(0xFFBDAAAD)
+                                                ),
+                                                border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = if (canControlMatch) 0.7f else 0.25f)),
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("hk_next_round_button")
+                                            ) {
+                                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = if (canControlMatch) {
+                                                        "شروع راند بعدی"
+                                                    } else {
+                                                        "در انتظار میزبان برای شروع راند بعدی..."
+                                                    },
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (lastRound != null && lastRound.revealedRemainingHands.isNotEmpty()) {
+                            item(key = "hk_revealed_hands") {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = HkPalette.WalnutCard,
+                                    border = BorderStroke(1.2.dp, HkPalette.BrassMid.copy(alpha = 0.62f)),
+                                    shadowElevation = 8.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(if (isCompactViewport) 11.dp else 15.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = "کارت‌های باقی‌مانده و امتیاز منفی راند",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Black,
+                                            color = HkPalette.BrassBright
+                                        )
+                                        lastRound.revealedRemainingHands.forEach { (pid, cards) ->
+                                            val pName = room.participants[pid]?.displayName ?: pid.value
+                                            val pts = lastRound.opponentPenaltyPoints[pid] ?: 0
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = HkPalette.WalnutCardInner,
+                                                border = BorderStroke(0.8.dp, HkPalette.BrassMid.copy(alpha = 0.28f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = pName,
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = HkPalette.IvoryCream,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        Text(
+                                                            text = "${hkBidiIsolate("+${PersianDigits.format(pts)}")} امتیاز منفی",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = HkPalette.SuitCrimsonBright
+                                                        )
+                                                    }
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        cards.forEach { card ->
+                                                            val suitColor = if (card.suit.isRed) {
+                                                                HkPalette.SuitCrimson
+                                                            } else {
+                                                                HkPalette.SuitEbony
+                                                            }
+                                                            Surface(
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = PlayingCardIvoryFace,
+                                                                border = BorderStroke(1.dp, suitColor.copy(alpha = 0.5f))
+                                                            ) {
+                                                                CompositionLocalProvider(
+                                                                    LocalLayoutDirection provides LayoutDirection.Ltr
+                                                                ) {
+                                                                    Text(
+                                                                        text = card.displayTitleFa(),
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = suitColor,
+                                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "hk_standings_card") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = HkPalette.WalnutCard,
+                                border = BorderStroke(1.2.dp, HkPalette.BrassMid.copy(alpha = 0.55f)),
+                                shadowElevation = 8.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(if (isCompactViewport) 11.dp else 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "جدول رده‌بندی (کمترین منفی = رتبه اول)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Black,
+                                        color = HkPalette.BrassBright
+                                    )
+                                    hkState.standings.forEach { st ->
+                                        val name = room.participants[st.playerId]?.displayName ?: st.playerId.value
+                                        val isFirst = st.rank == 1
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isFirst) {
+                                                HkPalette.EmeraldAccent.copy(alpha = 0.24f)
+                                            } else {
+                                                HkPalette.WalnutCardInner
+                                            },
+                                            border = BorderStroke(
+                                                0.9.dp,
+                                                if (isFirst) {
+                                                    HkPalette.EmeraldBright.copy(alpha = 0.55f)
+                                                } else {
+                                                    HkPalette.BrassMid.copy(alpha = 0.28f)
+                                                }
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("hk_standing_${st.playerId.value}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "رتبه ${hkBidiIsolate(PersianDigits.format(st.rank))}: $name",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (isFirst) FontWeight.Bold else FontWeight.Normal,
+                                                    color = HkPalette.IvoryCream
+                                                )
+                                                Text(
+                                                    text = "${hkBidiIsolate(PersianDigits.format(st.totalScore))} منفی",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (isFirst) HkPalette.EmeraldBright else HkPalette.BrassBright
+                                                )
                                             }
                                         }
                                     }
@@ -305,121 +657,8 @@ fun HaftKhabisResultsScreen(
                         }
                     }
                 }
-
-                item(key = "hk_standings_card") {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "جدول رده‌بندی (کمترین منفی = رتبه اول)",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            hkState.standings.forEach { st ->
-                                val name = room.participants[st.playerId]?.displayName ?: st.playerId.value
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("hk_standing_${st.playerId.value}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "رتبه ${PersianDigits.format(st.rank)}: $name",
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            text = "${PersianDigits.format(st.totalScore)} منفی",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "hk_results_actions") {
-                    if (isMatchFinished) {
-                        if (isSoloAiSession) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Button(
-                                    onClick = onReplaySoloMatch,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .testTag("hk_replay_solo_button")
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("بازی مجدد")
-                                }
-                                OutlinedButton(
-                                    onClick = onRequestLeaveRoom,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .testTag("hk_return_home_button")
-                                ) {
-                                    Icon(Icons.Filled.Home, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("بازگشت به خانه")
-                                }
-                            }
-                        } else {
-                            Button(
-                                onClick = onReturnToLobby,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .testTag("hk_return_to_lobby_button")
-                            ) {
-                                Icon(Icons.Filled.Home, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("بازگشت به لابی اتاق")
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = onAdvanceNextRound,
-                            enabled = canControlMatch,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("hk_next_round_button")
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                if (canControlMatch) {
-                                    "شروع راند بعدی"
-                                } else {
-                                    "در انتظار میزبان برای شروع راند بعدی..."
-                                }
-                            )
-                        }
-                    }
-                }
             }
         }
-    }
     }
 
     if (showLeaveDialog) {
@@ -434,145 +673,197 @@ fun HaftKhabisResultsScreen(
 }
 
 @Composable
+internal fun HaftKhabisSuitPickerCard(
+    compact: Boolean,
+    landscape: Boolean,
+    onSelectSuit: (PlayingSuit) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val wheelSize = when {
+        landscape -> 154.dp
+        compact -> 176.dp
+        else -> 210.dp
+    }
+    val hubSize = when {
+        landscape -> 36.dp
+        compact -> 42.dp
+        else -> 48.dp
+    }
+    val cardWidthMax = when {
+        landscape -> 290.dp
+        compact -> 276.dp
+        else -> 320.dp
+    }
+
+    Surface(
+        shape = RoundedCornerShape(if (compact) 22.dp else 26.dp),
+        color = HkPalette.WalnutCard,
+        border = BorderStroke(width = 1.8.dp, brush = hkBrassBorderBrush()),
+        shadowElevation = 18.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = cardWidthMax)
+            .testTag("hk_suit_picker_dialog")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (compact) 14.dp else 20.dp,
+                    vertical = if (landscape) 10.dp else if (compact) 12.dp else 18.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else if (compact) 10.dp else 14.dp)
+        ) {
+            Text(
+                text = "انتخاب خال سرباز",
+                style = hkTightTextStyle(
+                    MaterialTheme.typography.titleMedium,
+                    if (compact) 15.sp else 19.sp,
+                    if (compact) 18.sp else 23.sp
+                ),
+                fontWeight = FontWeight.Black,
+                color = HkPalette.BrassBright,
+                textAlign = TextAlign.Center
+            )
+            if (!landscape) {
+                Text(
+                    text = "خال بعدی میز را انتخاب کنید",
+                    style = hkTightTextStyle(
+                        MaterialTheme.typography.bodySmall,
+                        if (compact) 10.5.sp else 12.sp,
+                        if (compact) 13.sp else 16.sp
+                    ),
+                    color = HkPalette.TextMutedWarm,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // چرخ ۴ربعی مدالیون خال با قاب گردو و برنج
+            Box(
+                modifier = Modifier
+                    .size(wheelSize)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF1D4F49), HkPalette.WalnutDeep)
+                        )
+                    )
+                    .padding(if (landscape) 6.dp else 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        RoyalSuitWheelQuadrant(
+                            suit = PlayingSuit.HEARTS,
+                            topColor = Color(0xFFD6323B),
+                            bottomColor = Color(0xFF8B0F1A),
+                            cornerShape = RoundedCornerShape(topStart = 100.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectSuit(PlayingSuit.HEARTS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                        RoyalSuitWheelQuadrant(
+                            suit = PlayingSuit.SPADES,
+                            topColor = Color(0xFF2B3D57),
+                            bottomColor = Color(0xFF111926),
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 100.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectSuit(PlayingSuit.SPADES) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        RoyalSuitWheelQuadrant(
+                            suit = PlayingSuit.DIAMONDS,
+                            topColor = Color(0xFFE39318),
+                            bottomColor = Color(0xFF9C5109),
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 100.dp, bottomEnd = 10.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectSuit(PlayingSuit.DIAMONDS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                        RoyalSuitWheelQuadrant(
+                            suit = PlayingSuit.CLUBS,
+                            topColor = Color(0xFF0E8F67),
+                            bottomColor = Color(0xFF064C37),
+                            cornerShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 100.dp),
+                            compact = compact || landscape,
+                            onClick = { onSelectSuit(PlayingSuit.CLUBS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                }
+
+                // مرکز طلایی مدالیون با نماد J
+                Surface(
+                    shape = CircleShape,
+                    color = HkPalette.WalnutCardInner,
+                    border = BorderStroke(2.dp, HkPalette.BrassBright),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(hubSize)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = "J",
+                                fontSize = if (landscape) 16.sp else if (compact) 19.sp else 22.sp,
+                                fontWeight = FontWeight.Black,
+                                color = HkPalette.BrassBright
+                            )
+                        }
+                    }
+                }
+            }
+
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "انصراف",
+                    fontWeight = FontWeight.Bold,
+                    color = HkPalette.IvoryCream
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun HaftKhabisSuitPickerDialog(
     onSelectSuit: (PlayingSuit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Vibrant 4-Quadrant Royal Suit Medallion Wheel matching Uno's spinning wheel aesthetic
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = Color(0xF511232A),
-            border = BorderStroke(
-                width = 1.8.dp,
-                brush = Brush.verticalGradient(listOf(SaffronGoldLight, SaffronGold, Color(0xFF9C6914)))
-            ),
-            shadowElevation = 16.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("hk_suit_picker_dialog")
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "انتخاب خال سرباز",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = SaffronGoldLight,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "خال بعدی میز را انتخاب کنید",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFD6E2EA),
-                    textAlign = TextAlign.Center
-                )
-
-                // 4-Quadrant Royal Suit Medallion Wheel
-                Box(
-                    modifier = Modifier
-                        .size(214.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(Color(0xFF284852), Color(0xFF0A161C))
-                            )
-                        )
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            RoyalSuitWheelQuadrant(
-                                suit = PlayingSuit.HEARTS,
-                                topColor = Color(0xFFE53935),
-                                bottomColor = Color(0xFF9B111E),
-                                cornerShape = RoundedCornerShape(topStart = 100.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
-                                onClick = { onSelectSuit(PlayingSuit.HEARTS) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
-                            RoyalSuitWheelQuadrant(
-                                suit = PlayingSuit.SPADES,
-                                topColor = Color(0xFF2F4361),
-                                bottomColor = Color(0xFF141E2E),
-                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 100.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
-                                onClick = { onSelectSuit(PlayingSuit.SPADES) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            RoyalSuitWheelQuadrant(
-                                suit = PlayingSuit.DIAMONDS,
-                                topColor = Color(0xFFF59E0B),
-                                bottomColor = Color(0xFFB45309),
-                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 100.dp, bottomEnd = 12.dp),
-                                onClick = { onSelectSuit(PlayingSuit.DIAMONDS) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
-                            RoyalSuitWheelQuadrant(
-                                suit = PlayingSuit.CLUBS,
-                                topColor = Color(0xFF10B981),
-                                bottomColor = Color(0xFF047857),
-                                cornerShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 100.dp),
-                                onClick = { onSelectSuit(PlayingSuit.CLUBS) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
-                        }
-                    }
-
-                    // Golden central medallion hub
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF12232B),
-                        border = BorderStroke(2.2.dp, SaffronGoldLight),
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "J",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                color = SaffronGoldLight
-                            )
-                        }
-                    }
-                }
-
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("انصراف", color = Color(0xFFE0E6F2))
-                }
-            }
-        }
+        HaftKhabisSuitPickerCard(
+            compact = false,
+            landscape = false,
+            onSelectSuit = onSelectSuit,
+            onDismiss = onDismiss
+        )
     }
 }
 
@@ -582,14 +873,15 @@ private fun RoyalSuitWheelQuadrant(
     topColor: Color,
     bottomColor: Color,
     cornerShape: RoundedCornerShape,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = cornerShape,
         color = Color.Transparent,
-        border = BorderStroke(1.4.dp, Color(0xAAFFE8A3)),
-        shadowElevation = 6.dp,
+        border = BorderStroke(1.3.dp, HkPalette.BrassBright.copy(alpha = 0.72f)),
+        shadowElevation = 5.dp,
         modifier = modifier
             .clip(cornerShape)
             .clickable(onClick = onClick)
@@ -603,19 +895,25 @@ private fun RoyalSuitWheelQuadrant(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
             ) {
-                Text(
-                    text = suit.symbol + "\uFE0E",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = suit.symbol + "\uFE0E",
+                        fontSize = if (compact) 22.sp else 30.sp,
+                        fontWeight = FontWeight.Black,
+                        color = HkPalette.IvoryCream
+                    )
+                }
                 Text(
                     text = suit.titleFa,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = hkTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        if (compact) 9.5.sp else 11.sp,
+                        if (compact) 11.sp else 13.sp
+                    ),
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFFF8E8)
+                    color = HkPalette.IvoryCream
                 )
             }
         }
@@ -631,19 +929,35 @@ internal fun HaftKhabisTwoTargetDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = HkPalette.WalnutCard,
+        titleContentColor = HkPalette.BrassBright,
+        textContentColor = HkPalette.IvoryCream,
+        iconContentColor = HkPalette.BrassBright,
         modifier = Modifier.testTag("hk_two_target_dialog"),
         icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-        title = { Text("جریمه انتخابی کارت ۲ (+۱ کارت)") },
+        title = {
+            Text(
+                text = "جریمه انتخابی کارت ۲ (${hkBidiIsolate("+۱")} کارت)",
+                fontWeight = FontWeight.Black
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "انتخاب کنید کدام حریف ۱ کارت مخفی جریمه بکشد:",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HkPalette.TextMutedWarm
                 )
                 candidates.forEach { participant ->
                     val count = handCountsByPlayer[participant.playerId] ?: 0
                     OutlinedButton(
                         onClick = { onSelectTarget(participant.playerId) },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = HkPalette.WalnutCardInner,
+                            contentColor = HkPalette.IvoryCream
+                        ),
+                        border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -651,10 +965,15 @@ internal fun HaftKhabisTwoTargetDialog(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(participant.displayName)
-                            Text("${PersianDigits.format(count)} برگ")
+                            Text(participant.displayName, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "${hkBidiIsolate(PersianDigits.format(count))} برگ",
+                                color = HkPalette.BrassBright,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
@@ -665,7 +984,7 @@ internal fun HaftKhabisTwoTargetDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف")
+                Text("انصراف", color = HkPalette.IvoryCream)
             }
         }
     )
@@ -678,14 +997,14 @@ internal fun HaftKhabisEarlyTerminationBanner(
     onVote: (Boolean) -> Unit
 ) {
     val myVote = vote.votes[localPlayerId]
-    OutlinedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hk_early_term_banner"),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
-        )
+        shape = RoundedCornerShape(14.dp),
+        color = HkPalette.WalnutCard,
+        border = BorderStroke(1.2.dp, HkPalette.BrassMid.copy(alpha = 0.72f)),
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
@@ -695,35 +1014,49 @@ internal fun HaftKhabisEarlyTerminationBanner(
         ) {
             Text(
                 text = "رأی‌گیری پایان زودهنگام بازی هفت خبیث فعال است",
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HkPalette.BrassBright
             )
             if (myVote == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { onVote(true) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HkPalette.BurgundyCore,
+                            contentColor = HkPalette.IvoryCream
+                        ),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("موافق پایان")
+                        Text("موافق پایان", fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = { onVote(false) },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = HkPalette.ObsidianPlaque,
+                            contentColor = HkPalette.IvoryCream
+                        ),
+                        border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("ادامه بازی")
+                        Text("ادامه بازی", fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
                 Text(
                     text = if (myVote) "رأی شما ثبت شد: موافق پایان" else "رأی شما ثبت شد: ادامه بازی",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HkPalette.TextMutedWarm
                 )
             }
         }
@@ -737,15 +1070,21 @@ internal fun HaftKhabisLeaveConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("خروج امن از اتاق") },
+        containerColor = HkPalette.WalnutCard,
+        titleContentColor = HkPalette.BrassBright,
+        textContentColor = HkPalette.IvoryCream,
+        title = { Text("خروج امن از اتاق", fontWeight = FontWeight.Black) },
         text = { Text("آیا مطمئن هستید که می‌خواهید از بازی هفت خبیث و اتاق خارج شوید؟") },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HkPalette.PenaltyRed,
+                    contentColor = Color.White
+                ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("خروج")
+                Text("خروج", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -753,7 +1092,7 @@ internal fun HaftKhabisLeaveConfirmDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف")
+                Text("انصراف", color = HkPalette.IvoryCream)
             }
         }
     )

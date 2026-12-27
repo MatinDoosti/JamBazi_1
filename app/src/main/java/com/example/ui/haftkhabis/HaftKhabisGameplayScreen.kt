@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,7 +40,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,7 +88,6 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.carddeck.FannedCardsRow
-import com.example.ui.carddeck.PlayingSuitChipBadge
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.carddeck.StandardPlayingCardFace
 import com.example.ui.carddeck.TabletopOpponentsPerimeter
@@ -101,10 +98,7 @@ import com.example.ui.carddeck.peripheralSeatAnchorNorm
 import com.example.ui.carddeck.rotateOpponentsFromLocal
 import com.example.ui.carddeck.shortTabletopPlayerName
 import com.example.ui.components.CompactGamePhaseTimerPill
-import com.example.ui.components.GameAtmosphereOverlay
-import com.example.ui.components.GameBackdropScaffold
 import com.example.ui.components.LastMoveBadgeChip
-import com.example.ui.components.GameTableAtmosphere
 import com.example.ui.components.LocalCardBackStyle
 import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
@@ -126,8 +120,6 @@ import com.example.ui.motion.Card3DFlip
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGoldLight
 import com.example.ui.theme.TurnAnnouncementRibbon
 import com.example.ui.session.ErrorMessageCard
@@ -168,10 +160,7 @@ fun HaftKhabisDealingPendingScreen(
     var showLeaveDialog by remember { mutableStateOf(false) }
     BackHandler { showLeaveDialog = true }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
-        respectTableThemeOverride = true
-    ) {
+    HaftKhabisWoodFeltTableShell {
         Scaffold(
             modifier = modifier
                 .fillMaxSize()
@@ -185,11 +174,14 @@ fun HaftKhabisDealingPendingScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                ElevatedCard(
+                Surface(
                     modifier = Modifier
                         .padding(24.dp)
                         .widthIn(max = 420.dp),
-                    shape = MaterialTheme.shapes.extraLarge
+                    shape = RoundedCornerShape(22.dp),
+                    color = HkPalette.WalnutCard,
+                    border = BorderStroke(1.5.dp, hkBrassBorderBrush()),
+                    shadowElevation = 14.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -198,18 +190,23 @@ fun HaftKhabisDealingPendingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = HkPalette.BrassBright)
                         Text(
                             text = "بُر زدن دسته‌کارت هفت خبیث",
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = HkPalette.BrassBright
                         )
                         Text(
-                            text = "در حال پخش دست ۷ کارتی راند ${PersianDigits.format(hkState.roundIndex)}...",
+                            text = "در حال پخش دست ۷ کارتی راند ${hkBidiIsolate(PersianDigits.format(hkState.roundIndex))}...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = HkPalette.TextMutedWarm,
+                            textAlign = TextAlign.Center
                         )
                         OutlinedButton(
                             onClick = { showLeaveDialog = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = HkPalette.IvoryCream),
+                            border = BorderStroke(1.dp, HkPalette.BrassMid.copy(alpha = 0.65f)),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("خروج از اتاق")
@@ -452,6 +449,17 @@ fun HaftKhabisGameplayScreen(
                     "$actorShort ${played.displayTitleFa()} انداخت"
             }
 
+            val isSpecialMove = played.rank == PlayingRank.SEVEN ||
+                played.rank == PlayingRank.TWO ||
+                played.rank == PlayingRank.ACE ||
+                played.rank == PlayingRank.TEN ||
+                played.rank == PlayingRank.JACK
+            if (isSpecialMove) {
+                haptics.accentPulse()
+            } else {
+                haptics.lightTap()
+            }
+
             if (animationsEnabled) {
                 // Keep previous discard card visible underneath during flight; swap cleanly on landing.
                 lastSettledTopDiscardCard = prev.topDiscardCard
@@ -484,6 +492,11 @@ fun HaftKhabisGameplayScreen(
             val recRaw = room.participants[receiverId]?.displayName ?: receiverId.value.take(6)
             val recShort = if (receiverId == localId) "شما" else shortTabletopPlayerName(recRaw, receiverId).first
             lastTurnReportFa = "$recShort ${PersianDigits.format(delta)} کارت از دسته کشید"
+            if (delta >= 2) {
+                haptics.accentPulse()
+            } else {
+                haptics.lightTap()
+            }
 
             if (animationsEnabled) {
                 GameSfxSynthesizer.play(GameSfxCue.CARD_DEAL_SOFT, enabled = feedback?.soundEnabled != false)
@@ -536,9 +549,9 @@ fun HaftKhabisGameplayScreen(
         }
     }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
-        respectTableThemeOverride = true
+    HaftKhabisWoodFeltTableShell(
+        penaltyActive = hkState.pendingDrawCount > 0,
+        suitTint = animatedSuitTint
     ) {
         // چیدمان قفل‌شده تمام‌صفحه بدون اسکرول عمودی برای تمام بازی‌های ۲ تا ۸+ نفره
         BoxWithConstraints(
@@ -557,26 +570,134 @@ fun HaftKhabisGameplayScreen(
                 }
                 .testTag("haft_khabis_gameplay_screen")
         ) {
-            val isCompactViewport = maxHeight < 520.dp || maxWidth < 340.dp
+            val isLandscape = maxWidth >= maxHeight
+            val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+            val isCompactViewport = isLandscape || isCompactPortrait
             val isTwoRowHand = localHand.size > 11
             val hasSideSeats = seatPartition.leftSeat != null || seatPartition.rightSeat != null
             val hasBottomBar = (drawnChoice != null && isMyTurn) || (selectedHandEntry != null && canPlaySelectedEntry)
             val isTightBudget = isCompactViewport || maxHeight < 660.dp || hasBottomBar || isTwoRowHand
 
             val centerCardWidth = when {
-                isCompactViewport -> 58.dp
-                isTightBudget -> 68.dp
+                isLandscape -> 58.dp
+                isCompactPortrait -> 52.dp
+                isTightBudget -> 66.dp
                 else -> 78.dp
             }
             val centerCardHeight = (centerCardWidth.value * 1.42f).roundToInt().dp
 
             val handCardWidth = when {
-                isTwoRowHand && isCompactViewport -> 46.dp
+                isTwoRowHand && isCompactViewport -> 44.dp
                 isTwoRowHand -> 54.dp
-                isCompactViewport -> 52.dp
+                isLandscape -> 56.dp
+                isCompactPortrait -> 50.dp
                 else -> 68.dp
             }
             val handCardHeight = (handCardWidth.value * 1.42f).roundToInt().dp
+
+            @Composable
+            fun RenderTopOpponentsStrip() {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    val topList = seatPartition.topArcSeats
+                    TabletopOpponentsPerimeter(
+                        opponentCount = topList.size,
+                        modifier = Modifier.testTag("hk_opponents_strip")
+                    ) { idx, seatMod ->
+                        val oppId = topList[idx]
+                        val oppRawName = room.participants[oppId]?.displayName ?: oppId.value.take(10)
+                        val count = hkState.handCountsByPlayer[oppId] ?: 0
+                        val cumPts = hkState.cumulativePenaltyScores[oppId] ?: 0
+                        val isTurn = hkState.currentTurnPlayerId == oppId
+                        val calledSingle = oppId in hkState.singleCardCalledPlayers
+                        val isVulnerable = hkState.singleCardVulnerablePlayerId == oppId &&
+                            count == 1 &&
+                            !calledSingle &&
+                            hkState.config.enforceSingleCardCallout &&
+                            !hasPendingDealOp
+
+                        TabletopTopPeripheralSeat(
+                            playerId = oppId,
+                            rawName = oppRawName,
+                            avatarToken = snapshot.participantAvatars[oppId],
+                            cardCount = count,
+                            isTurn = isTurn,
+                            isUnoStyle = false,
+                            isDarkFlipSide = false,
+                            compactMode = isCompactViewport,
+                            denseArc = topList.size >= 3,
+                            seatTag = "hk_opponent_badge_${oppId.value}",
+                            modifier = seatMod,
+                            scoreSuffix = if (hkState.config.isMultiRound && !isCompactViewport) {
+                                "${hkBidiIsolate(PersianDigits.format(cumPts))} منفی"
+                            } else null,
+                            statusBadgeText = when {
+                                calledSingle -> "تک کارت!"
+                                count == 1 -> "۱ کارت!"
+                                else -> null
+                            },
+                            statusBadgeColor = HkPalette.PenaltyRed,
+                            catchButtonTag = if (isVulnerable) "hk_catch_single_${oppId.value}" else null,
+                            catchButtonLabel = if (isVulnerable) "مچ‌گیری!" else null,
+                            onCatchClick = if (isVulnerable) {
+                                {
+                                    haptics.accentPulse()
+                                    onCatchForgotSingleCard(oppId)
+                                }
+                            } else null
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun RenderUtilityButtons() {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 3.dp else 4.dp)
+                ) {
+                    LocalInGameUtilityHudActions.current?.invoke()
+                    Surface(
+                        shape = CircleShape,
+                        color = HkPalette.ObsidianPlaque,
+                        border = BorderStroke(0.8.dp, HkPalette.BrassMid.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                    ) {
+                        IconButton(
+                            onClick = onProposeEarlyTermination,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("hk_propose_early_term_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Flag,
+                                contentDescription = "پیشنهاد پایان زودهنگام بازی",
+                                tint = HkPalette.IvoryCream,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = HkPalette.ObsidianPlaque,
+                        border = BorderStroke(0.8.dp, HkPalette.BrassMid.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                    ) {
+                        IconButton(
+                            onClick = { showLeaveDialog = true },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("hk_leave_room_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "خروج امن از اتاق",
+                                tint = Color(0xFFFF8A80),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             Column(
                 modifier = Modifier
@@ -585,58 +706,31 @@ fun HaftKhabisGameplayScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ۱. نوار گوشه‌های بالا + کمان حریفان بالایی
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            // چپ بالا: راند/امتیاز + چت + تایمر
-                            Column(
-                                modifier = Modifier.align(Alignment.TopStart),
-                                horizontalAlignment = Alignment.Start,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                // ۱. نوار گوشه‌های بالا + حریفان بالایی (تطبیقی برای Landscape تک‌خطی و موبایل کوچک دوخطی)
+                when {
+                    isLandscape -> {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xA6070B14),
-                                        border = BorderStroke(0.7.dp, Color(0x44FFFFFF))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        val limitSuffix = if (hkState.config.isMultiRound) {
-                                            " • منفی: ${PersianDigits.format(hkState.cumulativePenaltyScores[localId] ?: 0)}/${PersianDigits.format(hkState.config.penaltyLimit)}"
-                                        } else {
-                                            ""
-                                        }
-                                        Text(
-                                            text = "هفت خبیث • راند ${PersianDigits.format(hkState.roundIndex)}$limitSuffix",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = if (isCompactViewport) 9.5.sp else 10.5.sp
-                                            ),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        HaftKhabisCompactRoundPlaque(
+                                            roundIndex = hkState.roundIndex,
+                                            penaltyScore = hkState.cumulativePenaltyScores[localId] ?: 0,
+                                            penaltyLimit = hkState.config.penaltyLimit,
+                                            isMultiRound = hkState.config.isMultiRound,
+                                            compact = true,
+                                            landscape = true
                                         )
-                                    }
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    LocalSessionChatAction.current?.let { chatTrigger ->
-                                        Box(
-                                            modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            chatTrigger()
-                                        }
-                                    }
-                                    if (liveRemainingMs != null) {
-                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        if (liveRemainingMs != null) {
                                             CompactGamePhaseTimerPill(
                                                 remainingMs = liveRemainingMs,
                                                 urgentThresholdSec = 3,
@@ -647,108 +741,144 @@ fun HaftKhabisGameplayScreen(
                                         }
                                     }
                                 }
-                            }
-
-                            // بالا وسط: حریفان بالایی (تا ۷ حریف در کمان بالا برای بازی‌های ۵ تا ۱۰ نفره)
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                val topList = seatPartition.topArcSeats
                                 Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(
-                                            top = if (topList.size >= 2) {
-                                                if (isCompactViewport) 38.dp else 44.dp
-                                            } else {
-                                                if (isCompactViewport) 32.dp else 36.dp
-                                            }
-                                        )
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    TabletopOpponentsPerimeter(
-                                        opponentCount = topList.size,
-                                        modifier = Modifier.testTag("hk_opponents_strip")
-                                    ) { idx, seatMod ->
-                                        val oppId = topList[idx]
-                                        val oppRawName = room.participants[oppId]?.displayName ?: oppId.value.take(10)
-                                        val count = hkState.handCountsByPlayer[oppId] ?: 0
-                                        val cumPts = hkState.cumulativePenaltyScores[oppId] ?: 0
-                                        val isTurn = hkState.currentTurnPlayerId == oppId
-                                        val calledSingle = oppId in hkState.singleCardCalledPlayers
-                                        val isVulnerable = hkState.singleCardVulnerablePlayerId == oppId &&
-                                            count == 1 &&
-                                            !calledSingle &&
-                                            hkState.config.enforceSingleCardCallout &&
-                                            !hasPendingDealOp
-
-                                        TabletopTopPeripheralSeat(
-                                            playerId = oppId,
-                                            rawName = oppRawName,
-                                            avatarToken = snapshot.participantAvatars[oppId],
-                                            cardCount = count,
-                                            isTurn = isTurn,
-                                            isUnoStyle = false,
-                                            isDarkFlipSide = false,
-                                            compactMode = isCompactViewport,
-                                            denseArc = topList.size >= 3,
-                                            seatTag = "hk_opponent_badge_${oppId.value}",
-                                            modifier = seatMod,
-                                            scoreSuffix = if (hkState.config.isMultiRound) {
-                                                "${PersianDigits.format(cumPts)} منفی"
-                                            } else null,
-                                            statusBadgeText = if (calledSingle) "تک کارت!" else null,
-                                            statusBadgeColor = HaftKhabisPenaltyRed,
-                                            catchButtonTag = if (isVulnerable) "hk_catch_single_${oppId.value}" else null,
-                                            catchButtonLabel = if (isVulnerable) "مچ‌گیری!" else null,
-                                            onCatchClick = if (isVulnerable) {
-                                                { onCatchForgotSingleCard(oppId) }
-                                            } else null
-                                        )
+                                    RenderTopOpponentsStrip()
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    LocalSessionChatAction.current?.let { chatTrigger ->
+                                        Box(
+                                            modifier = Modifier.size(28.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            chatTrigger()
+                                        }
                                     }
+                                    RenderUtilityButtons()
                                 }
                             }
+                        }
+                    }
 
-                            // راست بالا: آیکن‌های راهنما، تنظیمات سریع، پایان زودهنگام و خروج
-                            Row(
-                                modifier = Modifier.align(Alignment.TopEnd),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                LocalInGameUtilityHudActions.current?.invoke()
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color(0x8A070B14),
-                                    modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                    isCompactPortrait -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    IconButton(
-                                        onClick = onProposeEarlyTermination,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .testTag("hk_propose_early_term_button")
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Flag,
-                                            contentDescription = "پیشنهاد پایان زودهنگام بازی",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            HaftKhabisCompactRoundPlaque(
+                                                roundIndex = hkState.roundIndex,
+                                                penaltyScore = hkState.cumulativePenaltyScores[localId] ?: 0,
+                                                penaltyLimit = hkState.config.penaltyLimit,
+                                                isMultiRound = hkState.config.isMultiRound,
+                                                compact = true,
+                                                landscape = false
+                                            )
+                                        }
+                                        LocalSessionChatAction.current?.let { chatTrigger ->
+                                            Box(
+                                                modifier = Modifier.size(28.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                chatTrigger()
+                                            }
+                                        }
+                                        if (liveRemainingMs != null) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                CompactGamePhaseTimerPill(
+                                                    remainingMs = liveRemainingMs,
+                                                    urgentThresholdSec = 3,
+                                                    warningThresholdSec = 10,
+                                                    unitSuffix = "ث",
+                                                    testTag = "hk_turn_timer_chip"
+                                                )
+                                            }
+                                        }
                                     }
+                                    RenderUtilityButtons()
                                 }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color(0x8A070B14),
-                                    modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = { showLeaveDialog = true },
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .testTag("hk_leave_room_button")
+                            }
+                            RenderTopOpponentsStrip()
+                        }
+                    }
+
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier.align(Alignment.TopStart),
+                                        horizontalAlignment = Alignment.Start,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                            contentDescription = "خروج امن از اتاق",
-                                            tint = Color(0xFFFF8A80),
-                                            modifier = Modifier.size(15.dp)
-                                        )
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            HaftKhabisCompactRoundPlaque(
+                                                roundIndex = hkState.roundIndex,
+                                                penaltyScore = hkState.cumulativePenaltyScores[localId] ?: 0,
+                                                penaltyLimit = hkState.config.penaltyLimit,
+                                                isMultiRound = hkState.config.isMultiRound,
+                                                compact = false,
+                                                landscape = false
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            LocalSessionChatAction.current?.let { chatTrigger ->
+                                                Box(
+                                                    modifier = Modifier.size(32.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    chatTrigger()
+                                                }
+                                            }
+                                            if (liveRemainingMs != null) {
+                                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                    CompactGamePhaseTimerPill(
+                                                        remainingMs = liveRemainingMs,
+                                                        urgentThresholdSec = 3,
+                                                        warningThresholdSec = 10,
+                                                        unitSuffix = "ث",
+                                                        testTag = "hk_turn_timer_chip"
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(top = if (seatPartition.topArcSeats.size >= 2) 44.dp else 36.dp)
+                                    ) {
+                                        RenderTopOpponentsStrip()
+                                    }
+
+                                    Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                        RenderUtilityButtons()
                                     }
                                 }
                             }
@@ -843,12 +973,19 @@ fun HaftKhabisGameplayScreen(
                                         compactMode = isCompactViewport,
                                         seatTag = "hk_opponent_badge_${oppId.value}",
                                         scoreSuffix = if (hkState.config.isMultiRound) "${PersianDigits.format(cumPts)}-" else null,
-                                        statusBadgeText = if (calledSingle) "تک!" else null,
+                                        statusBadgeText = when {
+                                            calledSingle -> "تک!"
+                                            count == 1 -> "۱!"
+                                            else -> null
+                                        },
                                         statusBadgeColor = HaftKhabisPenaltyRed,
                                         catchButtonTag = if (isVulnerable) "hk_catch_single_${oppId.value}" else null,
                                         catchButtonLabel = if (isVulnerable) "مچ‌گیری!" else null,
                                         onCatchClick = if (isVulnerable) {
-                                            { onCatchForgotSingleCard(oppId) }
+                                            {
+                                                haptics.accentPulse()
+                                                onCatchForgotSingleCard(oppId)
+                                            }
                                         } else null,
                                         modifier = Modifier.align(Alignment.CenterStart)
                                     )
@@ -877,12 +1014,19 @@ fun HaftKhabisGameplayScreen(
                                         compactMode = isCompactViewport,
                                         seatTag = "hk_opponent_badge_${oppId.value}",
                                         scoreSuffix = if (hkState.config.isMultiRound) "${PersianDigits.format(cumPts)}-" else null,
-                                        statusBadgeText = if (calledSingle) "تک!" else null,
+                                        statusBadgeText = when {
+                                            calledSingle -> "تک!"
+                                            count == 1 -> "۱!"
+                                            else -> null
+                                        },
                                         statusBadgeColor = HaftKhabisPenaltyRed,
                                         catchButtonTag = if (isVulnerable) "hk_catch_single_${oppId.value}" else null,
                                         catchButtonLabel = if (isVulnerable) "مچ‌گیری!" else null,
                                         onCatchClick = if (isVulnerable) {
-                                            { onCatchForgotSingleCard(oppId) }
+                                            {
+                                                haptics.accentPulse()
+                                                onCatchForgotSingleCard(oppId)
+                                            }
                                         } else null,
                                         modifier = Modifier.align(Alignment.CenterEnd)
                                     )
@@ -890,6 +1034,18 @@ fun HaftKhabisGameplayScreen(
                             }
                         }
                     }
+
+                    // کمان برنجی جهت چرخش بازی در مرکز میز
+                    HaftKhabisDirectionArcRing(
+                        diameter = when {
+                            isLandscape -> 178.dp
+                            isCompactPortrait -> 160.dp
+                            else -> 228.dp
+                        },
+                        clockwise = hkState.playDirection == HaftKhabisPlayDirection.CLOCKWISE,
+                        penaltyActive = hkState.pendingDrawCount > 0,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
 
                     // محتوای میانی میز: خال فعال، جهت، دسته کشیدن و کارت رویی + پنل نوبت/خال آغازین
                     Column(
@@ -907,92 +1063,28 @@ fun HaftKhabisGameplayScreen(
                         verticalArrangement = Arrangement.spacedBy(if (isCompactViewport) 4.dp else 7.dp)
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 5.dp else 6.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val activeSuit = hkState.activeSuit
-                            if (activeSuit != null) {
-                                PlayingSuitChipBadge(
-                                    suit = activeSuit,
-                                    modifier = Modifier.testTag("hk_active_suit_badge")
-                                )
-                            } else {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color(0xBA070B14),
-                                    border = BorderStroke(0.8.dp, Color(0x44FFFFFF)),
-                                    modifier = Modifier.testTag("hk_active_suit_badge")
-                                ) {
-                                    Text(
-                                        text = "انتخاب خال آغازین",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
+                            HaftKhabisActiveSuitMedallion(
+                                suit = hkState.activeSuit,
+                                compact = isCompactViewport,
+                                modifier = Modifier.testTag("hk_active_suit_badge")
+                            )
 
                             if (hkState.pendingDrawCount > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = HaftKhabisPenaltyRed,
-                                    border = BorderStroke(1.2.dp, SaffronGold.copy(alpha = 0.85f)),
-                                    shadowElevation = 4.dp,
+                                HaftKhabisPenaltyStackPill(
+                                    pendingCount = hkState.pendingDrawCount,
+                                    compact = isCompactViewport,
                                     modifier = Modifier.testTag("hk_pending_penalty_badge")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Warning,
-                                            contentDescription = null,
-                                            tint = PlayingCardIvoryFace,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = "+${PersianDigits.format(hkState.pendingDrawCount)} کارت",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Black,
-                                            color = PlayingCardIvoryFace
-                                        )
-                                    }
-                                }
+                                )
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xBA070B14),
-                                border = BorderStroke(0.8.dp, Color(0x44FFFFFF)),
+                            HaftKhabisDirectionPill(
+                                clockwise = hkState.playDirection == HaftKhabisPlayDirection.CLOCKWISE,
+                                compact = isCompactViewport,
                                 modifier = Modifier.testTag("hk_direction_badge")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    val isCw = hkState.playDirection == HaftKhabisPlayDirection.CLOCKWISE
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Icon(
-                                            imageVector = if (isCw) {
-                                                Icons.AutoMirrored.Filled.RotateRight
-                                            } else {
-                                                Icons.AutoMirrored.Filled.RotateLeft
-                                            },
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = if (isCw) "ساعت‌گرد" else "پادساعت‌گرد",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
+                            )
                         }
 
                         if (hkState.eightBonusActiveForPlayerId != null &&
@@ -1005,8 +1097,8 @@ fun HaftKhabisGameplayScreen(
                             ) {
                                 Text(
                                     text = "نوبت جایزه کارت ۸ فعال است!",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
+                                    style = hkTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp),
+                                    fontWeight = FontWeight.Black,
                                     color = SaffronGoldInkFallback,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
@@ -1030,23 +1122,22 @@ fun HaftKhabisGameplayScreen(
                         val renderCenterPiles: @Composable () -> Unit = {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 14.dp else 18.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 14.dp else 20.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    StandardPlayingCardBack(
+                                    HaftKhabisLayeredDrawDeck(
                                         cardWidth = centerCardWidth,
                                         cardHeight = centerCardHeight,
                                         remainingCount = hkState.remainingDrawPileCount(),
-                                        badgeText = when {
-                                            hkState.pendingDrawCount > 0 -> "+${PersianDigits.format(hkState.pendingDrawCount)}"
-                                            else -> "برداشت کارت"
-                                        },
+                                        pendingPenaltyCount = hkState.pendingDrawCount,
                                         isDimmed = drawBlockedByPlayable,
                                         onClick = if (drawClickable) {
                                             {
                                                 if (hkState.pendingDrawCount > 0) {
+                                                    haptics.accentPulse()
                                                     onAcceptPenalty()
                                                 } else {
+                                                    haptics.lightTap()
                                                     onDrawCard()
                                                 }
                                             }
@@ -1066,12 +1157,13 @@ fun HaftKhabisGameplayScreen(
                                                 hkState.phase == HaftKhabisPhase.ROUND_RESULTS ||
                                                 hkState.phase == HaftKhabisPhase.MATCH_FINISHED
                                             )
-                                        StandardPlayingCardFace(
+                                        HaftKhabisDiscardPileStack(
                                             card = visibleDiscardCard,
                                             specialTagFa = HaftKhabisMatchState.specialCardBadgeFa(visibleDiscardCard, hkState.config),
+                                            discardCount = hkState.discardPileSlots.size.coerceAtLeast(1),
                                             cardWidth = centerCardWidth,
                                             cardHeight = centerCardHeight,
-                                            isSelected = highlightTop,
+                                            isHighlighted = highlightTop,
                                             highlightTint = if (highlightTop) SaffronGold.copy(alpha = 0.78f) else null,
                                             modifier = Modifier.testTag("hk_top_discard_card")
                                         )
@@ -1087,15 +1179,17 @@ fun HaftKhabisGameplayScreen(
                         if (drawBlockedByPlayable) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xBA070B14),
-                                border = BorderStroke(0.9.dp, CardSelectionEmerald.copy(alpha = 0.7f)),
+                                color = HkPalette.ObsidianPlaque,
+                                border = BorderStroke(0.9.dp, CardSelectionEmerald.copy(alpha = 0.72f)),
                                 modifier = Modifier.testTag("hk_draw_blocked_hint")
                             ) {
                                 Text(
                                     text = "کارت قابل بازی دارید — کارت روشن را لمس کنید",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    style = hkTightTextStyle(MaterialTheme.typography.labelSmall, 9.5.sp, 11.5.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF81E6D9),
+                                    color = HkPalette.EmeraldBright,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
@@ -1104,23 +1198,33 @@ fun HaftKhabisGameplayScreen(
                         if (hkState.phase == HaftKhabisPhase.OPENING_SUIT_PICK) {
                             if (isMyTurn) {
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = HkPalette.WalnutCard,
+                                    border = BorderStroke(1.4.dp, hkBrassBorderBrush()),
+                                    shadowElevation = 10.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .widthIn(max = 360.dp)
                                         .testTag("hk_opening_suit_picker")
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        modifier = Modifier.padding(if (isCompactViewport) 8.dp else 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
-                                            text = "کارت آغازین سرباز است — خال فعال میز را انتخاب کنید:",
-                                            style = MaterialTheme.typography.labelLarge
+                                            text = "کارت آغازین سرباز است — خال میز را برگزینید:",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = HkPalette.BrassBright,
+                                            textAlign = TextAlign.Center
                                         )
                                         PlayingSuitGridSelector(
                                             testTagPrefix = "hk_opening_suit",
-                                            onSelectSuit = onChooseOpeningSuit
+                                            onSelectSuit = { suit ->
+                                                haptics.accentPulse()
+                                                onChooseOpeningSuit(suit)
+                                            }
                                         )
                                     }
                                 }
@@ -1237,8 +1341,8 @@ fun HaftKhabisGameplayScreen(
                         val canPlayDrawn = drawnCard != null && hkState.isCardPlayable(drawnCard)
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xE00A0F1C),
-                            border = BorderStroke(1.dp, CardSelectionEmerald.copy(alpha = 0.75f)),
+                            color = HkPalette.WalnutCard.copy(alpha = 0.94f),
+                            border = BorderStroke(1.1.dp, CardSelectionEmerald.copy(alpha = 0.8f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp)
@@ -1259,7 +1363,7 @@ fun HaftKhabisGameplayScreen(
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = HkPalette.IvoryCream,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -1267,23 +1371,31 @@ fun HaftKhabisGameplayScreen(
                                 Button(
                                     onClick = {
                                         val entry = drawnEntry ?: return@Button
+                                        haptics.lightTap()
                                         triggerPlayEntry(entry, true)
                                     },
                                     enabled = canPlayDrawn,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = HkPalette.EmeraldAccent,
+                                        contentColor = Color.White
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                     modifier = Modifier
-                                        .height(if (isCompactViewport) 34.dp else 38.dp)
+                                        .height(if (isCompactViewport) 32.dp else 38.dp)
                                         .testTag("hk_play_drawn_button")
                                 ) {
                                     Text("بازی کردن", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                 }
                                 OutlinedButton(
-                                    onClick = onPassAfterDraw,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    border = BorderStroke(0.9.dp, Color(0x88FFFFFF)),
+                                    onClick = {
+                                        haptics.lightTap()
+                                        onPassAfterDraw()
+                                    },
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = HkPalette.IvoryCream),
+                                    border = BorderStroke(0.9.dp, HkPalette.BrassMid.copy(alpha = 0.65f)),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     modifier = Modifier
-                                        .height(if (isCompactViewport) 34.dp else 38.dp)
+                                        .height(if (isCompactViewport) 32.dp else 38.dp)
                                         .testTag("hk_pass_after_draw_button")
                                 ) {
                                     Text("رد کردن", style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -1293,7 +1405,7 @@ fun HaftKhabisGameplayScreen(
                     } else if (selectedHandEntry != null && canPlaySelectedEntry) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xE00A0F1C),
+                            color = HkPalette.WalnutCard.copy(alpha = 0.94f),
                             border = BorderStroke(1.2.dp, CardSelectionEmerald),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1460,8 +1572,8 @@ fun HaftKhabisGameplayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                top = if (drawnChoice != null && isMyTurn) 6.dp else 2.dp,
-                                bottom = if (isCompactViewport) 8.dp else 12.dp
+                                top = if (drawnChoice != null && isMyTurn) 4.dp else 2.dp,
+                                bottom = if (isLandscape) 4.dp else if (isCompactPortrait) 6.dp else 12.dp
                             ),
                         contentAlignment = Alignment.BottomCenter
                     ) {
@@ -1478,7 +1590,7 @@ fun HaftKhabisGameplayScreen(
                                         (drawnChoice?.drawnSlotRef == entry.slotRef && drawnCanBePlayed)
                                     )
                             },
-                            liftHeadroom = if (isCompactViewport) 10.dp else 16.dp,
+                            liftHeadroom = if (isLandscape) 7.dp else if (isCompactPortrait) 8.dp else 16.dp,
                             minStep = if (localHand.size > 11) 8.dp else 12.dp,
                             itemKey = { it.slotRef },
                             maxStepFraction = when {
@@ -1525,27 +1637,56 @@ fun HaftKhabisGameplayScreen(
                 isUnoStyle = false,
                 peripheralSideSeats = true
             )
-        }
-    }
 
-    val jackEntry = pendingJackEntry
-    if (jackEntry != null) {
-        HaftKhabisSuitPickerDialog(
-            onSelectSuit = { suit ->
-                val isDrawn = pendingJackIsDrawn
-                pendingJackEntry = null
-                pendingJackIsDrawn = false
-                if (isDrawn) {
-                    onPlayDrawnCard(suit, null)
-                } else {
-                    onPlayCard(jackEntry.slotRef, suit, null)
+            // انتخاب‌گر خال سرباز با لایه تاریک‌کننده مستقل (بدون ادغام semantics)
+            val jackEntry = pendingJackEntry
+            if (jackEntry != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .zIndex(30f)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    if (ev.changes.any { it.pressed && !it.previousPressed }) {
+                                        pendingJackEntry = null
+                                        pendingJackIsDrawn = false
+                                    }
+                                }
+                            }
+                        }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(31f)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HaftKhabisSuitPickerCard(
+                        compact = isCompactViewport,
+                        landscape = isLandscape,
+                        onSelectSuit = { suit ->
+                            haptics.accentPulse()
+                            val isDrawn = pendingJackIsDrawn
+                            pendingJackEntry = null
+                            pendingJackIsDrawn = false
+                            if (isDrawn) {
+                                onPlayDrawnCard(suit, null)
+                            } else {
+                                onPlayCard(jackEntry.slotRef, suit, null)
+                            }
+                        },
+                        onDismiss = {
+                            pendingJackEntry = null
+                            pendingJackIsDrawn = false
+                        }
+                    )
                 }
-            },
-            onDismiss = {
-                pendingJackEntry = null
-                pendingJackIsDrawn = false
             }
-        )
+        }
     }
 
     val twoEntry = pendingTwoEntry

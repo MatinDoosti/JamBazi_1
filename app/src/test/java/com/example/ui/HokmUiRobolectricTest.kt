@@ -619,4 +619,363 @@ class HokmUiRobolectricTest {
             abs(meanCenterY - boxCenterY) < 6f
         )
     }
+
+    private fun buildActivePlayingSnapshot(): Pair<List<PlayerId>, LiveSessionUiSnapshot> {
+        val (seats, participants) = make4PParticipants()
+        val p1 = seats[0]
+        val local13 = listOf(
+            entry(0, "S_A"),
+            entry(1, "S_10"),
+            entry(2, "S_4"),
+            entry(3, "H_K"),
+            entry(4, "H_7"),
+            entry(5, "C_Q"),
+            entry(6, "C_9"),
+            entry(7, "C_5"),
+            entry(8, "D_A"),
+            entry(9, "D_J"),
+            entry(10, "D_8"),
+            entry(11, "D_4"),
+            entry(12, "D_2")
+        )
+        val state = HokmMatchState(
+            matchId = "hokm-ui-viewport",
+            config = HokmConfig(targetMatchPoints = 7),
+            handIndex = 2,
+            phase = HokmPhase.PLAYING,
+            seatOrder = seats,
+            activePlayerIds = seats.toSet(),
+            teamAssignmentsByPlayer = mapOf(
+                seats[0] to HokmTeamId.TEAM_A,
+                seats[1] to HokmTeamId.TEAM_B,
+                seats[2] to HokmTeamId.TEAM_A,
+                seats[3] to HokmTeamId.TEAM_B
+            ),
+            hakemPlayerId = seats[1],
+            trumpSuit = PlayingSuit.SPADES,
+            currentEpoch = HokmEpochState(1, emptyList(), byteArrayOf(1), byteArrayOf(2), 52, 52),
+            handCountsByPlayer = seats.associateWith { if (it == p1) 13 else 12 },
+            currentTrick = listOf(
+                HokmPlayedCard(seats[3], DeckSlotRef(1, 20), StandardPlayingCard.fromCode("H_Q")),
+                HokmPlayedCard(seats[2], DeckSlotRef(1, 21), StandardPlayingCard.fromCode("H_9"))
+            ),
+            tricksWonByScorer = mapOf(HokmTeamId.TEAM_A.wireCode to 3, HokmTeamId.TEAM_B.wireCode to 2),
+            cumulativeScoresByScorer = mapOf(HokmTeamId.TEAM_A.wireCode to 2, HokmTeamId.TEAM_B.wireCode to 1),
+            currentTurnPlayerId = p1,
+            turnCounter = 9,
+            lastActionBannerFa = "نوبت شماست — خال دل بازی کنید"
+        )
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = p1,
+            localDisplayName = "متین",
+            roomId = RoomId("room-hokm-viewport"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = HokmConstants.GAME_ID,
+            activeHokmState = state,
+            localHokmHand = local13
+        )
+        return seats to snapshot
+    }
+
+    private fun buildSoloFinishedSnapshot(): LiveSessionUiSnapshot {
+        val (seats, participants) = make4PParticipants()
+        val p1 = seats[0]
+        val breakdown = HokmHandBreakdown(
+            handIndex = 3,
+            isTeamMode = true,
+            hakemPlayerId = seats[1],
+            trumpSuit = PlayingSuit.HEARTS,
+            winningScorerKey = HokmTeamId.TEAM_A.wireCode,
+            winningPlayerIds = listOf(seats[0], seats[2]),
+            pointsAwarded = 3,
+            isKot = false,
+            isHakemKot = true,
+            isDraw = false,
+            tricksByScorer = mapOf(HokmTeamId.TEAM_A.wireCode to 7, HokmTeamId.TEAM_B.wireCode to 0),
+            cumulativeAfterHand = mapOf(HokmTeamId.TEAM_A.wireCode to 7, HokmTeamId.TEAM_B.wireCode to 2),
+            finishReasonFa = "حاکم‌کُت! (+۳ امتیاز با برد ۷–۰ برابر تیم حریف)"
+        )
+        val finishedState = HokmMatchState(
+            matchId = "hokm-ui-finished-vp",
+            config = HokmConfig(targetMatchPoints = 7),
+            handIndex = 3,
+            phase = HokmPhase.MATCH_FINISHED,
+            seatOrder = seats,
+            activePlayerIds = seats.toSet(),
+            teamAssignmentsByPlayer = mapOf(
+                seats[0] to HokmTeamId.TEAM_A,
+                seats[1] to HokmTeamId.TEAM_B,
+                seats[2] to HokmTeamId.TEAM_A,
+                seats[3] to HokmTeamId.TEAM_B
+            ),
+            hakemPlayerId = seats[0],
+            trumpSuit = PlayingSuit.HEARTS,
+            completedHands = listOf(breakdown),
+            standings = listOf(
+                PlayerMatchStanding(seats[0], 7, 1),
+                PlayerMatchStanding(seats[2], 7, 1),
+                PlayerMatchStanding(seats[1], 2, 3),
+                PlayerMatchStanding(seats[3], 2, 3)
+            )
+        )
+        return LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = p1,
+            localDisplayName = "متین",
+            roomId = RoomId("room-hokm-solo-vp"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = HokmConstants.GAME_ID,
+            activeHokmState = finishedState
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersAllZonesAndHandInsideViewport() {
+        val (_, snapshot) = buildActivePlayingSnapshot()
+        var playedSlot: DeckSlotRef? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {},
+                        inGamePreferences = InGamePreferencesUiState(
+                            soundEffectsEnabled = false,
+                            hapticsEnabled = false,
+                            tabletopAnimationsEnabled = false
+                        ),
+                        onPlayHokmCard = { playedSlot = it }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val rootBounds = composeRule.onNodeWithTag("hokm_gameplay_screen").getUnclippedBoundsInRoot()
+        listOf(
+            "hokm_my_score_pill",
+            "hokm_opp_score_pill",
+            "hokm_trump_badge",
+            "hokm_trick_arena",
+            "hokm_trick_cards_box",
+            "hokm_live_status_pill",
+            "in_game_rules_button",
+            "in_game_settings_button",
+            "tabletop_emote_button",
+            "hokm_local_hand_row"
+        ).forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        val handBounds = composeRule.onNodeWithTag("hokm_local_hand_row").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Bottom hand (${handBounds.bottom}) must stay inside landscape viewport (${rootBounds.bottom})",
+            handBounds.bottom.value <= rootBounds.bottom.value + 2f
+        )
+        composeRule.onNodeWithTag("hokm_hand_card_1_3").performClick()
+        assertEquals(DeckSlotRef(1, 3), playedSlot)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryTabletopControlsWithoutClipping() {
+        val (_, snapshot) = buildActivePlayingSnapshot()
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {},
+                        inGamePreferences = InGamePreferencesUiState(
+                            soundEffectsEnabled = false,
+                            hapticsEnabled = false,
+                            tabletopAnimationsEnabled = false
+                        )
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val rootBounds = composeRule.onNodeWithTag("hokm_gameplay_screen").getUnclippedBoundsInRoot()
+        listOf(
+            "hokm_my_score_pill",
+            "hokm_opp_score_pill",
+            "hokm_trump_badge",
+            "hokm_trick_arena",
+            "hokm_trick_cards_box",
+            "hokm_live_status_pill",
+            "in_game_rules_button",
+            "tabletop_emote_button",
+            "hokm_local_hand_row"
+        ).forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        val handBounds = composeRule.onNodeWithTag("hokm_local_hand_row").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Bottom hand (${handBounds.bottom}) must fit inside compact portrait (${rootBounds.bottom})",
+            handBounds.bottom.value <= rootBounds.bottom.value + 2f
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryResults_displaysKotScoreAndSideBySideActions() {
+        val snapshot = buildSoloFinishedSnapshot()
+        var replayClicked = false
+        var leaveClicked = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = { leaveClicked = true },
+                        onReplaySoloMatch = { replayClicked = true },
+                        inGamePreferences = InGamePreferencesUiState(
+                            soundEffectsEnabled = false,
+                            hapticsEnabled = false,
+                            tabletopAnimationsEnabled = false
+                        )
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hokm_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_kot_badge").assertIsDisplayed()
+        composeRule.onNodeWithText("حاکم‌کُت! +۳ امتیاز").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_hand_breakdown_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_replay_solo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_return_home_button").assertIsDisplayed()
+
+        val replayBounds = composeRule.onNodeWithTag("hokm_replay_solo_button").getUnclippedBoundsInRoot()
+        val exitBounds = composeRule.onNodeWithTag("hokm_return_home_button").getUnclippedBoundsInRoot()
+        val replayMidY = (replayBounds.top.value + replayBounds.bottom.value) / 2f
+        val exitMidY = (exitBounds.top.value + exitBounds.bottom.value) / 2f
+        assertTrue(
+            "Replay and Exit buttons must be side-by-side in landscape (replayMidY=$replayMidY, exitMidY=$exitMidY)",
+            abs(replayMidY - exitMidY) < 4f
+        )
+
+        composeRule.onNodeWithTag("hokm_replay_solo_button").performClick()
+        assertTrue(replayClicked)
+        composeRule.onNodeWithTag("hokm_return_home_button").performClick()
+        assertTrue(leaveClicked)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryResults_displaysKotScoreAndCallbacks() {
+        val snapshot = buildSoloFinishedSnapshot()
+        var replayClicked = false
+        var leaveClicked = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = { leaveClicked = true },
+                        onReplaySoloMatch = { replayClicked = true },
+                        inGamePreferences = InGamePreferencesUiState(
+                            soundEffectsEnabled = false,
+                            hapticsEnabled = false,
+                            tabletopAnimationsEnabled = false
+                        )
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hokm_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_kot_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_hand_breakdown_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hokm_replay_solo_button").assertIsDisplayed().performClick()
+        assertTrue(replayClicked)
+        composeRule.onNodeWithTag("hokm_return_home_button").assertIsDisplayed().performClick()
+        assertTrue(leaveClicked)
+    }
 }

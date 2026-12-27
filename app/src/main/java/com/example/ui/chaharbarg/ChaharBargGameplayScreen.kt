@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +88,7 @@ import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingRank
+import com.example.game.carddeck.PlayingSuit
 import com.example.game.carddeck.StandardPlayingCard
 import com.example.game.chaharbarg.ChaharBargMatchState
 import com.example.game.chaharbarg.ChaharBargPhase
@@ -101,11 +101,8 @@ import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.carddeck.StandardPlayingCardFace
 import com.example.ui.carddeck.TabletopOpponentsPerimeter
 import com.example.ui.components.CompactGamePhaseTimerPill
-import com.example.ui.components.GameAtmosphereOverlay
-import com.example.ui.components.GameBackdropScaffold
 import com.example.ui.components.LastMoveBadgeChip
 import com.example.ui.components.GameMomentBanner
-import com.example.ui.components.GameTableAtmosphere
 import com.example.ui.components.LocalCardBackStyle
 import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
@@ -123,12 +120,9 @@ import com.example.ui.feedback.JamBaziSoundEffect
 import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.FloatingDeltaPopup
-import com.example.ui.motion.FloatingDeltaPopup
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGoldLight
 import com.example.ui.theme.TurnAnnouncementRibbon
 import com.example.ui.session.ErrorMessageCard
@@ -222,10 +216,7 @@ fun ChaharBargDealingPendingScreen(
     var showLeaveDialog by remember { mutableStateOf(false) }
     BackHandler { showLeaveDialog = true }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
-        respectTableThemeOverride = true
-    ) {
+    ChaharBargWoodCarpetTableShell {
         Scaffold(
             modifier = modifier
                 .fillMaxSize()
@@ -239,11 +230,14 @@ fun ChaharBargDealingPendingScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                ElevatedCard(
+                Surface(
                     modifier = Modifier
                         .padding(24.dp)
                         .widthIn(max = 420.dp),
-                    shape = MaterialTheme.shapes.extraLarge
+                    shape = RoundedCornerShape(22.dp),
+                    color = CbPalette.WalnutCard,
+                    border = BorderStroke(1.5.dp, CbPalette.BrassMid.copy(alpha = 0.85f)),
+                    shadowElevation = 14.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -252,18 +246,23 @@ fun ChaharBargDealingPendingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = CbPalette.BrassBright)
                         Text(
                             text = "بُر زدن دسته‌کارت چهاربرگ",
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = CbPalette.BrassBright
                         )
                         Text(
-                            text = "در حال پخش ۴ کارت زمین (بدون سرباز) و ۴ کارت موج ۱ دست ${PersianDigits.format(cbState.handIndex)}...",
+                            text = "در حال پخش ۴ کارت زمین (بدون سرباز) و ۴ کارت موج ۱ دست ${cbBidiIsolate(PersianDigits.format(cbState.handIndex))}...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = CbPalette.TextMutedWarm,
+                            textAlign = TextAlign.Center
                         )
                         OutlinedButton(
                             onClick = { showLeaveDialog = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CbPalette.IvoryCream),
+                            border = BorderStroke(1.dp, CbPalette.BrassMid.copy(alpha = 0.65f)),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("خروج از اتاق")
@@ -450,6 +449,12 @@ fun ChaharBargGameplayScreen(
                         "$actorShort ${PersianDigits.format(removedWithIdx.size)} برگ جمع کرد"
                 }
 
+                if (surNow != null || playedCard?.rank == PlayingRank.JACK) {
+                    haptics.accentPulse()
+                } else {
+                    haptics.lightTap()
+                }
+
                 if (animationsEnabled && playedCard != null) {
                     GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
                     activeFlight = ChaharBargFlightEvent.CaptureCards(
@@ -479,6 +484,7 @@ fun ChaharBargGameplayScreen(
                 } else {
                     "$actorShort ${droppedSlot.card.displayTitleFa()} روی زمین انداخت"
                 }
+                haptics.lightTap()
 
                 if (animationsEnabled) {
                     GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
@@ -577,10 +583,7 @@ fun ChaharBargGameplayScreen(
         }
     }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
-        respectTableThemeOverride = true
-    ) {
+    ChaharBargWoodCarpetTableShell {
         // چیدمان ۱۰۰٪ قفل بدون اسکرول عمودی: همه اجزا هم‌زمان در صفحه جا می‌گیرند
         BoxWithConstraints(
             modifier = modifier
@@ -612,20 +615,179 @@ fun ChaharBargGameplayScreen(
             }
             val fullWidth = maxWidth
             val fullHeight = maxHeight
-            val isCompactViewport = fullHeight < 520.dp || fullWidth < 340.dp
+            val isLandscape = fullWidth >= fullHeight
+            val isCompactPortrait = !isLandscape && (fullHeight < 560.dp || fullWidth < 360.dp)
+            val isCompactViewport = isLandscape || isCompactPortrait
             val tableRowsCount = ((cbState.tableCards.size - 1).coerceAtLeast(0) / 4) + 1
             val tableCardW = when {
-                isCompactViewport && tableRowsCount >= 3 -> 38.dp
-                isCompactViewport && tableRowsCount == 2 -> 42.dp
-                isCompactViewport -> 48.dp
+                isLandscape && tableRowsCount >= 3 -> 38.dp
+                isLandscape && tableRowsCount == 2 -> 46.dp
+                isLandscape -> 54.dp
+                isCompactPortrait && tableRowsCount >= 3 -> 36.dp
+                isCompactPortrait && tableRowsCount == 2 -> 42.dp
+                isCompactPortrait -> 48.dp
                 tableRowsCount >= 3 -> 54.dp
                 tableRowsCount == 2 -> 60.dp
                 else -> 66.dp
             }
             val tableCardH = (tableCardW.value * 1.42f).roundToInt().dp
-            val handCardW = if (isCompactViewport) 52.dp else 74.dp
-            val handCardH = if (isCompactViewport) 72.dp else 104.dp
-            val tableGap = if (isCompactViewport) 5.dp else 8.dp
+            val handCardW = when {
+                isLandscape -> 54.dp
+                isCompactPortrait -> 52.dp
+                else -> 74.dp
+            }
+            val handCardH = when {
+                isLandscape -> 76.dp
+                isCompactPortrait -> 72.dp
+                else -> 104.dp
+            }
+            val tableGap = when {
+                isLandscape -> 5.dp
+                isCompactPortrait -> 5.dp
+                else -> 8.dp
+            }
+
+            val myTeamId = cbState.teamAssignmentsByPlayer[localId] ?: ChaharBargTeamId.TEAM_A
+            val oppTeamId = if (myTeamId == ChaharBargTeamId.TEAM_A) ChaharBargTeamId.TEAM_B else ChaharBargTeamId.TEAM_A
+            val myScorerKeyHud = cbState.scorerKeyFor(localId)
+            val myScoreHud = cbState.cumulativeScoresByScorer[myScorerKeyHud] ?: 0
+            val myClubsHud = cbState.capturedCardsByScorer[myScorerKeyHud]?.count { it.suit == PlayingSuit.CLUBS } ?: 0
+            val mySurPointsHud = (cbState.normalSurCountsByScorer[myScorerKeyHud] ?: 0) * 5 +
+                (cbState.jackSurCountsByScorer[myScorerKeyHud] ?: 0) * 10
+            val myScoreTestTag = if (cbState.isTeamMode) "cb_team_score_card_${myTeamId.wireCode}" else "cb_my_score_badge"
+            val mySurTestTag = "cb_live_sur_badge_${if (cbState.isTeamMode) myTeamId.wireCode else myScorerKeyHud}"
+
+            val primaryOppIdHud = opponents.firstOrNull()
+            val oppScorerKeyHud = if (cbState.isTeamMode) {
+                oppTeamId.wireCode
+            } else {
+                primaryOppIdHud?.let { cbState.scorerKeyFor(it) }
+            }
+            val oppScoreHud = oppScorerKeyHud?.let { cbState.cumulativeScoresByScorer[it] ?: 0 } ?: 0
+            val oppClubsHud = oppScorerKeyHud?.let { key ->
+                cbState.capturedCardsByScorer[key]?.count { it.suit == PlayingSuit.CLUBS } ?: 0
+            } ?: 0
+            val oppSurPointsHud = oppScorerKeyHud?.let { key ->
+                (cbState.normalSurCountsByScorer[key] ?: 0) * 5 +
+                    (cbState.jackSurCountsByScorer[key] ?: 0) * 10
+            } ?: 0
+            val oppScoreTestTag = if (cbState.isTeamMode) "cb_team_score_card_${oppTeamId.wireCode}" else null
+            val oppSurTestTag = oppScorerKeyHud?.let { "cb_live_sur_badge_$it" }
+            val remainingDeckHud = cbState.remainingDeckCardsCount()
+
+            @Composable
+            fun RenderWaveBadge() {
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = CbPalette.ObsidianPlaque,
+                    border = BorderStroke(0.8.dp, CbPalette.BrassMid.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "دور ${PersianDigits.format(cbState.currentWaveIndex)} از ${PersianDigits.format(cbState.totalWavesInHand)}، دست ${PersianDigits.format(cbState.handIndex)}، ${PersianDigits.format(remainingDeckHud)} برگ باقی‌مانده"
+                        }
+                        .testTag("cb_wave_badge")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 3.dp else 4.dp),
+                        modifier = Modifier.padding(
+                            horizontal = if (isCompactViewport) 5.dp else 6.dp,
+                            vertical = if (isCompactViewport) 2.5.dp else 3.dp
+                        )
+                    ) {
+                        Text(
+                            text = if (isCompactViewport) {
+                                cbBidiIsolate("${PersianDigits.format(cbState.currentWaveIndex)}/${PersianDigits.format(cbState.totalWavesInHand)}")
+                            } else {
+                                "دور ${cbBidiIsolate("${PersianDigits.format(cbState.currentWaveIndex)}/${PersianDigits.format(cbState.totalWavesInHand)}")}"
+                            },
+                            style = cbTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                if (isCompactViewport) 9.sp else 10.sp,
+                                if (isCompactViewport) 11.sp else 12.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = CbPalette.IvoryCream,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = "•",
+                            style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 9.sp, 11.sp),
+                            color = CbPalette.BrassMid.copy(alpha = 0.7f),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = if (isCompactViewport) {
+                                cbBidiIsolate("${PersianDigits.format(remainingDeckHud)} کارت")
+                            } else {
+                                "دست ${cbBidiIsolate(PersianDigits.format(cbState.handIndex))}"
+                            },
+                            style = cbTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                if (isCompactViewport) 9.sp else 10.sp,
+                                if (isCompactViewport) 11.sp else 12.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = CbPalette.BrassBright,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun RenderActionIconsRow() {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompactViewport) 3.dp else 4.dp)
+                ) {
+                    LocalInGameUtilityHudActions.current?.invoke()
+                    if (room.activeVote == null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = CbPalette.ObsidianPlaque,
+                            border = BorderStroke(0.8.dp, CbPalette.BrassMid.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                        ) {
+                            IconButton(
+                                onClick = onProposeEarlyTermination,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("cb_early_termination_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Flag,
+                                    contentDescription = "پیشنهاد پایان زودهنگام بازی",
+                                    tint = CbPalette.IvoryCream,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = CbPalette.ObsidianPlaque,
+                        border = BorderStroke(0.8.dp, CbPalette.BrassMid.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                    ) {
+                        IconButton(
+                            onClick = { showLeaveDialog = true },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("cb_leave_room_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "خروج از اتاق",
+                                tint = Color(0xFFFF8A80),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             Column(
                 modifier = Modifier
@@ -634,137 +796,40 @@ fun ChaharBargGameplayScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ۱. نوار گوشه‌های بالا: امتیاز ما (چپ) + یار/حریف بالا (وسط) + امتیاز حریف (راست)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp)
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Column(
+                // ۱. نوار گوشه‌های بالا: تطبیقی برای Landscape تک‌خطی، موبایل کوچک دوخطی، و پرتره استاندارد
+                when {
+                    isLandscape -> {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(
                                 modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(top = 2.dp),
-                                horizontalAlignment = Alignment.Start,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    if (cbState.isTeamMode) {
-                                        val myTeam = cbState.teamAssignmentsByPlayer[localId] ?: ChaharBargTeamId.TEAM_A
-                                        val myScore = cbState.cumulativeScoresByScorer[myTeam.wireCode] ?: 0
-                                        val mySurPoints = (cbState.normalSurCountsByScorer[myTeam.wireCode] ?: 0) * 5 +
-                                            (cbState.jackSurCountsByScorer[myTeam.wireCode] ?: 0) * 10
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            CornerScorePill(
-                                                title = "امتیاز ما",
-                                                score = myScore,
-                                                isMySide = true,
-                                                compact = isCompactViewport,
-                                                modifier = Modifier.testTag("cb_team_score_card_${myTeam.wireCode}")
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        ChaharBargScorePlaque(
+                                            title = if (cbState.isTeamMode) "ما" else "شما",
+                                            score = myScoreHud,
+                                            clubsCount = myClubsHud,
+                                            isMySide = true,
+                                            compact = true,
+                                            landscape = true,
+                                            modifier = Modifier.testTag(myScoreTestTag)
+                                        )
+                                        if (mySurPointsHud > 0) {
+                                            ChaharBargSurMedallion(
+                                                surPoints = mySurPointsHud,
+                                                compact = true,
+                                                modifier = Modifier.testTag(mySurTestTag)
                                             )
-                                            if (mySurPoints > 0) {
-                                                CornerSurCircleBadge(
-                                                    surPoints = mySurPoints,
-                                                    modifier = Modifier
-                                                        .padding(start = 2.dp)
-                                                        .testTag("cb_live_sur_badge_${myTeam.wireCode}")
-                                                )
-                                            }
                                         }
-                                    } else {
-                                        val myKey = cbState.scorerKeyFor(localId)
-                                        val myCum = cbState.cumulativeScoresByScorer[myKey] ?: 0
-                                        val mySurPoints = (cbState.normalSurCountsByScorer[myKey] ?: 0) * 5 +
-                                            (cbState.jackSurCountsByScorer[myKey] ?: 0) * 10
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            CornerScorePill(
-                                                title = "امتیاز شما",
-                                                score = myCum,
-                                                isMySide = true,
-                                                compact = isCompactViewport,
-                                                modifier = Modifier.testTag("cb_my_score_badge")
-                                            )
-                                            if (mySurPoints > 0) {
-                                                CornerSurCircleBadge(
-                                                    surPoints = mySurPoints,
-                                                    modifier = Modifier
-                                                        .padding(start = 2.dp)
-                                                        .testTag("cb_live_sur_badge_$myKey")
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    LocalSessionChatAction.current?.let { chatTrigger ->
-                                        Box(
-                                            modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            chatTrigger()
-                                        }
-                                    }
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                        val remainingDeck = cbState.remainingDeckCardsCount()
-                                        Surface(
-                                            shape = RoundedCornerShape(7.dp),
-                                            color = Color(0xA6070B14),
-                                            border = BorderStroke(0.7.dp, Color(0x44D9B25F)),
-                                            modifier = Modifier
-                                                .semantics(mergeDescendants = true) {
-                                                    contentDescription = "دور ${PersianDigits.format(cbState.currentWaveIndex)} از ${PersianDigits.format(cbState.totalWavesInHand)}، دست ${PersianDigits.format(cbState.handIndex)}، ${PersianDigits.format(remainingDeck)} برگ باقی‌مانده"
-                                                }
-                                                .testTag("cb_wave_badge")
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                            ) {
-                                                Text(
-                                                    text = "دور ${PersianDigits.format(cbState.currentWaveIndex)}/${PersianDigits.format(cbState.totalWavesInHand)}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = if (isCompactViewport) 9.sp else 10.sp
-                                                    ),
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFF6E7C1),
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                                Text(
-                                                    text = "•",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = if (isCompactViewport) 9.sp else 10.sp
-                                                    ),
-                                                    color = Color(0x99F6E7C1),
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = "دست ${PersianDigits.format(cbState.handIndex)}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = if (isCompactViewport) 9.sp else 10.sp
-                                                    ),
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFF6E7C1),
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (liveRemainingMs != null) {
-                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        RenderWaveBadge()
+                                        if (liveRemainingMs != null) {
                                             CompactGamePhaseTimerPill(
                                                 remainingMs = liveRemainingMs,
                                                 urgentThresholdSec = 3,
@@ -775,93 +840,24 @@ fun ChaharBargGameplayScreen(
                                         }
                                     }
                                 }
-                            }
 
-                            // بالا وسط: کارت‌های واقعیِ نیمه‌پیدا و تگ تک‌خطی یار/حریف بالا
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = if (topOpponents.size >= 2) 42.dp else 0.dp)
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    TabletopOpponentsPerimeter(
-                                        opponentCount = topOpponents.size,
-                                        modifier = Modifier.testTag("cb_opponents_strip")
-                                    ) { idx, seatMod ->
-                                        ChaharBargOpponentSeatChip(
-                                            pid = topOpponents[idx],
-                                            snapshot = snapshot,
-                                            cbState = cbState,
-                                            localId = localId,
-                                            compactViewport = isCompactViewport,
-                                            modifier = seatMod
-                                        )
-                                    }
-                                }
-                            }
-
-                            // گوشه راست بالا: امتیاز حریف + نشانگر سور + آیکن‌های پایان و خروج
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 2.dp),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    if (cbState.isTeamMode) {
-                                        val myTeam = cbState.teamAssignmentsByPlayer[localId] ?: ChaharBargTeamId.TEAM_A
-                                        val oppTeam = if (myTeam == ChaharBargTeamId.TEAM_A) {
-                                            ChaharBargTeamId.TEAM_B
-                                        } else {
-                                            ChaharBargTeamId.TEAM_A
-                                        }
-                                        val oppScore = cbState.cumulativeScoresByScorer[oppTeam.wireCode] ?: 0
-                                        val oppSurPoints = (cbState.normalSurCountsByScorer[oppTeam.wireCode] ?: 0) * 5 +
-                                            (cbState.jackSurCountsByScorer[oppTeam.wireCode] ?: 0) * 10
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            if (oppSurPoints > 0) {
-                                                CornerSurCircleBadge(
-                                                    surPoints = oppSurPoints,
-                                                    modifier = Modifier
-                                                        .padding(end = 2.dp)
-                                                        .testTag("cb_live_sur_badge_${oppTeam.wireCode}")
-                                                )
-                                            }
-                                            CornerScorePill(
-                                                title = "امتیاز حریف",
-                                                score = oppScore,
-                                                isMySide = false,
-                                                compact = isCompactViewport,
-                                                modifier = Modifier.testTag("cb_team_score_card_${oppTeam.wireCode}")
-                                            )
-                                        }
-                                    } else if (opponents.isNotEmpty()) {
-                                        val primaryOppId = opponents.first()
-                                        val oppKey = cbState.scorerKeyFor(primaryOppId)
-                                        val oppScore = cbState.cumulativeScoresByScorer[oppKey] ?: 0
-                                        val oppSurPoints = (cbState.normalSurCountsByScorer[oppKey] ?: 0) * 5 +
-                                            (cbState.jackSurCountsByScorer[oppKey] ?: 0) * 10
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            if (oppSurPoints > 0) {
-                                                CornerSurCircleBadge(
-                                                    surPoints = oppSurPoints,
-                                                    modifier = Modifier
-                                                        .padding(end = 2.dp)
-                                                        .testTag("cb_live_sur_badge_$oppKey")
-                                                )
-                                            }
-                                            CornerScorePill(
-                                                title = "امتیاز حریف",
-                                                score = oppScore,
-                                                isMySide = false,
-                                                compact = isCompactViewport
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        TabletopOpponentsPerimeter(
+                                            opponentCount = topOpponents.size,
+                                            modifier = Modifier.testTag("cb_opponents_strip")
+                                        ) { idx, seatMod ->
+                                            ChaharBargOpponentSeatChip(
+                                                pid = topOpponents[idx],
+                                                snapshot = snapshot,
+                                                cbState = cbState,
+                                                localId = localId,
+                                                compactViewport = true,
+                                                showCardBacks = false,
+                                                modifier = seatMod
                                             )
                                         }
                                     }
@@ -869,48 +865,317 @@ fun ChaharBargGameplayScreen(
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    LocalInGameUtilityHudActions.current?.invoke()
-                                    if (room.activeVote == null) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = Color(0x8A070B14),
-                                            modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
+                                    LocalSessionChatAction.current?.let { chatTrigger ->
+                                        Box(
+                                            modifier = Modifier.size(28.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            IconButton(
-                                                onClick = onProposeEarlyTermination,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .testTag("cb_early_termination_button")
+                                            chatTrigger()
+                                        }
+                                    }
+                                    RenderActionIconsRow()
+                                    if (oppScorerKeyHud != null) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Flag,
-                                                    contentDescription = "پیشنهاد پایان زودهنگام بازی",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(15.dp)
+                                                if (oppSurPointsHud > 0 && oppSurTestTag != null) {
+                                                    ChaharBargSurMedallion(
+                                                        surPoints = oppSurPointsHud,
+                                                        compact = true,
+                                                        modifier = Modifier.testTag(oppSurTestTag)
+                                                    )
+                                                }
+                                                ChaharBargScorePlaque(
+                                                    title = "حریف",
+                                                    score = oppScoreHud,
+                                                    clubsCount = oppClubsHud,
+                                                    isMySide = false,
+                                                    compact = true,
+                                                    landscape = true,
+                                                    modifier = if (oppScoreTestTag != null) {
+                                                        Modifier.testTag(oppScoreTestTag)
+                                                    } else {
+                                                        Modifier
+                                                    }
                                                 )
                                             }
                                         }
                                     }
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = Color(0x8A070B14),
-                                        modifier = Modifier.size(if (isCompactViewport) 28.dp else 32.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = { showLeaveDialog = true },
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .testTag("cb_leave_room_button")
+                                }
+                            }
+                        }
+                    }
+
+                    isCompactPortrait -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                                contentDescription = "خروج از اتاق",
-                                                tint = Color(0xFFFF8A80),
-                                                modifier = Modifier.size(15.dp)
+                                            ChaharBargScorePlaque(
+                                                title = if (cbState.isTeamMode) "ما" else "شما",
+                                                score = myScoreHud,
+                                                clubsCount = myClubsHud,
+                                                isMySide = true,
+                                                compact = true,
+                                                landscape = false,
+                                                modifier = Modifier.testTag(myScoreTestTag)
                                             )
+                                            if (mySurPointsHud > 0) {
+                                                ChaharBargSurMedallion(
+                                                    surPoints = mySurPointsHud,
+                                                    compact = true,
+                                                    modifier = Modifier.testTag(mySurTestTag)
+                                                )
+                                            }
                                         }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 3.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            TabletopOpponentsPerimeter(
+                                                opponentCount = topOpponents.size,
+                                                modifier = Modifier.testTag("cb_opponents_strip")
+                                            ) { idx, seatMod ->
+                                                ChaharBargOpponentSeatChip(
+                                                    pid = topOpponents[idx],
+                                                    snapshot = snapshot,
+                                                    cbState = cbState,
+                                                    localId = localId,
+                                                    compactViewport = true,
+                                                    showCardBacks = false,
+                                                    modifier = seatMod
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (oppScorerKeyHud != null) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                if (oppSurPointsHud > 0 && oppSurTestTag != null) {
+                                                    ChaharBargSurMedallion(
+                                                        surPoints = oppSurPointsHud,
+                                                        compact = true,
+                                                        modifier = Modifier.testTag(oppSurTestTag)
+                                                    )
+                                                }
+                                                ChaharBargScorePlaque(
+                                                    title = "حریف",
+                                                    score = oppScoreHud,
+                                                    clubsCount = oppClubsHud,
+                                                    isMySide = false,
+                                                    compact = true,
+                                                    landscape = false,
+                                                    modifier = if (oppScoreTestTag != null) {
+                                                        Modifier.testTag(oppScoreTestTag)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        LocalSessionChatAction.current?.let { chatTrigger ->
+                                            Box(
+                                                modifier = Modifier.size(28.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                chatTrigger()
+                                            }
+                                        }
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            RenderWaveBadge()
+                                        }
+                                        if (liveRemainingMs != null) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                CompactGamePhaseTimerPill(
+                                                    remainingMs = liveRemainingMs,
+                                                    urgentThresholdSec = 3,
+                                                    warningThresholdSec = 10,
+                                                    unitSuffix = "ث",
+                                                    testTag = "cb_turn_timer_chip"
+                                                )
+                                            }
+                                        }
+                                    }
+                                    RenderActionIconsRow()
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp)
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(top = 2.dp),
+                                        horizontalAlignment = Alignment.Start,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                ChaharBargScorePlaque(
+                                                    title = if (cbState.isTeamMode) "امتیاز ما" else "امتیاز شما",
+                                                    score = myScoreHud,
+                                                    clubsCount = myClubsHud,
+                                                    isMySide = true,
+                                                    compact = false,
+                                                    landscape = false,
+                                                    modifier = Modifier.testTag(myScoreTestTag)
+                                                )
+                                                if (mySurPointsHud > 0) {
+                                                    ChaharBargSurMedallion(
+                                                        surPoints = mySurPointsHud,
+                                                        compact = false,
+                                                        modifier = Modifier
+                                                            .padding(start = 1.dp)
+                                                            .testTag(mySurTestTag)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            LocalSessionChatAction.current?.let { chatTrigger ->
+                                                Box(
+                                                    modifier = Modifier.size(32.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    chatTrigger()
+                                                }
+                                            }
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                RenderWaveBadge()
+                                            }
+                                            if (liveRemainingMs != null) {
+                                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                    CompactGamePhaseTimerPill(
+                                                        remainingMs = liveRemainingMs,
+                                                        urgentThresholdSec = 3,
+                                                        warningThresholdSec = 10,
+                                                        unitSuffix = "ث",
+                                                        testTag = "cb_turn_timer_chip"
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // بالا وسط: کارت‌های واقعیِ نیمه‌پیدا و تگ تک‌خطی یار/حریف بالا
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .padding(top = if (topOpponents.size >= 2) 42.dp else 0.dp)
+                                        ) {
+                                            TabletopOpponentsPerimeter(
+                                                opponentCount = topOpponents.size,
+                                                modifier = Modifier.testTag("cb_opponents_strip")
+                                            ) { idx, seatMod ->
+                                                ChaharBargOpponentSeatChip(
+                                                    pid = topOpponents[idx],
+                                                    snapshot = snapshot,
+                                                    cbState = cbState,
+                                                    localId = localId,
+                                                    compactViewport = false,
+                                                    showCardBacks = true,
+                                                    modifier = seatMod
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // گوشه راست بالا: امتیاز حریف + نشانگر سور + آیکن‌های پایان و خروج
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 2.dp),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        if (oppScorerKeyHud != null) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    if (oppSurPointsHud > 0 && oppSurTestTag != null) {
+                                                        ChaharBargSurMedallion(
+                                                            surPoints = oppSurPointsHud,
+                                                            compact = false,
+                                                            modifier = Modifier
+                                                                .padding(end = 1.dp)
+                                                                .testTag(oppSurTestTag)
+                                                        )
+                                                    }
+                                                    ChaharBargScorePlaque(
+                                                        title = "امتیاز حریف",
+                                                        score = oppScoreHud,
+                                                        clubsCount = oppClubsHud,
+                                                        isMySide = false,
+                                                        compact = false,
+                                                        landscape = false,
+                                                        modifier = if (oppScoreTestTag != null) {
+                                                            Modifier.testTag(oppScoreTestTag)
+                                                        } else {
+                                                            Modifier
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        RenderActionIconsRow()
                                     }
                                 }
                             }
@@ -995,76 +1260,30 @@ fun ChaharBargGameplayScreen(
                     // نشانگر دسته باقی‌مانده روی کناره فرش (سمت چپ بالای عرصه بازی)
                     val remainingDeckCount = cbState.remainingDeckCardsCount()
                     if (remainingDeckCount > 0) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ChaharBargDeckStackBadge(
+                            remainingCount = remainingDeckCount,
+                            compact = isCompactViewport,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(start = 10.dp, top = if (isCompactViewport) 6.dp else 10.dp)
+                                .padding(start = 10.dp, top = if (isCompactViewport) 4.dp else 10.dp)
                                 .zIndex(4f)
                                 .testTag("cb_deck_stack_badge")
-                        ) {
-                            Box {
-                                StandardPlayingCardBack(
-                                    cardWidth = if (isCompactViewport) 28.dp else 34.dp,
-                                    cardHeight = if (isCompactViewport) 40.dp else 48.dp,
-                                    backStyle = LocalCardBackStyle.current
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xE00A141C),
-                                    border = BorderStroke(0.9.dp, SaffronGold.copy(alpha = 0.85f)),
-                                    modifier = Modifier.align(Alignment.Center)
-                                ) {
-                                    Text(
-                                        text = PersianDigits.format(remainingDeckCount),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        fontWeight = FontWeight.Black,
-                                        color = SaffronGoldLight,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "دسته",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                                color = Color(0xFFF6E7C1)
-                            )
-                        }
+                        )
                     }
 
                     // پشته مینیاتوری کارت‌های جمع‌شده تیم ما (گوشه پایین چپ زمین)
                     val myScorerKey = cbState.scorerKeyFor(localId)
                     val myCapturedCount = cbState.capturedCardsByScorer[myScorerKey]?.size ?: 0
                     if (myCapturedCount > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xCC09261E),
-                            border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.72f)),
+                        ChaharBargCapturedPileBadge(
+                            capturedCount = myCapturedCount,
+                            compact = isCompactViewport,
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(start = 10.dp, bottom = 4.dp)
                                 .zIndex(4f)
                                 .testTag("cb_my_captured_pile_badge")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            ) {
-                                StandardPlayingCardBack(
-                                    cardWidth = 14.dp,
-                                    cardHeight = 20.dp,
-                                    backStyle = LocalCardBackStyle.current
-                                )
-                                Text(
-                                    text = PersianDigits.format(myCapturedCount),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    fontWeight = FontWeight.Black,
-                                    color = SaffronGoldLight
-                                )
-                            }
-                        }
+                        )
                     }
 
                     // روبان اعلان نوبت / سور درون ناحیه باز بالایی فرش (هرگز روی حریف بالا نمی‌افتد)
@@ -1164,7 +1383,16 @@ fun ChaharBargGameplayScreen(
                         }
                     }
 
-                    // شبکه ۴ستونی ثابت کارت‌های زمین روی مرکز فرش
+                    // شبکه ۴ستونی ثابت کارت‌های زمین روی ترنج برنجی مرکز فرش
+                    val rosetteDiameter = when {
+                        isLandscape -> 148.dp
+                        isCompactPortrait -> 140.dp
+                        else -> 212.dp
+                    }
+                    ChaharBargCenterMedallionRing(
+                        diameter = rosetteDiameter,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -1280,6 +1508,7 @@ fun ChaharBargGameplayScreen(
                                                                 null
                                                             }
                                                             if (matchedUniqueCombo != null) {
+                                                                haptics.accentPulse()
                                                                 val handRef = selectedHandEntry.slotRef
                                                                 selectedHandSlotRef = null
                                                                 selectedTableSlotRefs = emptyList()
@@ -1393,8 +1622,8 @@ fun ChaharBargGameplayScreen(
                     if (showContextualActionBar) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xD90A0F1B),
-                            border = BorderStroke(0.8.dp, Color(0x4DFFFFFF)),
+                            color = CbPalette.WalnutCard.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, CbPalette.BrassMid.copy(alpha = 0.58f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp)
@@ -1525,6 +1754,7 @@ fun ChaharBargGameplayScreen(
                                                     val chipDefaultInk = Color.White
                                                     Surface(
                                                         onClick = {
+                                                            haptics.lightTap()
                                                             selectedTableSlotRefs = if (isComboActive) emptyList() else comboRefs
                                                         },
                                                         shape = RoundedCornerShape(8.dp),
@@ -1621,6 +1851,7 @@ fun ChaharBargGameplayScreen(
 
                                             Button(
                                                 onClick = {
+                                                    haptics.accentPulse()
                                                     val refs = selectedTableSlotRefs
                                                     selectedHandSlotRef = null
                                                     selectedTableSlotRefs = emptyList()
@@ -1660,6 +1891,7 @@ fun ChaharBargGameplayScreen(
 
                                             OutlinedButton(
                                                 onClick = {
+                                                    haptics.lightTap()
                                                     selectedHandSlotRef = null
                                                     selectedTableSlotRefs = emptyList()
                                                     onPlayCard(chosen.slotRef, emptyList())
@@ -1695,7 +1927,7 @@ fun ChaharBargGameplayScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = if (isCompactViewport) 8.dp else 12.dp),
+                            .padding(bottom = if (isLandscape) 4.dp else if (isCompactPortrait) 6.dp else 12.dp),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         if (localHand.isEmpty()) {
@@ -1710,7 +1942,7 @@ fun ChaharBargGameplayScreen(
                                 items = localHand,
                                 cardWidth = handCardW,
                                 cardHeight = handCardH,
-                                liftHeadroom = if (isCompactViewport) 10.dp else 16.dp,
+                                liftHeadroom = if (isLandscape) 7.dp else if (isCompactPortrait) 9.dp else 16.dp,
                                 maxStepFraction = if (localHand.size <= 3) 1.06f else 0.85f,
                                 maxFanAngleDeg = if (localHand.size <= 3) 3.5f else 5.5f,
                                 forceLtrFan = true,
@@ -1993,71 +2225,6 @@ private fun ChaharBargCardFlightOverlay(
     }
 }
 
-@Composable
-private fun CornerScorePill(
-    title: String,
-    score: Int,
-    isMySide: Boolean,
-    compact: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (isMySide) Color(0xE00B2A22) else Color(0xDE1E1320),
-        border = BorderStroke(
-            width = 1.2.dp,
-            color = if (isMySide) SaffronGoldLight.copy(alpha = 0.82f) else Color(0x66F3C669)
-        ),
-        shadowElevation = 4.dp,
-        modifier = modifier.semantics(mergeDescendants = true) {}
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(
-                horizontal = if (compact) 7.dp else 10.dp,
-                vertical = if (compact) 3.dp else 4.dp
-            )
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = if (compact) 9.5.sp else 11.sp),
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFF3F6FC),
-                maxLines = 1
-            )
-            Text(
-                text = PersianDigits.format(score),
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = if (compact) 12.sp else 15.sp),
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun CornerSurCircleBadge(
-    surPoints: Int,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = CircleShape,
-        color = Color(0xEB070B14),
-        border = BorderStroke(1.2.dp, SaffronGold),
-        modifier = modifier.size(24.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = PersianDigits.format(surPoints),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                fontWeight = FontWeight.Black,
-                color = SaffronGold,
-                maxLines = 1
-            )
-        }
-    }
-}
 
 @Composable
 private fun ChaharBargSideOpponentSeat(
@@ -2173,31 +2340,12 @@ private fun ChaharBargSideOpponentSeat(
 
         val oppCaptured = cbState.capturedCardsByScorer[cbState.scorerKeyFor(pid)]?.size ?: 0
         if (oppCaptured > 0) {
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xCC0A221C),
-                border = BorderStroke(0.8.dp, SaffronGold.copy(alpha = 0.65f)),
+            ChaharBargCapturedPileBadge(
+                capturedCount = oppCaptured,
+                compact = true,
+                micro = true,
                 modifier = Modifier.testTag("cb_opp_captured_pile_${pid.value}")
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    StandardPlayingCardBack(
-                        cardWidth = 10.dp,
-                        cardHeight = 14.dp,
-                        backStyle = backStyle
-                    )
-                    Text(
-                        text = PersianDigits.format(oppCaptured),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                        fontWeight = FontWeight.Black,
-                        color = SaffronGoldLight,
-                        maxLines = 1
-                    )
-                }
-            }
+            )
         }
 
         if (roubaz != null) {
@@ -2241,6 +2389,7 @@ private fun ChaharBargOpponentSeatChip(
     cbState: ChaharBargMatchState,
     localId: PlayerId,
     compactViewport: Boolean,
+    showCardBacks: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val rawName = snapshot.roomState.participants[pid]?.displayName ?: pid.value.take(6)
@@ -2251,13 +2400,13 @@ private fun ChaharBargOpponentSeatChip(
     val oppTeam = cbState.teamAssignmentsByPlayer[pid]
     val isPartner = oppTeam != null && oppTeam == cbState.teamAssignmentsByPlayer[localId]
     val backStyle = LocalCardBackStyle.current
-    val visibleBacks = count.coerceIn(0, 4)
+    val visibleBacks = if (showCardBacks) count.coerceIn(0, 4) else 0
 
     val topCardW = if (compactViewport) 28.dp else 34.dp
     val topCardH = if (compactViewport) 40.dp else 48.dp
 
     Column(
-        modifier = modifier.padding(top = 2.dp),
+        modifier = modifier.padding(top = if (showCardBacks) 2.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -2281,10 +2430,10 @@ private fun ChaharBargOpponentSeatChip(
 
             Surface(
                 shape = RoundedCornerShape(7.dp),
-                color = if (isTurn) Color(0xEB2E230B) else Color(0xC8070B14),
+                color = if (isTurn) Color(0xEB2E230B) else CbPalette.ObsidianPlaque,
                 border = BorderStroke(
-                    width = if (isTurn) 1.6.dp else 0.8.dp,
-                    color = if (isTurn) SaffronGold else Color(0x55FFFFFF)
+                    width = if (isTurn) 1.5.dp else 0.8.dp,
+                    color = if (isTurn) SaffronGold else CbPalette.BrassMid.copy(alpha = 0.55f)
                 ),
                 modifier = Modifier
                     .activeTurnGlow(isTurn = isTurn, glowColor = SaffronGold, cornerRadius = 7.dp)
@@ -2296,28 +2445,48 @@ private fun ChaharBargOpponentSeatChip(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compactViewport) 3.dp else 4.dp),
+                    modifier = Modifier.padding(
+                        horizontal = if (compactViewport) 6.dp else 8.dp,
+                        vertical = if (compactViewport) 2.5.dp else 3.dp
+                    )
                 ) {
                     if (isBot) {
                         Icon(
                             imageVector = Icons.Filled.SmartToy,
                             contentDescription = null,
-                            tint = if (isTurn) SaffronGold else Color(0xFFB8C4D8),
-                            modifier = Modifier.size(11.dp)
+                            tint = if (isTurn) SaffronGold else CbPalette.TextMutedWarm,
+                            modifier = Modifier.size(if (compactViewport) 10.dp else 11.dp)
                         )
                     }
                     Text(
                         text = shortName,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compactViewport) 10.sp else 11.sp
+                        style = cbTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            if (compactViewport) 9.5.sp else 11.sp,
+                            if (compactViewport) 11.5.sp else 13.sp
                         ),
                         fontWeight = FontWeight.Bold,
-                        color = if (isTurn) SaffronGold else Color.White,
+                        color = if (isTurn) SaffronGold else CbPalette.IvoryCream,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (!showCardBacks) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = cbBidiIsolate(PersianDigits.format(count)),
+                                style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
+                                fontWeight = FontWeight.Black,
+                                color = CbPalette.BrassBright,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     if (isPartner) {
                         Surface(
                             shape = RoundedCornerShape(4.dp),
@@ -2325,12 +2494,12 @@ private fun ChaharBargOpponentSeatChip(
                         ) {
                             Text(
                                 text = "یار",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = SaffronGold,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp)
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
                             )
                         }
                     }
@@ -2339,32 +2508,13 @@ private fun ChaharBargOpponentSeatChip(
         }
 
         val oppCaptured = cbState.capturedCardsByScorer[cbState.scorerKeyFor(pid)]?.size ?: 0
-        if (oppCaptured > 0) {
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xCC0A221C),
-                border = BorderStroke(0.8.dp, SaffronGold.copy(alpha = 0.65f)),
+        if (oppCaptured > 0 && showCardBacks) {
+            ChaharBargCapturedPileBadge(
+                capturedCount = oppCaptured,
+                compact = true,
+                micro = true,
                 modifier = Modifier.testTag("cb_opp_captured_pile_${pid.value}")
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    StandardPlayingCardBack(
-                        cardWidth = 10.dp,
-                        cardHeight = 14.dp,
-                        backStyle = backStyle
-                    )
-                    Text(
-                        text = PersianDigits.format(oppCaptured),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                        fontWeight = FontWeight.Black,
-                        color = SaffronGoldLight,
-                        maxLines = 1
-                    )
-                }
-            }
+            )
         }
 
         if (roubaz != null) {

@@ -8,8 +8,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dangerous
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
 import com.example.game.mafia.MafiaMatchState
 import com.example.game.mafia.MafiaNightActionType
@@ -76,7 +80,7 @@ import com.example.governance.PlayerId
 import com.example.ui.components.GameMomentBanner
 import com.example.ui.components.GamePhaseTimerPill
 import com.example.ui.components.HoldToRevealSecretCard
-import com.example.ui.components.MatchVictoryHeader
+import com.example.ui.feedback.rememberTabletopHaptics
 
 internal data class MafiaRoleVisual(
     val icon: ImageVector,
@@ -88,42 +92,54 @@ internal fun mafiaRoleVisual(role: MafiaRole?): MafiaRoleVisual = when (role) {
     MafiaRole.GODFATHER -> MafiaRoleVisual(
         icon = Icons.Rounded.GppMaybe,
         accent = Color(0xFFE05263),
-        teamBg = Color(0x3D9E1C31),
+        teamBg = Color(0x459E1C31),
     )
     MafiaRole.MAFIA -> MafiaRoleVisual(
         icon = Icons.Rounded.Dangerous,
         accent = Color(0xFFEA6E6E),
-        teamBg = Color(0x368F2525),
+        teamBg = Color(0x3D8F2525),
     )
     MafiaRole.DOCTOR -> MafiaRoleVisual(
         icon = Icons.Rounded.MedicalServices,
         accent = Color(0xFF4CC99B),
-        teamBg = Color(0x331D7A58),
+        teamBg = Color(0x381D7A58),
     )
     MafiaRole.DETECTIVE -> MafiaRoleVisual(
         icon = Icons.Rounded.Search,
         accent = Color(0xFF6BA6FF),
-        teamBg = Color(0x332054A8),
+        teamBg = Color(0x382054A8),
     )
     MafiaRole.SNIPER -> MafiaRoleVisual(
         icon = Icons.Rounded.TrackChanges,
         accent = Color(0xFFF2B652),
-        teamBg = Color(0x33996A1E),
+        teamBg = Color(0x38996A1E),
     )
     MafiaRole.CITIZEN -> MafiaRoleVisual(
         icon = Icons.Rounded.Shield,
         accent = Color(0xFF8CC4D6),
-        teamBg = Color(0x332B5D70),
+        teamBg = Color(0x382B5D70),
     )
     null -> MafiaRoleVisual(
         icon = Icons.Rounded.Person,
-        accent = Color(0xFFD4A657),
-        teamBg = Color(0x28D4A657),
+        accent = MafiaNoirPalette.BrassMid,
+        teamBg = Color(0x2CD4A657),
     )
 }
 
 internal fun mafiaDisplayName(state: MafiaMatchState, playerId: PlayerId): String =
     state.participants[playerId]?.displayName?.takeIf { it.isNotBlank() } ?: "بازیکن"
+
+/**
+ * استخراج صرفاً نقش‌های عمومی‌شده (برای حفظ کامل محرمانگی).
+ */
+internal fun mafiaPublicRevealedRole(
+    state: MafiaMatchState,
+    playerId: PlayerId,
+): MafiaRole? {
+    val fromFinal = state.finalRevealedRolesByPlayerId[playerId]
+    if (fromFinal != null) return fromFinal
+    return state.eliminatedHistory.firstOrNull { it.playerId == playerId }?.revealedRole
+}
 
 @Composable
 internal fun MafiaRoleSecretBody(
@@ -136,24 +152,24 @@ internal fun MafiaRoleSecretBody(
 
     Box(
         modifier = Modifier
-            .size(60.dp)
+            .size(58.dp)
             .clip(CircleShape)
             .background(visual.teamBg)
-            .border(1.4.dp, visual.accent, CircleShape),
+            .border(1.6.dp, visual.accent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = visual.icon,
             contentDescription = role?.titleFa ?: "نقش نامشخص",
             tint = visual.accent,
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(30.dp),
         )
     }
     Text(
         text = role?.titleFa ?: "در حال دریافت نقش...",
-        style = MaterialTheme.typography.headlineSmall,
+        style = mafiaTightTextStyle(MaterialTheme.typography.headlineSmall, 20.sp, 26.sp),
         fontWeight = FontWeight.ExtraBold,
-        color = Color(0xFFFFF6E8),
+        color = MafiaNoirPalette.IvoryCream,
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag("mafia_revealed_role_title"),
     )
@@ -161,11 +177,11 @@ internal fun MafiaRoleSecretBody(
         Surface(
             shape = CircleShape,
             color = visual.teamBg,
-            border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.65f)),
+            border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.7f)),
         ) {
             Text(
                 text = "تیم ${role.team.titleFa}",
-                style = MaterialTheme.typography.labelLarge,
+                style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
                 fontWeight = FontWeight.Bold,
                 color = visual.accent,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
@@ -173,8 +189,8 @@ internal fun MafiaRoleSecretBody(
         }
         Text(
             text = role.shortSummaryFa,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFE5DAC7),
+            style = MaterialTheme.typography.bodySmall,
+            color = MafiaNoirPalette.TextMutedWarm,
             textAlign = TextAlign.Center,
         )
     }
@@ -204,38 +220,38 @@ private fun MafiaTeammatesSection(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("mafia_teammates_box"),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0x339E1C31),
-        border = BorderStroke(1.dp, Color(0x88E05263)),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x3B9E1C31),
+        border = BorderStroke(1.dp, Color(0x99E05263)),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = "هم‌تیمی‌های مافیای شما",
-                style = MaterialTheme.typography.labelLarge,
+                style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFFFB2BC),
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 teammateIds.forEach { teammateId ->
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x55E05263),
-                        border = BorderStroke(1.dp, Color(0xAAE05263)),
+                        color = Color(0x5CE05263),
+                        border = BorderStroke(1.dp, Color(0xBBE05263)),
                         modifier = Modifier.testTag("mafia_teammate_chip_$teammateId"),
                     ) {
                         Text(
                             text = mafiaDisplayName(mafiaState, teammateId),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = mafiaTightTextStyle(MaterialTheme.typography.labelMedium, 11.5.sp, 14.sp),
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFFEEF0),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                         )
                     }
                 }
@@ -245,31 +261,35 @@ private fun MafiaTeammatesSection(
 }
 
 @Composable
-internal fun MafiaDealingPendingPanel() {
-    MafiaGlassCard(modifier = Modifier.testTag("mafia_dealing_pending_card")) {
+internal fun MafiaDealingPendingPanel(compact: Boolean = false) {
+    MafiaGlassCard(
+        compact = compact,
+        brassAccent = true,
+        modifier = Modifier.testTag("mafia_dealing_pending_card"),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 28.dp, horizontal = 12.dp),
+                .padding(vertical = if (compact) 16.dp else 28.dp, horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
         ) {
             CircularProgressIndicator(
-                color = Color(0xFFF0CB7E),
+                color = MafiaNoirPalette.BrassBright,
                 strokeWidth = 3.dp,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(if (compact) 34.dp else 44.dp),
             )
             Text(
-                text = "در حال توزیع محرمانه نقش‌ها با رمزنگاری...",
-                style = MaterialTheme.typography.titleMedium,
+                text = "در حال توزیع محرمانه نقش‌ها...",
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleMedium, 14.sp, 18.sp),
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF9F3E9),
+                color = MafiaNoirPalette.IvoryCream,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "هر بازیکن تنها نقش خودش را پس از رمزگشایی امن روی دستگاه خودش می‌بیند.",
+                text = "هر بازیکن تنها نقش خودش را روی دستگاه خودش مشاهده می‌کند.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFC9C0B1),
+                color = MafiaNoirPalette.TextMutedWarm,
                 textAlign = TextAlign.Center,
             )
         }
@@ -283,19 +303,22 @@ internal fun MafiaRoleRevealPanel(
     roleCard: MafiaPrivateRoleCard?,
     detectiveReports: List<MafiaPrivateDetectiveReport>,
     onAcknowledgeRoleSeen: () -> Unit,
+    compact: Boolean = false,
 ) {
     val visual = mafiaRoleVisual(roleCard?.role)
     val alreadyAcked = localPlayerId in mafiaState.acknowledgedPlayers
     val activeCount = mafiaState.activePlayerIds.size.coerceAtLeast(1)
     val ackedCount = mafiaState.acknowledgedPlayers.intersect(mafiaState.activePlayerIds).size
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GameMomentBanner(
-            titleFa = "نقش محرمانه شما آماده است",
-            subtitleFa = "مراقب صفحه نمایش باشید؛ پس از مشاهده نقش، دکمه تأیید را بزنید.",
-            icon = Icons.Rounded.Lock,
-            accentColor = Color(0xFFF0CB7E),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+        if (!compact) {
+            GameMomentBanner(
+                titleFa = "نقش محرمانه شما آماده است",
+                subtitleFa = "مراقب صفحه نمایش باشید؛ پس از مشاهده نقش، دکمه تأیید را بزنید.",
+                icon = Icons.Rounded.Lock,
+                accentColor = MafiaNoirPalette.BrassBright,
+            )
+        }
 
         HoldToRevealSecretCard(
             hiddenTitleFa = "کارت نقش محرمانه",
@@ -313,7 +336,7 @@ internal fun MafiaRoleRevealPanel(
             )
         }
 
-        MafiaGlassCard {
+        MafiaGlassCard(compact = compact) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -321,25 +344,34 @@ internal fun MafiaRoleRevealPanel(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Group,
                         contentDescription = null,
-                        tint = Color(0xFFF0CB7E),
-                        modifier = Modifier.size(20.dp),
+                        tint = MafiaNoirPalette.BrassBright,
+                        modifier = Modifier.size(if (compact) 16.dp else 20.dp),
                     )
                     Text(
                         text = "آمادگی بازیکنان",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFFF4EDE2),
+                        style = mafiaTightTextStyle(
+                            MaterialTheme.typography.titleSmall,
+                            if (compact) 11.5.sp else 13.sp,
+                            if (compact) 14.sp else 16.sp,
+                        ),
+                        color = MafiaNoirPalette.IvoryCream,
                     )
                 }
                 Text(
-                    text = "${PersianDigits.format(ackedCount)} از ${PersianDigits.format(activeCount)} نفر نقش را دیدند",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "${mafiaBidiIsolate("${PersianDigits.format(ackedCount)} از ${PersianDigits.format(activeCount)}")} نفر نقش را دیدند",
+                    style = mafiaTightTextStyle(
+                        MaterialTheme.typography.labelLarge,
+                        if (compact) 10.5.sp else 12.sp,
+                        if (compact) 13.sp else 15.sp,
+                        tabularNums = true,
+                    ),
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF0CB7E),
+                    color = MafiaNoirPalette.BrassBright,
                     modifier = Modifier.testTag("mafia_ack_progress_text"),
                 )
             }
@@ -349,23 +381,27 @@ internal fun MafiaRoleRevealPanel(
             onClick = onAcknowledgeRoleSeen,
             enabled = !alreadyAcked && roleCard != null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFD4A657),
-                contentColor = Color(0xFF1A1308),
+                containerColor = MafiaNoirPalette.BrassMid,
+                contentColor = Color(0xFF1A1207),
+                disabledContainerColor = Color(0xFF3E3326),
+                disabledContentColor = Color(0xFFADA18F),
             ),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
+                .heightIn(min = 48.dp)
                 .testTag("mafia_ack_role_button"),
         ) {
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
                 contentDescription = null,
+                modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (alreadyAcked) "منتظر سایر بازیکنان..." else "نقش خود را دیدم",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
+                fontWeight = FontWeight.Black,
             )
         }
     }
@@ -377,24 +413,29 @@ internal fun MafiaDayDiscussionPanel(
     localPlayerId: PlayerId,
     remainingMs: Long?,
     onAdvanceDiscussion: () -> Unit,
+    compact: Boolean = false,
+    showRoster: Boolean = true,
 ) {
     val isLocalAlive = localPlayerId in mafiaState.alivePlayerIds
     val hasSkipped = localPlayerId in mafiaState.discussionSkipVotes
     val aliveList = mafiaState.participants.keys.filter { it in mafiaState.alivePlayerIds }
     val deadList = mafiaState.participants.keys.filter { it !in mafiaState.alivePlayerIds }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "روز ${PersianDigits.format(mafiaState.dayRound)} • گفت‌وگو",
+            text = "روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))} • گفت‌وگو",
             icon = Icons.Rounded.WbSunny,
             accent = Color(0xFFF2B652),
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = mafiaState.config.dayDiscussionSeconds,
-            labelFa = "زمان گفت‌وگو",
-        )
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = mafiaState.config.dayDiscussionSeconds,
+                labelFa = "زمان گفت‌وگو",
+            )
+        }
 
         mafiaState.lastMorningReport?.takeIf { it.summaryFa.isNotBlank() }?.let { report ->
             GameMomentBanner(
@@ -406,23 +447,29 @@ internal fun MafiaDayDiscussionPanel(
         }
 
         if (!isLocalAlive) {
-            MafiaSpectatorBanner()
+            MafiaSpectatorBanner(compact = compact)
         }
 
-        MafiaRosterSection(
-            title = "بازیکنان زنده (${PersianDigits.format(aliveList.size)})",
-            mafiaState = mafiaState,
-            playerIds = aliveList,
-            isAlive = true,
-        )
-
-        if (deadList.isNotEmpty()) {
-            MafiaRosterSection(
-                title = "حذف‌شده‌ها (${PersianDigits.format(deadList.size)})",
+        if (showRoster) {
+            MafiaCouncilRosterCard(
+                title = "بازیکنان زنده (${mafiaBidiIsolate(PersianDigits.format(aliveList.size))})",
                 mafiaState = mafiaState,
-                playerIds = deadList,
-                isAlive = false,
+                localPlayerId = localPlayerId,
+                playerIds = aliveList,
+                isAlive = true,
+                compact = compact,
             )
+
+            if (deadList.isNotEmpty()) {
+                MafiaCouncilRosterCard(
+                    title = "حذف‌شده‌ها (${mafiaBidiIsolate(PersianDigits.format(deadList.size))})",
+                    mafiaState = mafiaState,
+                    localPlayerId = localPlayerId,
+                    playerIds = deadList,
+                    isAlive = false,
+                    compact = compact,
+                )
+            }
         }
 
         Button(
@@ -432,17 +479,18 @@ internal fun MafiaDayDiscussionPanel(
                 containerColor = Color(0xFFE6A853),
                 contentColor = Color(0xFF1F1406),
             ),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
+                .heightIn(min = 48.dp)
                 .testTag("mafia_advance_discussion_button"),
         ) {
-            Icon(imageVector = Icons.Rounded.HowToVote, contentDescription = null)
+            Icon(imageVector = Icons.Rounded.HowToVote, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (hasSkipped) "درخواست رأی‌گیری ثبت شد" else "رفتن به رأی‌گیری",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
+                fontWeight = FontWeight.Black,
             )
         }
     }
@@ -454,7 +502,9 @@ internal fun MafiaDayVotingPanel(
     localPlayerId: PlayerId,
     remainingMs: Long?,
     onCastDayVote: (PlayerId?) -> Unit,
+    compact: Boolean = false,
 ) {
+    val haptics = rememberTabletopHaptics()
     val isLocalAlive = localPlayerId in mafiaState.alivePlayerIds
     val myCurrentVote = mafiaState.dayVotesByVoter[localPlayerId]
     val hasVoted = localPlayerId in mafiaState.dayVotesByVoter
@@ -468,48 +518,66 @@ internal fun MafiaDayVotingPanel(
         mafiaState.dayVotesByVoter.values.filterNotNull().groupingBy { it }.eachCount()
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "روز ${PersianDigits.format(mafiaState.dayRound)} • رأی‌گیری",
+            text = "روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))} • رأی‌گیری",
             icon = Icons.Rounded.HowToVote,
-            accent = Color(0xFFF2B652),
+            accent = MafiaNoirPalette.CrimsonBright,
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = mafiaState.config.dayVotingSeconds,
-            labelFa = "مهلت رأی‌گیری روز",
-        )
-
-        if (!isLocalAlive) {
-            MafiaSpectatorBanner()
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = mafiaState.config.dayVotingSeconds,
+                labelFa = "مهلت رأی‌گیری روز",
+            )
         }
 
-        MafiaGlassCard {
-            Text(
-                text = "چه کسی مشکوک به مافیا است؟",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFBF5EA),
-            )
-            Text(
-                text = "آراء ثبت‌شده: ${PersianDigits.format(mafiaState.dayVotesByVoter.size)} از ${PersianDigits.format(mafiaState.alivePlayerIds.size)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFD1C6B4),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!isLocalAlive) {
+            MafiaSpectatorBanner(compact = compact)
+        }
+
+        MafiaGlassCard(compact = compact) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "چه کسی مشکوک به مافیا است؟",
+                    style = mafiaTightTextStyle(
+                        MaterialTheme.typography.titleMedium,
+                        if (compact) 12.sp else 14.sp,
+                        if (compact) 15.sp else 18.sp,
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = MafiaNoirPalette.IvoryCream,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = mafiaBidiIsolate("${PersianDigits.format(mafiaState.dayVotesByVoter.size)}/${PersianDigits.format(mafiaState.alivePlayerIds.size)}"),
+                    style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp, tabularNums = true),
+                    fontWeight = FontWeight.Bold,
+                    color = MafiaNoirPalette.BrassBright,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
                 selectableTargets.forEach { targetId ->
                     val isSelected = selectedTarget == targetId
                     val count = voteCounts[targetId] ?: 0
                     MafiaSelectableTargetRow(
                         name = mafiaDisplayName(mafiaState, targetId),
-                        badgeText = if (count > 0) "${PersianDigits.format(count)} رأی" else null,
+                        badgeText = if (count > 0) mafiaBidiIsolate("${PersianDigits.format(count)} رأی") else null,
                         selected = isSelected,
                         enabled = isLocalAlive,
                         accent = Color(0xFFF2B652),
+                        compact = compact,
                         testTag = "mafia_vote_target_$targetId",
-                        onClick = { selectedTarget = targetId },
+                        onClick = {
+                            haptics.lightTap()
+                            selectedTarget = targetId
+                        },
                     )
                 }
             }
@@ -517,21 +585,32 @@ internal fun MafiaDayVotingPanel(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedButton(
-                onClick = { onCastDayVote(null) },
+                onClick = {
+                    haptics.lightTap()
+                    onCastDayVote(null)
+                },
                 enabled = isLocalAlive,
-                border = BorderStroke(1.2.dp, Color(0x88E6D7BE)),
+                border = BorderStroke(1.1.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MafiaNoirPalette.ObsidianPlaque,
+                    contentColor = MafiaNoirPalette.IvoryCream,
+                ),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mafia_abstain_vote_button"),
             ) {
                 Text(
                     text = if (hasVoted && myCurrentVote == null) "رأی سفید ثبت شد" else "رأی سفید",
-                    color = Color(0xFFF3E9D8),
+                    style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 11.5.sp, 14.sp),
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Button(
@@ -540,15 +619,21 @@ internal fun MafiaDayVotingPanel(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFE6A853),
                     contentColor = Color(0xFF1F1406),
+                    disabledContainerColor = Color(0xFF3E3326),
+                    disabledContentColor = Color(0xFFADA18F),
                 ),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier
-                    .weight(1.3f)
-                    .heightIn(min = 52.dp)
+                    .weight(1.25f)
+                    .heightIn(min = 48.dp)
                     .testTag("mafia_cast_vote_button"),
             ) {
                 Text(
                     text = "ثبت رأی",
-                    fontWeight = FontWeight.Bold,
+                    style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.5.sp, 15.sp),
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
                 )
             }
         }
@@ -561,28 +646,32 @@ internal fun MafiaDefensePanel(
     localPlayerId: PlayerId,
     remainingMs: Long?,
     onFinishDefense: () -> Unit,
+    compact: Boolean = false,
 ) {
     val nomineeId = mafiaState.defenseSpeakerPlayerId ?: mafiaState.nominatedPlayerId
     val nomineeName = nomineeId?.let { mafiaDisplayName(mafiaState, it) } ?: "متهم"
     val isLocalNominee = nomineeId == localPlayerId
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "دفاعیه روز ${PersianDigits.format(mafiaState.dayRound)}",
+            text = "دفاعیه روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))}",
             icon = Icons.Rounded.RecordVoiceOver,
             accent = Color(0xFFF0A83C),
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = mafiaState.config.defenseSeconds,
-            labelFa = "زمان دفاعیه",
-        )
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = mafiaState.config.defenseSeconds,
+                labelFa = "زمان دفاعیه",
+            )
+        }
 
         GameMomentBanner(
             titleFa = "نوبت دفاعیه: $nomineeName",
             subtitleFa = if (isLocalNominee) {
-                "شما بیشترین رأی روز را آورده‌اید؛ دفاع خود را مطرح کنید و سپس دکمه پایان دفاعیه را بزنید."
+                "شما بیشترین رأی روز را آورده‌اید؛ دفاع خود را مطرح کنید و سپس پایان دفاعیه را بزنید."
             } else {
                 "به صحبت‌های $nomineeName گوش دهید تا برای رأی‌گیری نهایی حذف تصمیم بگیرید."
             },
@@ -597,15 +686,16 @@ internal fun MafiaDefensePanel(
                     containerColor = Color(0xFFF0A83C),
                     contentColor = Color(0xFF1F1406),
                 ),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mafia_finish_defense_button"),
             ) {
                 Text(
                     text = "پایان دفاعیه",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
+                    fontWeight = FontWeight.Black,
                 )
             }
         }
@@ -618,6 +708,7 @@ internal fun MafiaEliminationVotePanel(
     localPlayerId: PlayerId,
     remainingMs: Long?,
     onCastEliminationVote: (Boolean) -> Unit,
+    compact: Boolean = false,
 ) {
     val nomineeId = mafiaState.nominatedPlayerId
     val nomineeName = nomineeId?.let { mafiaDisplayName(mafiaState, it) } ?: "نامزد"
@@ -627,36 +718,39 @@ internal fun MafiaEliminationVotePanel(
     val noCount = mafiaState.eliminationVotesByVoter.values.count { !it }
     val eligibleCount = (mafiaState.alivePlayerIds - setOfNotNull(nomineeId)).size
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "رأی‌گیری نهایی حذف • روز ${PersianDigits.format(mafiaState.dayRound)}",
+            text = "رأی نهایی حذف • روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))}",
             icon = Icons.Rounded.Gavel,
-            accent = Color(0xFFE05263),
+            accent = MafiaNoirPalette.CrimsonBright,
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = mafiaState.config.dayVotingSeconds,
-            labelFa = "مهلت رأی حذف",
-        )
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = mafiaState.config.dayVotingSeconds,
+                labelFa = "مهلت رأی حذف",
+            )
+        }
 
         GameMomentBanner(
             titleFa = "تصمیم درباره $nomineeName",
-            subtitleFa = "آیا با حذف این بازیکن موافق هستید؟ (${PersianDigits.format(mafiaState.eliminationVotesByVoter.size)} از ${PersianDigits.format(eligibleCount)} رأی)",
+            subtitleFa = "آیا با حذف این بازیکن موافق هستید؟ (${mafiaBidiIsolate("${PersianDigits.format(mafiaState.eliminationVotesByVoter.size)} از ${PersianDigits.format(eligibleCount)}")} رأی)",
             icon = Icons.Rounded.Gavel,
             accentColor = Color(0xFFE05263),
         )
 
         if (!canVote) {
-            MafiaGlassCard {
+            MafiaGlassCard(compact = compact) {
                 Text(
                     text = if (localPlayerId == nomineeId) {
                         "شما نامزد حذف هستید و در این رأی‌گیری شرکت نمی‌کنید."
                     } else {
                         "شما در حال تماشای رأی‌گیری هستید."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFD9CDBD),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MafiaNoirPalette.TextMutedWarm,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -665,7 +759,7 @@ internal fun MafiaEliminationVotePanel(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             MafiaDecisionVoteCard(
                 title = "حذف شود",
@@ -674,6 +768,7 @@ internal fun MafiaEliminationVotePanel(
                 accent = Color(0xFFE05263),
                 selected = myVote == true,
                 enabled = canVote,
+                compact = compact,
                 testTag = "mafia_elim_vote_yes",
                 modifier = Modifier.weight(1f),
                 onClick = { onCastEliminationVote(true) },
@@ -685,6 +780,7 @@ internal fun MafiaEliminationVotePanel(
                 accent = Color(0xFF4CC99B),
                 selected = myVote == false,
                 enabled = canVote,
+                compact = compact,
                 testTag = "mafia_elim_vote_no",
                 modifier = Modifier.weight(1f),
                 onClick = { onCastEliminationVote(false) },
@@ -701,7 +797,9 @@ internal fun MafiaNightActionsPanel(
     detectiveReports: List<MafiaPrivateDetectiveReport>,
     remainingMs: Long?,
     onSubmitNightAction: (MafiaNightActionType, PlayerId?) -> Unit,
+    compact: Boolean = false,
 ) {
+    val haptics = rememberTabletopHaptics()
     val isLocalAlive = localPlayerId in mafiaState.alivePlayerIds
     val hasSubmitted = localPlayerId in mafiaState.sealedNightActionsByPlayer
     val role = roleCard?.role
@@ -723,84 +821,89 @@ internal fun MafiaNightActionsPanel(
     }
     var selectedTarget by remember(mafiaState.dayRound, role) { mutableStateOf<PlayerId?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "شب ${PersianDigits.format(mafiaState.dayRound)} • عملیات مخفی",
+            text = "شب ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))} • عملیات مخفی",
             icon = Icons.Rounded.NightsStay,
-            accent = Color(0xFF8FB4FF),
+            accent = Color(0xFF9AB8FF),
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = mafiaState.config.nightActionsSeconds,
-            labelFa = "مهلت فاز شب",
-        )
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = mafiaState.config.nightActionsSeconds,
+                labelFa = "مهلت فاز شب",
+            )
+        }
 
         when {
-            !isLocalAlive -> MafiaSpectatorBanner()
+            !isLocalAlive -> MafiaSpectatorBanner(compact = compact)
             hasSubmitted -> {
-                MafiaGlassCard(modifier = Modifier.testTag("mafia_night_submitted_card")) {
+                MafiaGlassCard(compact = compact, modifier = Modifier.testTag("mafia_night_submitted_card")) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 18.dp, horizontal = 8.dp),
+                            .padding(vertical = if (compact) 12.dp else 18.dp, horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF4CC99B),
-                            modifier = Modifier.size(44.dp),
+                            tint = MafiaNoirPalette.EmeraldBright,
+                            modifier = Modifier.size(if (compact) 34.dp else 44.dp),
                         )
                         Text(
-                            text = "اکشن شب شما به‌صورت رمزنگاری‌شده ثبت شد — منتظر سایر بازیکنان...",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "اقدام شب شما به‌صورت امن ثبت شد — منتظر سایر بازیکنان...",
+                            style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 12.5.sp, 16.sp),
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF6EFE3),
+                            color = MafiaNoirPalette.IvoryCream,
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = "${PersianDigits.format(mafiaState.sealedNightActionsByPlayer.size)} از ${PersianDigits.format(mafiaState.alivePlayerIds.size)} بسته شب دریافت شده",
+                            text = "${mafiaBidiIsolate("${PersianDigits.format(mafiaState.sealedNightActionsByPlayer.size)} از ${PersianDigits.format(mafiaState.alivePlayerIds.size)}")} بسته شب دریافت شده",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFC9C0B1),
+                            color = MafiaNoirPalette.TextMutedWarm,
                         )
                     }
                 }
             }
             role == MafiaRole.CITIZEN || role == null -> {
-                MafiaGlassCard(modifier = Modifier.testTag("mafia_citizen_sleep_card")) {
+                MafiaGlassCard(compact = compact, modifier = Modifier.testTag("mafia_citizen_sleep_card")) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Bedtime,
                             contentDescription = null,
                             tint = Color(0xFF9EB9F5),
-                            modifier = Modifier.size(42.dp),
+                            modifier = Modifier.size(if (compact) 32.dp else 42.dp),
                         )
                         Text(
-                            text = "شهروند در شب بیدار نیست — برای حفظ محرمانگی شبکه، بسته خواب را ثبت کنید",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "شهروند در شب بیدار نیست — برای حفظ محرمانگی، بسته خواب را ثبت کنید",
+                            style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 12.sp, 16.sp),
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFF4EDE2),
+                            color = MafiaNoirPalette.IvoryCream,
                             textAlign = TextAlign.Center,
                         )
                         Button(
                             onClick = { onSubmitNightAction(MafiaNightActionType.CITIZEN_SLEEP, null) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF567AD1),
+                                containerColor = Color(0xFF4C72CE),
                                 contentColor = Color.White,
                             ),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 52.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("mafia_submit_citizen_sleep_button"),
                         ) {
                             Text(
                                 text = "ثبت بسته خواب شب",
+                                style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.5.sp, 15.sp),
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -821,7 +924,7 @@ internal fun MafiaNightActionsPanel(
                     MafiaRole.DOCTOR -> Triple(
                         "انتخاب بازیکن برای نجات",
                         buildString {
-                            append("حداکثر خودنجاتی: ${PersianDigits.format(mafiaState.config.doctorMaxSelfSaves)} بار.")
+                            append("حداکثر خودنجاتی: ${mafiaBidiIsolate(PersianDigits.format(mafiaState.config.doctorMaxSelfSaves))} بار.")
                             if (mafiaState.config.preventConsecutiveDoctorSave) {
                                 append(" نجات دو شب پیاپی یک بازیکن مجاز نیست.")
                             }
@@ -830,7 +933,7 @@ internal fun MafiaNightActionsPanel(
                     )
                     MafiaRole.DETECTIVE -> Triple(
                         "استعلام محرمانه یک بازیکن",
-                        "پاسخ کارآگاه به‌صورت رمزنگاری‌شده فقط روی دستگاه شما نمایش داده می‌شود.",
+                        "پاسخ کارآگاه به‌صورت محرمانه فقط روی دستگاه شما نمایش داده می‌شود.",
                         MafiaNightActionType.DETECTIVE_INSPECT,
                     )
                     MafiaRole.SNIPER -> Triple(
@@ -845,23 +948,29 @@ internal fun MafiaNightActionsPanel(
                     MafiaDetectiveReportsCard(
                         mafiaState = mafiaState,
                         reports = detectiveReports,
+                        compact = compact,
                     )
                 }
 
-                MafiaGlassCard {
+                MafiaGlassCard(compact = compact) {
                     Text(
                         text = promptTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = mafiaTightTextStyle(
+                            MaterialTheme.typography.titleMedium,
+                            if (compact) 12.5.sp else 14.5.sp,
+                            if (compact) 15.5.sp else 18.sp,
+                        ),
+                        fontWeight = FontWeight.Black,
                         color = visual.accent,
                     )
-                    Text(
-                        text = hintText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFD6CCBC),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!compact) {
+                        Text(
+                            text = hintText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MafiaNoirPalette.TextMutedWarm,
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
                         validTargets.forEach { targetId ->
                             val isSelf = targetId == localPlayerId
                             MafiaSelectableTargetRow(
@@ -874,8 +983,12 @@ internal fun MafiaNightActionsPanel(
                                 selected = selectedTarget == targetId,
                                 enabled = true,
                                 accent = visual.accent,
+                                compact = compact,
                                 testTag = "mafia_night_target_$targetId",
-                                onClick = { selectedTarget = targetId },
+                                onClick = {
+                                    haptics.lightTap()
+                                    selectedTarget = targetId
+                                },
                             )
                         }
                     }
@@ -887,15 +1000,19 @@ internal fun MafiaNightActionsPanel(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = visual.accent,
                         contentColor = Color(0xFF10131C),
+                        disabledContainerColor = Color(0xFF343844),
+                        disabledContentColor = Color(0xFF9EA4B0),
                     ),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("mafia_submit_night_action_button"),
                 ) {
                     Text(
                         text = "ثبت رمزنگاری‌شده اقدام شب",
-                        fontWeight = FontWeight.Bold,
+                        style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.5.sp, 15.sp),
+                        fontWeight = FontWeight.Black,
                     )
                 }
 
@@ -903,14 +1020,19 @@ internal fun MafiaNightActionsPanel(
                     OutlinedButton(
                         onClick = { onSubmitNightAction(MafiaNightActionType.CITIZEN_SLEEP, null) },
                         border = BorderStroke(1.2.dp, Color(0x88F2B652)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MafiaNoirPalette.ObsidianPlaque,
+                            contentColor = Color(0xFFF6D99C),
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 50.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("mafia_sniper_hold_button"),
                     ) {
                         Text(
                             text = "شلیک نمی‌کنم (نگه داشتن تیر)",
-                            color = Color(0xFFF6D99C),
+                            style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -924,18 +1046,19 @@ internal fun MafiaNightActionsPanel(
 internal fun MafiaDetectiveReportsCard(
     mafiaState: MafiaMatchState,
     reports: List<MafiaPrivateDetectiveReport>,
+    compact: Boolean = false,
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("mafia_detective_reports_card"),
-        shape = RoundedCornerShape(18.dp),
-        color = Color(0x332054A8),
-        border = BorderStroke(1.dp, Color(0x886BA6FF)),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0x4019376B),
+        border = BorderStroke(1.dp, Color(0x996BA6FF)),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(if (compact) 10.dp else 13.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -944,12 +1067,16 @@ internal fun MafiaDetectiveReportsCard(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = Color(0xFF8FB4FF),
-                    modifier = Modifier.size(18.dp),
+                    tint = Color(0xFF9AB8FF),
+                    modifier = Modifier.size(if (compact) 15.dp else 18.dp),
                 )
                 Text(
                     text = "سابقه استعلام‌های محرمانه کارآگاه",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = mafiaTightTextStyle(
+                        MaterialTheme.typography.titleSmall,
+                        if (compact) 11.sp else 12.5.sp,
+                        if (compact) 13.5.sp else 15.5.sp,
+                    ),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFDCE8FF),
                 )
@@ -964,21 +1091,21 @@ internal fun MafiaDetectiveReportsCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "شب ${PersianDigits.format(report.nightRound)}: $targetName",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "شب ${mafiaBidiIsolate(PersianDigits.format(report.nightRound))}: $targetName",
+                        style = mafiaTightTextStyle(MaterialTheme.typography.bodySmall, 11.5.sp, 14.sp),
                         color = Color(0xFFF0F4FF),
                     )
                     Surface(
                         shape = CircleShape,
                         color = resultColor.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, resultColor.copy(alpha = 0.6f)),
+                        border = BorderStroke(1.dp, resultColor.copy(alpha = 0.65f)),
                     ) {
                         Text(
                             text = resultLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp),
                             fontWeight = FontWeight.Bold,
                             color = resultColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -988,30 +1115,34 @@ internal fun MafiaDetectiveReportsCard(
 }
 
 @Composable
-internal fun MafiaPendingResolvePanel() {
-    MafiaGlassCard(modifier = Modifier.testTag("mafia_pending_resolve_card")) {
+internal fun MafiaPendingResolvePanel(compact: Boolean = false) {
+    MafiaGlassCard(
+        compact = compact,
+        brassAccent = true,
+        modifier = Modifier.testTag("mafia_pending_resolve_card"),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 28.dp, horizontal = 12.dp),
+                .padding(vertical = if (compact) 16.dp else 28.dp, horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
         ) {
             CircularProgressIndicator(
-                color = Color(0xFFF0CB7E),
+                color = MafiaNoirPalette.BrassBright,
                 strokeWidth = 3.dp,
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(if (compact) 34.dp else 42.dp),
             )
             Text(
                 text = "در حال پردازش نتیجه...",
-                style = MaterialTheme.typography.titleMedium,
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleMedium, 14.sp, 18.sp),
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFF5E6),
+                color = MafiaNoirPalette.IvoryCream,
             )
             Text(
                 text = "تأیید و بازگشایی امن نتیجه توسط اجماع شبکه در حال انجام است.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFC9C0B1),
+                color = MafiaNoirPalette.TextMutedWarm,
                 textAlign = TextAlign.Center,
             )
         }
@@ -1023,22 +1154,26 @@ internal fun MafiaMorningReportPanel(
     mafiaState: MafiaMatchState,
     remainingMs: Long?,
     onAdvanceMorningReport: () -> Unit,
+    compact: Boolean = false,
 ) {
     val report = mafiaState.lastMorningReport
     val isQuiet = report == null || report.wasQuietNight || report.eliminatedPlayerIds.isEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
         MafiaRoundBadge(
-            text = "گزارش صبح روز ${PersianDigits.format(mafiaState.dayRound)}",
+            text = "گزارش صبح روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))}",
             icon = Icons.Rounded.WbSunny,
-            accent = if (isQuiet) Color(0xFF4CC99B) else Color(0xFFE05263),
+            accent = if (isQuiet) MafiaNoirPalette.EmeraldBright else MafiaNoirPalette.CrimsonBright,
+            compact = compact,
         )
 
-        GamePhaseTimerPill(
-            remainingMs = remainingMs,
-            totalDurationSec = (mafiaState.config.morningReportDurationMs / 1000L).toInt().coerceAtLeast(1),
-            labelFa = "نمایش گزارش صبح",
-        )
+        if (!compact) {
+            GamePhaseTimerPill(
+                remainingMs = remainingMs,
+                totalDurationSec = (mafiaState.config.morningReportDurationMs / 1000L).toInt().coerceAtLeast(1),
+                labelFa = "نمایش گزارش صبح",
+            )
+        }
 
         GameMomentBanner(
             titleFa = if (isQuiet) "شب آرامی بود — کسی حذف نشد" else "خسارت شب گذشته",
@@ -1050,32 +1185,34 @@ internal fun MafiaMorningReportPanel(
         )
 
         if (!isQuiet) {
-            MafiaGlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MafiaGlassCard(compact = compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     report.eliminatedPlayerIds.forEach { eliminatedId ->
                         val revealed = report.revealedRolesByPlayerId[eliminatedId]
                         val visual = mafiaRoleVisual(revealed)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0x33E05263))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x3BE05263))
+                                .border(1.dp, Color(0x55E05263), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PersonOff,
                                     contentDescription = null,
                                     tint = Color(0xFFFF8896),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = mafiaDisplayName(mafiaState, eliminatedId),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFFFF0F2),
                                 )
@@ -1084,14 +1221,14 @@ internal fun MafiaMorningReportPanel(
                                 Surface(
                                     shape = CircleShape,
                                     color = visual.teamBg,
-                                    border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.7f)),
+                                    border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.72f)),
                                 ) {
                                     Text(
                                         text = revealed.titleFa,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = mafiaTightTextStyle(MaterialTheme.typography.labelMedium, 11.sp, 13.5.sp),
                                         fontWeight = FontWeight.Bold,
                                         color = visual.accent,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
                             }
@@ -1107,24 +1244,32 @@ internal fun MafiaMorningReportPanel(
                 containerColor = Color(0xFFE6A853),
                 contentColor = Color(0xFF1F1406),
             ),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
+                .heightIn(min = 48.dp)
                 .testTag("mafia_advance_morning_button"),
         ) {
             Text(
                 text = "شروع روز جدید",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
+                fontWeight = FontWeight.Black,
             )
         }
     }
 }
 
+/**
+ * صفحه نتایج و افشای نقش‌های مافیا با کارت پیروزی چوب گردو و برنج دوبل
+ * و دکمه‌های هم‌ردیف «دست دوباره» + «خروج» بلافاصله قابل‌دیدن در لندسکیپ و پرتره فشرده.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MafiaFinishedResultsPanel(
     mafiaState: MafiaMatchState,
     onReturnToLobby: () -> Unit,
+    onRequestLeaveRoom: () -> Unit = {},
+    compact: Boolean = false,
 ) {
     val winner = mafiaState.winnerTeam
     val headerTitle = when (winner) {
@@ -1133,29 +1278,218 @@ internal fun MafiaFinishedResultsPanel(
         null -> "پایان مسابقه مافیا"
     }
     val headerAccent = when (winner) {
-        MafiaWinnerTeam.CITIZENS -> Color(0xFF4CC99B)
-        MafiaWinnerTeam.MAFIA -> Color(0xFFE05263)
-        null -> Color(0xFFF0CB7E)
+        MafiaWinnerTeam.CITIZENS -> MafiaNoirPalette.EmeraldBright
+        MafiaWinnerTeam.MAFIA -> MafiaNoirPalette.CrimsonBright
+        null -> MafiaNoirPalette.BrassBright
     }
+    val headerBadgeBg = when (winner) {
+        MafiaWinnerTeam.CITIZENS -> MafiaNoirPalette.EmeraldAccent.copy(alpha = 0.28f)
+        MafiaWinnerTeam.MAFIA -> MafiaNoirPalette.CrimsonAccent.copy(alpha = 0.30f)
+        null -> MafiaNoirPalette.BrassDeep.copy(alpha = 0.28f)
+    }
+    val aliveCount = mafiaState.alivePlayerIds.size
+    val deadCount = (mafiaState.participants.size - aliveCount).coerceAtLeast(0)
+    val brassBrush = remember { mafiaBrassBorderBrush() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        MatchVictoryHeader(
-            titleFa = headerTitle,
-            subtitleFa = "پایان در روز ${PersianDigits.format(mafiaState.dayRound)} • افشای کامل نقش‌ها",
-            accentColor = headerAccent,
-            icon = Icons.Rounded.EmojiEvents,
-            modifier = Modifier.testTag("mafia_victory_header"),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+        // کارت پیروزی چوب گردو و برنج دوبل + دکمه‌های اقدام بلافاصله قابل‌دسترس بدون اسکرول
+        Surface(
+            shape = RoundedCornerShape(if (compact) 18.dp else 22.dp),
+            color = MafiaNoirPalette.WalnutCard,
+            border = BorderStroke(1.6.dp, brassBrush),
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("mafia_victory_header"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (compact) 12.dp else 18.dp,
+                        vertical = if (compact) 10.dp else 15.dp,
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = headerBadgeBg,
+                        border = BorderStroke(1.2.dp, headerAccent.copy(alpha = 0.8f)),
+                        modifier = Modifier.size(if (compact) 34.dp else 44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = when (winner) {
+                                    MafiaWinnerTeam.CITIZENS -> Icons.Rounded.Shield
+                                    MafiaWinnerTeam.MAFIA -> Icons.Rounded.GppMaybe
+                                    null -> Icons.Rounded.EmojiEvents
+                                },
+                                contentDescription = null,
+                                tint = headerAccent,
+                                modifier = Modifier.size(if (compact) 19.dp else 24.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = headerTitle,
+                            style = mafiaTightTextStyle(
+                                MaterialTheme.typography.titleMedium,
+                                if (compact) 14.sp else 18.sp,
+                                if (compact) 17.sp else 22.sp,
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = headerAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "پایان در روز ${mafiaBidiIsolate(PersianDigits.format(mafiaState.dayRound))} • افشای کامل نقش‌ها",
+                            style = mafiaTightTextStyle(
+                                MaterialTheme.typography.bodySmall,
+                                if (compact) 10.sp else 12.sp,
+                                if (compact) 12.5.sp else 15.sp,
+                                tabularNums = true,
+                            ),
+                            color = MafiaNoirPalette.TextMutedWarm,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
 
-        MafiaGlassCard(modifier = Modifier.testTag("mafia_final_roster_card")) {
+                // خلاصه آماری زنده/حذف‌شده با ایزوله‌سازی BiDi
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MafiaNoirPalette.WalnutCardInner,
+                    border = BorderStroke(0.9.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.36f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = if (compact) 5.dp else 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MafiaNoirPalette.EmeraldAccent.copy(alpha = 0.24f),
+                            border = BorderStroke(0.8.dp, MafiaNoirPalette.EmeraldBright.copy(alpha = 0.55f)),
+                        ) {
+                            Text(
+                                text = "زنده: ${mafiaBidiIsolate(PersianDigits.format(aliveCount))}",
+                                style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp, tabularNums = true),
+                                fontWeight = FontWeight.Bold,
+                                color = MafiaNoirPalette.EmeraldBright,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MafiaNoirPalette.CrimsonAccent.copy(alpha = 0.26f),
+                            border = BorderStroke(0.8.dp, MafiaNoirPalette.CrimsonBright.copy(alpha = 0.55f)),
+                        ) {
+                            Text(
+                                text = "حذف‌شده: ${mafiaBidiIsolate(PersianDigits.format(deadCount))}",
+                                style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp, tabularNums = true),
+                                fontWeight = FontWeight.Bold,
+                                color = MafiaNoirPalette.CrimsonBright,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MafiaNoirPalette.ObsidianPlaque,
+                            border = BorderStroke(0.8.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.4f)),
+                        ) {
+                            Text(
+                                text = "بازیکنان: ${mafiaBidiIsolate(PersianDigits.format(mafiaState.participants.size))}",
+                                style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp, tabularNums = true),
+                                fontWeight = FontWeight.Bold,
+                                color = MafiaNoirPalette.BrassBright,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+
+                // دکمه‌های هم‌ردیف «دست دوباره» + «خروج» همیشه در دید بدون اسکرول
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onReturnToLobby,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MafiaNoirPalette.EmeraldAccent,
+                            contentColor = Color.White,
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("mafia_return_to_lobby_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "دست دوباره",
+                            style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 14.5.sp),
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRequestLeaveRoom,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MafiaNoirPalette.ObsidianPlaque,
+                            contentColor = MafiaNoirPalette.IvoryCream,
+                        ),
+                        border = BorderStroke(1.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.72f)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("mafia_exit_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "خروج",
+                            style = mafiaTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 14.5.sp),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        // فهرست کامل افشای نقش‌های همه بازیکنان
+        MafiaGlassCard(compact = compact, modifier = Modifier.testTag("mafia_final_roster_card")) {
             Text(
                 text = "فهرست نهایی نقش‌ها",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFF5E6),
+                style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp),
+                fontWeight = FontWeight.Black,
+                color = MafiaNoirPalette.BrassBright,
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
                 mafiaState.participants.keys.forEach { playerId ->
                     val role = mafiaState.finalRevealedRolesByPlayerId[playerId]
                     val visual = mafiaRoleVisual(role)
@@ -1164,41 +1498,41 @@ internal fun MafiaFinishedResultsPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("mafia_final_player_$playerId"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isAlive) Color(0xCC192131) else Color(0x99121620),
-                        border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isAlive) MafiaNoirPalette.ObsidianDossier else Color(0xB3150E10),
+                        border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.50f)),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
                             ) {
                                 Icon(
                                     imageVector = visual.icon,
                                     contentDescription = null,
                                     tint = visual.accent,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(if (compact) 19.dp else 22.dp),
                                 )
                                 Column {
                                     Text(
                                         text = mafiaDisplayName(mafiaState, playerId),
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 12.5.sp, 15.sp),
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFF9F3E9),
+                                        color = MafiaNoirPalette.IvoryCream,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = if (isAlive) "زنده" else "حذف‌شده",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isAlive) Color(0xFF6FE0B4) else Color(0xFFFF8C9A),
+                                        style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp),
+                                        color = if (isAlive) MafiaNoirPalette.EmeraldBright else MafiaNoirPalette.CrimsonBright,
                                     )
                                 }
                             }
@@ -1206,14 +1540,14 @@ internal fun MafiaFinishedResultsPanel(
                                 Surface(
                                     shape = CircleShape,
                                     color = visual.teamBg,
-                                    border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.65f)),
+                                    border = BorderStroke(1.dp, visual.accent.copy(alpha = 0.7f)),
                                 ) {
                                     Text(
                                         text = role.titleFa,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = mafiaTightTextStyle(MaterialTheme.typography.labelMedium, 11.sp, 13.5.sp),
                                         fontWeight = FontWeight.Bold,
                                         color = visual.accent,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
                             }
@@ -1224,66 +1558,53 @@ internal fun MafiaFinishedResultsPanel(
         }
 
         if (mafiaState.morningReportsHistory.isNotEmpty()) {
-            MafiaGlassCard {
+            MafiaGlassCard(compact = compact) {
                 Text(
                     text = "مرور شب‌های گذشته",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF0CB7E),
+                    style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 12.5.sp, 15.sp),
+                    fontWeight = FontWeight.Black,
+                    color = MafiaNoirPalette.BrassBright,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     mafiaState.morningReportsHistory.forEach { entry ->
                         val text = entry.summaryFa.ifBlank {
                             if (entry.wasQuietNight) "شب آرامی بود" else "حذف ثبت شد"
                         }
                         Text(
-                            text = "شب ${PersianDigits.format(entry.roundNumber)}: $text",
+                            text = "شب ${mafiaBidiIsolate(PersianDigits.format(entry.roundNumber))}: $text",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFDCD2C2),
+                            color = MafiaNoirPalette.TextMutedWarm,
                         )
                     }
                 }
             }
-        }
-
-        Button(
-            onClick = onReturnToLobby,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFD4A657),
-                contentColor = Color(0xFF1A1308),
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .testTag("mafia_return_to_lobby_button"),
-        ) {
-            Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "بازگشت به لابی / بازی مجدد",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
         }
     }
 }
 
 @Composable
 internal fun MafiaGlassCard(
+    compact: Boolean = false,
+    brassAccent: Boolean = false,
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xD6121724),
-        border = BorderStroke(1.dp, Color(0x38F0CB7E)),
+        shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
+        color = MafiaNoirPalette.WalnutCard.copy(alpha = 0.90f),
+        border = if (brassAccent) {
+            BorderStroke(1.4.dp, mafiaBrassBorderBrush())
+        } else {
+            BorderStroke(1.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.34f))
+        },
+        shadowElevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(if (compact) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             content = content,
         )
     }
@@ -1294,62 +1615,73 @@ private fun MafiaRoundBadge(
     text: String,
     icon: ImageVector,
     accent: Color,
+    compact: Boolean = false,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Surface(
+        shape = CircleShape,
+        color = accent.copy(alpha = 0.18f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.65f)),
+        modifier = Modifier.heightIn(max = if (compact) 28.dp else 34.dp),
     ) {
-        Surface(
-            shape = CircleShape,
-            color = accent.copy(alpha = 0.2f),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 9.dp else 12.dp,
+                vertical = if (compact) 3.dp else 5.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFFF5E6),
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(if (compact) 14.dp else 17.dp),
+            )
+            Text(
+                text = text,
+                style = mafiaTightTextStyle(
+                    MaterialTheme.typography.labelLarge,
+                    if (compact) 10.5.sp else 12.sp,
+                    if (compact) 13.sp else 15.sp,
+                    tabularNums = true,
+                ),
+                fontWeight = FontWeight.Black,
+                color = MafiaNoirPalette.IvoryCream,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
 
 @Composable
-private fun MafiaSpectatorBanner() {
+private fun MafiaSpectatorBanner(compact: Boolean = false) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("mafia_spectator_banner"),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0x403D1822),
-        border = BorderStroke(1.dp, Color(0x88E05263)),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x4D3D141E),
+        border = BorderStroke(1.dp, Color(0x99E05263)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 13.dp, vertical = if (compact) 7.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.PersonOff,
                 contentDescription = null,
-                tint = Color(0xFFFF96A3),
-                modifier = Modifier.size(20.dp),
+                tint = MafiaNoirPalette.CrimsonBright,
+                modifier = Modifier.size(if (compact) 16.dp else 19.dp),
             )
             Text(
                 text = "شما حذف شده‌اید و در حال تماشای ادامه بازی هستید.",
-                style = MaterialTheme.typography.bodySmall,
+                style = mafiaTightTextStyle(
+                    MaterialTheme.typography.bodySmall,
+                    if (compact) 10.5.sp else 12.sp,
+                    if (compact) 13.sp else 15.sp,
+                ),
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFFFE5E8),
             )
@@ -1359,55 +1691,40 @@ private fun MafiaSpectatorBanner() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MafiaRosterSection(
+private fun MafiaCouncilRosterCard(
     title: String,
     mafiaState: MafiaMatchState,
+    localPlayerId: PlayerId,
     playerIds: List<PlayerId>,
     isAlive: Boolean,
+    compact: Boolean,
 ) {
-    MafiaGlassCard {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (isAlive) Color(0xFF6FE0B4) else Color(0xFFFF96A3),
+    val voteCounts = remember(mafiaState.dayVotesByVoter) {
+        mafiaState.dayVotesByVoter.values.filterNotNull().groupingBy { it }.eachCount()
+    }
+    val accusedId = mafiaState.defenseSpeakerPlayerId ?: mafiaState.nominatedPlayerId
+
+    MafiaGlassCard(compact = compact) {
+        MafiaCouncilZoneHeader(
+            titleFa = title,
+            accent = if (isAlive) MafiaNoirPalette.EmeraldBright else MafiaNoirPalette.CrimsonBright,
         )
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             playerIds.forEach { playerId ->
-                val revealed = mafiaState.eliminatedHistory.firstOrNull { it.playerId == playerId }?.revealedRole
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isAlive) Color(0xCC1C2636) else Color(0x8018161C),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isAlive) Color(0x5556C29B) else Color(0x44E05263),
-                    ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isAlive) Icons.Rounded.Person else Icons.Rounded.PersonOff,
-                            contentDescription = null,
-                            tint = if (isAlive) Color(0xFF7CE6BD) else Color(0xFFE88692),
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = if (revealed != null) {
-                                "${mafiaDisplayName(mafiaState, playerId)} (${revealed.titleFa})"
-                            } else {
-                                mafiaDisplayName(mafiaState, playerId)
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isAlive) Color(0xFFF6F1E8) else Color(0xFFD1BFC3),
-                        )
-                    }
-                }
+                MafiaCouncilSeatDossier(
+                    displayName = mafiaDisplayName(mafiaState, playerId),
+                    isAlive = isAlive,
+                    voteCount = voteCounts[playerId] ?: 0,
+                    isAccusedOrSpeaker = accusedId == playerId,
+                    isLocalPlayer = playerId == localPlayerId,
+                    publiclyRevealedRole = mafiaPublicRevealedRole(mafiaState, playerId),
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth(if (compact) 0.48f else 0.485f),
+                )
             }
         }
     }
@@ -1420,17 +1737,18 @@ private fun MafiaSelectableTargetRow(
     selected: Boolean,
     enabled: Boolean,
     accent: Color,
+    compact: Boolean = false,
     testTag: String,
     onClick: () -> Unit,
 ) {
     val bgColor by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.24f) else Color(0xB3192030),
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (selected) accent.copy(alpha = 0.24f) else MafiaNoirPalette.ObsidianDossier,
+        animationSpec = tween(durationMillis = 160),
         label = "target_row_bg",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) accent else Color(0x33FFFFFF),
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (selected) accent else MafiaNoirPalette.BrassMid.copy(alpha = 0.28f),
+        animationSpec = tween(durationMillis = 160),
         label = "target_row_border",
     )
     Surface(
@@ -1438,49 +1756,55 @@ private fun MafiaSelectableTargetRow(
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(13.dp),
         color = bgColor,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = if (compact) 11.dp else 14.dp, vertical = if (compact) 7.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Icon(
                     imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.Person,
                     contentDescription = null,
-                    tint = if (selected) accent else Color(0xFFC9C0B1),
-                    modifier = Modifier.size(20.dp),
+                    tint = if (selected) accent else MafiaNoirPalette.TextMutedWarm,
+                    modifier = Modifier.size(if (compact) 18.dp else 20.dp),
                 )
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = mafiaTightTextStyle(
+                        MaterialTheme.typography.titleSmall,
+                        if (compact) 12.sp else 13.5.sp,
+                        if (compact) 14.5.sp else 16.5.sp,
+                    ),
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = Color(0xFFF9F3E9),
+                    color = MafiaNoirPalette.IvoryCream,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (!badgeText.isNullOrBlank()) {
                 Surface(
                     shape = CircleShape,
-                    color = accent.copy(alpha = 0.28f),
-                    border = BorderStroke(1.5.dp, accent.copy(alpha = 0.92f)),
-                    shadowElevation = 6.dp,
+                    color = MafiaNoirPalette.CrimsonAccent.copy(alpha = 0.85f),
+                    border = BorderStroke(1.2.dp, MafiaNoirPalette.BrassBright),
+                    shadowElevation = 4.dp,
                 ) {
                     Text(
                         text = badgeText,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = mafiaTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 12.sp, tabularNums = true),
                         fontWeight = FontWeight.Black,
-                        color = Color(0xFFFFF8E8),
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                        color = MafiaNoirPalette.IvoryCream,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                     )
                 }
             }
@@ -1496,6 +1820,7 @@ private fun MafiaDecisionVoteCard(
     accent: Color,
     selected: Boolean,
     enabled: Boolean,
+    compact: Boolean = false,
     testTag: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -1504,34 +1829,38 @@ private fun MafiaDecisionVoteCard(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .heightIn(min = 108.dp)
+            .heightIn(min = if (compact) 84.dp else 104.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) accent.copy(alpha = 0.28f) else Color(0xCC161B29),
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) accent.copy(alpha = 0.28f) else MafiaNoirPalette.ObsidianDossier,
         border = BorderStroke(if (selected) 2.dp else 1.2.dp, accent.copy(alpha = if (selected) 1f else 0.55f)),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 10.dp, vertical = if (compact) 10.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = title,
                 tint = accent,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(if (compact) 23.dp else 28.dp),
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = mafiaTightTextStyle(
+                    MaterialTheme.typography.titleMedium,
+                    if (compact) 13.sp else 15.sp,
+                    if (compact) 16.sp else 18.sp,
+                ),
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFFFFF5E6),
+                color = MafiaNoirPalette.IvoryCream,
             )
             Text(
-                text = "${PersianDigits.format(count)} رأی",
-                style = MaterialTheme.typography.labelMedium,
+                text = mafiaBidiIsolate("${PersianDigits.format(count)} رأی"),
+                style = mafiaTightTextStyle(MaterialTheme.typography.labelMedium, 11.sp, 13.sp, tabularNums = true),
                 fontWeight = FontWeight.Bold,
                 color = accent,
             )

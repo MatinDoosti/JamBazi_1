@@ -1,11 +1,14 @@
 package com.example.ui.mensch
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -19,7 +22,8 @@ import androidx.compose.ui.graphics.lerp
 import com.example.game.mensch.MenschColor
 import com.example.game.mensch.MenschConstants
 import com.example.ui.motion.drawTurnedPawn3D
-import com.example.ui.theme.SaffronGold
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * پالت رنگ غنی و گرم رومیزی منچ (یاقوتی، یاقوت کبود، زمردی، کهربایی).
@@ -46,282 +50,462 @@ internal fun menschRichHighlight(color: MenschColor): Color = when (color) {
 }
 
 /**
- * رسم صفحه کلاسیک چوبی منچ با قاب گردویی صیقلی، سطح عاجی گرم، چهار حیاط فرورفته،
- * مسیر ۴۰ خانه‌ای با نشان‌های شروع و سپر امن، ستون‌های پایان با فلش جهت‌دار و مرکز چهارمثلثی زرین.
+ * لایه ایستا و تماماً کش‌شده‌ی صفحه چوب گردو و لاکی منچ ایرانی (`drawWithCache`).
+ * صفر تخصیص حافظه هنگام انیمیشن پرش مهره‌ها و چرخش تاس!
  */
-internal fun DrawScope.drawRealisticMenschBoard(
+@Composable
+internal fun MenschStaticBoardCanvas(
     trackCoords: List<Pair<Float, Float>>,
     homeYardSlots: Map<MenschColor, List<Pair<Float, Float>>>,
     finishLaneCoords: Map<MenschColor, List<Pair<Float, Float>>>,
-    safeStartSquares: Boolean
+    safeStartSquares: Boolean,
+    modifier: Modifier = Modifier
 ) {
-    val side = minOf(size.width, size.height)
-    val cell = side / 11f
-    val outerCorner = CornerRadius(cell * 0.68f, cell * 0.68f)
-    val framePad = cell * 0.22f
-    val innerCorner = CornerRadius(cell * 0.48f, cell * 0.48f)
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val side = minOf(size.width, size.height).coerceAtLeast(1f)
+                val cell = side / 11f
+                val outerCorner = CornerRadius(cell * 0.68f, cell * 0.68f)
+                val framePad = cell * 0.24f
+                val innerCorner = CornerRadius(cell * 0.48f, cell * 0.48f)
+                val boardTopLeft = Offset(framePad, framePad)
+                val boardSize = Size(side - framePad * 2f, side - framePad * 2f)
+                val center = Offset(side / 2f, side / 2f)
 
-    // ۱. سایه نرم زیر کل تخته چوبی روی میز
-    drawRoundRect(
-        color = Color(0x55000000),
-        topLeft = Offset(cell * 0.04f, cell * 0.10f),
-        size = Size(side - cell * 0.04f, side - cell * 0.02f),
-        cornerRadius = outerCorner
-    )
-
-    // ۲. قاب بیرونی چوب گردو با لبه‌تراشی نور/سایه
-    val woodPath = Path().apply {
-        addRoundRect(
-            androidx.compose.ui.geometry.RoundRect(
-                left = 0f,
-                top = 0f,
-                right = side,
-                bottom = side,
-                cornerRadius = outerCorner
-            )
-        )
-    }
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF7C4A27), Color(0xFF542E15), Color(0xFF2F170A)),
-            start = Offset.Zero,
-            end = Offset(side, side)
-        ),
-        topLeft = Offset.Zero,
-        size = Size(side, side),
-        cornerRadius = outerCorner
-    )
-
-    // بافت ظریف رگه‌های چوب روی قاب
-    clipPath(woodPath) {
-        val grainColor = Color(0x18FFFFFF)
-        val darkGrain = Color(0x1E000000)
-        for (i in 0 until 14) {
-            val y = side * (i / 14f)
-            drawLine(
-                color = if (i % 2 == 0) grainColor else darkGrain,
-                start = Offset(0f, y),
-                end = Offset(side, y + cell * 0.22f),
-                strokeWidth = cell * 0.045f
-            )
-        }
-    }
-
-    // خط براق بالا-چپ قاب + پرچ‌های برنجی تزئینی چهار گوشه قاب چوبی
-    drawRoundRect(
-        color = Color(0x66FFE2B2),
-        topLeft = Offset(1.5f, 1.5f),
-        size = Size(side - 3f, side - 3f),
-        cornerRadius = outerCorner,
-        style = Stroke(width = 2.2f)
-    )
-    val rivetOffset = framePad * 0.56f
-    val rivetR = (cell * 0.06f).coerceIn(2.2f, 4.2f)
-    listOf(
-        Offset(rivetOffset, rivetOffset),
-        Offset(side - rivetOffset, rivetOffset),
-        Offset(rivetOffset, side - rivetOffset),
-        Offset(side - rivetOffset, side - rivetOffset)
-    ).forEach { pt ->
-        drawCircle(color = Color(0x55000000), radius = rivetR * 1.15f, center = Offset(pt.x + 0.6f, pt.y + 0.9f))
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFF3B0), Color(0xFFD9A441), Color(0xFF7A4D10)),
-                center = Offset(pt.x - rivetR * 0.25f, pt.y - rivetR * 0.25f),
-                radius = rivetR * 1.4f
-            ),
-            radius = rivetR,
-            center = pt
-        )
-    }
-
-    // ۳. سطح بازی عاجی/پارچمنت گرم با نوار برنجی دور آن
-    val boardTopLeft = Offset(framePad, framePad)
-    val boardSize = Size(side - framePad * 2f, side - framePad * 2f)
-    val center = Offset(side / 2f, side / 2f)
-    drawRoundRect(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFFCF2), Color(0xFFF4E8CD), Color(0xFFE7D4B0)),
-            center = center,
-            radius = side * 0.68f
-        ),
-        topLeft = boardTopLeft,
-        size = boardSize,
-        cornerRadius = innerCorner
-    )
-    // نوار ظریف برنجی
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFE4BE68), Color(0xFF9F7128), Color(0xFFD5A94C))
-        ),
-        topLeft = boardTopLeft,
-        size = boardSize,
-        cornerRadius = innerCorner,
-        style = Stroke(width = (cell * 0.065f).coerceIn(2f, 4f))
-    )
-
-    // ۴. چهار حیاط شروع (قرمز بالا-چپ، آبی بالا-راست، سبز پایین-راست، زرد پایین-چپ)
-    drawRealisticCornerYard(MenschColor.RED, 0f, 0f, cell, homeYardSlots.getValue(MenschColor.RED))
-    drawRealisticCornerYard(MenschColor.BLUE, 7f, 0f, cell, homeYardSlots.getValue(MenschColor.BLUE))
-    drawRealisticCornerYard(MenschColor.GREEN, 7f, 7f, cell, homeYardSlots.getValue(MenschColor.GREEN))
-    drawRealisticCornerYard(MenschColor.YELLOW, 0f, 7f, cell, homeYardSlots.getValue(MenschColor.YELLOW))
-
-    // ۵. ریل اتصال ظریف بین ۴۰ خانه مسیر
-    for (i in 0 until MenschConstants.TRACK_SIZE) {
-        val (ax, ay) = trackCoords[i]
-        val (bx, by) = trackCoords[(i + 1) % MenschConstants.TRACK_SIZE]
-        drawLine(
-            color = Color(0xFF8C6B43).copy(alpha = 0.42f),
-            start = Offset(ax * cell, ay * cell),
-            end = Offset(bx * cell, by * cell),
-            strokeWidth = cell * 0.14f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Color(0xFFD9C39E).copy(alpha = 0.72f),
-            start = Offset(ax * cell, ay * cell),
-            end = Offset(bx * cell, by * cell),
-            strokeWidth = cell * 0.06f,
-            cap = StrokeCap.Round
-        )
-    }
-
-    // ۶. مسیر ۴۰ خانه دایره‌ای با پدهای لمینت و نشان‌های امن/شروع
-    val entryColors = mapOf(
-        MenschColor.RED.entryTrackIndex to MenschColor.RED,
-        MenschColor.BLUE.entryTrackIndex to MenschColor.BLUE,
-        MenschColor.GREEN.entryTrackIndex to MenschColor.GREEN,
-        MenschColor.YELLOW.entryTrackIndex to MenschColor.YELLOW
-    )
-    // نشان‌های جهت‌دار ورود به ستون خانه پایان
-    val finishEntryPointers = mapOf(
-        39 to MenschColor.RED,
-        9 to MenschColor.BLUE,
-        19 to MenschColor.GREEN,
-        29 to MenschColor.YELLOW
-    )
-
-    trackCoords.forEachIndexed { idx, (gx, gy) ->
-        val c = Offset(gx * cell, gy * cell)
-        val r = cell * 0.38f
-        val entryColor = entryColors[idx]
-        val pointerColor = finishEntryPointers[idx]
-
-        // سایه زیر پد خانه
-        drawCircle(
-            color = Color(0x28472E14),
-            radius = r,
-            center = Offset(c.x, c.y + cell * 0.035f)
-        )
-
-        if (entryColor != null) {
-            val fill = menschRichPrimary(entryColor)
-            val dark = menschRichDark(entryColor)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lerp(fill, Color.White, 0.2f), fill, dark),
-                    center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
-                    radius = r * 1.45f
-                ),
-                radius = r,
-                center = c
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.90f),
-                radius = r,
-                center = c,
-                style = Stroke(width = (cell * 0.055f).coerceAtLeast(1.8f))
-            )
-            if (safeStartSquares) {
-                drawMiniShieldMark(c, r * 0.52f, Color.White.copy(alpha = 0.42f))
-            }
-            drawTrackEntryArrow(c, r * 0.54f, entryColor)
-        } else {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE0), Color(0xFFE4D6BC)),
-                    center = Offset(c.x - r * 0.22f, c.y - r * 0.25f),
-                    radius = r * 1.35f
-                ),
-                radius = r,
-                center = c
-            )
-            drawCircle(
-                color = Color(0xFF8C704D),
-                radius = r,
-                center = c,
-                style = Stroke(width = (cell * 0.045f).coerceAtLeast(1.5f))
-            )
-            if (pointerColor != null) {
-                drawTrackEntryArrow(c, r * 0.46f, pointerColor, tintOverride = menschRichPrimary(pointerColor))
-            } else if (safeStartSquares && idx % 10 == 5) {
-                // ستاره امن برجسته با سایه فرورفته و درخشش طلایی
-                drawMultiPointStar(Offset(c.x + 0.8f, c.y + 1.2f), r * 0.42f, r * 0.20f, 5, Color(0x455E3E0B))
-                drawMultiPointStar(c, r * 0.42f, r * 0.20f, 5, Color(0xFFE5B13B))
-                drawMultiPointStar(Offset(c.x - 0.5f, c.y - 0.6f), r * 0.22f, r * 0.10f, 5, Color(0xFFFFF4BD))
-            }
-        }
-    }
-
-    // ۷. چهار ستون رنگی پایان با کانال‌های فرورفته و پدهای براق
-    finishLaneCoords.forEach { (mColor, coords) ->
-        val fill = menschRichPrimary(mColor)
-        val dark = menschRichDark(mColor)
-        val first = coords.first()
-        val last = coords.last()
-        drawLine(
-            color = fill.copy(alpha = 0.24f),
-            start = Offset(first.first * cell, first.second * cell),
-            end = Offset(last.first * cell, last.second * cell),
-            strokeWidth = cell * 0.62f,
-            cap = StrokeCap.Round
-        )
-        coords.forEachIndexed { slotIdx, (gx, gy) ->
-            val c = Offset(gx * cell, gy * cell)
-            val r = cell * 0.34f
-            drawCircle(
-                color = Color(0x26000000),
-                radius = r,
-                center = Offset(c.x, c.y + cell * 0.025f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lerp(fill, Color.White, 0.42f), fill.copy(alpha = 0.88f), dark),
-                    center = Offset(c.x - r * 0.2f, c.y - r * 0.25f),
-                    radius = r * 1.35f
-                ),
-                radius = r,
-                center = c
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.82f),
-                radius = r,
-                center = c,
-                style = Stroke(width = (cell * 0.045f).coerceAtLeast(1.5f))
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.30f),
-                radius = r * 0.32f,
-                center = Offset(c.x - r * 0.14f, c.y - r * 0.16f)
-            )
-            if (slotIdx < 3) {
-                val (nx, ny) = coords[slotIdx + 1]
-                drawLine(
-                    color = Color.White.copy(alpha = 0.5f),
-                    start = c,
-                    end = Offset(nx * cell, ny * cell),
-                    strokeWidth = cell * 0.05f
+                val woodPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = side,
+                            bottom = side,
+                            cornerRadius = outerCorner
+                        )
+                    )
+                }
+                val woodBrush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF834F29), Color(0xFF542E15), Color(0xFF2B1509)),
+                    start = Offset.Zero,
+                    end = Offset(side, side)
                 )
-            }
-        }
-    }
+                val brassBorderBrush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFFDE68A), Color(0xFFA87828), Color(0xFFD9AA4D), Color(0xFF7D5315)),
+                    start = Offset.Zero,
+                    end = Offset(side, side)
+                )
+                val ivoryFieldBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFDF4), Color(0xFFF4E7CA), Color(0xFFE4CFA8)),
+                    center = center,
+                    radius = side * 0.70f
+                )
+                val cornerInsetStroke = Stroke(width = (cell * 0.065f).coerceIn(1.8f, 3.8f))
+                val fineBrassStroke = Stroke(width = (cell * 0.025f).coerceIn(0.8f, 1.5f))
 
-    // ۸. مرکز کلاسیک ۴ مثلثی همگرا + مدال زرین تاج‌دار
-    drawCenterFinishHub(cell)
+                // Cache brass corner rivets
+                val rivetOff = framePad * 0.56f
+                val rivetR = (cell * 0.062f).coerceIn(2f, 4.4f)
+                val rivets = listOf(
+                    Offset(rivetOff, rivetOff),
+                    Offset(side - rivetOff, rivetOff),
+                    Offset(rivetOff, side - rivetOff),
+                    Offset(side - rivetOff, side - rivetOff)
+                ).map { pt ->
+                    pt to Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF3B0), Color(0xFFD9A441), Color(0xFF7A4D10)),
+                        center = Offset(pt.x - rivetR * 0.25f, pt.y - rivetR * 0.25f),
+                        radius = rivetR * 1.45f
+                    )
+                }
+
+                // Cache Persian Shamseh center hub paths & brushes
+                val hubLeft = 4.66f * cell
+                val hubTop = 4.66f * cell
+                val hubRight = 6.34f * cell
+                val hubBottom = 6.34f * cell
+                val hubCorner = CornerRadius(cell * 0.24f, cell * 0.24f)
+                val hubPath = Path().apply {
+                    addRoundRect(RoundRect(hubLeft, hubTop, hubRight, hubBottom, hubCorner))
+                }
+                val hubTriangles = listOf(
+                    Triple(
+                        Path().apply {
+                            moveTo(hubLeft, hubTop); lineTo(hubLeft, hubBottom); lineTo(center.x, center.y); close()
+                        },
+                        Brush.linearGradient(
+                            colors = listOf(menschRichPrimary(MenschColor.RED), menschRichDark(MenschColor.RED)),
+                            start = Offset(hubLeft, hubTop),
+                            end = center
+                        ),
+                        MenschColor.RED
+                    ),
+                    Triple(
+                        Path().apply {
+                            moveTo(hubLeft, hubTop); lineTo(hubRight, hubTop); lineTo(center.x, center.y); close()
+                        },
+                        Brush.linearGradient(
+                            colors = listOf(menschRichPrimary(MenschColor.BLUE), menschRichDark(MenschColor.BLUE)),
+                            start = Offset(hubLeft, hubTop),
+                            end = center
+                        ),
+                        MenschColor.BLUE
+                    ),
+                    Triple(
+                        Path().apply {
+                            moveTo(hubRight, hubTop); lineTo(hubRight, hubBottom); lineTo(center.x, center.y); close()
+                        },
+                        Brush.linearGradient(
+                            colors = listOf(menschRichPrimary(MenschColor.GREEN), menschRichDark(MenschColor.GREEN)),
+                            start = Offset(hubRight, hubTop),
+                            end = center
+                        ),
+                        MenschColor.GREEN
+                    ),
+                    Triple(
+                        Path().apply {
+                            moveTo(hubLeft, hubBottom); lineTo(hubRight, hubBottom); lineTo(center.x, center.y); close()
+                        },
+                        Brush.linearGradient(
+                            colors = listOf(menschRichPrimary(MenschColor.YELLOW), menschRichDark(MenschColor.YELLOW)),
+                            start = Offset(hubLeft, hubBottom),
+                            end = center
+                        ),
+                        MenschColor.YELLOW
+                    )
+                )
+                val medallionR = cell * 0.44f
+                val medallionBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF7C2), Color(0xFFF0BE45), Color(0xFF8F5E0E)),
+                    center = Offset(center.x - medallionR * 0.25f, center.y - medallionR * 0.25f),
+                    radius = medallionR * 1.4f
+                )
+                val shamsehOuterPath = buildStarPath(center, medallionR * 0.72f, medallionR * 0.42f, 8)
+                val shamsehInnerPath = buildStarPath(center, medallionR * 0.34f, medallionR * 0.17f, 4)
+
+                // Cache yard data
+                val yards = listOf(
+                    YardCache(MenschColor.RED, 0f, 0f, cell, homeYardSlots.getValue(MenschColor.RED)),
+                    YardCache(MenschColor.BLUE, 7f, 0f, cell, homeYardSlots.getValue(MenschColor.BLUE)),
+                    YardCache(MenschColor.GREEN, 7f, 7f, cell, homeYardSlots.getValue(MenschColor.GREEN)),
+                    YardCache(MenschColor.YELLOW, 0f, 7f, cell, homeYardSlots.getValue(MenschColor.YELLOW))
+                )
+
+                // Cache track nodes
+                val entryColors = mapOf(
+                    MenschColor.RED.entryTrackIndex to MenschColor.RED,
+                    MenschColor.BLUE.entryTrackIndex to MenschColor.BLUE,
+                    MenschColor.GREEN.entryTrackIndex to MenschColor.GREEN,
+                    MenschColor.YELLOW.entryTrackIndex to MenschColor.YELLOW
+                )
+                val finishEntryPointers = mapOf(
+                    39 to MenschColor.RED,
+                    9 to MenschColor.BLUE,
+                    19 to MenschColor.GREEN,
+                    29 to MenschColor.YELLOW
+                )
+                val tileRadius = cell * 0.385f
+                val trackNodes = trackCoords.mapIndexed { idx, (gx, gy) ->
+                    val c = Offset(gx * cell, gy * cell)
+                    val entryColor = entryColors[idx]
+                    val pointerColor = finishEntryPointers[idx]
+                    val isSafeStar = safeStartSquares && entryColor == null && idx % 10 == 5
+                    val fillBrush = if (entryColor != null) {
+                        val fill = menschRichPrimary(entryColor)
+                        val dark = menschRichDark(entryColor)
+                        Brush.radialGradient(
+                            colors = listOf(lerp(fill, Color.White, 0.24f), fill, dark),
+                            center = Offset(c.x - tileRadius * 0.25f, c.y - tileRadius * 0.25f),
+                            radius = tileRadius * 1.48f
+                        )
+                    } else {
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFFFFFFFF), Color(0xFFF6EEE0), Color(0xFFE2D3B8)),
+                            center = Offset(c.x - tileRadius * 0.22f, c.y - tileRadius * 0.25f),
+                            radius = tileRadius * 1.38f
+                        )
+                    }
+                    TrackNodeCache(
+                        center = c,
+                        fillBrush = fillBrush,
+                        entryColor = entryColor,
+                        pointerColor = pointerColor,
+                        isSafeStar = isSafeStar,
+                        arrowPath = when {
+                            entryColor != null -> buildArrowPath(c, tileRadius * 0.56f, entryColor)
+                            pointerColor != null -> buildArrowPath(c, tileRadius * 0.48f, pointerColor)
+                            else -> null
+                        },
+                        shieldPath = if (entryColor != null && safeStartSquares) {
+                            buildShieldPath(c, tileRadius * 0.58f)
+                        } else null,
+                        starPath = if (isSafeStar) buildStarPath(c, tileRadius * 0.47f, tileRadius * 0.24f, 8) else null,
+                        starShadowPath = if (isSafeStar) {
+                            buildStarPath(Offset(c.x + 0.7f, c.y + 1.0f), tileRadius * 0.47f, tileRadius * 0.24f, 8)
+                        } else null
+                    )
+                }
+
+                // Cache finish lane nodes
+                val finishLanes = finishLaneCoords.map { (mColor, coords) ->
+                    val fill = menschRichPrimary(mColor)
+                    val dark = menschRichDark(mColor)
+                    val laneR = cell * 0.345f
+                    val nodes = coords.mapIndexed { slotIdx, (gx, gy) ->
+                        val c = Offset(gx * cell, gy * cell)
+                        val progressMix = 0.48f - slotIdx * 0.12f
+                        FinishNodeCache(
+                            center = c,
+                            fillBrush = Brush.radialGradient(
+                                colors = listOf(
+                                    lerp(fill, Color.White, progressMix.coerceIn(0.12f, 0.52f)),
+                                    fill.copy(alpha = 0.92f),
+                                    dark
+                                ),
+                                center = Offset(c.x - laneR * 0.2f, c.y - laneR * 0.25f),
+                                radius = laneR * 1.4f
+                            )
+                        )
+                    }
+                    FinishLaneCache(
+                        color = fill,
+                        start = Offset(coords.first().first * cell, coords.first().second * cell),
+                        end = Offset(coords.last().first * cell, coords.last().second * cell),
+                        nodes = nodes
+                    )
+                }
+
+                onDrawBehind {
+                    // ۱. سایه نرم زیر کل تخته
+                    drawRoundRect(
+                        color = Color(0x66000000),
+                        topLeft = Offset(cell * 0.04f, cell * 0.11f),
+                        size = Size(side - cell * 0.04f, side - cell * 0.02f),
+                        cornerRadius = outerCorner
+                    )
+
+                    // ۲. قاب چوب گردوی صیقلی با رگه‌های چوب
+                    drawRoundRect(
+                        brush = woodBrush,
+                        topLeft = Offset.Zero,
+                        size = Size(side, side),
+                        cornerRadius = outerCorner
+                    )
+                    clipPath(woodPath) {
+                        for (i in 0 until 16) {
+                            val y = side * (i / 16f)
+                            drawLine(
+                                color = if (i % 2 == 0) Color(0x16FFFFFF) else Color(0x20000000),
+                                start = Offset(0f, y),
+                                end = Offset(side, y + cell * 0.22f),
+                                strokeWidth = cell * 0.042f
+                            )
+                        }
+                    }
+
+                    // لبه‌تراشی روشن و پرچ‌های برنجی چهار گوشه
+                    drawRoundRect(
+                        color = Color(0x6BFFE2B2),
+                        topLeft = Offset(1.5f, 1.5f),
+                        size = Size(side - 3f, side - 3f),
+                        cornerRadius = outerCorner,
+                        style = Stroke(width = 2.0f)
+                    )
+                    rivets.forEach { (pt, brush) ->
+                        drawCircle(
+                            color = Color(0x5A000000),
+                            radius = rivetR * 1.18f,
+                            center = Offset(pt.x + 0.6f, pt.y + 0.9f)
+                        )
+                        drawCircle(brush = brush, radius = rivetR, center = pt)
+                    }
+
+                    // ۳. صفحه عاجی/پارچمنت گرم با نوار برنجی دوبل
+                    drawRoundRect(
+                        brush = ivoryFieldBrush,
+                        topLeft = boardTopLeft,
+                        size = boardSize,
+                        cornerRadius = innerCorner
+                    )
+                    drawRoundRect(
+                        brush = brassBorderBrush,
+                        topLeft = boardTopLeft,
+                        size = boardSize,
+                        cornerRadius = innerCorner,
+                        style = cornerInsetStroke
+                    )
+                    val innerTrimOff = framePad + cell * 0.08f
+                    drawRoundRect(
+                        color = Color(0x458A5E1A),
+                        topLeft = Offset(innerTrimOff, innerTrimOff),
+                        size = Size(side - innerTrimOff * 2f, side - innerTrimOff * 2f),
+                        cornerRadius = CornerRadius(cell * 0.42f, cell * 0.42f),
+                        style = fineBrassStroke
+                    )
+
+                    // ۴. چهار حیاط شروع لاکی و فرورفته
+                    yards.forEach { yard -> drawCachedYard(yard, cell) }
+
+                    // ۵. ریل‌های اتصال ظریف بین ۴۰ خانه مسیر
+                    for (i in 0 until MenschConstants.TRACK_SIZE) {
+                        val (ax, ay) = trackCoords[i]
+                        val (bx, by) = trackCoords[(i + 1) % MenschConstants.TRACK_SIZE]
+                        val s = Offset(ax * cell, ay * cell)
+                        val e = Offset(bx * cell, by * cell)
+                        drawLine(
+                            color = Color(0xFF7D5D36).copy(alpha = 0.44f),
+                            start = s,
+                            end = e,
+                            strokeWidth = cell * 0.145f,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = Color(0xFFE0CAA2).copy(alpha = 0.78f),
+                            start = s,
+                            end = e,
+                            strokeWidth = cell * 0.06f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    // ۶. ۴۰ خانه دایره‌ای مسیر با نشان‌های شروع، سپر امن و ستاره‌های طلایی
+                    val nodeStrokeW = (cell * 0.045f).coerceAtLeast(1.4f)
+                    val entryStrokeW = (cell * 0.056f).coerceAtLeast(1.7f)
+                    trackNodes.forEach { node ->
+                        drawCircle(
+                            color = Color(0x2C472E14),
+                            radius = tileRadius,
+                            center = Offset(node.center.x, node.center.y + cell * 0.036f)
+                        )
+                        drawCircle(brush = node.fillBrush, radius = tileRadius, center = node.center)
+                        if (node.entryColor != null) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.90f),
+                                radius = tileRadius,
+                                center = node.center,
+                                style = Stroke(width = entryStrokeW)
+                            )
+                            node.shieldPath?.let {
+                                drawPath(
+                                    path = it,
+                                    color = Color.White.copy(alpha = 0.44f),
+                                    style = Stroke(width = 1.4f, join = StrokeJoin.Round)
+                                )
+                            }
+                            node.arrowPath?.let {
+                                drawPath(path = it, color = Color.White.copy(alpha = 0.94f))
+                            }
+                        } else {
+                            drawCircle(
+                                color = Color(0xFF8C704D),
+                                radius = tileRadius,
+                                center = node.center,
+                                style = Stroke(width = nodeStrokeW)
+                            )
+                            if (node.pointerColor != null && node.arrowPath != null) {
+                                drawPath(path = node.arrowPath, color = menschRichPrimary(node.pointerColor))
+                            } else if (node.isSafeStar && node.starPath != null && node.starShadowPath != null) {
+                                drawPath(path = node.starShadowPath, color = Color(0x4A5E3E0B))
+                                drawPath(path = node.starPath, color = Color(0xFFE5B13B))
+                                drawCircle(color = Color(0xFFFFF6C2), radius = tileRadius * 0.14f, center = node.center)
+                            }
+                        }
+                    }
+
+                    // ۷. چهار نردبان/ستون رنگی پایان با کانال فرورفته و پدهای همگرا
+                    val laneR = cell * 0.345f
+                    finishLanes.forEach { lane ->
+                        drawLine(
+                            color = lane.color.copy(alpha = 0.28f),
+                            start = lane.start,
+                            end = lane.end,
+                            strokeWidth = cell * 0.64f,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.56f),
+                            start = lane.start,
+                            end = lane.end,
+                            strokeWidth = cell * 0.06f,
+                            cap = StrokeCap.Round
+                        )
+                        lane.nodes.forEach { node ->
+                            drawCircle(
+                                color = Color(0x28000000),
+                                radius = laneR,
+                                center = Offset(node.center.x, node.center.y + cell * 0.025f)
+                            )
+                            drawCircle(brush = node.fillBrush, radius = laneR, center = node.center)
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.85f),
+                                radius = laneR,
+                                center = node.center,
+                                style = Stroke(width = nodeStrokeW)
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.30f),
+                                radius = laneR * 0.30f,
+                                center = Offset(node.center.x - laneR * 0.15f, node.center.y - laneR * 0.16f)
+                            )
+                        }
+                    }
+
+                    // ۸. مرکز ۴ مثلثی همگرا + مدال شمسه ایرانی ۸‌پر برنجی و تاج زرین
+                    drawRoundRect(
+                        color = Color(0x38000000),
+                        topLeft = Offset(hubLeft + 1.5f, hubTop + 2.5f),
+                        size = Size(hubRight - hubLeft, hubBottom - hubTop),
+                        cornerRadius = hubCorner
+                    )
+                    clipPath(hubPath) {
+                        hubTriangles.forEach { (triPath, triBrush, _) ->
+                            drawPath(path = triPath, brush = triBrush)
+                            drawPath(
+                                path = triPath,
+                                color = Color.White.copy(alpha = 0.82f),
+                                style = Stroke(width = 1.5f, join = StrokeJoin.Round)
+                            )
+                        }
+                    }
+                    drawRoundRect(
+                        color = Color(0xFF6B4812),
+                        topLeft = Offset(hubLeft, hubTop),
+                        size = Size(hubRight - hubLeft, hubBottom - hubTop),
+                        cornerRadius = hubCorner,
+                        style = Stroke(width = 2.0f)
+                    )
+                    drawCircle(
+                        color = Color(0x5A000000),
+                        radius = medallionR,
+                        center = Offset(center.x + 1f, center.y + 2f)
+                    )
+                    drawCircle(brush = medallionBrush, radius = medallionR, center = center)
+                    drawCircle(
+                        color = Color(0xFF5A390B),
+                        radius = medallionR,
+                        center = center,
+                        style = Stroke(width = 1.8f)
+                    )
+                    drawCircle(
+                        color = Color(0x99FFF7C2),
+                        radius = medallionR * 0.84f,
+                        center = center,
+                        style = Stroke(width = 1.0f)
+                    )
+                    drawPath(path = shamsehOuterPath, color = Color(0xFF6E470D))
+                    drawPath(path = shamsehInnerPath, color = Color(0xFFFFF3B0))
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.72f),
+                        radius = medallionR * 0.13f,
+                        center = Offset(center.x - medallionR * 0.22f, center.y - medallionR * 0.22f)
+                    )
+                }
+            }
+    )
 }
 
-private fun DrawScope.drawRealisticCornerYard(
-    color: MenschColor,
+private class YardCache(
+    val color: MenschColor,
     startCol: Float,
     startRow: Float,
     cell: Float,
@@ -334,202 +518,118 @@ private fun DrawScope.drawRealisticCornerYard(
     val topLeft = Offset(startCol * cell + inset, startRow * cell + inset)
     val boxSize = Size(4f * cell - inset * 2f, 4f * cell - inset * 2f)
     val corner = CornerRadius(cell * 0.48f, cell * 0.48f)
-
-    // سایه بیرونی حیاط
-    drawRoundRect(
-        color = Color(0x36000000),
-        topLeft = Offset(topLeft.x + 1.5f, topLeft.y + 3f),
-        size = boxSize,
-        cornerRadius = corner
+    val outerBrush = Brush.linearGradient(
+        colors = listOf(lerp(primary, highlight, 0.28f), primary, dark),
+        start = topLeft,
+        end = Offset(topLeft.x + boxSize.width, topLeft.y + boxSize.height)
     )
-    // قاب رنگی عمیق
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(lerp(primary, highlight, 0.25f), primary, dark),
-            start = topLeft,
-            end = Offset(topLeft.x + boxSize.width, topLeft.y + boxSize.height)
-        ),
-        topLeft = topLeft,
-        size = boxSize,
-        cornerRadius = corner
+    val sheenBrush = Brush.verticalGradient(
+        colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+        startY = topLeft.y,
+        endY = topLeft.y + boxSize.height * 0.36f
     )
-    // درخشش شیشه‌ای مورب بالا-چپ حیاط
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.24f), Color.Transparent),
-            startY = topLeft.y,
-            endY = topLeft.y + boxSize.height * 0.38f
-        ),
-        topLeft = Offset(topLeft.x + 2f, topLeft.y + 2f),
-        size = Size(boxSize.width - 4f, boxSize.height * 0.36f),
-        cornerRadius = corner
-    )
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.72f),
-        topLeft = topLeft,
-        size = boxSize,
-        cornerRadius = corner,
-        style = Stroke(width = 1.9f)
-    )
-
-    // پنل داخلی عاجی حیاط
     val innerPad = cell * 0.34f
     val innerTopLeft = Offset(topLeft.x + innerPad, topLeft.y + innerPad)
     val innerSize = Size(boxSize.width - innerPad * 2f, boxSize.height - innerPad * 2f)
+    val innerCorner = CornerRadius(cell * 0.34f, cell * 0.34f)
+    val innerBrush = Brush.radialGradient(
+        colors = listOf(Color(0xFFFFFDF7), Color(0xFFF3E9D2)),
+        center = Offset(innerTopLeft.x + innerSize.width / 2f, innerTopLeft.y + innerSize.height / 2f),
+        radius = innerSize.width * 0.72f
+    )
+    val slotRadius = cell * 0.42f
+    val slotCenters = slots.map { (gx, gy) ->
+        val c = Offset(gx * cell, gy * cell)
+        c to Brush.radialGradient(
+            colors = listOf(Color(0xFFD3C5AA), Color(0xFFF7F0E0)),
+            center = Offset(c.x + slotRadius * 0.14f, c.y + slotRadius * 0.18f),
+            radius = slotRadius * 1.15f
+        )
+    }
+}
+
+private fun DrawScope.drawCachedYard(yard: YardCache, cell: Float) {
     drawRoundRect(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFFDF7), Color(0xFFF3E9D2)),
-            center = Offset(innerTopLeft.x + innerSize.width / 2f, innerTopLeft.y + innerSize.height / 2f),
-            radius = innerSize.width * 0.72f
-        ),
-        topLeft = innerTopLeft,
-        size = innerSize,
-        cornerRadius = CornerRadius(cell * 0.34f, cell * 0.34f)
+        color = Color(0x3A000000),
+        topLeft = Offset(yard.topLeft.x + 1.5f, yard.topLeft.y + 3f),
+        size = yard.boxSize,
+        cornerRadius = yard.corner
     )
     drawRoundRect(
-        color = dark.copy(alpha = 0.45f),
-        topLeft = innerTopLeft,
-        size = innerSize,
-        cornerRadius = CornerRadius(cell * 0.34f, cell * 0.34f),
+        brush = yard.outerBrush,
+        topLeft = yard.topLeft,
+        size = yard.boxSize,
+        cornerRadius = yard.corner
+    )
+    drawRoundRect(
+        brush = yard.sheenBrush,
+        topLeft = Offset(yard.topLeft.x + 2f, yard.topLeft.y + 2f),
+        size = Size(yard.boxSize.width - 4f, yard.boxSize.height * 0.34f),
+        cornerRadius = yard.corner
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.72f),
+        topLeft = yard.topLeft,
+        size = yard.boxSize,
+        cornerRadius = yard.corner,
+        style = Stroke(width = 1.9f)
+    )
+    drawRoundRect(
+        brush = yard.innerBrush,
+        topLeft = yard.innerTopLeft,
+        size = yard.innerSize,
+        cornerRadius = yard.innerCorner
+    )
+    drawRoundRect(
+        color = yard.dark.copy(alpha = 0.48f),
+        topLeft = yard.innerTopLeft,
+        size = yard.innerSize,
+        cornerRadius = yard.innerCorner,
         style = Stroke(width = 1.5f)
     )
-
-    // چهار جایگاه فرورفته دایره‌ای با سایه داخلی
-    slots.forEach { (gx, gy) ->
-        val c = Offset(gx * cell, gy * cell)
-        val r = cell * 0.42f
+    val rimW = (cell * 0.06f).coerceAtLeast(1.8f)
+    yard.slotCenters.forEach { (c, brush) ->
+        drawCircle(brush = brush, radius = yard.slotRadius, center = c)
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFD8CCB4), Color(0xFFF7F0E0)),
-                center = Offset(c.x + r * 0.14f, c.y + r * 0.18f),
-                radius = r * 1.15f
-            ),
-            radius = r,
-            center = c
-        )
-        drawCircle(
-            color = primary.copy(alpha = 0.78f),
-            radius = r,
+            color = yard.primary.copy(alpha = 0.80f),
+            radius = yard.slotRadius,
             center = c,
-            style = Stroke(width = (cell * 0.06f).coerceAtLeast(1.8f))
+            style = Stroke(width = rimW)
         )
         drawCircle(
-            color = Color.White.copy(alpha = 0.7f),
-            radius = r * 0.72f,
-            center = Offset(c.x - r * 0.06f, c.y - r * 0.06f),
+            color = Color.White.copy(alpha = 0.72f),
+            radius = yard.slotRadius * 0.72f,
+            center = Offset(c.x - yard.slotRadius * 0.06f, c.y - yard.slotRadius * 0.06f),
             style = Stroke(width = 1.1f)
         )
     }
 }
 
-private fun DrawScope.drawCenterFinishHub(cell: Float) {
-    val left = 4.68f * cell
-    val top = 4.68f * cell
-    val right = 6.32f * cell
-    val bottom = 6.32f * cell
-    val mid = Offset(5.5f * cell, 5.5f * cell)
-    val hubCorner = CornerRadius(cell * 0.22f, cell * 0.22f)
+private class TrackNodeCache(
+    val center: Offset,
+    val fillBrush: Brush,
+    val entryColor: MenschColor?,
+    val pointerColor: MenschColor?,
+    val isSafeStar: Boolean,
+    val arrowPath: Path?,
+    val shieldPath: Path?,
+    val starPath: Path?,
+    val starShadowPath: Path?
+)
 
-    // سایه مرکز
-    drawRoundRect(
-        color = Color(0x30000000),
-        topLeft = Offset(left + 1.5f, top + 2.5f),
-        size = Size(right - left, bottom - top),
-        cornerRadius = hubCorner
-    )
+private class FinishNodeCache(
+    val center: Offset,
+    val fillBrush: Brush
+)
 
-    val hubPath = Path().apply {
-        addRoundRect(
-            androidx.compose.ui.geometry.RoundRect(
-                left = left,
-                top = top,
-                right = right,
-                bottom = bottom,
-                cornerRadius = hubCorner
-            )
-        )
-    }
+private class FinishLaneCache(
+    val color: Color,
+    val start: Offset,
+    val end: Offset,
+    val nodes: List<FinishNodeCache>
+)
 
-    clipPath(hubPath) {
-        val triangles = listOf(
-            MenschColor.RED to listOf(Offset(left, top), Offset(left, bottom), mid),
-            MenschColor.BLUE to listOf(Offset(left, top), Offset(right, top), mid),
-            MenschColor.GREEN to listOf(Offset(right, top), Offset(right, bottom), mid),
-            MenschColor.YELLOW to listOf(Offset(left, bottom), Offset(right, bottom), mid)
-        )
-        triangles.forEach { (mColor, pts) ->
-            val p = Path().apply {
-                moveTo(pts[0].x, pts[0].y)
-                lineTo(pts[1].x, pts[1].y)
-                lineTo(pts[2].x, pts[2].y)
-                close()
-            }
-            drawPath(
-                path = p,
-                brush = Brush.linearGradient(
-                    colors = listOf(menschRichPrimary(mColor), menschRichDark(mColor)),
-                    start = pts[0],
-                    end = mid
-                )
-            )
-            drawPath(
-                path = p,
-                color = Color.White.copy(alpha = 0.85f),
-                style = Stroke(width = 1.6f, join = StrokeJoin.Round)
-            )
-        }
-    }
-
-    drawRoundRect(
-        color = Color(0xFF6B4812),
-        topLeft = Offset(left, top),
-        size = Size(right - left, bottom - top),
-        cornerRadius = hubCorner,
-        style = Stroke(width = 2.0f)
-    )
-
-    // مدال زرین مرکزی با ستاره
-    val medallionR = cell * 0.42f
-    drawCircle(
-        color = Color(0x55000000),
-        radius = medallionR,
-        center = Offset(mid.x + 1f, mid.y + 2f)
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFF3B0), Color(0xFFF0BE45), Color(0xFF9F6D14)),
-            center = Offset(mid.x - medallionR * 0.25f, mid.y - medallionR * 0.25f),
-            radius = medallionR * 1.4f
-        ),
-        radius = medallionR,
-        center = mid
-    )
-    drawCircle(
-        color = Color(0xFF5A390B),
-        radius = medallionR,
-        center = mid,
-        style = Stroke(width = 1.8f)
-    )
-    drawMultiPointStar(
-        center = mid,
-        outerR = medallionR * 0.62f,
-        innerR = medallionR * 0.28f,
-        points = 4,
-        color = Color(0xFF5A390B)
-    )
-    drawCircle(
-        color = Color.White.copy(alpha = 0.65f),
-        radius = medallionR * 0.14f,
-        center = Offset(mid.x - medallionR * 0.22f, mid.y - medallionR * 0.22f)
-    )
-}
-
-private fun DrawScope.drawTrackEntryArrow(
-    center: Offset,
-    radius: Float,
-    color: MenschColor,
-    tintOverride: Color = Color.White.copy(alpha = 0.92f)
-) {
+private fun buildArrowPath(center: Offset, radius: Float, color: MenschColor): Path {
     val (dx, dy) = when (color) {
         MenschColor.RED -> 1f to 0f
         MenschColor.BLUE -> 0f to 1f
@@ -538,51 +638,37 @@ private fun DrawScope.drawTrackEntryArrow(
     }
     val px = -dy
     val py = dx
-    val path = Path().apply {
+    return Path().apply {
         moveTo(center.x + dx * radius, center.y + dy * radius)
         lineTo(center.x - dx * radius * 0.55f + px * radius * 0.65f, center.y - dy * radius * 0.55f + py * radius * 0.65f)
         lineTo(center.x - dx * radius * 0.28f, center.y - dy * radius * 0.28f)
         lineTo(center.x - dx * radius * 0.55f - px * radius * 0.65f, center.y - dy * radius * 0.55f - py * radius * 0.65f)
         close()
     }
-    drawPath(path = path, color = tintOverride)
 }
 
-private fun DrawScope.drawMiniShieldMark(
-    center: Offset,
-    radius: Float,
-    color: Color
-) {
-    val p = Path().apply {
-        moveTo(center.x, center.y - radius)
-        lineTo(center.x + radius * 0.78f, center.y - radius * 0.55f)
-        lineTo(center.x + radius * 0.62f, center.y + radius * 0.32f)
-        lineTo(center.x, center.y + radius)
-        lineTo(center.x - radius * 0.62f, center.y + radius * 0.32f)
-        lineTo(center.x - radius * 0.78f, center.y - radius * 0.55f)
-        close()
-    }
-    drawPath(path = p, color = color, style = Stroke(width = 1.5f, join = StrokeJoin.Round))
+private fun buildShieldPath(center: Offset, radius: Float): Path = Path().apply {
+    moveTo(center.x, center.y - radius)
+    lineTo(center.x + radius * 0.78f, center.y - radius * 0.55f)
+    lineTo(center.x + radius * 0.62f, center.y + radius * 0.32f)
+    lineTo(center.x, center.y + radius)
+    lineTo(center.x - radius * 0.62f, center.y + radius * 0.32f)
+    lineTo(center.x - radius * 0.78f, center.y - radius * 0.55f)
+    close()
 }
 
-private fun DrawScope.drawMultiPointStar(
-    center: Offset,
-    outerR: Float,
-    innerR: Float,
-    points: Int,
-    color: Color
-) {
+private fun buildStarPath(center: Offset, outerR: Float, innerR: Float, points: Int): Path {
     val path = Path()
     val total = points * 2
     for (i in 0 until total) {
         val angle = (-Math.PI / 2.0) + (i * Math.PI / points)
         val r = if (i % 2 == 0) outerR else innerR
-        val x = center.x + (kotlin.math.cos(angle) * r).toFloat()
-        val y = center.y + (kotlin.math.sin(angle) * r).toFloat()
+        val x = center.x + (cos(angle) * r).toFloat()
+        val y = center.y + (sin(angle) * r).toFloat()
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-    drawPath(path = path, color = color)
+    return path
 }
 
 /**
@@ -599,7 +685,7 @@ internal fun DrawScope.drawTurnedTabletopPawn(
 ) {
     val pawnSize = cell * 0.88f * scaleMultiplier
     val shadowScale = (1f - (liftPx / (cell * 2.2f)).coerceIn(0f, 0.45f))
-    val shadowAlpha = (0.40f - (liftPx / (cell * 4.5f)).coerceIn(0f, 0.24f))
+    val shadowAlpha = (0.42f - (liftPx / (cell * 4.5f)).coerceIn(0f, 0.25f))
     drawTurnedPawn3D(
         baseCenter = Offset(center.x, center.y + cell * 0.24f),
         pawnSize = pawnSize,
@@ -613,7 +699,7 @@ internal fun DrawScope.drawTurnedTabletopPawn(
 }
 
 /**
- * تاس سه‌بعدی لبه‌دار و عاجی روی میز با گودی نقطه‌ها و تاکید یاقوتی برای ۱ و ۶.
+ * تاس سه‌بعدی لبه‌دار و عاجی روی میز با گودی نقطه‌ها (یاقوتی برای ۱ و آبنوس تیره برای ۲ تا ۶).
  */
 @Composable
 internal fun RealisticTabletopDieFace(
@@ -627,15 +713,12 @@ internal fun RealisticTabletopDieFace(
         val faceSize = Size(w - 2f, h - depth - 2f)
         val corner = CornerRadius(w * 0.22f, w * 0.22f)
 
-        // سایه نرم زمین
         drawRoundRect(
             color = Color(0x45000000),
             topLeft = Offset(2f, depth + 2f),
             size = faceSize,
             cornerRadius = corner
         )
-
-        // دیواره ضخامت سه‌بعدی پایین تاس
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(Color(0xFFCBBBA0), Color(0xFF9E8A6A)),
@@ -646,8 +729,6 @@ internal fun RealisticTabletopDieFace(
             size = faceSize,
             cornerRadius = corner
         )
-
-        // رویه عاجی براق تاس
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8F2E4), Color(0xFFEAE0CA)),
@@ -658,8 +739,6 @@ internal fun RealisticTabletopDieFace(
             size = faceSize,
             cornerRadius = corner
         )
-
-        // حاشیه ظریف داخلی فرورفته
         drawRoundRect(
             color = Color(0xFFCCB074),
             topLeft = Offset(1f, 1f),
@@ -675,13 +754,10 @@ internal fun RealisticTabletopDieFace(
             style = Stroke(width = 1f)
         )
 
-        // نقطه‌های گود (قرمز یاقوتی برای ۱ و ۶، ذغالی عمیق برای ۲ تا ۵)
-        val pipColor = if (value == 1 || value == 6) Color(0xFFC62828) else Color(0xFF1A2233)
-        val pipR = if (value == 1) w * 0.135f else w * 0.088f
-        val pips = diePipNormalizedOffsets(value)
-        pips.forEach { (px, py) ->
+        val pipColor = if (value == 1) Color(0xFFC62828) else Color(0xFF1A2233)
+        val pipR = if (value == 1) w * 0.138f else w * 0.088f
+        diePipNormalizedOffsets(value).forEach { (px, py) ->
             val center = Offset(1f + faceSize.width * px, 1f + faceSize.height * py)
-            // حاشیه روشن پایین گودی نقطه برای حس عمق
             drawCircle(
                 color = Color.White.copy(alpha = 0.8f),
                 radius = pipR * 1.05f,

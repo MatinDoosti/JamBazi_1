@@ -21,6 +21,7 @@ import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.resources.AndroidDrawableResourceValidator
 import com.example.domain.model.AppPreferences
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.game.bot.BotPlayerCatalog
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.codenames.CodenamesConstants
 import com.example.game.core.PlayerMatchStanding
@@ -65,6 +66,8 @@ import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.JamBaziTheme
+import com.example.ui.uno.UnoGameplayScreen
+import com.example.ui.uno.UnoResultsScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -449,6 +452,220 @@ class UnoUiRobolectricTest {
         assertTrue(declined)
     }
 
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersAllZonesPenaltyAndWildWheel() {
+        var chosenColor: UnoCardColor? = null
+        val p1 = PlayerId("p1")
+        val slotWild = DeckSlotRef(1, 0)
+        val slotSeven = DeckSlotRef(1, 1)
+        val handEntries = listOf(
+            UnoLocalCardEntry(slotWild, UnoCard(UnoCardColor.WILD, UnoCardValue.WILD), ByteArray(16) { 1 }),
+            UnoLocalCardEntry(slotSeven, UnoCard(UnoCardColor.RED, UnoCardValue.SEVEN), ByteArray(16) { 2 })
+        )
+        var pendingDraw by mutableStateOf(2)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                val snapshot = buildUnoMatchSnapshot(
+                    localPlayerId = p1,
+                    phase = UnoPhase.PLAYING,
+                    localHand = handEntries,
+                    pendingDrawCount = pendingDraw
+                )
+                UnoGameplayScreen(
+                    snapshot = snapshot,
+                    unoState = requireNotNull(snapshot.activeUnoState),
+                    errorFa = null,
+                    onChooseOpeningWildColor = {},
+                    onPlayCard = { _, color, _ -> chosenColor = color },
+                    onDrawCard = {},
+                    onPlayDrawnCard = { _, _ -> },
+                    onPassAfterDraw = {},
+                    onAcceptPenalty = {},
+                    onCallUno = {},
+                    onCatchForgotUno = {},
+                    onChallengeWildDrawFour = {},
+                    onDeclineWildDrawFourChallenge = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("uno_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_opponents_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_center_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_active_color_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_pending_penalty_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_pending_penalty_stack_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_direction_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_draw_pile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_discard_pile_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_hand_card_0").assertIsDisplayed()
+
+        pendingDraw = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_call_uno_button").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("uno_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_hand_card_0").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("uno_wild_color_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_wild_color_B").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(UnoCardColor.BLUE, chosenColor)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryControlsPenaltyAndWildWheel() {
+        var chosenColor: UnoCardColor? = null
+        val p1 = PlayerId("p1")
+        val slotWild = DeckSlotRef(1, 0)
+        val slotSeven = DeckSlotRef(1, 1)
+        val handEntries = listOf(
+            UnoLocalCardEntry(slotWild, UnoCard(UnoCardColor.WILD, UnoCardValue.WILD), ByteArray(16) { 1 }),
+            UnoLocalCardEntry(slotSeven, UnoCard(UnoCardColor.RED, UnoCardValue.SEVEN), ByteArray(16) { 2 })
+        )
+        var pendingDraw by mutableStateOf(2)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                val snapshot = buildUnoMatchSnapshot(
+                    localPlayerId = p1,
+                    phase = UnoPhase.PLAYING,
+                    localHand = handEntries,
+                    pendingDrawCount = pendingDraw
+                )
+                UnoGameplayScreen(
+                    snapshot = snapshot,
+                    unoState = requireNotNull(snapshot.activeUnoState),
+                    errorFa = null,
+                    onChooseOpeningWildColor = {},
+                    onPlayCard = { _, color, _ -> chosenColor = color },
+                    onDrawCard = {},
+                    onPlayDrawnCard = { _, _ -> },
+                    onPassAfterDraw = {},
+                    onAcceptPenalty = {},
+                    onCallUno = {},
+                    onCatchForgotUno = {},
+                    onChallengeWildDrawFour = {},
+                    onDeclineWildDrawFourChallenge = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("uno_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_opponents_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_center_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_active_color_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_pending_penalty_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_pending_penalty_stack_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_direction_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_draw_pile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_discard_pile_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_hand_card_0").assertIsDisplayed()
+
+        pendingDraw = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_call_uno_button").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("uno_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_hand_card_0").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("uno_wild_color_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_wild_color_B").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(UnoCardColor.BLUE, chosenColor)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryResults_displaysStandingsAndSideBySideActions() {
+        var replayed = false
+        var returnedHome = false
+        val p1 = PlayerId("p1")
+        val snapshot = buildUnoMatchSnapshot(
+            localPlayerId = p1,
+            phase = UnoPhase.MATCH_FINISHED,
+            localHand = emptyList(),
+            soloAiMode = true
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                UnoResultsScreen(
+                    snapshot = snapshot,
+                    unoState = requireNotNull(snapshot.activeUnoState),
+                    onAdvanceNextRound = {},
+                    onReturnToLobby = {},
+                    onReplaySoloMatch = { replayed = true },
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { returnedHome = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("uno_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(replayed)
+
+        composeRule.onNodeWithTag("uno_return_home_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(returnedHome)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryResults_displaysStandingsAndCallbacks() {
+        var replayed = false
+        var returnedHome = false
+        val p1 = PlayerId("p1")
+        val snapshot = buildUnoMatchSnapshot(
+            localPlayerId = p1,
+            phase = UnoPhase.MATCH_FINISHED,
+            localHand = emptyList(),
+            soloAiMode = true
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                UnoResultsScreen(
+                    snapshot = snapshot,
+                    unoState = requireNotNull(snapshot.activeUnoState),
+                    onAdvanceNextRound = {},
+                    onReturnToLobby = {},
+                    onReplaySoloMatch = { replayed = true },
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { returnedHome = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("uno_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(replayed)
+
+        composeRule.onNodeWithTag("uno_return_home_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(returnedHome)
+    }
+
     private fun buildLobbySnapshot(selectedGameId: String, unoConfig: UnoConfig): LiveSessionUiSnapshot {
         val participants = (1..3).associate { idx ->
             val pid = PlayerId("p$idx")
@@ -488,11 +705,12 @@ class UnoUiRobolectricTest {
         unoVulnerableId: PlayerId? = null,
         drawnChoice: UnoDrawnPlayableChoice? = null,
         pendingDrawCount: Int = 0,
-        wd4Challenge: UnoWildDrawFourChallengeState? = null
+        wd4Challenge: UnoWildDrawFourChallengeState? = null,
+        soloAiMode: Boolean = false
     ): LiveSessionUiSnapshot {
         val p1 = PlayerId("p1")
-        val p2 = PlayerId("p2")
-        val p3 = PlayerId("p3")
+        val p2 = if (soloAiMode) PlayerId("${BotPlayerCatalog.BOT_PLAYER_PREFIX}sara") else PlayerId("p2")
+        val p3 = if (soloAiMode) PlayerId("${BotPlayerCatalog.BOT_PLAYER_PREFIX}majid") else PlayerId("p3")
         val roomParticipants = mapOf(
             p1 to RoomParticipant(p1, RaftNodeId("n1"), "علی", 1L, ParticipantStatus.ACTIVE, true),
             p2 to RoomParticipant(p2, RaftNodeId("n2"), "سارا", 2L, ParticipantStatus.ACTIVE, true),

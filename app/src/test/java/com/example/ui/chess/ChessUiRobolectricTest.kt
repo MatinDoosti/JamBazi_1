@@ -174,4 +174,236 @@ class ChessUiRobolectricTest {
         assertEquals(ChessVariant.CHESS960, result.first.variant)
         assertEquals(ChessColorPreference.BLACK, result.first.firstPlayerColor)
     }
+
+    @Test
+    fun chessBoard_maintainsStrictLtrCoordinatesInRtlContext() {
+        val state = baseState()
+        composeRule.setContent {
+            JamBaziTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                ) {
+                    ChessGameplayScreen(
+                        state = state,
+                        localPlayerId = PlayerId("p1"),
+                        isPassAndPlay = false,
+                        isSoloAi = true,
+                        onMove = { _, _, _ -> },
+                        onResign = {},
+                        onOfferDraw = {},
+                        onRematch = {},
+                        onExit = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val boardBounds = composeRule.onNodeWithTag("chess_board_frame").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val a1 = composeRule.onNodeWithTag("chess_sq_a1").fetchSemanticsNode().boundsInRoot
+        val h1 = composeRule.onNodeWithTag("chess_sq_h1").fetchSemanticsNode().boundsInRoot
+        val a8 = composeRule.onNodeWithTag("chess_sq_a8").fetchSemanticsNode().boundsInRoot
+
+        org.junit.Assert.assertTrue(
+            "Expected square board, got ${boardBounds.width}x${boardBounds.height}",
+            kotlin.math.abs(boardBounds.width - boardBounds.height) < 2f
+        )
+        org.junit.Assert.assertTrue("Expected a1 left of h1 in LTR board inside RTL UI, got a1=${a1.left}, h1=${h1.left}", a1.left < h1.left)
+        org.junit.Assert.assertTrue("Expected a1 below a8, got a1=${a1.top}, a8=${a8.top}", a1.top > a8.top)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersBoardPlayerCardsAndControlsInsideViewport() {
+        val checkBoard = ChessRulesEngine.fromFen("4k3/8/8/8/8/8/4R3/4K3 b - - 0 1", ChessVariant.BLITZ_3_2)
+            .copy(
+                capturedByWhite = listOf(ChessPieceType.QUEEN, ChessPieceType.PAWN),
+                capturedByBlack = listOf(ChessPieceType.KNIGHT)
+            )
+        val state = ChessMatchState(
+            matchId = "chess-landscape",
+            config = ChessRulesConfig(variant = ChessVariant.BLITZ_3_2),
+            board = checkBoard,
+            participants = mapOf(
+                PlayerId("p1") to GameParticipantSnapshot(PlayerId("p1"), "آرش", 1L, ParticipantStatus.ACTIVE),
+                PlayerId("p2") to GameParticipantSnapshot(PlayerId("p2"), "سارا", 2L, ParticipantStatus.ACTIVE)
+            ),
+            whitePlayerId = PlayerId("p1"),
+            blackPlayerId = PlayerId("p2"),
+            inCheckColor = com.example.game.chess.ChessColor.BLACK,
+            whiteTimeRemainingMs = 142_000L,
+            blackTimeRemainingMs = 18_000L
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                ) {
+                    ChessGameplayScreen(
+                        state = state,
+                        localPlayerId = PlayerId("p1"),
+                        isPassAndPlay = true,
+                        isSoloAi = false,
+                        canUndo = true,
+                        onMove = { _, _, _ -> },
+                        onResign = {},
+                        onOfferDraw = {},
+                        onRematch = {},
+                        onExit = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chess_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_board_frame").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_top_player_plate").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_bottom_player_plate").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_status_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_undo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_offer_draw_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_resign_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_settings_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersAllPrimaryControlsWithoutClipping() {
+        val board = ChessRulesEngine.createInitialState(ChessVariant.BLITZ_3_2).copy(
+            capturedByWhite = listOf(ChessPieceType.PAWN, ChessPieceType.PAWN, ChessPieceType.BISHOP),
+            capturedByBlack = listOf(ChessPieceType.PAWN)
+        )
+        val state = ChessMatchState(
+            matchId = "chess-compact",
+            config = ChessRulesConfig(variant = ChessVariant.BLITZ_3_2),
+            board = board,
+            participants = mapOf(
+                PlayerId("p1") to GameParticipantSnapshot(PlayerId("p1"), "آرش", 1L, ParticipantStatus.ACTIVE),
+                PlayerId("p2") to GameParticipantSnapshot(PlayerId("p2"), "سارا", 2L, ParticipantStatus.ACTIVE)
+            ),
+            whitePlayerId = PlayerId("p1"),
+            blackPlayerId = PlayerId("p2"),
+            whiteTimeRemainingMs = 175_000L,
+            blackTimeRemainingMs = 160_000L
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                ) {
+                    ChessGameplayScreen(
+                        state = state,
+                        localPlayerId = PlayerId("p1"),
+                        isPassAndPlay = false,
+                        isSoloAi = true,
+                        canUndo = true,
+                        onMove = { _, _, _ -> },
+                        onResign = {},
+                        onOfferDraw = {},
+                        onRematch = {},
+                        onExit = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chess_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_exit_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_status_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_top_player_plate").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_board_frame").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_bottom_player_plate").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_undo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_offer_draw_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_resign_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_settings_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryDialog_displaysCheckmateSummaryAndCallbacks() {
+        var rematched = 0
+        var exited = 0
+        val finishedState = baseState().copy(
+            phase = com.example.game.chess.ChessPhase.MATCH_FINISHED,
+            winnerPlayerId = PlayerId("p1"),
+            winnerColor = com.example.game.chess.ChessColor.WHITE,
+            endReason = com.example.game.chess.ChessEndReason.CHECKMATE,
+            moveSequenceNumber = 24,
+            lastEventSummaryFa = "کیش و مات! پیروزی سفید با وزیر."
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                ) {
+                    ChessGameplayScreen(
+                        state = finishedState,
+                        localPlayerId = PlayerId("p1"),
+                        isPassAndPlay = true,
+                        isSoloAi = false,
+                        onMove = { _, _, _ -> },
+                        onResign = {},
+                        onOfferDraw = {},
+                        onRematch = { rematched += 1 },
+                        onExit = { exited += 1 }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chess_result_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_rematch_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("chess_result_exit_button").assertIsDisplayed().performClick()
+        assertEquals(1, rematched)
+        assertEquals(1, exited)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitDrawDialog_displaysDrawSummaryAndCallbacks() {
+        var rematched = 0
+        var exited = 0
+        val finishedState = baseState().copy(
+            phase = com.example.game.chess.ChessPhase.MATCH_FINISHED,
+            winnerPlayerId = null,
+            winnerColor = null,
+            endReason = com.example.game.chess.ChessEndReason.STALEMATE,
+            moveSequenceNumber = 42,
+            lastEventSummaryFa = "پات — حرکت قانونی باقی نمانده است."
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+                ) {
+                    ChessGameplayScreen(
+                        state = finishedState,
+                        localPlayerId = PlayerId("p1"),
+                        isPassAndPlay = false,
+                        isSoloAi = true,
+                        onMove = { _, _, _ -> },
+                        onResign = {},
+                        onOfferDraw = {},
+                        onRematch = { rematched += 1 },
+                        onExit = { exited += 1 }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chess_result_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("chess_rematch_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("chess_result_exit_button").assertIsDisplayed().performClick()
+        assertEquals(1, rematched)
+        assertEquals(1, exited)
+    }
 }

@@ -60,6 +60,9 @@ import com.example.transport.TransportConnectionId
 import com.example.transport.TransportKind
 import com.example.transport.TransportMode
 import com.example.transport.TransportSelectionResult
+import com.example.game.bot.BotPlayerCatalog
+import com.example.ui.haftkhabis.HaftKhabisGameplayScreen
+import com.example.ui.haftkhabis.HaftKhabisResultsScreen
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.theme.AppThemeMode
@@ -390,6 +393,203 @@ class HaftKhabisUiRobolectricTest {
         assertTrue(returnedToLobby)
     }
 
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersAllZonesAndHandInsideViewport() {
+        val p1 = PlayerId("p1")
+        val slotJack = DeckSlotRef(1, 0)
+        val slotSeven = DeckSlotRef(1, 1)
+        val localHand = listOf(
+            HaftKhabisLocalCardEntry(slotJack, StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.JACK), ByteArray(16) { 1 }),
+            HaftKhabisLocalCardEntry(slotSeven, StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.SEVEN), ByteArray(16) { 2 }),
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.FIVE), ByteArray(16) { 3 })
+        )
+        var pendingDraw by mutableStateOf(2)
+        var playedSuit: PlayingSuit? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                val snap = buildHaftKhabisSnapshot(
+                    localPlayerId = p1,
+                    phase = HaftKhabisPhase.PLAYING,
+                    localHand = localHand,
+                    pendingDrawCount = pendingDraw
+                )
+                HaftKhabisGameplayScreen(
+                    snapshot = snap,
+                    hkState = requireNotNull(snap.activeHaftKhabisState),
+                    errorFa = null,
+                    onChooseOpeningSuit = {},
+                    onPlayCard = { _, suit, _ -> playedSuit = suit },
+                    onDrawCard = {},
+                    onPlayDrawnCard = { _, _ -> },
+                    onPassAfterDraw = {},
+                    onAcceptPenalty = {},
+                    onCallSingleCard = {},
+                    onCatchForgotSingleCard = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("haft_khabis_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_opponents_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_center_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_active_suit_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_pending_penalty_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_direction_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_draw_pile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_top_discard_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_hand_card_0").assertIsDisplayed()
+
+        pendingDraw = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_selected_card_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_suit_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_pick_suit_S").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(PlayingSuit.SPADES, playedSuit)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryControlsPenaltyAndSuitPicker() {
+        val p1 = PlayerId("p1")
+        val slotJack = DeckSlotRef(1, 0)
+        val localHand = listOf(
+            HaftKhabisLocalCardEntry(slotJack, StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.JACK), ByteArray(16) { 1 }),
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.FIVE), ByteArray(16) { 2 })
+        )
+        var pendingDraw by mutableStateOf(2)
+        var playedSuit: PlayingSuit? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                val snap = buildHaftKhabisSnapshot(
+                    localPlayerId = p1,
+                    phase = HaftKhabisPhase.PLAYING,
+                    localHand = localHand,
+                    pendingDrawCount = pendingDraw
+                )
+                HaftKhabisGameplayScreen(
+                    snapshot = snap,
+                    hkState = requireNotNull(snap.activeHaftKhabisState),
+                    errorFa = null,
+                    onChooseOpeningSuit = {},
+                    onPlayCard = { _, suit, _ -> playedSuit = suit },
+                    onDrawCard = {},
+                    onPlayDrawnCard = { _, _ -> },
+                    onPassAfterDraw = {},
+                    onAcceptPenalty = {},
+                    onCallSingleCard = {},
+                    onCatchForgotSingleCard = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("haft_khabis_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_opponents_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_center_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_active_suit_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_pending_penalty_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_direction_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_draw_pile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_top_discard_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_hand_card_0").assertIsDisplayed()
+
+        pendingDraw = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_hand_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_suit_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_pick_suit_S").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(PlayingSuit.SPADES, playedSuit)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryResults_displaysStandingsAndSideBySideActions() {
+        val p1 = PlayerId("p1")
+        var replayClicked = false
+        var leaveClicked = false
+        val snap = buildHaftKhabisSnapshot(
+            localPlayerId = p1,
+            phase = HaftKhabisPhase.MATCH_FINISHED,
+            localHand = emptyList(),
+            soloAiMode = true
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                HaftKhabisResultsScreen(
+                    snapshot = snap,
+                    hkState = requireNotNull(snap.activeHaftKhabisState),
+                    onAdvanceNextRound = {},
+                    onReturnToLobby = {},
+                    onReplaySoloMatch = { replayClicked = true },
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { leaveClicked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("haft_khabis_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("haft_khabis_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_jack_multiplier_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("hk_return_home_button").assertIsDisplayed().performClick()
+        assertTrue(replayClicked)
+        assertTrue(leaveClicked)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryResults_displaysStandingsAndCallbacks() {
+        val p1 = PlayerId("p1")
+        var replayClicked = false
+        var leaveClicked = false
+        val snap = buildHaftKhabisSnapshot(
+            localPlayerId = p1,
+            phase = HaftKhabisPhase.MATCH_FINISHED,
+            localHand = emptyList(),
+            soloAiMode = true
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                HaftKhabisResultsScreen(
+                    snapshot = snap,
+                    hkState = requireNotNull(snap.activeHaftKhabisState),
+                    onAdvanceNextRound = {},
+                    onReturnToLobby = {},
+                    onReplaySoloMatch = { replayClicked = true },
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { leaveClicked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("haft_khabis_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("haft_khabis_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("hk_return_home_button").assertIsDisplayed().performClick()
+        assertTrue(replayClicked)
+        assertTrue(leaveClicked)
+    }
+
     private fun buildLobbySnapshot(selectedGameId: String, hkConfig: HaftKhabisConfig): LiveSessionUiSnapshot {
         val participants = (1..3).associate { idx ->
             val pid = PlayerId("p$idx")
@@ -427,11 +627,13 @@ class HaftKhabisUiRobolectricTest {
         phase: HaftKhabisPhase,
         localHand: List<HaftKhabisLocalCardEntry>,
         singleCardVulnerableId: PlayerId? = null,
-        drawnChoice: HaftKhabisDrawnCardChoice? = null
+        drawnChoice: HaftKhabisDrawnCardChoice? = null,
+        pendingDrawCount: Int = 0,
+        soloAiMode: Boolean = false
     ): LiveSessionUiSnapshot {
         val p1 = PlayerId("p1")
-        val p2 = PlayerId("p2")
-        val p3 = PlayerId("p3")
+        val p2 = if (soloAiMode) PlayerId("${BotPlayerCatalog.BOT_PLAYER_PREFIX}majid") else PlayerId("p2")
+        val p3 = if (soloAiMode) PlayerId("${BotPlayerCatalog.BOT_PLAYER_PREFIX}sara") else PlayerId("p3")
         val roomParticipants = mapOf(
             p1 to RoomParticipant(p1, RaftNodeId("n1"), "علی", 1L, ParticipantStatus.ACTIVE, true),
             p2 to RoomParticipant(p2, RaftNodeId("n2"), "سارا", 2L, ParticipantStatus.ACTIVE, true),
@@ -487,6 +689,7 @@ class HaftKhabisUiRobolectricTest {
             handCountsByPlayer = mapOf(p1 to localHand.size, p2 to 1, p3 to 4),
             topDiscardCard = StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.FIVE),
             activeSuit = PlayingSuit.HEARTS,
+            pendingDrawCount = pendingDrawCount,
             currentTurnPlayerId = p1,
             drawnPlayableChoice = drawnChoice,
             singleCardVulnerablePlayerId = singleCardVulnerableId,

@@ -503,4 +503,263 @@ class MenschUiRobolectricTest {
         composeRule.waitForIdle()
         assertEquals(1, movedPawnIndex)
     }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersBoardSeatsAndDicePanelInsideViewport() {
+        val (seats, participants) = make4PParticipants()
+        val state = sampleMenschState(
+            seats = seats,
+            participants = participants,
+            phase = MenschPhase.AWAITING_ROLL,
+            currentRoll = 6
+        )
+        var rollClicked = false
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = seats.first(),
+            localDisplayName = "متین",
+            roomId = RoomId("room-mensch-landscape"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = MenschConstants.GAME_ID,
+            activeMenschState = state
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {},
+                        onRollMenschDice = { rollClicked = true }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mensch_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_board_canvas").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_red").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_blue").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_yellow").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_green").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_roll_dice_button").assertIsDisplayed().assertIsEnabled().performClick()
+        assertTrue(rollClicked)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersAllPrimaryControlsWithoutClipping() {
+        val (seats, participants) = make4PParticipants()
+        val state = sampleMenschState(
+            seats = seats,
+            participants = participants,
+            phase = MenschPhase.AWAITING_ROLL,
+            currentRoll = 1
+        )
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = seats.first(),
+            localDisplayName = "متین",
+            roomId = RoomId("room-mensch-compact"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = MenschConstants.GAME_ID,
+            activeMenschState = state
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mensch_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_menu_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_red").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_blue").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_board_canvas").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_yellow").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_seat_badge_green").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_roll_dice_button").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryDialog_displaysRankingsAndInvokesRematchAndExit() {
+        val (seats, participants) = make4PParticipants()
+        val winnerState = sampleMenschState(
+            seats = seats,
+            participants = participants,
+            phase = MenschPhase.MATCH_OVER,
+            winnerId = seats.first()
+        ).copy(
+            capturesByPlayer = mapOf(seats[0] to 3, seats[1] to 1)
+        )
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = seats.first(),
+            localDisplayName = "متین",
+            roomId = RoomId("room-mensch-landscape-win"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = MenschConstants.GAME_ID,
+            activeMenschState = winnerState
+        )
+
+        var rematchCalled = false
+        var exitCalled = false
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = { exitCalled = true },
+                        onReplaySoloMatch = { rematchCalled = true }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mensch_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_winner_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_standing_${seats[0].value}").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_standing_${seats[3].value}").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_replay_solo_button").assertIsDisplayed().performClick()
+        assertTrue(rematchCalled)
+        composeRule.onNodeWithTag("mensch_return_home_button").assertIsDisplayed().performClick()
+        assertTrue(exitCalled)
+    }
+
+    @Test
+    fun multiPawnStack_displaysBidiCountBadgeOnSharedSafeTile() {
+        val (seats, participants) = make4PParticipants()
+        val state = sampleMenschState(
+            seats = seats,
+            participants = participants,
+            phase = MenschPhase.AWAITING_ROLL
+        ).let { base ->
+            // Place red pawn 0 on global track 0 (stepsFromEntry = 0) and blue pawn 0 on global track 0 (stepsFromEntry = 30)
+            base.copy(
+                config = MenschConfig(safeStartSquares = true),
+                pawnsByPlayer = base.pawnsByPlayer + mapOf(
+                    seats[0] to listOf(PawnPosition.Track(0), PawnPosition.HomeBase, PawnPosition.HomeBase, PawnPosition.HomeBase),
+                    seats[1] to listOf(PawnPosition.Track(30), PawnPosition.HomeBase, PawnPosition.HomeBase, PawnPosition.HomeBase)
+                )
+            )
+        }
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = seats[0],
+            localDisplayName = "متین",
+            roomId = RoomId("room-mensch-stack"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = MenschConstants.GAME_ID,
+            activeMenschState = state
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("\u2066×۲\u2069").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_pawn_red_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("mensch_pawn_blue_0").assertIsDisplayed()
+    }
 }

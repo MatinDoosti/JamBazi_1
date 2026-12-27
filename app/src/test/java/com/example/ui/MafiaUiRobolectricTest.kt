@@ -516,4 +516,229 @@ class MafiaUiRobolectricTest {
         assertEquals(true, saved?.enableSniper)
         assertEquals(false, saved?.revealEliminatedRole)
     }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersCouncilAndActionZones_withRoleConfidentiality() {
+        var votedTarget: PlayerId? = null
+        val state = baseState(
+            phase = MafiaPhase.DAY_VOTING,
+            dayRound = 2,
+            alive = setOf(p1, p2, p3, p4),
+            eliminatedHistory = listOf(
+                MafiaEliminationRecord(
+                    playerId = p5,
+                    roundNumber = 1,
+                    isDayElimination = false,
+                    revealedRole = null,
+                    eliminatedAtLogicalMs = 1_000L,
+                )
+            ),
+        ).copy(dayVotesByVoter = mapOf(p3 to p2))
+
+        composeRule.setContent {
+            JamBaziTheme {
+                MafiaGameplayAndResultsScreen(
+                    snapshot = baseSnapshot(
+                        state,
+                        localPlayerId = p1,
+                        roleCard = MafiaPrivateRoleCard(MafiaRole.DOCTOR),
+                    ),
+                    mafiaState = state,
+                    onAcknowledgeRoleSeen = {},
+                    onAdvanceDiscussion = {},
+                    onCastDayVote = { votedTarget = it },
+                    onFinishDefense = {},
+                    onCastEliminationVote = {},
+                    onSubmitNightAction = { _, _ -> },
+                    onAdvanceMorningReport = {},
+                    onReturnToLobby = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mafia_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_phase_medallion").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_alive_count_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_hud_timer_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_role_peek_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_council_zone").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_council_seat_$p1").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_council_seat_$p2").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_action_zone").assertIsDisplayed()
+
+        // Confidentiality: hidden roles must NOT appear before role peek toggle
+        assertTrue(composeRule.onAllNodesWithText("دکتر").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("پدرخوانده").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("کارآگاه").fetchSemanticsNodes().isEmpty())
+
+        // Vote interaction inside action zone
+        composeRule.onNodeWithTag("mafia_vote_target_$p2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("mafia_cast_vote_button").performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+        assertEquals(p2, votedTarget)
+
+        // Role peek overlay: masked by default, reveals Doctor only when toggled
+        composeRule.onNodeWithTag("mafia_role_peek_pill").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("mafia_role_peek_dialog").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("mafia_revealed_role_title").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("mafia_role_peek_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("mafia_revealed_role_title").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("دکتر").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("mafia_role_peek_close_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("mafia_role_peek_dialog").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryDayVotingControlsAndRolePeek() {
+        var votedTarget: PlayerId? = null
+        val state = baseState(phase = MafiaPhase.DAY_VOTING, dayRound = 1)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                MafiaGameplayAndResultsScreen(
+                    snapshot = baseSnapshot(
+                        state,
+                        localPlayerId = p1,
+                        roleCard = MafiaPrivateRoleCard(MafiaRole.DETECTIVE),
+                    ),
+                    mafiaState = state,
+                    onAcknowledgeRoleSeen = {},
+                    onAdvanceDiscussion = {},
+                    onCastDayVote = { votedTarget = it },
+                    onFinishDefense = {},
+                    onCastEliminationVote = {},
+                    onSubmitNightAction = { _, _ -> },
+                    onAdvanceMorningReport = {},
+                    onReturnToLobby = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mafia_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_phase_medallion").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_hud_timer_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_role_peek_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_vote_target_$p2").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("mafia_abstain_vote_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_cast_vote_button").performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+        assertEquals(p2, votedTarget)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryResults_displaysFactionHeaderAndSideBySideActions() {
+        var rematchCalled = false
+        var exitCalled = false
+        val finishedState = baseState(
+            phase = MafiaPhase.FINISHED,
+            dayRound = 3,
+            alive = setOf(p3, p5),
+            finalRoles = mapOf(
+                p1 to MafiaRole.DETECTIVE,
+                p2 to MafiaRole.DOCTOR,
+                p3 to MafiaRole.GODFATHER,
+                p4 to MafiaRole.CITIZEN,
+                p5 to MafiaRole.MAFIA,
+            ),
+            winnerTeam = MafiaWinnerTeam.MAFIA,
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                MafiaGameplayAndResultsScreen(
+                    snapshot = baseSnapshot(finishedState, localPlayerId = p1),
+                    mafiaState = finishedState,
+                    onAcknowledgeRoleSeen = {},
+                    onAdvanceDiscussion = {},
+                    onCastDayVote = {},
+                    onFinishDefense = {},
+                    onCastEliminationVote = {},
+                    onSubmitNightAction = { _, _ -> },
+                    onAdvanceMorningReport = {},
+                    onReturnToLobby = { rematchCalled = true },
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { exitCalled = true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mafia_victory_header").assertIsDisplayed()
+        composeRule.onNodeWithText("مافیا پیروز شد!").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_return_to_lobby_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(rematchCalled)
+
+        composeRule.onNodeWithTag("mafia_exit_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(exitCalled)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryResults_displaysFactionHeaderAndCallbacks() {
+        var rematchCalled = false
+        var exitCalled = false
+        val finishedState = baseState(
+            phase = MafiaPhase.FINISHED,
+            dayRound = 4,
+            alive = setOf(p1, p2, p4),
+            finalRoles = mapOf(
+                p1 to MafiaRole.DETECTIVE,
+                p2 to MafiaRole.DOCTOR,
+                p3 to MafiaRole.GODFATHER,
+                p4 to MafiaRole.CITIZEN,
+                p5 to MafiaRole.MAFIA,
+            ),
+            winnerTeam = MafiaWinnerTeam.CITIZENS,
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                MafiaGameplayAndResultsScreen(
+                    snapshot = baseSnapshot(finishedState, localPlayerId = p1),
+                    mafiaState = finishedState,
+                    onAcknowledgeRoleSeen = {},
+                    onAdvanceDiscussion = {},
+                    onCastDayVote = {},
+                    onFinishDefense = {},
+                    onCastEliminationVote = {},
+                    onSubmitNightAction = { _, _ -> },
+                    onAdvanceMorningReport = {},
+                    onReturnToLobby = { rematchCalled = true },
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { exitCalled = true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("mafia_victory_header").assertIsDisplayed()
+        composeRule.onNodeWithText("شهروندان پیروز شدند!").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_return_to_lobby_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(rematchCalled)
+
+        composeRule.onNodeWithTag("mafia_exit_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(exitCalled)
+    }
 }

@@ -303,4 +303,232 @@ class SnakesAndLaddersUiRobolectricTest {
         composeRule.onNodeWithTag("game_detail_solo_bot_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("بازی تک‌نفره با هوش مصنوعی (مار و پله)").assertIsDisplayed()
     }
+
+    @Test
+    fun boardGeometry_maintainsStrictLtrBoustrophedonLayoutInRtlContext() {
+        val board = com.example.game.snakesandladders.SnakesAndLaddersBoard
+        val tile1 = board.tileToGridCoord(1)
+        val tile10 = board.tileToGridCoord(10)
+        val tile11 = board.tileToGridCoord(11)
+        val tile100 = board.tileToGridCoord(100)
+        assertEquals(9, tile1.rowFromTop)
+        assertEquals(0, tile1.colFromLeft)
+        assertEquals(9, tile10.rowFromTop)
+        assertEquals(9, tile10.colFromLeft)
+        assertEquals(8, tile11.rowFromTop)
+        assertEquals(9, tile11.colFromLeft)
+        assertEquals(0, tile100.rowFromTop)
+        assertEquals(0, tile100.colFromLeft)
+
+        val state = SnakesAndLaddersState(
+            players = listOf(
+                SnakesAndLaddersPlayerState(p1, "آرش", seatIndex = 0, colorIndex = 0, position = 24),
+                SnakesAndLaddersPlayerState(p2, "سارا", seatIndex = 1, colorIndex = 1, position = 24),
+                SnakesAndLaddersPlayerState(PlayerId("p3"), "نیما", seatIndex = 2, colorIndex = 2, position = 67)
+            ),
+            activeSeatIndex = 0,
+            phase = SnakesAndLaddersPhase.AWAITING_ROLL
+        )
+
+        renderRtl {
+            SnakesAndLaddersBoardView(state = state)
+        }
+
+        val bounds = composeRule.onNodeWithTag("snakes_board_canvas").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected square board, got ${bounds.width}x${bounds.height}", kotlin.math.abs(bounds.width - bounds.height) < 2f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersBoardControlColumnAndDiceTrayInsideViewport() {
+        var rollCount = 0
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val state = SnakesAndLaddersState(
+            players = listOf(
+                SnakesAndLaddersPlayerState(p1, "آرش", seatIndex = 0, colorIndex = 0, position = 42, laddersClimbed = 2),
+                SnakesAndLaddersPlayerState(p2, "سارا", seatIndex = 1, colorIndex = 1, position = 28, snakesBitten = 1),
+                SnakesAndLaddersPlayerState(p3, "نیما", seatIndex = 2, colorIndex = 2, position = 19, shields = 1),
+                SnakesAndLaddersPlayerState(p4, "مینا", seatIndex = 3, colorIndex = 3, position = 42)
+            ),
+            activeSeatIndex = 0,
+            phase = SnakesAndLaddersPhase.AWAITING_ROLL,
+            lastDiceValue = 5,
+            consecutiveSixes = 1,
+            lastEvent = SnakesAndLaddersTurnEvent(
+                actorId = p1,
+                diceValue = 5,
+                fromPosition = 21,
+                landedPosition = 21,
+                finalPosition = 42,
+                climbedLadder = 21 to 42,
+                summaryFa = "آرش از پله ۲۱ به ۴۲ صعود کرد!"
+            ),
+            rulesConfig = SnakesAndLaddersRulesConfig(
+                mode = SnakesAndLaddersMode.PARTY_CHALLENGE,
+                finishRule = SnakesAndLaddersFinishRule.BOUNCE_BACK
+            )
+        )
+
+        renderRtl {
+            SnakesAndLaddersGameplayScreen(
+                state = state,
+                localPlayerId = p1,
+                isSharedDevice = true,
+                onRollDice = { rollCount += 1 },
+                onChooseSwapTarget = {},
+                onRematch = {},
+                onExit = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("snakes_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_board_canvas").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_mode_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p1").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p2").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p3").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p4").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_event_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_dice_face").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_roll_dice_button").assertIsDisplayed().performClick()
+        assertEquals(1, rollCount)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersAllPrimaryControlsWithoutClipping() {
+        var rollCount = 0
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val state = SnakesAndLaddersState(
+            players = listOf(
+                SnakesAndLaddersPlayerState(p1, "آرش", seatIndex = 0, colorIndex = 0, position = 42, laddersClimbed = 1),
+                SnakesAndLaddersPlayerState(p2, "سارا", seatIndex = 1, colorIndex = 1, position = 19, snakesBitten = 1),
+                SnakesAndLaddersPlayerState(p3, "نیما", seatIndex = 2, colorIndex = 2, position = 11),
+                SnakesAndLaddersPlayerState(p4, "مینا", seatIndex = 3, colorIndex = 3, position = 19)
+            ),
+            activeSeatIndex = 0,
+            phase = SnakesAndLaddersPhase.AWAITING_ROLL,
+            lastDiceValue = 3,
+            consecutiveSixes = 2,
+            lastEvent = SnakesAndLaddersTurnEvent(
+                actorId = p2,
+                diceValue = 3,
+                fromPosition = 59,
+                landedPosition = 62,
+                finalPosition = 19,
+                bittenBySnake = 62 to 19,
+                summaryFa = "مار! سارا از ۶۲ به ۱۹ سقوط کرد."
+            ),
+            rulesConfig = SnakesAndLaddersRulesConfig(mode = SnakesAndLaddersMode.PARTY_CHALLENGE)
+        )
+
+        renderRtl {
+            SnakesAndLaddersGameplayScreen(
+                state = state,
+                localPlayerId = p1,
+                isSharedDevice = true,
+                onRollDice = { rollCount += 1 },
+                onChooseSwapTarget = {},
+                onRematch = {},
+                onExit = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("snakes_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_mode_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p1").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p2").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p3").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_player_chip_p4").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_board_canvas").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_dice_face").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_roll_dice_button").assertIsDisplayed().performClick()
+        assertEquals(1, rollCount)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryDialog_displaysRankingsAndCallbacks() {
+        var rematched = 0
+        var exited = 0
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val players = listOf(
+            SnakesAndLaddersPlayerState(p1, "آرش", seatIndex = 0, colorIndex = 0, position = 100, laddersClimbed = 3),
+            SnakesAndLaddersPlayerState(p2, "سارا", seatIndex = 1, colorIndex = 1, position = 82, laddersClimbed = 2, snakesBitten = 1),
+            SnakesAndLaddersPlayerState(p3, "نیما", seatIndex = 2, colorIndex = 2, position = 61, snakesBitten = 2),
+            SnakesAndLaddersPlayerState(p4, "مینا", seatIndex = 3, colorIndex = 3, position = 44, snakesBitten = 3)
+        )
+        val finishedState = SnakesAndLaddersState(
+            players = players,
+            activeSeatIndex = 0,
+            phase = SnakesAndLaddersPhase.MATCH_FINISHED,
+            winnerPlayerId = p1,
+            standings = SnakesAndLaddersStateMachine.computeStandings(players, winnerId = p1)
+        )
+
+        renderRtl {
+            SnakesAndLaddersGameplayScreen(
+                state = finishedState,
+                localPlayerId = p1,
+                isSharedDevice = true,
+                onRollDice = {},
+                onChooseSwapTarget = {},
+                onRematch = { rematched += 1 },
+                onExit = { exited += 1 }
+            )
+        }
+
+        composeRule.onNodeWithTag("snakes_finished_section").assertIsDisplayed()
+        composeRule.onNodeWithText("برنده: آرش!").assertIsDisplayed()
+        composeRule.onNodeWithText("دست دوباره").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_rematch_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("snakes_exit_button").assertIsDisplayed().performClick()
+        assertEquals(1, rematched)
+        assertEquals(1, exited)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryDialog_displaysRankingsAndCallbacks() {
+        var rematched = 0
+        var exited = 0
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val players = listOf(
+            SnakesAndLaddersPlayerState(p1, "آرش", seatIndex = 0, colorIndex = 0, position = 100, laddersClimbed = 3),
+            SnakesAndLaddersPlayerState(p2, "سارا", seatIndex = 1, colorIndex = 1, position = 82, laddersClimbed = 1),
+            SnakesAndLaddersPlayerState(p3, "نیما", seatIndex = 2, colorIndex = 2, position = 61, snakesBitten = 1),
+            SnakesAndLaddersPlayerState(p4, "مینا", seatIndex = 3, colorIndex = 3, position = 35, snakesBitten = 2)
+        )
+        val finishedState = SnakesAndLaddersState(
+            players = players,
+            activeSeatIndex = 0,
+            phase = SnakesAndLaddersPhase.MATCH_FINISHED,
+            winnerPlayerId = p1,
+            standings = SnakesAndLaddersStateMachine.computeStandings(players, winnerId = p1)
+        )
+
+        renderRtl {
+            SnakesAndLaddersGameplayScreen(
+                state = finishedState,
+                localPlayerId = p1,
+                isSharedDevice = true,
+                onRollDice = {},
+                onChooseSwapTarget = {},
+                onRematch = { rematched += 1 },
+                onExit = { exited += 1 }
+            )
+        }
+
+        composeRule.onNodeWithTag("snakes_finished_section").assertIsDisplayed()
+        composeRule.onNodeWithText("برنده: آرش!").assertIsDisplayed()
+        composeRule.onNodeWithTag("snakes_rematch_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("snakes_exit_button").assertIsDisplayed().performClick()
+        assertEquals(1, rematched)
+        assertEquals(1, exited)
+    }
 }

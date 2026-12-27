@@ -73,34 +73,38 @@ internal fun DrawScope.drawStauntonPiece(
     val isWhite = piece.color == ChessColor.WHITE
     val bodyBrush = if (isWhite) {
         Brush.linearGradient(
-            colors = listOf(Color(0xFFFFFDF7), Color(0xFFF3E4C4), Color(0xFFCCB080)),
-            start = Offset(24f, 12f),
-            end = Offset(78f, 92f)
+            colors = listOf(Color(0xFFFFFEF8), Color(0xFFF3E2BE), Color(0xFFC5A672)),
+            start = Offset(22f, 10f),
+            end = Offset(80f, 92f)
         )
     } else {
         Brush.linearGradient(
-            colors = listOf(Color(0xFF536070), Color(0xFF28303B), Color(0xFF12161D)),
-            start = Offset(24f, 12f),
-            end = Offset(78f, 92f)
+            colors = listOf(Color(0xFF474E5A), Color(0xFF232730), Color(0xFF0E1116)),
+            start = Offset(22f, 10f),
+            end = Offset(80f, 92f)
         )
     }
     val baseBrush = if (isWhite) {
         Brush.horizontalGradient(
-            colors = listOf(Color(0xFFD5BC8E), Color(0xFFFFF8E6), Color(0xFFC1A170)),
+            colors = listOf(Color(0xFFC9AC78), Color(0xFFFFF8E6), Color(0xFFBA965F)),
             startX = 18f,
             endX = 82f
         )
     } else {
         Brush.horizontalGradient(
-            colors = listOf(Color(0xFF171C24), Color(0xFF4B5868), Color(0xFF10141A)),
+            colors = listOf(Color(0xFF141820), Color(0xFF465060), Color(0xFF0D1016)),
             startX = 18f,
             endX = 82f
         )
     }
-    val outlineColor = if (isWhite) Color(0xFF5E4020) else Color(0xFFE3B962)
-    val detailColor = if (isWhite) Color(0xFF8C6436) else Color(0xFFF4D17C)
-    val highlightColor = if (isWhite) Color(0xAAFFFFFF) else Color(0x55DCEBFF)
-    val strokeW = if (s < 24f) 3.4f else 2.6f
+    val outlineColor = if (isWhite) Color(0xFF472D14) else Color(0xFFF1D084)
+    val detailColor = if (isWhite) Color(0xFF7D5629) else Color(0xFFF7DC99)
+    val highlightColor = if (isWhite) Color(0xBAFFFFFF) else Color(0x6CEEF4FF)
+    val strokeW = when {
+        s < 24f -> 3.8f
+        s < 38f -> 3.1f
+        else -> 2.7f
+    }
 
     withTransform({
         translate(tx, ty)

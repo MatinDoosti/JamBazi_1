@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -36,9 +38,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,8 +48,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -71,15 +69,12 @@ import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.hokm.HokmMatchState
 import com.example.game.hokm.HokmPhase
-import com.example.game.hokm.HokmTeamId
 import com.example.governance.EarlyTerminationVoteState
 import com.example.governance.PlayerId
 import com.example.governance.RoomGovernanceMode
 import com.example.session.LiveSessionUiSnapshot
-import com.example.ui.components.GameAtmosphereOverlay
-import com.example.ui.components.GameTableAtmosphere
 import com.example.ui.components.LocalTabletopAnimationsEnabled
-import com.example.ui.components.MatchVictoryHeader
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.ConfettiCannonOverlay
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
@@ -87,8 +82,8 @@ import com.example.ui.theme.ChaharBargSurEmerald
 import com.example.ui.theme.PlayingCardIvoryFace
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldInkFallback
+import com.example.ui.theme.SaffronGoldLight
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HokmResultsScreen(
     snapshot: LiveSessionUiSnapshot,
@@ -106,9 +101,11 @@ fun HokmResultsScreen(
     val room = snapshot.roomState
     val isMatchFinished = hokmState.phase == HokmPhase.MATCH_FINISHED
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val haptics = rememberTabletopHaptics()
     LaunchedEffect(isMatchFinished) {
         if (isMatchFinished) {
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+            haptics.accentPulse()
         }
     }
     val isSoloAiSession = remember(room.activeParticipants, snapshot.localPlayerId) {
@@ -121,14 +118,16 @@ fun HokmResultsScreen(
     val canControlMatch = room.mode != RoomGovernanceMode.PLAYER_HOST || isHumanHost
     val lastHand = hokmState.completedHands.lastOrNull()
 
-    com.example.ui.components.GameBackdropScaffold(gameId = "hokm") {
-        GameAtmosphereOverlay(
-            atmosphere = if (isMatchFinished) {
-                GameTableAtmosphere.VICTORY_GOLD
-            } else {
-                GameTableAtmosphere.EMERALD_FELT
-            },
-            overlayAlpha = if (isMatchFinished) 0.72f else 0.56f
+    val brassBorder = Brush.linearGradient(
+        listOf(HokmPalette.BrassBright, HokmPalette.BrassMid, HokmPalette.BrassDeep, HokmPalette.BrassMid)
+    )
+
+    HokmWoodFeltTableShell(victoryGlow = isMatchFinished) {
+        // لایه تیره (scrim) مستقل برای تمرکز روی تابلوی نتیجه چوب گردو بدون ادغام semantics
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x52080402))
         )
         ConfettiCannonOverlay(
             active = isMatchFinished && animationsEnabled,
@@ -139,219 +138,491 @@ fun HokmResultsScreen(
                 .fillMaxSize()
                 .testTag("hokm_results_screen"),
             containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = Color.White,
-                        actionIconContentColor = Color.White
-                    ),
-                    title = {
+            contentWindowInsets = WindowInsets.safeDrawing
+        ) { innerPadding ->
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                val isLandscape = maxWidth >= maxHeight
+                val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+                val isCompact = isLandscape || isCompactPortrait
+
+                val topStanding = hokmState.standings.firstOrNull()
+                val winnerText = if (hokmState.isTeamMode && topStanding != null) {
+                    val myTeam = hokmState.teamAssignmentsByPlayer[snapshot.localPlayerId]
+                    val winTeam = hokmState.teamAssignmentsByPlayer[topStanding.playerId]
+                    if (winTeam == myTeam) "تیم ما (${winTeam?.titleFa ?: ""})" else winTeam?.titleFa ?: "تیم برتر"
+                } else {
+                    topStanding?.playerId?.let {
+                        room.participants[it]?.displayName ?: it.value
+                    } ?: "نامشخص"
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // نوار عنوان جمع‌وجور میز چوب گردو
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = if (isLandscape) 660.dp else 560.dp)
+                            .padding(
+                                horizontal = if (isCompact) 12.dp else 16.dp,
+                                vertical = if (isCompact) 4.dp else 10.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
                             text = if (isMatchFinished) {
-                                "نتیجه نهایی بازی حکم"
+                                "نتیجه نهایی حکم"
                             } else {
-                                "دست ${PersianDigits.format(hokmState.handIndex)} • خلاصه دست"
+                                "دست ${hokmBidiIsolate(PersianDigits.format(hokmState.handIndex))} • خلاصه دست"
                             },
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White
+                            style = hokmTightTextStyle(
+                                MaterialTheme.typography.titleMedium,
+                                if (isCompact) 14.sp else 18.sp,
+                                if (isCompact) 18.sp else 22.sp
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = HokmPalette.BrassBright,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    actions = {
                         IconButton(
                             onClick = { showLeaveDialog = true },
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "خروج از اتاق"
-                            )
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 720.dp)
-                        .navigationBarsPadding()
-                        .testTag("hokm_results_list"),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (room.activeVote?.isOpen == true) {
-                        item(key = "hokm_res_early_vote") {
-                            HokmEarlyTerminationBanner(
-                                vote = room.activeVote,
-                                localPlayerId = snapshot.localPlayerId,
-                                onVote = onCastEarlyTerminationVote
+                                contentDescription = "خروج از اتاق",
+                                tint = HokmPalette.IvoryCream
                             )
                         }
                     }
 
-                    item(key = "hokm_winner_card") {
-                        val topStanding = hokmState.standings.firstOrNull()
-                        val winnerText = if (hokmState.isTeamMode && topStanding != null) {
-                            val myTeam = hokmState.teamAssignmentsByPlayer[snapshot.localPlayerId]
-                            val winTeam = hokmState.teamAssignmentsByPlayer[topStanding.playerId]
-                            if (winTeam == myTeam) "تیم ما (${winTeam?.titleFa ?: ""})" else winTeam?.titleFa ?: "تیم برتر"
-                        } else {
-                            topStanding?.playerId?.let {
-                                room.participants[it]?.displayName ?: it.value
-                            } ?: "نامشخص"
-                        }
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            MatchVictoryHeader(
-                                titleFa = if (isMatchFinished) {
-                                    "قهرمان نهایی: $winnerText"
-                                } else {
-                                    "پیشتاز تا پایان دست ${PersianDigits.format(hokmState.handIndex)}: $winnerText"
-                                },
-                                subtitleFa = lastHand?.finishReasonFa
-                                    ?: "نتیجه رسمی دست ${PersianDigits.format(hokmState.handIndex)}",
-                                accentColor = SaffronGold,
-                                icon = Icons.Filled.EmojiEvents,
-                                modifier = Modifier.testTag("hokm_winner_banner")
-                            )
-                            if (lastHand != null && (lastHand.isKot || lastHand.isHakemKot)) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (lastHand.isHakemKot) SaffronGold else ChaharBargSurEmerald,
-                                    modifier = Modifier.testTag("hokm_kot_badge")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoAwesome,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = if (lastHand.isHakemKot) SaffronGoldInkFallback else PlayingCardIvoryFace
-                                        )
-                                        Text(
-                                            text = if (lastHand.isHakemKot) {
-                                                "حاکم‌کُت! +${PersianDigits.format(lastHand.pointsAwarded)} امتیاز"
-                                            } else {
-                                                "کُت! +${PersianDigits.format(lastHand.pointsAwarded)} امتیاز"
-                                            },
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Black,
-                                            color = if (lastHand.isHakemKot) SaffronGoldInkFallback else PlayingCardIvoryFace
-                                        )
-                                    }
-                                }
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .widthIn(max = if (isLandscape) 620.dp else 560.dp)
+                            .navigationBarsPadding()
+                            .testTag("hokm_results_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (isCompact) 10.dp else 16.dp,
+                            vertical = if (isCompact) 4.dp else 8.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
+                    ) {
+                        if (room.activeVote?.isOpen == true) {
+                            item(key = "hokm_res_early_vote") {
+                                HokmEarlyTerminationBanner(
+                                    vote = room.activeVote,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    onVote = onCastEarlyTerminationVote
+                                )
                             }
                         }
-                    }
 
-                    if (lastHand != null) {
-                        val myScorerKey = hokmState.scorerKeyFor(snapshot.localPlayerId)
-                        val hakemName = room.participants[lastHand.hakemPlayerId]?.displayName
-                            ?: lastHand.hakemPlayerId.value.take(6)
-
-                        item(key = "hokm_hand_breakdown") {
-                            ElevatedCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("hokm_hand_breakdown_card"),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.elevatedCardColors(
-                                    containerColor = Color.White,
-                                    contentColor = Color(0xFF1C1B1F)
-                                ),
-                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
+                        // کارت اصلی نتیجه با قاب چوب گردو و زه برنجی دوبل + امتیاز نهایی BiDi + دکمه‌های کنارهم
+                        item(key = "hokm_winner_card") {
+                            Surface(
+                                shape = RoundedCornerShape(if (isCompact) 18.dp else 22.dp),
+                                color = HokmPalette.WalnutCard,
+                                border = BorderStroke(width = 2.dp, brush = brassBorder),
+                                shadowElevation = 16.dp,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        .padding(
+                                            horizontal = if (isCompact) 12.dp else 18.dp,
+                                            vertical = if (isCompact) 10.dp else 16.dp
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 7.dp else 10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    // مدالیون پیروزی + عنوان قهرمان
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("hokm_winner_banner")
                                     ) {
-                                        Text(
-                                            text = "جزئیات دست ${PersianDigits.format(lastHand.handIndex)}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0xFFF3EFE6),
-                                            border = BorderStroke(0.8.dp, Color(0xFFD6BA80))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = SaffronGold.copy(alpha = 0.22f),
+                                                border = BorderStroke(1.2.dp, HokmPalette.BrassBright.copy(alpha = 0.85f)),
+                                                modifier = Modifier.size(if (isCompact) 32.dp else 40.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.EmojiEvents,
+                                                        contentDescription = null,
+                                                        tint = SaffronGoldLight,
+                                                        modifier = Modifier.size(if (isCompact) 18.dp else 22.dp)
+                                                    )
+                                                }
+                                            }
                                             Text(
-                                                text = "حکم: ${lastHand.trumpSuit.titleFa} ${lastHand.trumpSuit.symbol}\uFE0E • حاکم: $hakemName",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (lastHand.trumpSuit.isRed) Color(0xFFB71C1C) else Color(0xFF1C1B1F),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                text = if (isMatchFinished) {
+                                                    "قهرمان نهایی: $winnerText"
+                                                } else {
+                                                    "پیشتاز دست ${hokmBidiIsolate(PersianDigits.format(hokmState.handIndex))}: $winnerText"
+                                                },
+                                                style = hokmTightTextStyle(
+                                                    MaterialTheme.typography.titleMedium,
+                                                    if (isCompact) 14.5.sp else 18.sp,
+                                                    if (isCompact) 18.sp else 22.sp
+                                                ),
+                                                fontWeight = FontWeight.Black,
+                                                color = HokmPalette.BrassBright,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
                                             )
+                                        }
+                                        Text(
+                                            text = lastHand?.finishReasonFa
+                                                ?: "نتیجه رسمی دست ${hokmBidiIsolate(PersianDigits.format(hokmState.handIndex))}",
+                                            style = hokmTightTextStyle(
+                                                MaterialTheme.typography.bodySmall,
+                                                if (isCompact) 10.5.sp else 12.5.sp,
+                                                if (isCompact) 13.sp else 16.sp
+                                            ),
+                                            color = HokmPalette.TextMutedWarm,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    // نشان کُت / حاکم‌کُت (متن دقیق تست‌ها حفظ می‌شود)
+                                    if (lastHand != null && (lastHand.isKot || lastHand.isHakemKot)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (lastHand.isHakemKot) SaffronGold else ChaharBargSurEmerald,
+                                            border = BorderStroke(1.dp, HokmPalette.BrassBright.copy(alpha = 0.72f)),
+                                            modifier = Modifier.testTag("hokm_kot_badge")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.AutoAwesome,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = if (lastHand.isHakemKot) SaffronGoldInkFallback else PlayingCardIvoryFace
+                                                )
+                                                Text(
+                                                    text = if (lastHand.isHakemKot) {
+                                                        "حاکم‌کُت! +${PersianDigits.format(lastHand.pointsAwarded)} امتیاز"
+                                                    } else {
+                                                        "کُت! +${PersianDigits.format(lastHand.pointsAwarded)} امتیاز"
+                                                    },
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelMedium,
+                                                        if (isCompact) 11.sp else 12.5.sp,
+                                                        if (isCompact) 13.sp else 15.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (lastHand.isHakemKot) SaffronGoldInkFallback else PlayingCardIvoryFace
+                                                )
+                                            }
                                         }
                                     }
 
-                                    HorizontalDivider(color = Color(0xFFE6E8EE))
+                                    // خلاصه امتیاز نهایی تیم‌ها با ایزوله‌سازی BiDi در داخل همان کارت قهرمانی
+                                    if (lastHand != null && lastHand.tricksByScorer.size == 2) {
+                                        val myScorerKey = hokmState.scorerKeyFor(snapshot.localPlayerId)
+                                        val entries = lastHand.tricksByScorer.entries.toList()
+                                        val myEntry = entries.firstOrNull { it.key == myScorerKey } ?: entries[0]
+                                        val oppEntry = entries.firstOrNull { it.key != myEntry.key } ?: entries[1]
+                                        val myCum = lastHand.cumulativeAfterHand[myEntry.key] ?: 0
+                                        val oppCum = lastHand.cumulativeAfterHand[oppEntry.key] ?: 0
+                                        val myLabel = if (lastHand.isTeamMode) "تیم ما" else "شما"
+                                        val oppLabel = if (lastHand.isTeamMode) "تیم حریف" else room.participants[PlayerId(oppEntry.key)]?.displayName ?: "حریف"
+                                        val scoreSummary = hokmBidiIsolate("${PersianDigits.format(myCum)} - ${PersianDigits.format(oppCum)}")
+                                        val tricksSummary = hokmBidiIsolate("${PersianDigits.format(myEntry.value)}/${PersianDigits.format(oppEntry.value)}")
 
-                                    if (lastHand.tricksByScorer.size == 2) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = Color(0xCC0E2A20),
+                                            border = BorderStroke(1.dp, HokmPalette.BrassMid.copy(alpha = 0.55f)),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("hokm_hand_breakdown_card")
                                         ) {
-                                            lastHand.tricksByScorer.entries.forEach { (key, tricks) ->
-                                                val isMySide = key == myScorerKey
-                                                val sideLabel = when {
-                                                    lastHand.isTeamMode && isMySide -> "تیم ما"
-                                                    lastHand.isTeamMode -> "تیم حریف"
-                                                    isMySide -> "شما"
-                                                    else -> room.participants[PlayerId(key)]?.displayName ?: "حریف"
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        horizontal = if (isCompact) 10.dp else 14.dp,
+                                                        vertical = if (isCompact) 6.dp else 10.dp
+                                                    ),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(
+                                                        text = myLabel,
+                                                        style = hokmTightTextStyle(MaterialTheme.typography.labelSmall, if (isCompact) 10.sp else 11.5.sp, 13.sp),
+                                                        color = HokmPalette.TextMutedWarm,
+                                                        maxLines = 1
+                                                    )
+                                                    Text(
+                                                        text = hokmBidiIsolate("${PersianDigits.format(myEntry.value)} دست"),
+                                                        style = hokmTightTextStyle(MaterialTheme.typography.labelSmall, if (isCompact) 9.5.sp else 11.sp, 12.sp),
+                                                        color = SaffronGoldLight,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1
+                                                    )
                                                 }
-                                                val cumScore = lastHand.cumulativeAfterHand[key] ?: 0
                                                 Column(
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .padding(vertical = 4.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp)
                                                 ) {
                                                     Text(
-                                                        text = sideLabel,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold,
+                                                        text = scoreSummary,
+                                                        style = hokmTightTextStyle(
+                                                            MaterialTheme.typography.headlineSmall,
+                                                            if (isCompact) 20.sp else 26.sp,
+                                                            if (isCompact) 22.sp else 28.sp
+                                                        ),
+                                                        fontWeight = FontWeight.Black,
+                                                        color = HokmPalette.BrassBright,
+                                                        maxLines = 1
+                                                    )
+                                                    Text(
+                                                        text = "دست‌ها: $tricksSummary • ${lastHand.trumpSuit.symbol}\uFE0E ${lastHand.trumpSuit.titleFa}",
+                                                        style = hokmTightTextStyle(
+                                                            MaterialTheme.typography.labelSmall,
+                                                            if (isCompact) 9.sp else 10.5.sp,
+                                                            12.sp
+                                                        ),
+                                                        color = HokmPalette.IvoryCream,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(
+                                                        text = oppLabel,
+                                                        style = hokmTightTextStyle(MaterialTheme.typography.labelSmall, if (isCompact) 10.sp else 11.5.sp, 13.sp),
+                                                        color = HokmPalette.TextMutedWarm,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
-                                                        text = "${PersianDigits.format(cumScore)}/${PersianDigits.format(hokmState.config.targetMatchPoints)}",
-                                                        style = MaterialTheme.typography.headlineMedium,
-                                                        fontWeight = FontWeight.Black,
-                                                        color = if (isMySide) Color(0xFF0A4F4D) else Color(0xFF1C1B1F)
-                                                    )
-                                                    Text(
-                                                        text = "${PersianDigits.format(tricks)} دست برده",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = Color(0xFF5D6472)
+                                                        text = hokmBidiIsolate("${PersianDigits.format(oppEntry.value)} دست"),
+                                                        style = hokmTightTextStyle(MaterialTheme.typography.labelSmall, if (isCompact) 9.5.sp else 11.sp, 12.sp),
+                                                        color = HokmPalette.IvoryCream,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1
                                                     )
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // دکمه‌های عملیات کنارهم داخل همان کارت (بدون نیاز به اسکرول در Landscape و 320×470dp)
+                                    if (!isMatchFinished) {
+                                        val nextHakemName = hokmState.hakemPlayerId?.let {
+                                            if (it == snapshot.localPlayerId) "شما" else room.participants[it]?.displayName ?: it.value.take(6)
+                                        } ?: ""
+                                        Button(
+                                            onClick = onAdvanceNextHand,
+                                            enabled = canControlMatch,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = SaffronGold,
+                                                contentColor = SaffronGoldInkFallback
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("hokm_next_hand_button")
+                                        ) {
+                                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (nextHakemName.isNotBlank()) {
+                                                    "شروع دست بعدی (حاکم: $nextHakemName)"
+                                                } else {
+                                                    "ادامه بازی (شروع دست بعدی)"
+                                                },
+                                                fontWeight = FontWeight.Black,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    } else if (isSoloAiSession) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = onReplaySoloMatch,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = SaffronGold,
+                                                    contentColor = SaffronGoldInkFallback
+                                                ),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp, max = 48.dp)
+                                                    .testTag("hokm_replay_solo_button")
+                                            ) {
+                                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "دست دوباره",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelLarge,
+                                                        if (isCompact) 11.5.sp else 13.sp,
+                                                        15.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Black,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = onRequestLeaveRoom,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = Color(0xCC24150C),
+                                                    contentColor = HokmPalette.IvoryCream
+                                                ),
+                                                border = BorderStroke(1.2.dp, HokmPalette.BrassMid.copy(alpha = 0.82f)),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp, max = 48.dp)
+                                                    .testTag("hokm_return_home_button")
+                                            ) {
+                                                Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(17.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "خروج",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelLarge,
+                                                        if (isCompact) 11.5.sp else 13.sp,
+                                                        15.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = onReturnToLobby,
+                                                enabled = canControlMatch,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = SaffronGold,
+                                                    contentColor = SaffronGoldInkFallback
+                                                ),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp, max = 48.dp)
+                                                    .testTag("hokm_return_to_lobby_button")
+                                            ) {
+                                                Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(17.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "بازگشت به لابی",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelLarge,
+                                                        if (isCompact) 11.5.sp else 13.sp,
+                                                        15.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Black,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = onRequestLeaveRoom,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = Color(0xCC24150C),
+                                                    contentColor = HokmPalette.IvoryCream
+                                                ),
+                                                border = BorderStroke(1.2.dp, HokmPalette.BrassMid.copy(alpha = 0.82f)),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .weight(0.75f)
+                                                    .heightIn(min = 48.dp, max = 48.dp)
+                                                    .testTag("hokm_return_home_button")
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(17.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "خروج",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelLarge,
+                                                        if (isCompact) 11.5.sp else 13.sp,
+                                                        15.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // جزئیات ۳ نفره (فقط وقتی ۲ تیم نداریم)
+                        if (lastHand != null && lastHand.tricksByScorer.size != 2) {
+                            item(key = "hokm_hand_breakdown_3p") {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = HokmPalette.WalnutCard,
+                                    border = BorderStroke(1.2.dp, HokmPalette.BrassMid.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("hokm_hand_breakdown_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "جزئیات دست ${hokmBidiIsolate(PersianDigits.format(lastHand.handIndex))} • حکم: ${lastHand.trumpSuit.titleFa} ${lastHand.trumpSuit.symbol}\uFE0E",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = HokmPalette.BrassBright
+                                        )
+                                        HorizontalDivider(color = HokmPalette.BrassDeep.copy(alpha = 0.35f))
                                         lastHand.tricksByScorer.entries.forEach { (key, tricks) ->
                                             val name = room.participants[PlayerId(key)]?.displayName ?: key.take(6)
                                             val cumScore = lastHand.cumulativeAfterHand[key] ?: 0
@@ -363,12 +634,13 @@ fun HokmResultsScreen(
                                                 Text(
                                                     text = name,
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = HokmPalette.IvoryCream
                                                 )
                                                 Text(
-                                                    text = "${PersianDigits.format(tricks)} دست • کل: ${PersianDigits.format(cumScore)}/${PersianDigits.format(hokmState.config.targetMatchPoints)}",
+                                                    text = "${PersianDigits.format(tricks)} دست • کل: ${hokmBidiIsolate("${PersianDigits.format(cumScore)}/${PersianDigits.format(hokmState.config.targetMatchPoints)}")}",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = Color(0xFF0A4F4D)
+                                                    color = SaffronGoldLight
                                                 )
                                             }
                                         }
@@ -376,135 +648,83 @@ fun HokmResultsScreen(
                                 }
                             }
                         }
-                    }
 
-                    item(key = "hokm_standings") {
-                        ElevatedCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        // جدول امتیازات کامل مسابقه
+                        item(key = "hokm_standings") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = HokmPalette.WalnutCard,
+                                border = BorderStroke(1.2.dp, HokmPalette.BrassMid.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = "جدول امتیازات مسابقه (هدف: ${PersianDigits.format(hokmState.config.targetMatchPoints)} دست)",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                hokmState.standings.forEach { st ->
-                                    val name = room.participants[st.playerId]?.displayName ?: st.playerId.value
-                                    val teamLabel = hokmState.teamAssignmentsByPlayer[st.playerId]?.let { team ->
-                                        val isMyTeam = team == hokmState.teamAssignmentsByPlayer[snapshot.localPlayerId]
-                                        if (isMyTeam) " (تیم ما)" else " (تیم حریف)"
-                                    }.orEmpty()
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(if (isCompact) 11.dp else 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
+                                ) {
+                                    Text(
+                                        text = "جدول امتیازات (هدف: ${hokmBidiIsolate(PersianDigits.format(hokmState.config.targetMatchPoints))} امتیاز)",
+                                        style = hokmTightTextStyle(
+                                            MaterialTheme.typography.titleSmall,
+                                            if (isCompact) 12.sp else 14.sp,
+                                            if (isCompact) 15.sp else 18.sp
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        color = HokmPalette.BrassBright
+                                    )
+                                    hokmState.standings.forEach { st ->
+                                        val name = room.participants[st.playerId]?.displayName ?: st.playerId.value
+                                        val teamLabel = hokmState.teamAssignmentsByPlayer[st.playerId]?.let { team ->
+                                            val isMyTeam = team == hokmState.teamAssignmentsByPlayer[snapshot.localPlayerId]
+                                            if (isMyTeam) " (تیم ما)" else " (تیم حریف)"
+                                        }.orEmpty()
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (st.rank == 1) Color(0xCC133326) else Color(0xB82A1A11),
+                                            border = BorderStroke(
+                                                0.8.dp,
+                                                if (st.rank == 1) SaffronGold.copy(alpha = 0.55f) else HokmPalette.BrassDeep.copy(alpha = 0.35f)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(
-                                                text = "رتبه ${PersianDigits.format(st.rank)} — $name$teamLabel",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = "${PersianDigits.format(st.totalScore)} امتیاز",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        horizontal = if (isCompact) 10.dp else 12.dp,
+                                                        vertical = if (isCompact) 6.dp else 8.dp
+                                                    ),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "رتبه ${PersianDigits.format(st.rank)} — $name$teamLabel",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.bodySmall,
+                                                        if (isCompact) 11.sp else 13.sp,
+                                                        if (isCompact) 14.sp else 16.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = HokmPalette.IvoryCream,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = "${hokmBidiIsolate(PersianDigits.format(st.totalScore))} امتیاز",
+                                                    style = hokmTightTextStyle(
+                                                        MaterialTheme.typography.labelMedium,
+                                                        if (isCompact) 11.sp else 12.5.sp,
+                                                        14.sp
+                                                    ),
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (st.rank == 1) SaffronGoldLight else HokmPalette.TextMutedWarm,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "hokm_results_actions") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!isMatchFinished) {
-                                val nextHakemName = hokmState.hakemPlayerId?.let {
-                                    if (it == snapshot.localPlayerId) "شما" else room.participants[it]?.displayName ?: it.value.take(6)
-                                } ?: ""
-                                Button(
-                                    onClick = onAdvanceNextHand,
-                                    enabled = canControlMatch,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFB71C1C),
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp)
-                                        .testTag("hokm_next_hand_button")
-                                ) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (nextHakemName.isNotBlank()) {
-                                            "شروع دست بعدی (حاکم: $nextHakemName)"
-                                        } else {
-                                            "ادامه بازی (شروع دست بعدی)"
-                                        },
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            } else if (isSoloAiSession) {
-                                Button(
-                                    onClick = onReplaySoloMatch,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFB71C1C),
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp)
-                                        .testTag("hokm_replay_solo_button")
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("بازی مجدد", fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(
-                                    onClick = onRequestLeaveRoom,
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = Color(0xD90B1322),
-                                        contentColor = Color.White
-                                    ),
-                                    border = BorderStroke(1.dp, Color(0x66FFFFFF)),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("hokm_return_home_button")
-                                ) {
-                                    Icon(Icons.Filled.Home, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("بازگشت به خانه", fontWeight = FontWeight.Bold)
-                                }
-                            } else {
-                                Button(
-                                    onClick = onReturnToLobby,
-                                    enabled = canControlMatch,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFB71C1C),
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp)
-                                        .testTag("hokm_return_to_lobby_button")
-                                ) {
-                                    Icon(Icons.Filled.Home, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("بازگشت به لابی اتاق", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

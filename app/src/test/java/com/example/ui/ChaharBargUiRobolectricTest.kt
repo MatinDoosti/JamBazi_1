@@ -67,6 +67,8 @@ import com.example.transport.TransportConnectionId
 import com.example.transport.TransportKind
 import com.example.transport.TransportMode
 import com.example.transport.TransportSelectionResult
+import com.example.ui.chaharbarg.ChaharBargGameplayScreen
+import com.example.ui.chaharbarg.ChaharBargResultsScreen
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.theme.AppThemeMode
@@ -478,6 +480,281 @@ class ChaharBargUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cb_combo_chips_row").assertIsDisplayed()
         composeRule.onNodeWithTag("cb_capture_confirm_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTable_rendersAllZonesAndHandInsideViewport() {
+        val localId = PlayerId("p1")
+        val hand = listOf(
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 0), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.SEVEN), ByteArray(16) { 1 }),
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.FOUR), ByteArray(16) { 2 }),
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.ACE), ByteArray(16) { 3 }),
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 3), StandardPlayingCard(PlayingSuit.DIAMONDS, PlayingRank.KING), ByteArray(16) { 4 })
+        )
+        val table = listOf(
+            ChaharBargSlotCard(DeckSlotRef(1, 10), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.FOUR)),
+            ChaharBargSlotCard(DeckSlotRef(1, 11), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.TWO)),
+            ChaharBargSlotCard(DeckSlotRef(1, 12), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.TWO)),
+            ChaharBargSlotCard(DeckSlotRef(1, 13), StandardPlayingCard(PlayingSuit.DIAMONDS, PlayingRank.EIGHT))
+        )
+        val snapshot = buildChaharBargSnapshot(
+            localPlayerId = localId,
+            phase = ChaharBargPhase.PLAYING,
+            localHand = hand,
+            tableCards = table
+        )
+        composeRule.setContent {
+            JamBaziTheme {
+                ChaharBargGameplayScreen(
+                    snapshot = snapshot,
+                    cbState = snapshot.activeChaharBargState!!,
+                    errorFa = null,
+                    onExposeRoubazCard = {},
+                    onPlayCard = { _, _ -> },
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chahar_barg_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_team_score_card_${ChaharBargTeamId.TEAM_A.wireCode}").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_team_score_card_${ChaharBargTeamId.TEAM_B.wireCode}").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_wave_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_opponent_chip_p2").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_opponent_chip_p3").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_opponent_chip_p4").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_table_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_table_cards_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_local_hand_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_hand_card_1_0").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("cb_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_capture_confirm_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryTabletopControlsWithoutClipping() {
+        val localId = PlayerId("p1")
+        val hand = listOf(
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 0), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.SEVEN), ByteArray(16) { 5 }),
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.FOUR), ByteArray(16) { 6 }),
+            ChaharBargLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.TEN), ByteArray(16) { 7 })
+        )
+        val table = listOf(
+            ChaharBargSlotCard(DeckSlotRef(1, 10), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.FOUR)),
+            ChaharBargSlotCard(DeckSlotRef(1, 11), StandardPlayingCard(PlayingSuit.DIAMONDS, PlayingRank.SEVEN)),
+            ChaharBargSlotCard(DeckSlotRef(1, 12), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.ACE))
+        )
+        val snapshot = buildChaharBargSnapshot(
+            localPlayerId = localId,
+            phase = ChaharBargPhase.PLAYING,
+            localHand = hand,
+            tableCards = table
+        )
+        composeRule.setContent {
+            JamBaziTheme {
+                ChaharBargGameplayScreen(
+                    snapshot = snapshot,
+                    cbState = snapshot.activeChaharBargState!!,
+                    errorFa = null,
+                    onExposeRoubazCard = {},
+                    onPlayCard = { _, _ -> },
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chahar_barg_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_team_score_card_${ChaharBargTeamId.TEAM_A.wireCode}").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_team_score_card_${ChaharBargTeamId.TEAM_B.wireCode}").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_wave_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_opponent_chip_p3").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_table_arena").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_table_cards_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_live_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_local_hand_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_hand_card_1_0").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("cb_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("cb_capture_confirm_button").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryResults_displaysScoresAndSideBySideActions() {
+        var replayClicked = 0
+        var exitClicked = 0
+        val snapshot = buildSoloFinishedChaharBargSnapshot()
+        composeRule.setContent {
+            JamBaziTheme {
+                ChaharBargResultsScreen(
+                    snapshot = snapshot,
+                    cbState = snapshot.activeChaharBargState!!,
+                    onAdvanceNextHand = {},
+                    onReturnToLobby = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { exitClicked += 1 },
+                    onReplaySoloMatch = { replayClicked += 1 }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chahar_barg_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("chahar_barg_winner_banner").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("cb_return_to_lobby_button").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("cb_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("cb_return_home_button").assertIsDisplayed().performClick()
+        assertEquals(1, replayClicked)
+        assertEquals(1, exitClicked)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryResults_displaysScoresAndCallbacks() {
+        var replayClicked = 0
+        var exitClicked = 0
+        val snapshot = buildSoloFinishedChaharBargSnapshot()
+        composeRule.setContent {
+            JamBaziTheme {
+                ChaharBargResultsScreen(
+                    snapshot = snapshot,
+                    cbState = snapshot.activeChaharBargState!!,
+                    onAdvanceNextHand = {},
+                    onReturnToLobby = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { exitClicked += 1 },
+                    onReplaySoloMatch = { replayClicked += 1 }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chahar_barg_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("chahar_barg_winner_banner").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("cb_return_to_lobby_button").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("cb_replay_solo_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("cb_return_home_button").assertIsDisplayed().performClick()
+        assertEquals(1, replayClicked)
+        assertEquals(1, exitClicked)
+    }
+
+    private fun buildSoloFinishedChaharBargSnapshot(): LiveSessionUiSnapshot {
+        val local = PlayerId("p1")
+        val bot = PlayerId("bot-ai-majid")
+        val participants = mapOf(
+            local to RoomParticipant(local, RaftNodeId("n1"), "علی", 1L, ParticipantStatus.ACTIVE, true),
+            bot to RoomParticipant(bot, RaftNodeId("bot-ai-majid"), "مجید (ربات)", 2L, ParticipantStatus.ACTIVE, true)
+        )
+        val finishedHand = ChaharBargHandScoreBreakdown(
+            handIndex = 3,
+            isTeamMode = false,
+            lastCapturerScorerKey = local.value,
+            leftoverTableCardsSwept = listOf(StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.SEVEN)),
+            scorerBreakdowns = listOf(
+                ChaharBargScorerHandBreakdown(
+                    scorerKey = local.value,
+                    titleFa = "علی",
+                    memberPlayerIds = listOf(local),
+                    capturedCount = 31,
+                    clubCount = 9,
+                    mostClubsPoints = 7,
+                    hasTenDiamonds = true,
+                    hasTwoClubs = true,
+                    aceCount = 3,
+                    jackCount = 2,
+                    normalSurCount = 1,
+                    jackSurCount = 0,
+                    handTotalPoints = 21,
+                    cumulativeAfterHand = 68
+                ),
+                ChaharBargScorerHandBreakdown(
+                    scorerKey = bot.value,
+                    titleFa = "ربات",
+                    memberPlayerIds = listOf(bot),
+                    capturedCount = 21,
+                    clubCount = 4,
+                    mostClubsPoints = 0,
+                    hasTenDiamonds = false,
+                    hasTwoClubs = false,
+                    aceCount = 1,
+                    jackCount = 2,
+                    normalSurCount = 0,
+                    jackSurCount = 0,
+                    handTotalPoints = 3,
+                    cumulativeAfterHand = 44
+                )
+            ),
+            finishReasonFa = "علی با ۶۸ امتیاز برنده شد"
+        )
+        val cbState = ChaharBargMatchState(
+            matchId = "cb-solo-fin",
+            config = ChaharBargConfig(
+                mode = ChaharBargMode.OPEN_FACE,
+                targetWinScore = 62,
+                turnTimerSeconds = 30
+            ),
+            handIndex = 3,
+            phase = ChaharBargPhase.MATCH_FINISHED,
+            seatOrder = listOf(local, bot),
+            activePlayerIds = setOf(local, bot),
+            teamAssignmentsByPlayer = emptyMap(),
+            dealerPlayerId = local,
+            startingPlayerId = local,
+            currentEpoch = ChaharBargEpochState(
+                deckEpoch = 1,
+                slotCommitments = List(52) { ByteArray(32) },
+                fullDeckCommitmentHash = ByteArray(32),
+                dealerSealedDeckEnvelope = byteArrayOf(1),
+                totalSlots = 52,
+                nextDrawCursor = 52
+            ),
+            currentWaveIndex = 3,
+            totalWavesInHand = 3,
+            handCountsByPlayer = mapOf(local to 0, bot to 0),
+            tableCards = emptyList(),
+            capturedCardsByScorer = mapOf(
+                local.value to listOf(
+                    StandardPlayingCard(PlayingSuit.DIAMONDS, PlayingRank.TEN),
+                    StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.TWO)
+                ),
+                bot.value to emptyList()
+            ),
+            cumulativeScoresByScorer = mapOf(local.value to 68, bot.value to 44),
+            completedHands = listOf(finishedHand),
+            standings = listOf(
+                PlayerMatchStanding(local, 68, 1),
+                PlayerMatchStanding(bot, 44, 2)
+            ),
+            lastActionBannerFa = "پایان مسابقه"
+        )
+        return LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("peer-local"),
+            localPlayerId = local,
+            localDisplayName = "علی",
+            roomId = RoomId("room-cb-solo"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = RoomState(
+                roomId = RoomId("room-cb-solo"),
+                mode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
+                phase = RoomPhase.IN_MATCH,
+                settings = LobbySettings(selectedGameId = ChaharBargConstants.GAME_ID, maxPlayers = 2, minPlayersToStart = 2),
+                participants = participants,
+                readyLockState = ReadyLockState.LOCKED
+            ),
+            technicalRaftLeaderId = RaftNodeId("n1"),
+            activeGameId = ChaharBargConstants.GAME_ID,
+            activeChaharBargState = cbState,
+            localChaharBargHand = emptyList(),
+            verifiedHpkeKeyCount = 2,
+            currentMonotonicMs = 10_000L
+        )
     }
 
     private fun buildLobbySnapshot(selectedGameId: String, cbConfig: ChaharBargConfig): LiveSessionUiSnapshot {
