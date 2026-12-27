@@ -188,6 +188,146 @@ class RelayProtocolCodecAndServerTest {
         }
     }
 
+    @Test
+    fun relayServer_enforcesGlobalConnectionCap_andCleansUpCountersAfterDisconnect() = runBlocking {
+        val server = JamBaziRelayServer(
+            bindHost = "127.0.0.1",
+            port = 0,
+            maxTotalClients = 2,
+            maxConnectionsPerIp = 10
+        )
+        val boundPort = server.start()
+        val s1 = Socket("127.0.0.1", boundPort)
+        val s2 = Socket("127.0.0.1", boundPort)
+        var s3: Socket? = null
+        try {
+            awaitUntil { server.stats().activeClients == 2 }
+            assertEquals(1, server.stats().trackedIps)
+
+            s3 = Socket("127.0.0.1", boundPort)
+            val s3In = DataInputStream(BufferedInputStream(s3.getInputStream()))
+            val err = RelayProtocolCodec.readPacket(s3In) as RelayPacket.RelayError
+            assertEquals(RelayErrorCode.SERVER_CAPACITY, err.code)
+            assertTrue(server.stats().rejectedByCap >= 1L)
+            assertEquals(2, server.stats().activeClients)
+
+            s1.close()
+            s2.close()
+            awaitUntil { server.stats().activeClients == 0 && server.stats().trackedIps == 0 }
+        } finally {
+            listOfNotNull(s1, s2, s3).forEach { runCatching { it.close() } }
+            server.stop()
+        }
+    }
+
+    @Test
+    fun relayServer_enforcesPerIpConnectionCap_andReleasesOnClose() = runBlocking {
+        val server = JamBaziRelayServer(
+            bindHost = "127.0.0.1",
+            port = 0,
+            maxTotalClients = 10,
+            maxConnectionsPerIp = 2
+        )
+        val boundPort = server.start()
+        val s1 = Socket("127.0.0.1", boundPort)
+        val s2 = Socket("127.0.0.1", boundPort)
+        var s3: Socket? = null
+        try {
+            awaitUntil { server.stats().activeClients == 2 }
+
+            s3 = Socket("127.0.0.1", boundPort)
+            val s3In = DataInputStream(BufferedInputStream(s3.getInputStream()))
+            val err = RelayProtocolCodec.readPacket(s3In) as RelayPacket.RelayError
+            assertEquals(RelayErrorCode.SERVER_CAPACITY, err.code)
+            assertEquals(1L, server.stats().rejectedByCap)
+
+            s1.close()
+            awaitUntil { server.stats().activeClients == 1 }
+
+            // Slot released cleanly: a new connection from the same IP should succeed
+            val s4 = Socket("127.0.0.1", boundPort)
+            try {
+                val s4Out = DataOutputStream(BufferedOutputStream(s4.getOutputStream()))
+                val s4In = DataInputStream(BufferedInputStream(s4.getInputStream()))
+                RelayProtocolCodec.writePacket(s4Out, RelayPacket.Ping(77L))
+                assertEquals(RelayPacket.Pong(77L), RelayProtocolCodec.readPacket(s4In))
+            } finally {
+                runCatching { s4.close() }
+            }
+        } finally {
+            listOfNotNull(s1, s2, s3).forEach { runCatching { it.close() } }
+            server.stop()
+        }
+    }
+
+    @Test
+    fun relayServer_rateLimitsInvalidAndNotFoundJoinAttempts_andRecoversAfterCooldown() = runBlocking {
+        var fakeNowMs = 1_000L
+        val server = JamBaziRelayServer(
+            bindHost = "127.0.0.1",
+            port = 0,
+            maxTotalClients = 20,
+            maxConnectionsPerIp = 20,
+            maxFailedJoinsPerWindow = 2,
+            joinRateWindowMs = 10_000L,
+            joinCooldownMs = 5_000L,
+            clockMs = { fakeNowMs }
+        )
+        val boundPort = server.start()
+        try {
+            // Attempt 1: nonexistent 6-digit room -> ROOM_NOT_FOUND (failure #1)
+            Socket("127.0.0.1", boundPort).use { sock ->
+                val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream()))
+                val inp = DataInputStream(BufferedInputStream(sock.getInputStream()))
+                RelayProtocolCodec.writePacket(out, RelayPacket.JoinRoom("777777"))
+                val err = RelayProtocolCodec.readPacket(inp) as RelayPacket.RelayError
+                assertEquals(RelayErrorCode.ROOM_NOT_FOUND, err.code)
+            }
+
+            // Attempt 2: nonexistent 6-digit room -> ROOM_NOT_FOUND (failure #2 -> triggers cooldown)
+            Socket("127.0.0.1", boundPort).use { sock ->
+                val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream()))
+                val inp = DataInputStream(BufferedInputStream(sock.getInputStream()))
+                RelayProtocolCodec.writePacket(out, RelayPacket.JoinRoom("999999"))
+                val err = RelayProtocolCodec.readPacket(inp) as RelayPacket.RelayError
+                assertEquals(RelayErrorCode.ROOM_NOT_FOUND, err.code)
+            }
+
+            // Attempt 3 within cooldown -> rejected with SERVER_CAPACITY
+            Socket("127.0.0.1", boundPort).use { sock ->
+                val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream()))
+                val inp = DataInputStream(BufferedInputStream(sock.getInputStream()))
+                RelayProtocolCodec.writePacket(out, RelayPacket.JoinRoom("999999"))
+                val err = RelayProtocolCodec.readPacket(inp) as RelayPacket.RelayError
+                assertEquals(RelayErrorCode.SERVER_CAPACITY, err.code)
+            }
+            assertEquals(1L, server.stats().rejectedByRateLimit)
+
+            // Advance past window + cooldown -> normal ROOM_NOT_FOUND resumes
+            fakeNowMs += 16_000L
+            Socket("127.0.0.1", boundPort).use { sock ->
+                val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream()))
+                val inp = DataInputStream(BufferedInputStream(sock.getInputStream()))
+                RelayProtocolCodec.writePacket(out, RelayPacket.JoinRoom("888888"))
+                val err = RelayProtocolCodec.readPacket(inp) as RelayPacket.RelayError
+                assertEquals(RelayErrorCode.ROOM_NOT_FOUND, err.code)
+            }
+
+            awaitUntil { server.stats().activeClients == 0 && server.stats().trackedIps == 0 }
+        } finally {
+            server.stop()
+        }
+    }
+
+    private fun awaitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (predicate()) return
+            Thread.sleep(15L)
+        }
+        assertTrue("Timed out waiting for condition", predicate())
+    }
+
     private fun assertThrowsProtocol(block: () -> Unit) {
         var threw = false
         try {

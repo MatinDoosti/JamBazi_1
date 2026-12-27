@@ -13,6 +13,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,10 @@ import kotlinx.coroutines.withContext
 data class RelayServerStats(
     val activeRooms: Int,
     val activeClients: Int,
-    val boundPort: Int
+    val boundPort: Int,
+    val rejectedByCap: Long = 0L,
+    val rejectedByRateLimit: Long = 0L,
+    val trackedIps: Int = 0
 )
 
 /**
@@ -38,6 +42,8 @@ data class RelayServerStats(
  * - فقط بسته‌های باینری مبهم (`ByteArray`) را بر اساس `(roomCode, peerSlotId)` مسیریابی می‌کند.
  * - هرگز محتوای بازی یا پیام‌های رمزنگاری‌شده Raft/HPKE/AEAD را بازرسی یا دستکاری نمی‌کند.
  * - ضد جعل: در مسیر مهمان به میزبان، سرور همیشه `peerSlotId` واقعی اتصال مهمان را جایگزین می‌کند.
+ * - محدودسازی نرخ و ظرفیت: سقف سراسری اتصالات هم‌زمان، سقف به ازای هر IP و محدودکننده پنجره لغزان
+ *   برای تلاش‌های ناموفق/نامعتبر پیوستن به اتاق (ضد حدس کد ۶رقمی).
  * - مدیریت کامل چرخه حیات: حذف خودکار مهمان قطع‌شده + ارسال `PeerLeft` به میزبان و بستن کامل اتاق هنگام قطع میزبان.
  */
 class JamBaziRelayServer(
@@ -46,6 +52,12 @@ class JamBaziRelayServer(
     private val maxRooms: Int = 500,
     private val maxPeersPerRoom: Int = 12,
     private val readTimeoutMs: Int = 45_000,
+    private val maxTotalClients: Int = 1_500,
+    private val maxConnectionsPerIp: Int = 16,
+    private val maxFailedJoinsPerWindow: Int = 12,
+    private val joinRateWindowMs: Long = 60_000L,
+    private val joinCooldownMs: Long = 60_000L,
+    private val clockMs: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     init {
@@ -53,6 +65,11 @@ class JamBaziRelayServer(
         require(maxRooms in 1..10_000) { "maxRooms must be in 1..10000" }
         require(maxPeersPerRoom in 2..64) { "maxPeersPerRoom must be in 2..64" }
         require(readTimeoutMs >= 500) { "readTimeoutMs must be >= 500" }
+        require(maxTotalClients >= 1) { "maxTotalClients must be >= 1" }
+        require(maxConnectionsPerIp >= 1) { "maxConnectionsPerIp must be >= 1" }
+        require(maxFailedJoinsPerWindow >= 1) { "maxFailedJoinsPerWindow must be >= 1" }
+        require(joinRateWindowMs >= 1_000L) { "joinRateWindowMs must be >= 1000" }
+        require(joinCooldownMs >= 1_000L) { "joinCooldownMs must be >= 1000" }
     }
 
     private val random = SecureRandom()
@@ -61,6 +78,16 @@ class JamBaziRelayServer(
 
     private val rooms = ConcurrentHashMap<String, RelayRoom>()
     private val allClients = ConcurrentHashMap.newKeySet<ClientConnection>()
+    private val totalClientsCount = AtomicInteger(0)
+    private val clientsPerIp = ConcurrentHashMap<String, Int>()
+    private val rejectedByCapCount = AtomicLong(0L)
+    private val rejectedByRateLimitCount = AtomicLong(0L)
+    private val joinRateLimiter = IpJoinRateLimiter(
+        maxFailedAttempts = maxFailedJoinsPerWindow,
+        windowMs = joinRateWindowMs,
+        cooldownMs = joinCooldownMs,
+        clockMs = clockMs
+    )
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -74,7 +101,10 @@ class JamBaziRelayServer(
     fun stats(): RelayServerStats = RelayServerStats(
         activeRooms = rooms.size,
         activeClients = allClients.size,
-        boundPort = actualPort
+        boundPort = actualPort,
+        rejectedByCap = rejectedByCapCount.get(),
+        rejectedByRateLimit = rejectedByRateLimitCount.get(),
+        trackedIps = clientsPerIp.size
     )
 
     suspend fun start(): Int {
@@ -108,6 +138,9 @@ class JamBaziRelayServer(
 
         val clientsSnapshot = allClients.toList()
         allClients.clear()
+        clientsPerIp.clear()
+        totalClientsCount.set(0)
+        joinRateLimiter.clear()
 
         withContext(ioDispatcher) {
             runCatching { srv?.close() }
@@ -124,20 +157,74 @@ class JamBaziRelayServer(
                 if (!running.get() || srv.isClosed) break
                 continue
             }
-            try {
+            val remoteIp = socket.inetAddress?.hostAddress ?: "unknown"
+            if (!tryAcquireClientSlot(remoteIp)) {
+                rejectedByCapCount.incrementAndGet()
+                rejectOverCapacitySocket(socket, "Relay server connection capacity reached")
+                continue
+            }
+
+            val conn = try {
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
                 socket.soTimeout = readTimeoutMs
+                ClientConnection(socket, remoteIp)
             } catch (_: IOException) {
+                releaseClientSlot(remoteIp)
                 runCatching { socket.close() }
                 continue
             }
-            val conn = ClientConnection(socket)
+
             allClients += conn
-            scope.launch {
-                handleClient(conn)
+            try {
+                scope.launch {
+                    handleClient(conn)
+                }
+            } catch (_: Throwable) {
+                allClients.remove(conn)
+                releaseClientSlot(remoteIp)
+                conn.closeQuietly()
             }
         }
+    }
+
+    private fun tryAcquireClientSlot(remoteIp: String): Boolean {
+        if (totalClientsCount.incrementAndGet() > maxTotalClients) {
+            totalClientsCount.decrementAndGet()
+            return false
+        }
+        var allowed = false
+        clientsPerIp.compute(remoteIp) { _, current ->
+            val count = current ?: 0
+            if (count >= maxConnectionsPerIp) {
+                allowed = false
+                current
+            } else {
+                allowed = true
+                count + 1
+            }
+        }
+        if (!allowed) {
+            totalClientsCount.decrementAndGet()
+        }
+        return allowed
+    }
+
+    private fun releaseClientSlot(remoteIp: String) {
+        clientsPerIp.computeIfPresent(remoteIp) { _, current ->
+            val next = current - 1
+            if (next <= 0) null else next
+        }
+        totalClientsCount.updateAndGet { current -> if (current > 0) current - 1 else 0 }
+    }
+
+    private fun rejectOverCapacitySocket(socket: Socket, reason: String) {
+        runCatching {
+            socket.soTimeout = 1_000
+            val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+            RelayProtocolCodec.writePacket(out, RelayPacket.RelayError(RelayErrorCode.SERVER_CAPACITY, reason))
+        }
+        runCatching { socket.close() }
     }
 
     private fun handleClient(conn: ClientConnection) {
@@ -208,8 +295,19 @@ class JamBaziRelayServer(
                             )
                             continue
                         }
+                        if (!joinRateLimiter.isAllowed(conn.remoteIp)) {
+                            rejectedByRateLimitCount.incrementAndGet()
+                            conn.sendBestEffort(
+                                RelayPacket.RelayError(
+                                    RelayErrorCode.SERVER_CAPACITY,
+                                    "Too many join attempts; please retry later"
+                                )
+                            )
+                            break
+                        }
                         val normalized = RelayProtocolCodec.normalizeRoomCode(packet.roomCode)
                         if (normalized == null) {
+                            joinRateLimiter.recordFailure(conn.remoteIp)
                             conn.sendBestEffort(
                                 RelayPacket.RelayError(RelayErrorCode.INVALID_ROOM_CODE, "Invalid 6-digit room code")
                             )
@@ -217,6 +315,7 @@ class JamBaziRelayServer(
                         }
                         val room = rooms[normalized]
                         if (room == null) {
+                            joinRateLimiter.recordFailure(conn.remoteIp)
                             conn.sendBestEffort(
                                 RelayPacket.RelayError(RelayErrorCode.ROOM_NOT_FOUND, "Room not found")
                             )
@@ -298,6 +397,7 @@ class JamBaziRelayServer(
             // Client disconnected or sent malformed frame; handled in finally cleanup
         } finally {
             allClients.remove(conn)
+            releaseClientSlot(conn.remoteIp)
             conn.closeQuietly()
             ownedRoom?.let { room ->
                 closeRoomAndGuests(room, "HOST_DISCONNECTED")
@@ -350,7 +450,10 @@ class JamBaziRelayServer(
         }
     }
 
-    private class ClientConnection(val socket: Socket) {
+    private class ClientConnection(
+        val socket: Socket,
+        val remoteIp: String
+    ) {
         private val closed = AtomicBoolean(false)
         private val writeLock = Any()
         private val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
@@ -374,6 +477,80 @@ class JamBaziRelayServer(
         fun closeQuietly() {
             if (!closed.compareAndSet(false, true)) return
             runCatching { socket.close() }
+        }
+    }
+
+    /**
+     * محدودکننده پنجره لغزان سبک برای هر IP روی تلاش‌های ناموفق/نامعتبر پیوستن به اتاق.
+     * از حدس زدن کدهای ۶رقمی جلوگیری کرده و ورودی‌های منقضی‌شده را برای جلوگیری از نشت حافظه پاک‌سازی می‌کند.
+     */
+    private class IpJoinRateLimiter(
+        private val maxFailedAttempts: Int,
+        private val windowMs: Long,
+        private val cooldownMs: Long,
+        private val clockMs: () -> Long
+    ) {
+        private data class IpEntry(
+            val failedTimestampsMs: ArrayDeque<Long> = ArrayDeque(),
+            var cooldownUntilMs: Long = 0L
+        )
+
+        private val entries = ConcurrentHashMap<String, IpEntry>()
+        private val opCounter = AtomicInteger(0)
+
+        fun isAllowed(ip: String): Boolean {
+            val now = clockMs()
+            maybePrune(now)
+            val entry = entries[ip] ?: return true
+            synchronized(entry) {
+                if (entry.cooldownUntilMs > now) return false
+                pruneEntry(entry, now)
+                if (entry.failedTimestampsMs.size >= maxFailedAttempts) {
+                    entry.cooldownUntilMs = now + cooldownMs
+                    return false
+                }
+                return true
+            }
+        }
+
+        fun recordFailure(ip: String) {
+            val now = clockMs()
+            val entry = entries.computeIfAbsent(ip) { IpEntry() }
+            synchronized(entry) {
+                pruneEntry(entry, now)
+                entry.failedTimestampsMs.addLast(now)
+                if (entry.failedTimestampsMs.size >= maxFailedAttempts) {
+                    entry.cooldownUntilMs = now + cooldownMs
+                }
+            }
+            maybePrune(now)
+        }
+
+        fun clear() {
+            entries.clear()
+        }
+
+        private fun pruneEntry(entry: IpEntry, now: Long) {
+            val cutoff = now - windowMs
+            while (entry.failedTimestampsMs.isNotEmpty() && entry.failedTimestampsMs.first() <= cutoff) {
+                entry.failedTimestampsMs.removeFirst()
+            }
+        }
+
+        private fun maybePrune(now: Long) {
+            if ((opCounter.incrementAndGet() and 63) != 0) return
+            val iterator = entries.entries.iterator()
+            while (iterator.hasNext()) {
+                val item = iterator.next()
+                val entry = item.value
+                val shouldRemove = synchronized(entry) {
+                    pruneEntry(entry, now)
+                    entry.cooldownUntilMs <= now && entry.failedTimestampsMs.isEmpty()
+                }
+                if (shouldRemove) {
+                    iterator.remove()
+                }
+            }
         }
     }
 }

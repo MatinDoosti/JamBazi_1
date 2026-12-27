@@ -2,7 +2,14 @@
 
 ## اشکالات باز (Open Bugs)
 
-- در پایان فاز ۱۷C (نسخه `1.1.0`) هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت APK مستقل (`29,974,684` بایت) یا آزمون‌های خودکار (`309/309` در ۷۶ مجموعه و دو اجرای متوالی آفلاین بدون هشدار کامپایل) وجود ندارد.
+- در پایان فاز ۶۸ (نسخه `1.5.0`, `versionCode = 6`, `applicationId = "com.jambazi.app"`) هیچ اشکال مسدودکننده شناخته‌شده‌ای در ساخت آفلاین Debug (`33,056,222` بایت) یا Release بهینه‌شده با R8 (`10,346,078` بایت) وجود ندارد.
+
+## اشکالات برطرف‌شده در فاز ۶۸ (v1.5.0)
+
+1. **`PartyTournamentEngineTest.eligiblePassAndPlayGameIds_matchExactPerPlayerCountRules`:** هم‌گام‌سازی انتظارهای ظرفیت ۲، ۳، ۴ و ۶ نفره با ۸ بازی جدید اضافه‌شده در گسترش ۲۴ بازی (`chess`, `battleship`, `football`, `bluff`, `trivia`, `gol_ya_pooch`, `daberna`, `kahroba` — مجموعاً ۱۷ بازی مجاز ۲ نفره).
+2. **`YogiUiRobolectricTest:194` و اسکرول تودرتو در `RoomLobbyScreen.kt`:** حذف `heightIn(max = 310.dp)` و `Column.verticalScroll()` تودرتو داخل `LazyColumn` و انتقال ردیف‌های کارت بازی به‌طور مستقیم به `items(...)` در `LazyColumn` بیرونی؛ حذف تله اسکرول در گوشی‌های جمع‌وجور و تضمین کلیک‌پذیری و نمایش `lobby_yogi_summary` در نمای `320×470dp`.
+3. **خطای `HTTP 429` روبوالکتریک و CRLF فایل `gradlew` در CI:** افزودن `.gitattributes` و تبدیل `gradlew` به LF؛ افزودن کش `~/.m2/repository/org/robolectric` و `~/.robolectric`، `--max-workers=2`، تلاش مجدد خودکار برای خطای موقت `HTTP 429` و مرحله غیر‌امضاشده `:app:assembleRelease :app:lintVitalRelease` در `.github/workflows/android-ci.yml`.
+4. **مقاوم‌سازی سرور رله `JamBaziRelayServer.kt`:** افزودن سقف سراسری اتصالات (`maxTotalClients = 1500`)، سقف هر IP (`maxConnectionsPerIp = 16`)، محدودکننده پنجره لغزان با cooldown برای تلاش‌های ناموفق `JoinRoom` و پاک‌سازی قطعی شمارنده‌های IP در `finally` (به‌همراه ۳ آزمون واحد جدید).
 
 ## اشکالات برطرف‌شده در فازهای ۳ تا ۱۷C
 

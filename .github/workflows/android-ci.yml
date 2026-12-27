@@ -27,6 +27,20 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Robolectric runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository/org/robolectric
+            ~/.robolectric
+          key: robolectric-${{ runner.os }}-sdk36-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-sdk36-
+            robolectric-${{ runner.os }}-
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
       - name: Ensure temporary debug keystore exists
         run: |
           if [ ! -f debug.keystore ]; then
@@ -42,14 +56,36 @@ jobs:
           fi
 
       - name: Run unit tests, assemble debug APK, and run Android Lint
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain 2>&1 | tee ci-gradle.log
+          # Retry transient Maven Central HTTP 429 during Robolectric artifact download
+          # and limit workers so parallel forks do not hammer Maven Central simultaneously.
+          attempt=1
+          max_attempts=3
+          while true; do
+            if ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --max-workers=2 --console=plain 2>&1 | tee ci-gradle.log; then
+              break
+            fi
+            if grep -qE "HTTP.*429|Too Many Requests" ci-gradle.log && [ "${attempt}" -lt "${max_attempts}" ]; then
+              wait_sec=$((attempt * 20))
+              echo "::warning::Transient HTTP 429 while fetching Robolectric artifacts (attempt ${attempt}/${max_attempts}). Retrying in ${wait_sec}s..."
+              sleep "${wait_sec}"
+              attempt=$((attempt + 1))
+            else
+              exit 1
+            fi
+          done
 
-      - name: Verify unsigned release build (compile, dex, lintVital)
+      - name: Verify unsigned release build (R8 minify, shrink, lintVital)
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
         run: |
           set -o pipefail
-          ./gradlew :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:mergeDexRelease :app:lintVitalRelease --console=plain 2>&1 | tee -a ci-gradle.log
+          # Succeeds safely without release keystore secrets because app/build.gradle.kts
+          # attaches signingConfigs.release only when keystore credentials are provided.
+          ./gradlew :app:assembleRelease :app:lintVitalRelease --console=plain 2>&1 | tee -a ci-gradle.log
 
       - name: Build signed release APK/AAB (when signing secrets are configured)
         id: signed_release

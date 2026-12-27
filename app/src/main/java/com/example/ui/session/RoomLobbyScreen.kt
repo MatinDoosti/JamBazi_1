@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -361,12 +359,29 @@ fun RoomLobbyScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
+            val filteredLobbyGames = remember(availableGames, lobbyCategoryFilter) {
+                when (lobbyCategoryFilter) {
+                    "card" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.CARD }
+                    "strategy" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.STRATEGY }
+                    "party" -> availableGames.filter {
+                        it.category == com.example.core.gameapi.GameCategory.HIDDEN_ROLE ||
+                            it.category == com.example.core.gameapi.GameCategory.WORD ||
+                            it.category == com.example.core.gameapi.GameCategory.PARTY_ACTION
+                    }
+                    else -> availableGames
+                }
+            }
+            // ۲ ستون در گوشی‌های جمع‌وجور تا هیچ نام بازی بریده نشود؛ ۳ ستون در صفحات عریض
+            val lobbyGamesPerRow = if (maxWidth >= 520.dp) 3 else 2
+            val lobbyGameRows = remember(filteredLobbyGames, lobbyGamesPerRow) {
+                filteredLobbyGames.chunked(lobbyGamesPerRow)
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -672,18 +687,6 @@ fun RoomLobbyScreen(
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    val filteredLobbyGames = remember(availableGames, lobbyCategoryFilter) {
-                                        when (lobbyCategoryFilter) {
-                                            "card" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.CARD }
-                                            "strategy" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.STRATEGY }
-                                            "party" -> availableGames.filter {
-                                                it.category == com.example.core.gameapi.GameCategory.HIDDEN_ROLE ||
-                                                    it.category == com.example.core.gameapi.GameCategory.WORD ||
-                                                    it.category == com.example.core.gameapi.GameCategory.PARTY_ACTION
-                                            }
-                                            else -> availableGames
-                                        }
-                                    }
                                     LazyRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -709,86 +712,77 @@ fun RoomLobbyScreen(
                                             )
                                         }
                                     }
-                                    BoxWithConstraints(
+                                }
+                            }
+                        }
+                    }
+
+                    // ردیف‌های بازی مستقیماً در LazyColumn بیرونی قرار می‌گیرند تا بدون اسکرول تو در تو
+                    // روی صفحه‌های کوچک هم تمام بازی‌ها و کارت خلاصه به‌راحتی در دسترس باشند.
+                    items(
+                        items = lobbyGameRows,
+                        key = { rowGames -> "lobby_game_row_${rowGames.first().id}" }
+                    ) { rowGames ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowGames.forEach { game ->
+                                val isSelected = game.id == selectedGameId
+                                OutlinedCard(
+                                    onClick = { onSelectGame(game.id) },
+                                    enabled = canEditSettings && !isSelected,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .testTag("lobby_select_game_${game.id}"),
+                                    shape = MaterialTheme.shapes.medium,
+                                    colors = CardDefaults.outlinedCardColors(
+                                        containerColor = if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        }
+                                    ),
+                                    border = BorderStroke(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    )
+                                ) {
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 310.dp)
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        // ۲ ستون در گوشی‌های جمع‌وجور تا هیچ نام بازی بریده نشود؛ ۳ ستون در صفحات عریض
-                                        val gamesPerRow = if (maxWidth >= 520.dp) 3 else 2
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .verticalScroll(rememberScrollState()),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            filteredLobbyGames.chunked(gamesPerRow).forEach { rowGames ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    rowGames.forEach { game ->
-                                                        val isSelected = game.id == selectedGameId
-                                                        OutlinedCard(
-                                                            onClick = { onSelectGame(game.id) },
-                                                            enabled = canEditSettings && !isSelected,
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .heightIn(min = 52.dp)
-                                                                .testTag("lobby_select_game_${game.id}"),
-                                                            shape = MaterialTheme.shapes.medium,
-                                                            colors = CardDefaults.outlinedCardColors(
-                                                                containerColor = if (isSelected) {
-                                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                                                                } else {
-                                                                    MaterialTheme.colorScheme.surface
-                                                                }
-                                                            ),
-                                                            border = BorderStroke(
-                                                                width = if (isSelected) 2.dp else 1.dp,
-                                                                color = if (isSelected) {
-                                                                    MaterialTheme.colorScheme.primary
-                                                                } else {
-                                                                    MaterialTheme.colorScheme.outlineVariant
-                                                                }
-                                                            )
-                                                        ) {
-                                                            Column(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = game.titleFa,
-                                                                    style = MaterialTheme.typography.labelLarge,
-                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                    color = if (isSelected) {
-                                                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                                                    } else {
-                                                                        MaterialTheme.colorScheme.onSurface
-                                                                    }
-                                                                )
-                                                                Text(
-                                                                    text = "${game.category.titleFa} • ${PersianDigits.format(game.playerLimit.minPlayers)}–${PersianDigits.format(game.playerLimit.maxPlayers)} نفر",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                    repeat(gamesPerRow - rowGames.size) {
-                                                        Spacer(modifier = Modifier.weight(1f))
-                                                    }
-                                                }
+                                        Text(
+                                            text = game.titleFa,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
                                             }
-                                        }
+                                        )
+                                        Text(
+                                            text = "${game.category.titleFa} • ${PersianDigits.format(game.playerLimit.minPlayers)}–${PersianDigits.format(game.playerLimit.maxPlayers)} نفر",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
+                            }
+                            repeat(lobbyGamesPerRow - rowGames.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

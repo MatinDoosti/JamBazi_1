@@ -1,6 +1,6 @@
 # وضعیت فعلی پروژه «جمع‌بازی» (PROJECT_STATUS)
 
-> آخرین هم‌گام‌سازی: **۲۰۲۶-۱۲-۲۵** — نسخه `1.3.0` (`versionCode = 4`, `minSdk = 24`, `targetSdk = 36`, R8 + Resource Shrinking فعال)
+> آخرین هم‌گام‌سازی: **۲۰۲۶-۱۲-۲۷** — نسخه `1.5.0` (`versionCode = 6`, `applicationId = "com.jambazi.app"`, `namespace = "com.example"`, `minSdk = 24`, `targetSdk = 36`, R8 + Resource Shrinking فعال)
 
 برای مراحل امضای انتشار و چک‌لیست آزمون میدانی روی دستگاه واقعی، [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) را ببینید.
 
@@ -29,7 +29,7 @@
 | ۱۵ | `mafia` | مافیا بدون راوی | خیر (چندنفره انسانی) | ۵ تا ۱۲ نفره |
 | ۱۶ | `pantomime` | پانتومیم | خیر (چندنفره انسانی) | ۴ تا ۱۲ نفره (۲ تا ۴ تیم) |
 
-**خلاصه:** **۱۶ بازی** در `DefaultGameRegistry.create()` ثبت شده‌اند؛ **۹ بازی** دارای هوش مصنوعی آفلاین هستند (Solo-AI از ۸ به **۹ بازی** افزایش یافت) و **۷ بازی** صرفاً چندنفره انسانی‌اند. Pass-and-Play نیز از ۱۳ به **۱۴ بازی** گسترش یافته است.
+**خلاصه به‌روز (فاز ۶۸):** **۲۴ بازی** در `DefaultGameRegistry.create()` ثبت شده‌اند؛ **۱۷ بازی** دارای هوش مصنوعی آفلاین (`SOLO_AI_GAME_OPTIONS`)، **۲۲ بازی** دارای Pass-and-Play آفلاین (`PASS_AND_PLAY_GAME_SPECS`) و **۲۴ راهنمای سریع تصویری** (`GameQuickGuideCatalog`). در فاز ۶۷ قوانین سفارشی «کهربا» (حذف رزرو کور، خرید انحصاری با ژتون، جریمه کارت خریداری‌نشده و ادعای ۱ اشراف‌زاده خارج از نوبت) تکمیل شد و در فاز ۶۸ آماده‌سازی انتشار P0 انجام پذیرفت.
 
 ---
 
@@ -200,10 +200,10 @@
 
 ## ۵. شکاف‌های شناخته‌شده و چک‌لیست پیش از انتشار عمومی
 
-1. **`applicationId` موقت:** هنوز مقدار `com.aistudio.jambazi.kqvmpx` در `app/build.gradle.kts` قرار دارد و باید پیش از انتشار در استورها نهایی شود.
-2. **کوچک‌سازی R8 پیش‌فرض غیرفعال است (اختیاری تأییدشده):** پرچم `jambazi.enableMinify` در `buildTypes.release` به‌صورت پیش‌فرض `false` است، اما اجرای خشک واقعی با `-Pjambazi.enableMinify=true` در فاز ۳۶B با **۰ `missing_rules.txt`** و تک‌DEX (`8,702,792` بایت) تأیید شد؛ پیش از فعال‌سازی پیش‌فرض، آزمون دودی روی دستگاه فیزیکی توصیه می‌شود.
-3. **امضای Release:** فایل `my-upload-key.jks` در مخزن وجود ندارد؛ بنابراین ساخت امضاشده (`:app:assembleRelease` / `:app:bundleRelease`) در CI نیازمند تنظیم GitHub Secrets شامل `KEYSTORE_BASE64`، `STORE_PASSWORD` و `KEY_PASSWORD` (همراه با `keyAlias = "upload"` تعریف‌شده در `app/build.gradle.kts`) است.
-4. **هشدارهای غیربحرانی باقی‌مانده Lint:** `:app:lintDebug` با **۰ خطا** و **۷۷ هشدار** (عمدتاً به‌روزرسانی وابستگی‌ها/آیکون‌ها/منابع استفاده نشده) عبور می‌کند.
-5. **نام قالب پیش‌فرض مانیفست:** `Theme.MyApplication` در `AndroidManifest.xml` و `themes.xml` هنوز نام قالب اولیه پروژه است.
+1. **`applicationId` نهایی‌شده (فاز ۶۸):** مقدار `applicationId` در `app/build.gradle.kts` به **`com.jambazi.app`** تغییر یافت (`namespace = "com.example"` بدون تغییر باقی ماند تا از جابه‌جایی پرریسک ایمپورت‌های `R` جلوگیری شود).
+2. **کوچک‌سازی R8 فعال و تأییدشده (فاز ۶۸):** ساخت آفلاین `:app:assembleRelease` با R8 و Resource Shrinking با موفقیت کامل شد (`app-release.apk` = **۱۰٬۳۴۶٬۰۷۸ بایت / ۹.۸۷ MB**، `app-debug.apk` = **۳۳٬۰۵۶٬۲۲۲ بایت / ۳۱.۵۲ MB**). کتابخانه‌های `.so` موجود در `lib/` فقط شامل `libandroidx.graphics.path.so` و `libdatastore_shared_counter.so` (به‌صورت غیرفشرده برای هم‌ترازی صفحه ۱۶KB) هستند.
+3. **سخت‌سازی سرور رله (فاز ۶۸):** سقف سراسری اتصالات (`maxTotalClients = 1500`)، سقف هر IP (`maxConnectionsPerIp = 16`)، محدودکننده پنجره لغزان برای تلاش‌های ناموفق پیوستن با cooldown و پاک‌سازی قطعی شمارنده‌ها در `finally` به `JamBaziRelayServer.kt` اضافه شد.
+4. **سبزکردن CI و کش Robolectric (فاز ۶۸):** نرمال‌سازی `gradlew` به LF با `.gitattributes`، کش `~/.m2/repository/org/robolectric` و `~/.robolectric` در `.github/workflows/android-ci.yml`، محدودکردن workers به `--max-workers=2` با تلاش مجدد خودکار برای خطای موقت `HTTP 429`، و بررسی غیر‌امضاشده `:app:assembleRelease :app:lintVitalRelease`.
+5. **امضای Release:** فایل `my-upload-key.jks` در مخزن وجود ندارد؛ بنابراین ساخت امضاشده (`:app:assembleRelease` / `:app:bundleRelease`) در CI نیازمند تنظیم GitHub Secrets شامل `KEYSTORE_BASE64`، `STORE_PASSWORD` و `KEY_PASSWORD` (همراه با `keyAlias = "upload"` تعریف‌شده در `app/build.gradle.kts`) است.
 6. **آزمون دستگاه‌های فیزیکی متعدد:** آزمون شبکه واقعی چندگوشی (Wi-Fi/Hotspot/Bluetooth) با ۲ تا ۱۲ دستگاه واقعی خارج از محیط ابری است و باید پیش از انتشار عمومی کامل اجرا شود.
 

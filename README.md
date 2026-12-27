@@ -1,12 +1,18 @@
-# جمع‌بازی (JamBazi) — v1.3.0
+# جمع‌بازی (JamBazi) — v1.5.0
 
-**جمع‌بازی** یک اپلیکیشن تمام‌فارسی (RTL) برای بازی‌های دورهمی و گروهی روی اندروید است. بدون نیاز به حساب کاربری، دوستان می‌توانند به‌صورت **۱۰۰٪ آفلاین** از طریق **Wi-Fi محلی، هات‌اسپات موبایل** یا **بلوتوث RFCOMM**، یا به‌صورت **اتاق آنلاین اینترنتی (کد ۶رقمی)** از طریق سرور رله بدون دانش (`JBRL` با رمزنگاری سرتاسری `HPKE / AEAD JBS1`) اتاق بسازند (۲ تا ۱۲ بازیکن)، یا در **۹ بازی دارای هوش مصنوعی** به‌صورت تک‌نفره با ربات آفلاین رقابت کنند.
+**جمع‌بازی** یک اپلیکیشن تمام‌فارسی (RTL) برای بازی‌های دورهمی و گروهی روی اندروید است. بدون نیاز به حساب کاربری، دوستان می‌توانند به‌صورت **۱۰۰٪ آفلاین** از طریق **Wi-Fi محلی، هات‌اسپات موبایل** یا **بلوتوث RFCOMM**، یا به‌صورت **اتاق آنلاین اینترنتی (کد ۶رقمی)** از طریق سرور رله بدون دانش (`JBRL` با رمزنگاری سرتاسری `HPKE / AEAD JBS1`) اتاق بسازند (۲ تا ۱۲ بازیکن)، یا در **۱۷ بازی دارای هوش مصنوعی** به‌صورت تک‌نفره با ربات آفلاین رقابت کنند.
 
+> شناسه نهایی بسته انتشار: `com.jambazi.app` (`versionCode = 6`, `versionName = "1.5.0"`, `minSdk = 24`, `targetSdk = 36`, R8 + Resource Shrinking فعال).  
 > برای راهنمای امضای انتشار، ساخت APK/AAB بهینه‌شده با R8 و چک‌لیست آزمون میدانی به [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) مراجعه کنید.
 
 ---
 
-## کاتالوگ ۱۶ بازی ثبت‌شده (`DefaultGameRegistry`)
+## کاتالوگ ۲۴ بازی ثبت‌شده (`DefaultGameRegistry`)
+
+- **۲۴ بازی ثبت‌شده** در `DefaultGameRegistry`
+- **۱۷ بازی تک‌نفره با هوش مصنوعی آفلاین** (`SOLO_AI_GAME_OPTIONS`)
+- **۲۲ بازی دورهمی تک‌گوشی آفلاین — Pass-and-Play** (`PASS_AND_PLAY_GAME_SPECS`)
+- **۲۴ راهنمای سریع تصویری** (`GameQuickGuideCatalog`)
 
 ### بازی‌های دارای هوش مصنوعی آفلاین (تک‌نفره و ربات لابی — ۹ بازی)
 1. **حکم** (`hokm`) — ۲ تا ۴ نفره (تیمی یا تک‌نفره، انتخاب حکم و ربات هوشمند)
@@ -95,10 +101,10 @@
 
 - مجموعه آزمون فعلی مخزن: **۱۴۵ فایل `.kt` تست واحد/Robolectric** (**۶۵۱** متد `@Test`؛ اجرای کامل **۶۵۱/۶۵۱ موفق** در **۱۴۴ suite XML**، ۰ خطا، ۰ ناموفق، ۰ ردشده) + **۱ فایل `androidTest`** (**۱** متد `@Test`).
 - کامپایل Release (`:app:compileReleaseKotlin`): **۰ خطا، ۰ هشدار**؛ Lint دیباگ (`:app:lintDebug`): **۰ خطا، ۷۷ هشدار غیربحرانی** (بدون هیچ هشدار جدید در فاز ۴۳)؛ `lintVitalRelease`: **موفق (۰ خطا)**؛ خروجی `app-debug.apk`: **۵۱٬۴۷۶٬۴۶۲ بایت**؛ اجرای اختیاری R8 (`-Pjambazi.enableMinify=true`): **موفق** (تک‌DEX `classes.dex` = **۸٬۷۰۲٬۷۹۲ بایت**، `mapping.prt` = **۹٬۵۹۱٬۹۹۸ بایت**، بدون `missing_rules.txt`).
-- پایپ‌لاین GitHub Actions (`.github/workflows/android-ci.yml`) اجرا می‌کند:
-  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain`
-  - بررسی بدون امضای Release (`:app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:mergeDexRelease :app:lintVitalRelease`) و ساخت امضاشده (`:app:assembleRelease :app:bundleRelease`) تنها هنگام وجود سکرت‌های `KEYSTORE_BASE64`، `STORE_PASSWORD` و `KEY_PASSWORD` (`keyAlias = "upload"`).
-  - آپلود گزارش‌های XML/HTML آزمون‌ها با `if: always()` (در موفقیت و شکست)، گزارش‌های Android Lint (`HTML/XML/TXT`) و خروجی `jambazi-debug-apk` (و `jambazi-release-signed` در صورت تأمین سکرت‌های امضا).
+- پایپ‌لاین GitHub Actions (`.github/workflows/android-ci.yml`) شامل کش artifacts روبوالکتریک (`~/.m2/repository/org/robolectric` و `~/.robolectric`)، محافظ تلاش مجدد برای خطای موقت `HTTP 429`، و مرحله بررسی بدون امضای `:app:assembleRelease :app:lintVitalRelease` است.
+- در فاز ۶۸ (`v1.5.0`, `applicationId = "com.jambazi.app"`):
+  - `app-debug.apk`: **۳۳٬۰۵۶٬۲۲۲ بایت (۳۱.۵۲ MB)**
+  - `app-release.apk` (بهینه‌شده با R8 و Resource Shrinking): **۱۰٬۳۴۶٬۰۷۸ بایت (۹.۸۷ MB)**
 
 برای ساخت نسخه دیباگ در محیط محلی (در صورت نبود `debug.keystore` در ریشه پروژه، ابتدا کلید دیباگ بسازید):
 
