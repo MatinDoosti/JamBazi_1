@@ -93,26 +93,125 @@ class KahrobaRulesEngineTest {
     }
 
     @Test
-    fun reserveEnforces3CardLimitAndGrantsGoldWhenAvailable() {
+    fun reserveEnforces3CardLimitAndRejectsBlindDeckReserveAcrossAllVariants() {
+        for (variant in listOf(
+            KahrobaVariant.MARKET_EXHAUSTION,
+            KahrobaVariant.CLASSIC_15,
+            KahrobaVariant.CITIES_OF_KAHROBA
+        )) {
+            val ps = participants(2)
+            val p1 = ps[0].playerId
+            val p2 = ps[1].playerId
+            val sm = KahrobaStateMachine(
+                config = KahrobaRulesConfig(variant = variant),
+                initialParticipants = ps,
+                matchSeed = byteArrayOf(7, 7, 7, 7)
+            )
+            val blindRejected = sm.applyCommandForActor(p1, KahrobaCommand.ReserveDeckTop(tier = 1))
+            assertTrue("Blind deck reserve must be rejected in $variant", blindRejected is GameTransitionOutcome.Rejected)
+            assertEquals(p1, sm.state.activePlayerId)
+            assertEquals(KahrobaConstants.GOLD_TOKEN_SUPPLY, sm.state.bankCount(KahrobaGem.GOLD))
+
+            repeat(3) { idx ->
+                val r1 = sm.applyCommandForActor(p1, KahrobaCommand.ReserveBoardCard(tier = 1, slot = idx))
+                assertTrue(r1 is GameTransitionOutcome.Applied)
+                val r2 = sm.applyCommandForActor(p2, KahrobaCommand.ReserveBoardCard(tier = 2, slot = idx))
+                assertTrue(r2 is GameTransitionOutcome.Applied)
+            }
+            assertEquals(3, sm.state.playerState(p1)?.reservedCards?.size)
+            assertEquals(3, sm.state.playerState(p1)?.tokenCount(KahrobaGem.GOLD))
+            assertEquals(2, sm.state.playerState(p2)?.tokenCount(KahrobaGem.GOLD))
+            assertEquals(0, sm.state.bankCount(KahrobaGem.GOLD))
+
+            // 4th reserve rejected!
+            val overflow = sm.applyCommandForActor(p1, KahrobaCommand.ReserveBoardCard(tier = 3, slot = 0))
+            assertTrue(overflow is GameTransitionOutcome.Rejected)
+        }
+    }
+
+    @Test
+    fun reservedCardRequiresFullTokenPaymentWithZeroBonusDiscount() {
+        val ps = participants(2)
+        val p1 = ps[0].playerId
+        val targetCard = KahrobaCard(
+            id = 88,
+            tier = 2,
+            bonusGem = KahrobaGem.SAPPHIRE,
+            prestigePoints = 3,
+            cost = mapOf(KahrobaGem.EMERALD to 5),
+            artMotif = KahrobaArtMotif.MERCHANT_SHIP
+        )
+        // Player has 5 permanent EMERALD bonuses (so market card would cost 0!),
+        // but only 3 EMERALD tokens and 1 GOLD token -> total 4 < 5 printed cost!
+        val emeraldBonuses = List(5) { idx ->
+            KahrobaCard(500 + idx, 1, KahrobaGem.EMERALD, 0, emptyMap(), KahrobaArtMotif.MINE_LANTERN)
+        }
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(4, 3, 2, 1))
+        val notEnoughTokens = base.players[0].copy(
+            purchasedCards = emeraldBonuses,
+            reservedCards = listOf(KahrobaReservedCard(targetCard, isBlindReserved = false)),
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(
+                KahrobaGem.EMERALD to 3,
+                KahrobaGem.GOLD to 1
+            )
+        )
+        val stateFail = base.copy(players = listOf(notEnoughTokens, base.players[1]))
+        assertTrue("Market payment with bonuses would be affordable", notEnoughTokens.canAfford(targetCard))
+        assertFalse("Reserved payment must ignore permanent bonuses", notEnoughTokens.canAffordReserved(targetCard))
+        val rejected = KahrobaRulesEngine.purchaseReservedCard(stateFail, p1, targetCard.id, logicalMs = 1L)
+        assertTrue(rejected is KahrobaRulesEngine.TransitionResult.Rejected)
+
+        // Now give 2 GOLD tokens (3 EMERALD + 2 GOLD = 5 full printed cost) -> SUCCEEDS and deducts exact tokens!
+        val enoughTokens = notEnoughTokens.copy(
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(
+                KahrobaGem.EMERALD to 3,
+                KahrobaGem.GOLD to 2
+            )
+        )
+        val stateOk = base.copy(players = listOf(enoughTokens, base.players[1]))
+        val ok = KahrobaRulesEngine.purchaseReservedCard(stateOk, p1, targetCard.id, logicalMs = 2L)
+            as KahrobaRulesEngine.TransitionResult.Ok
+        val afterP1 = ok.newState.playerState(p1)!!
+        assertEquals(0, afterP1.reservedCards.size)
+        assertEquals(0, afterP1.tokenCount(KahrobaGem.EMERALD))
+        assertEquals(0, afterP1.tokenCount(KahrobaGem.GOLD))
+        assertEquals(base.bankCount(KahrobaGem.EMERALD) + 3, ok.newState.bankCount(KahrobaGem.EMERALD))
+        assertEquals(base.bankCount(KahrobaGem.GOLD) + 2, ok.newState.bankCount(KahrobaGem.GOLD))
+        assertEquals(3, afterP1.prestigePoints)
+    }
+
+    @Test
+    fun unboughtReservedCardDeductsPrestigePenaltyAcrossAllVariants() {
         val ps = participants(2)
         val p1 = ps[0].playerId
         val p2 = ps[1].playerId
-        val sm = KahrobaStateMachine(initialParticipants = ps, matchSeed = byteArrayOf(7, 7, 7, 7))
+        val unboughtHigh = KahrobaCard(77, 3, KahrobaGem.ONYX, 5, mapOf(KahrobaGem.DIAMOND to 7), KahrobaArtMotif.ROYAL_PALACE)
 
-        repeat(3) { idx ->
-            val r1 = sm.applyCommandForActor(p1, KahrobaCommand.ReserveBoardCard(tier = 1, slot = idx))
-            assertTrue(r1 is GameTransitionOutcome.Applied)
-            val r2 = sm.applyCommandForActor(p2, KahrobaCommand.ReserveDeckTop(tier = 1))
-            assertTrue(r2 is GameTransitionOutcome.Applied)
+        for (variant in listOf(
+            KahrobaVariant.MARKET_EXHAUSTION,
+            KahrobaVariant.CLASSIC_15,
+            KahrobaVariant.CITIES_OF_KAHROBA
+        )) {
+            val base = KahrobaRulesEngine.createInitialState(
+                config = KahrobaRulesConfig(variant = variant),
+                participants = ps,
+                matchSeed = byteArrayOf(1, 1, 2, 3)
+            )
+            // p1 has 15 pts on board + 5-pt unbought reserved card -> net score = 10!
+            val p1State = base.players[0].copy(
+                purchasedCards = List(3) { KahrobaCard(600 + it, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE) },
+                reservedCards = listOf(KahrobaReservedCard(unboughtHigh, isBlindReserved = false))
+            )
+            // p2 has 12 pts cleanly -> net score = 12 -> beats p1 (10)!
+            val p2State = base.players[1].copy(
+                purchasedCards = List(3) { KahrobaCard(700 + it, 3, KahrobaGem.SAPPHIRE, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE) }
+            )
+            val standings = KahrobaRulesEngine.buildStandings(listOf(p1State, p2State), usesCities = variant.usesCities)
+            assertEquals("In $variant, p2 (12) must beat p1 (15 - 5 = 10)", p2, standings[0].playerId)
+            assertEquals(12, standings[0].totalScore)
+            assertEquals(p1, standings[1].playerId)
+            assertEquals(10, standings[1].totalScore)
         }
-        assertEquals(3, sm.state.playerState(p1)?.reservedCards?.size)
-        assertEquals(3, sm.state.playerState(p1)?.tokenCount(KahrobaGem.GOLD))
-        assertEquals(2, sm.state.playerState(p2)?.tokenCount(KahrobaGem.GOLD))
-        assertEquals(0, sm.state.bankCount(KahrobaGem.GOLD))
-
-        // 4th reserve rejected!
-        val overflow = sm.applyCommandForActor(p1, KahrobaCommand.ReserveBoardCard(tier = 2, slot = 0))
-        assertTrue(overflow is GameTransitionOutcome.Rejected)
     }
 
     @Test
@@ -201,7 +300,7 @@ class KahrobaRulesEngineTest {
     }
 
     @Test
-    fun nobleChoiceAllowsOnlyOnePerTurnAndEqualTurnsTieBreakByFewestCards() {
+    fun nobleIsNeverAutoAwardedWorksOutOfTurnAndCapsAtOnePerPlayer() {
         val ps = participants(2)
         val p1 = ps[0].playerId
         val p2 = ps[1].playerId
@@ -237,36 +336,32 @@ class KahrobaRulesEngineTest {
             }
         )
 
+        // Buying card does NOT auto-award a noble and does NOT block turn on CHOOSE_NOBLE
         val buyRes = KahrobaRulesEngine.purchaseBoardCard(staged, p1, tier = 1, slot = 0, logicalMs = 1L)
             as KahrobaRulesEngine.TransitionResult.Ok
-        assertEquals(KahrobaSubPhase.CHOOSE_NOBLE, buyRes.newState.subPhase)
-        assertEquals(listOf(nobleA.id, nobleB.id), buyRes.newState.eligibleNobleIds)
-        assertFalse(buyRes.newState.isFinalRound) // Not yet applied noble
+        assertEquals(KahrobaSubPhase.NORMAL_TURN, buyRes.newState.subPhase)
+        assertEquals(0, buyRes.newState.playerState(p1)?.visitedNobles?.size)
+        assertEquals(p2, buyRes.newState.activePlayerId) // Turn passed cleanly to p2!
 
-        // Player 1 picks exactly 1 noble -> 12 + 3 = 15 pts -> triggers final round so p2 gets equal turn!
+        // Player 1 can claim nobleA OUT-OF-TURN during p2's turn without advancing turn!
         val pickRes = KahrobaRulesEngine.selectNoble(buyRes.newState, p1, nobleA.id, logicalMs = 2L)
             as KahrobaRulesEngine.TransitionResult.Ok
         assertEquals(1, pickRes.newState.playerState(p1)?.visitedNobles?.size)
         assertEquals(15, pickRes.newState.playerState(p1)?.prestigePoints)
         assertEquals(1, pickRes.newState.availableNobles.size)
-        assertTrue(pickRes.newState.isFinalRound)
-        assertEquals(KahrobaPhase.PLAYING, pickRes.newState.phase)
-        assertEquals(p2, pickRes.newState.activePlayerId)
+        assertEquals(p2, pickRes.newState.activePlayerId) // Active turn NOT interrupted!
 
-        // Player 2 takes gems on final turn -> match ends! p2 wins tie-breaker (15 pts, 3 cards vs 15 pts, 12 cards)
-        val finalTurn = KahrobaRulesEngine.takeDifferentGems(
-            pickRes.newState,
-            p2,
-            setOf(KahrobaGem.DIAMOND, KahrobaGem.SAPPHIRE, KahrobaGem.EMERALD),
-            logicalMs = 3L
-        ) as KahrobaRulesEngine.TransitionResult.Ok
-        assertEquals(KahrobaPhase.MATCH_FINISHED, finalTurn.newState.phase)
-        assertEquals(p2, finalTurn.newState.winnerPlayerId)
-        assertEquals(1, finalTurn.newState.standings[0].rank)
-        assertEquals(2, finalTurn.newState.standings[1].rank)
-        assertNotNull(finalTurn.newState.finalRoundTriggeredByPlayerId)
-        assertEquals(p1, finalTurn.newState.finalRoundTriggeredByPlayerId)
-        assertNull(finalTurn.newState.eligibleNobleIds.firstOrNull())
+        // Attempting to claim a 2nd noble MUST be rejected (strict 1-Noble cap!)
+        val secondRejected = KahrobaRulesEngine.selectNoble(pickRes.newState, p1, nobleB.id, logicalMs = 3L)
+        assertTrue(secondRejected is KahrobaRulesEngine.TransitionResult.Rejected)
+
+        // Standings tie-break: both 15 pts, p2 has 3 cards vs p1's 12 cards -> p2 ranks #1!
+        val standings = KahrobaRulesEngine.buildStandings(pickRes.newState.players, usesCities = false)
+        assertEquals(p2, standings[0].playerId)
+        assertEquals(p1, standings[1].playerId)
+        assertEquals(1, standings[0].rank)
+        assertEquals(2, standings[1].rank)
+        assertNull(pickRes.newState.eligibleNobleIds.firstOrNull())
     }
 
     @Test

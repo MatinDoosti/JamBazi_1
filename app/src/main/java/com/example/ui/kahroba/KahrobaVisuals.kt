@@ -32,9 +32,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -225,7 +228,7 @@ fun resolveTierRowArtIndices(rowCards: List<KahrobaCard?>): Map<Int, Int> {
     val result = HashMap<Int, Int>()
     rowCards.forEach { card ->
         if (card == null || card.isRedacted) return@forEach
-        var candidate = (((card.id * 7) + (card.bonusGem.ordinal * 3)) and 0x7fffffff) % 6 + 1
+        var candidate = (((card.id * 11) + (card.bonusGem.ordinal * 5) + (card.tier * 3)) and 0x7fffffff) % 6 + 1
         var guard = 0
         while (candidate in used && guard < 6) {
             candidate = (candidate % 6) + 1
@@ -268,7 +271,7 @@ fun kahrobaCardArtDrawableRes(tier: Int, variantIndex: Int): Int {
 }
 
 fun kahrobaCardArtDrawableRes(card: KahrobaCard, artIndexOverride: Int? = null): Int {
-    val idx = artIndexOverride ?: ((((card.id * 7) + (card.bonusGem.ordinal * 3)) and 0x7fffffff) % 6 + 1)
+    val idx = artIndexOverride ?: ((((card.id * 11) + (card.bonusGem.ordinal * 5) + (card.tier * 3)) and 0x7fffffff) % 6 + 1)
     return kahrobaCardArtDrawableRes(card.tier, idx)
 }
 
@@ -627,171 +630,184 @@ fun KahrobaDevelopmentCardView(
         else -> Modifier
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .offset(y = if (isSelected) (-2).dp else 0.dp)
-            .clip(RoundedCornerShape(corner))
-            .background(Color(0xFF0F172A))
-            .border(borderWidth, borderColor, RoundedCornerShape(corner))
-            .then(interactionModifier)
-    ) {
-        val totalH = maxHeight
-        val isMini = totalH < 66.dp
-        val headerH = if (isCompact) (totalH * 0.28f).coerceIn(15.dp, 24.dp) else 42.dp
-        val costAvail = (totalH - headerH - 4.dp).coerceAtLeast(24.dp)
-        val costSpacing = if (isMini) 1.dp else if (isCompact) 1.6.dp else 4.dp
-        val costRowH = if (isCompact) {
-            ((costAvail - costSpacing * (costEntries.size.coerceAtLeast(1))) / costEntries.size.coerceAtLeast(3))
-                .coerceIn(10.dp, 15.dp)
-        } else {
-            24.dp
-        }
-        val costIconDp = if (isCompact) (costRowH - 2.dp).coerceIn(8.dp, 12.5.dp) else 19.dp
-        val costFontSp = if (isCompact) (costRowH.value * 0.72f).coerceIn(7.5f, 10.5f).sp else 14.sp
-        val prestigeSp = if (isCompact) (headerH.value * 0.72f).coerceIn(10f, 16f).sp else 28.sp
-        val gemMedallionDp = if (isCompact) (headerH - 4.dp).coerceIn(12.dp, 19.dp) else 32.dp
-
-        // Full-bleed oil painting illustration (never duplicated on the same tier row!)
-        Image(
-            painter = painterResource(id = kahrobaCardArtDrawableRes(card, artIndexOverride)),
-            contentDescription = "${card.bonusGem.titleFa} سطح ${card.tier}",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        // Subtle gradient vignette so English numerals & chip icons stay razor sharp
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.28f),
-                        0.32f to Color.Transparent,
-                        0.70f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = 0.42f)
-                    )
-                )
-        )
-
-        // Top Frosted Ribbon Band (~28% height): English prestige (left) + chip-style gem medallion (right)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(headerH)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xA8111827),
-                            gc.ribbonTint.copy(alpha = 0.56f),
-                            Color(0xA8111827)
-                        )
-                    )
-                )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(
+            modifier = modifier
+                .offset(y = if (isSelected) (-2).dp else 0.dp)
+                .clip(RoundedCornerShape(corner))
+                .background(Color(0xFF0F172A))
+                .border(borderWidth, borderColor, RoundedCornerShape(corner))
+                .then(interactionModifier)
         ) {
-            Row(
+            val totalH = maxHeight
+            val isMini = totalH < 72.dp
+            val headerH = if (isCompact) (totalH * 0.27f).coerceIn(14.dp, 22.dp) else 42.dp
+            val costAvail = (totalH - headerH - 5.dp).coerceAtLeast(22.dp)
+            val entryCount = costEntries.size.coerceAtLeast(1)
+            val costSpacing = when {
+                !isCompact -> 4.dp
+                entryCount >= 4 -> 0.8.dp
+                isMini -> 1.dp
+                else -> 1.4.dp
+            }
+            val costRowH = if (isCompact) {
+                val raw = (costAvail - costSpacing * (entryCount - 1).coerceAtLeast(0)) / entryCount.toFloat()
+                raw.coerceIn(7.5.dp, if (entryCount >= 4) 11.2.dp else 14.dp)
+            } else {
+                24.dp
+            }
+            val costIconDp = if (isCompact) (costRowH - 1.5.dp).coerceIn(6.dp, 12.dp) else 19.dp
+            val costFontSp = if (isCompact) (costRowH.value * 0.74f).coerceIn(6.5f, 10.sp.value).sp else 14.sp
+            val prestigeSp = if (isCompact) (headerH.value * 0.74f).coerceIn(9.5f, 15.5f).sp else 28.sp
+            val gemMedallionDp = if (isCompact) (headerH - 4.dp).coerceIn(10.dp, 18.dp) else 32.dp
+
+            // Full-bleed oil painting illustration (never duplicated on the same tier row!)
+            Image(
+                painter = painterResource(id = kahrobaCardArtDrawableRes(card, artIndexOverride)),
+                contentDescription = "${card.bonusGem.titleFa} سطح ${card.tier}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Subtle gradient vignette so English numerals & chip icons stay razor sharp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = if (isCompact) 3.dp else 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (card.prestigePoints > 0) {
-                    Text(
-                        text = card.prestigePoints.toString(),
-                        style = kahrobaTightTextStyle(
-                            fontSize = prestigeSp,
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.92f),
-                                offset = Offset(1.2f, 1.4f),
-                                blurRadius = 3f
-                            )
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.28f),
+                            0.32f to Color.Transparent,
+                            0.70f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.42f)
                         )
                     )
-                } else {
-                    Spacer(modifier = Modifier.size(1.dp))
-                }
-                KahrobaChipGemMedallion(
-                    gem = card.bonusGem,
-                    size = gemMedallionDp,
-                    ringWidth = if (isCompact) 1.dp else 1.8.dp
-                )
-            }
+            )
+
+            // Top Frosted Ribbon Band (~27% height): English prestige (left) + chip-style gem medallion (right)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.8.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(Color.White.copy(alpha = 0.52f))
-            )
-        }
-
-        // Bottom-Left Vertical Cost Column: English digit + miniature chip-gem icon right beside it!
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(
-                    start = if (isCompact) 2.5.dp else 7.dp,
-                    bottom = if (isCompact) 2.5.dp else 7.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(costSpacing)
-        ) {
-            costEntries.forEach { (gem, qty) ->
-                val cGem = kahrobaGemColors(gem)
+                    .height(headerH)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xA8111827),
+                                gc.ribbonTint.copy(alpha = 0.56f),
+                                Color(0xA8111827)
+                            )
+                        )
+                    )
+            ) {
                 Row(
                     modifier = Modifier
-                        .height(costRowH)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(cGem.badgeBg.copy(alpha = 0.96f))
-                        .border(
-                            width = if (isCompact) 0.9.dp else 1.4.dp,
-                            color = Color.White.copy(alpha = 0.92f),
-                            shape = RoundedCornerShape(999.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = if (isCompact) 3.dp else 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (card.prestigePoints > 0) {
+                        Text(
+                            text = card.prestigePoints.toString(),
+                            style = kahrobaTightTextStyle(
+                                fontSize = prestigeSp,
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.92f),
+                                    offset = Offset(1.2f, 1.4f),
+                                    blurRadius = 3f
+                                )
+                            )
                         )
-                        .padding(start = if (isCompact) 3.dp else 6.dp, end = if (isCompact) 1.5.dp else 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 1.5.dp else 3.dp)
+                    } else {
+                        Spacer(modifier = Modifier.size(1.dp))
+                    }
+                    KahrobaChipGemMedallion(
+                        gem = card.bonusGem,
+                        size = gemMedallionDp,
+                        ringWidth = if (isCompact) 1.dp else 1.8.dp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.8.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(Color.White.copy(alpha = 0.52f))
+                )
+            }
+
+            // Bottom-Left Vertical Cost Column strictly constrained BELOW the top frosted strip!
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = headerH + if (isCompact) 2.dp else 6.dp,
+                        start = if (isCompact) 2.dp else 7.dp,
+                        bottom = if (isCompact) 2.dp else 7.dp
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    verticalArrangement = Arrangement.spacedBy(costSpacing)
+                ) {
+                    costEntries.forEach { (gem, qty) ->
+                        val cGem = kahrobaGemColors(gem)
+                        Row(
+                            modifier = Modifier
+                                .height(costRowH)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(cGem.badgeBg.copy(alpha = 0.96f))
+                                .border(
+                                    width = if (isCompact) 0.85.dp else 1.4.dp,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    shape = RoundedCornerShape(999.dp)
+                                )
+                                .padding(start = if (isCompact) 2.5.dp else 6.dp, end = if (isCompact) 1.2.dp else 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 1.2.dp else 3.dp)
+                        ) {
+                            Text(
+                                text = qty.toString(),
+                                style = kahrobaTightTextStyle(
+                                    fontSize = costFontSp,
+                                    color = cGem.badgeText,
+                                    fontWeight = FontWeight.Black
+                                )
+                            )
+                            Image(
+                                painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(costIconDp)
+                                    .clip(CircleShape)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Small glowing corner check when affordable & not in mini reserve strip
+            if (isAffordable && !isMini) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(if (isCompact) 2.5.dp else 7.dp)
+                        .size(if (isCompact) 13.dp else 24.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF059669))
+                        .border(1.dp, Color(0xFFECFDF5), CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = qty.toString(),
+                        text = "✓",
                         style = kahrobaTightTextStyle(
-                            fontSize = costFontSp,
-                            color = cGem.badgeText,
+                            fontSize = if (isCompact) 8.5.sp else 14.sp,
+                            color = Color.White,
                             fontWeight = FontWeight.Black
                         )
                     )
-                    Image(
-                        painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(costIconDp)
-                            .clip(CircleShape)
-                    )
                 }
-            }
-        }
-
-        // Small glowing corner check when affordable & not in mini reserve strip
-        if (isAffordable && !isMini) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(if (isCompact) 2.5.dp else 7.dp)
-                    .size(if (isCompact) 13.dp else 24.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF059669))
-                    .border(1.dp, Color(0xFFECFDF5), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "✓",
-                    style = kahrobaTightTextStyle(
-                        fontSize = if (isCompact) 8.5.sp else 14.sp,
-                        color = Color.White,
-                        fontWeight = FontWeight.Black
-                    )
-                )
             }
         }
     }
@@ -866,50 +882,48 @@ fun KahrobaDeckBackView(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        Column(
-            modifier = Modifier.padding(horizontal = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            if (remainingCount != null) {
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 24.dp, minHeight = 19.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xDD0F172A))
-                        .border(1.dp, Color(0xDDFDE68A), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = remainingCount.toString(),
-                        style = kahrobaTightTextStyle(
-                            fontSize = 11.sp,
-                            color = Color(0xFFFFFBEB),
-                            fontWeight = FontWeight.Black
-                        )
+        if (remainingCount != null) {
+            // Tucked neatly at top-right corner so the golden «کهربا» calligraphy stays completely unobstructed!
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 3.dp, end = 3.dp)
+                    .sizeIn(minWidth = 22.dp, minHeight = 16.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xE60F172A))
+                    .border(1.dp, Color(0xEEFDE68A), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = remainingCount.toString(),
+                    style = kahrobaTightTextStyle(
+                        fontSize = 10.sp,
+                        color = Color(0xFFFFFBEB),
+                        fontWeight = FontWeight.Black
                     )
-                }
+                )
             }
-            if (labelOverride != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xCC0F172A))
-                        .padding(horizontal = 4.dp, vertical = 1.5.dp)
-                ) {
-                    Text(
-                        text = labelOverride,
-                        style = kahrobaTightTextStyle(
-                            fontSize = 8.5.sp,
-                            color = Color(0xFFFEF3C7),
-                            fontWeight = FontWeight.Bold,
-                            lineHeightMultiplier = 1.2f
-                        ),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+        }
+        if (labelOverride != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xCC0F172A))
+                    .padding(horizontal = 4.dp, vertical = 1.5.dp)
+            ) {
+                Text(
+                    text = labelOverride,
+                    style = kahrobaTightTextStyle(
+                        fontSize = 8.5.sp,
+                        color = Color(0xFFFEF3C7),
+                        fontWeight = FontWeight.Bold,
+                        lineHeightMultiplier = 1.2f
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1252,123 +1266,223 @@ fun KahrobaPlayerColorColumn(
     ) {
         val colW = maxWidth
         val colH = maxHeight
-        val baseCardH = (colH * 0.62f).coerceIn(36.dp, 72.dp)
+        val headerBarH = 14.dp
+        val stackAreaH = (colH - headerBarH - 2.dp).coerceAtLeast(24.dp)
+        val baseCardH = (stackAreaH * 0.62f).coerceIn(32.dp, 68.dp)
 
-        // Subtle bonus counter tag at top of column
-        if (sortedCards.isEmpty()) {
-            // Empty color slot: show subtle recessed gem medallion icon
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+        val headerBg = when (gem) {
+            KahrobaGem.DIAMOND -> Color(0xFF64748B) // High contrast for crisp white text!
+            else -> gc.badgeBg
+        }
+        val headerLabel = if (sortedCards.isEmpty()) "0" else "${sortedCards.size}×"
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Fixed slim colored header strip ABOVE the card stack with high-contrast WHITE text
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerBarH)
+                    .clip(RoundedCornerShape(3.5.dp))
+                    .background(if (sortedCards.isEmpty()) headerBg.copy(alpha = 0.72f) else headerBg)
+                    .border(
+                        width = 0.7.dp,
+                        color = if (sortedCards.isEmpty()) Color.White.copy(alpha = 0.30f) else Color(0xCCFDE68A),
+                        shape = RoundedCornerShape(3.5.dp)
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(gc.badgeBg.copy(alpha = 0.35f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "0",
-                        style = kahrobaTightTextStyle(
-                            fontSize = 8.5.sp,
-                            color = gc.badgeText.copy(alpha = 0.75f),
-                            fontWeight = FontWeight.Black
-                        )
+                Text(
+                    text = headerLabel,
+                    style = kahrobaTightTextStyle(
+                        fontSize = 8.8.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        shadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0.5f, 0.7f), 1.5f)
                     )
-                }
-                KahrobaChipGemMedallion(
-                    gem = gem,
-                    size = (colW * 0.56f).coerceIn(18.dp, 28.dp),
-                    ringWidth = 1.dp,
-                    modifier = Modifier.alpha(0.32f)
                 )
-                Spacer(modifier = Modifier.height(6.dp))
             }
-        } else {
-            // Cascading purchased cards sorted by prestige — EVERY card's top prestige header stays visible!
-            val extraCards = (sortedCards.size - 1).coerceAtLeast(0)
-            val maxStackSpace = (colH - baseCardH).coerceAtLeast(0.dp)
-            val headerPeekDp = if (extraCards == 0) {
-                0.dp
-            } else {
-                val naturalPeek = 17.dp
-                val maxFitPeek = (maxStackSpace / extraCards.toFloat())
-                minOf(naturalPeek, maxFitPeek).coerceAtLeast(9.dp)
-            }
-            val effectiveCardH = (colH - headerPeekDp * extraCards).coerceIn(28.dp, baseCardH)
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                sortedCards.forEachIndexed { idx, card ->
-                    val yOffset = headerPeekDp * idx
-                    val isTopCard = idx == sortedCards.lastIndex
-                    Box(
+            // Card Stack Region strictly below the fixed header strip
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                if (sortedCards.isEmpty()) {
+                    KahrobaChipGemMedallion(
+                        gem = gem,
+                        size = (colW * 0.56f).coerceIn(18.dp, 28.dp),
+                        ringWidth = 1.dp,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (isTopCard) effectiveCardH else headerPeekDp + 10.dp)
-                            .offset(y = yOffset)
-                            .clip(RoundedCornerShape(5.dp))
-                            .border(0.9.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(5.dp))
-                    ) {
-                        // Card painting background
-                        Image(
-                            painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        // Frosted prestige header strip ALWAYS visible on every cascaded card!
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(15.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xC80F172A), gc.ribbonTint.copy(alpha = 0.70f), Color(0xC80F172A))
-                                    )
-                                )
-                                .padding(horizontal = 2.5.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (card.prestigePoints > 0) card.prestigePoints.toString() else "",
-                                style = kahrobaTightTextStyle(
-                                    fontSize = 9.5.sp,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Black,
-                                    shadow = Shadow(Color.Black, Offset(0.6f, 0.8f), 2f)
-                                )
-                            )
-                            KahrobaChipGemMedallion(
-                                gem = card.bonusGem,
-                                size = 10.5.dp,
-                                ringWidth = 0.7.dp
-                            )
+                            .align(Alignment.Center)
+                            .alpha(0.32f)
+                    )
+                } else {
+                    val useCompactZeroStrips = sortedCards.size >= 5
+                    val prestigeCards = sortedCards.filter { it.prestigePoints > 0 }
+                    val zeroCards = sortedCards.filter { it.prestigePoints == 0 }
+
+                    if (useCompactZeroStrips) {
+                        // Prestige cards (> 0) stay readable with >= 13.dp strips; 0-pt cards collapse cleanly into 4.5.dp colored edges!
+                        val zeroStripStep = 4.5.dp
+                        val zeroTotalH = zeroStripStep * zeroCards.size
+                        val availForPrestige = (stackAreaH - zeroTotalH - baseCardH).coerceAtLeast(0.dp)
+                        val prestigeStep = if (prestigeCards.isEmpty()) {
+                            0.dp
+                        } else {
+                            (availForPrestige / prestigeCards.size.toFloat()).coerceIn(12.dp, 15.dp)
                         }
-                    }
-                }
-                // Compact total count badge at top-center edge if 2+ cards
-                if (sortedCards.size >= 2) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(y = 1.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xDD0F172A))
-                            .border(0.7.dp, Color(0xFFFDE68A), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 4.dp, vertical = 0.5.dp)
-                    ) {
-                        Text(
-                            text = "${sortedCards.size}×",
-                            style = kahrobaTightTextStyle(
-                                fontSize = 7.5.sp,
-                                color = Color(0xFFFDE047),
-                                fontWeight = FontWeight.Black
-                            )
-                        )
+                        var curY = 0.dp
+
+                        // Draw prestige-bearing cards first at top
+                        prestigeCards.forEachIndexed { idx, card ->
+                            val isOnlyAndLast = zeroCards.isEmpty() && idx == prestigeCards.lastIndex
+                            val cardH = if (isOnlyAndLast) {
+                                (stackAreaH - curY).coerceIn(24.dp, baseCardH)
+                            } else {
+                                prestigeStep + 10.dp
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(cardH)
+                                    .offset(y = curY)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .border(0.8.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                            ) {
+                                Image(
+                                    painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(13.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xD00F172A), gc.ribbonTint.copy(alpha = 0.72f), Color(0xD00F172A))
+                                            )
+                                        )
+                                        .padding(horizontal = 2.5.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = card.prestigePoints.toString(),
+                                        style = kahrobaTightTextStyle(
+                                            fontSize = 8.8.sp,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Black,
+                                            shadow = Shadow(Color.Black, Offset(0.5f, 0.7f), 1.5f)
+                                        )
+                                    )
+                                    KahrobaChipGemMedallion(
+                                        gem = card.bonusGem,
+                                        size = 9.5.dp,
+                                        ringWidth = 0.6.dp
+                                    )
+                                }
+                            }
+                            curY += prestigeStep
+                        }
+
+                        // Collapse 0-point cards cleanly into slim colored card-edge strips (no overlapping numbers/circles!)
+                        zeroCards.forEachIndexed { idx, card ->
+                            val isBottomCard = idx == zeroCards.lastIndex
+                            if (isBottomCard) {
+                                val remH = (stackAreaH - curY).coerceIn(22.dp, baseCardH)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(remH)
+                                        .offset(y = curY)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .border(0.8.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .offset(y = curY)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(if (idx % 2 == 0) gc.primary else gc.deep)
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+                                )
+                            }
+                            curY += zeroStripStep
+                        }
+                    } else {
+                        val extraCards = (sortedCards.size - 1).coerceAtLeast(0)
+                        val maxStackSpace = (stackAreaH - baseCardH).coerceAtLeast(0.dp)
+                        val headerPeekDp = if (extraCards == 0) {
+                            0.dp
+                        } else {
+                            val naturalPeek = 15.dp
+                            val maxFitPeek = (maxStackSpace / extraCards.toFloat())
+                            minOf(naturalPeek, maxFitPeek).coerceAtLeast(10.dp)
+                        }
+                        val effectiveCardH = (stackAreaH - headerPeekDp * extraCards).coerceIn(24.dp, baseCardH)
+
+                        sortedCards.forEachIndexed { idx, card ->
+                            val yOffset = headerPeekDp * idx
+                            val isTopCard = idx == sortedCards.lastIndex
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(if (isTopCard) effectiveCardH else headerPeekDp + 9.dp)
+                                    .offset(y = yOffset)
+                                    .clip(RoundedCornerShape(4.5.dp))
+                                    .border(0.9.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.5.dp))
+                            ) {
+                                Image(
+                                    painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xC80F172A), gc.ribbonTint.copy(alpha = 0.70f), Color(0xC80F172A))
+                                            )
+                                        )
+                                        .padding(horizontal = 2.5.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (card.prestigePoints > 0) card.prestigePoints.toString() else "",
+                                        style = kahrobaTightTextStyle(
+                                            fontSize = 9.sp,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Black,
+                                            shadow = Shadow(Color.Black, Offset(0.6f, 0.8f), 2f)
+                                        )
+                                    )
+                                    KahrobaChipGemMedallion(
+                                        gem = card.bonusGem,
+                                        size = 10.dp,
+                                        ringWidth = 0.7.dp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

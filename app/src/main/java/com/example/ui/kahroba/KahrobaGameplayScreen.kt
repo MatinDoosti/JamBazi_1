@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -94,6 +95,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaCity
@@ -137,7 +140,6 @@ private sealed interface KahrobaStagedAction {
     data class BuyBoard(val tier: Int, val slot: Int, val card: KahrobaCard) : KahrobaStagedAction
     data class BuyReserved(val card: KahrobaCard) : KahrobaStagedAction
     data class ReserveBoard(val tier: Int, val slot: Int, val card: KahrobaCard) : KahrobaStagedAction
-    data class ReserveDeck(val tier: Int) : KahrobaStagedAction
 }
 
 private data class KahrobaNobleBannerEvent(
@@ -366,7 +368,7 @@ fun KahrobaGameplayScreen(
                 KahrobaEventKind.CARD_PURCHASED -> {
                     GameSfxSynthesizer.play(GameSfxCue.CARD_PURCHASE_CHIME, soundEffectsEnabled)
                     if (ev.pointsGained > 0) {
-                        popupText = "+${ev.pointsGained} امتیاز"
+                        popupText = "\u2066+${ev.pointsGained}\u2069 امتیاز"
                         popupTrigger = ev.sequence
                     }
                     if (!GamePacingConfig.instantForTests) {
@@ -427,9 +429,9 @@ fun KahrobaGameplayScreen(
                 }
                 KahrobaEventKind.NOBLE_VISITED -> {
                     GameSfxSynthesizer.play(GameSfxCue.NOBLE_VISIT_FANFARE, soundEffectsEnabled)
-                    nobleBanner = KahrobaNobleBannerEvent(ev.sequence, "اشراف‌زاده آمد +3")
+                    nobleBanner = KahrobaNobleBannerEvent(ev.sequence, "اشراف‌زاده آمد \u2066+3\u2069")
                     burstTrigger = ev.sequence
-                    popupText = "+3 اشراف‌زاده"
+                    popupText = "\u2066+3\u2069 اشراف‌زاده"
                     popupTrigger = ev.sequence
                 }
                 KahrobaEventKind.CITY_CLAIMED -> {
@@ -456,10 +458,13 @@ fun KahrobaGameplayScreen(
         stagedGems.size == requiredDiffCount &&
         requiredDiffCount > 0
     val isReserveModeActive = stagedAction is KahrobaStagedAction.GoldReserveMode ||
-        stagedAction is KahrobaStagedAction.ReserveBoard ||
-        stagedAction is KahrobaStagedAction.ReserveDeck
+        stagedAction is KahrobaStagedAction.ReserveBoard
     val isDiscardMode = isMyTurn && state.subPhase == KahrobaSubPhase.DISCARD_TOKENS
-    val isChooseNobleMode = isMyTurn && state.subPhase == KahrobaSubPhase.CHOOSE_NOBLE
+    val isChooseNobleMode = localPlayer != null &&
+        !state.variant.usesCities &&
+        state.phase == KahrobaPhase.PLAYING &&
+        localPlayer.visitedNobles.isEmpty() &&
+        state.availableNobles.any { localPlayer.meetsNoble(it) }
     val excessToReturn = if (localPlayer != null) state.excessTokensToDiscard(localPlayer) else 0
     val discardPickedTotal = discardSelection.values.sum()
 
@@ -471,7 +476,7 @@ fun KahrobaGameplayScreen(
 
     fun onBankGemTap(gem: KahrobaGem) {
         if (!isMyTurn || state.subPhase != KahrobaSubPhase.NORMAL_TURN) return
-        val player = localPlayer ?: return
+        val player = localPlayer
         GameSfxSynthesizer.play(GameSfxCue.GEM_CHIP_CLINK, soundEffectsEnabled)
 
         if (gem == KahrobaGem.GOLD) {
@@ -521,14 +526,6 @@ fun KahrobaGameplayScreen(
         inspectedCard = KahrobaSelectedCard.BoardCard(tier, slot, card, artIndex)
     }
 
-    fun onDeckTap(tier: Int, remaining: Int) {
-        if (!isMyTurn || state.subPhase != KahrobaSubPhase.NORMAL_TURN) return
-        val player = localPlayer ?: return
-        if (remaining <= 0 || player.reservedCards.size >= KahrobaConstants.MAX_RESERVED_CARDS) return
-        stagedGems = emptyMap()
-        stagedAction = KahrobaStagedAction.ReserveDeck(tier)
-    }
-
     fun onReservedCardTap(card: KahrobaCard, isBlind: Boolean) {
         if (localPlayer == null) return
         val isHiddenHotseat = isHotseatMultiPlayer && isBlind && card.id !in revealedBlindCardIds
@@ -537,7 +534,8 @@ fun KahrobaGameplayScreen(
             return
         }
         if (card.isRedacted) return
-        if (isMyTurn && state.subPhase == KahrobaSubPhase.NORMAL_TURN && localPlayer.canAfford(card)) {
+        // Always exit Gold Reserve mode and stage direct purchase when affordable with tokens only!
+        if (isMyTurn && state.subPhase == KahrobaSubPhase.NORMAL_TURN && localPlayer.canAffordReserved(card)) {
             stagedGems = emptyMap()
             stagedAction = if ((stagedAction as? KahrobaStagedAction.BuyReserved)?.card?.id == card.id) {
                 null
@@ -551,7 +549,7 @@ fun KahrobaGameplayScreen(
 
     fun onTapOwnedChipToDiscard(gem: KahrobaGem) {
         if (!isDiscardMode) return
-        val player = localPlayer ?: return
+        val player = localPlayer
         val owned = player.tokenCount(gem)
         if (owned <= 0) return
         val cur = discardSelection[gem] ?: 0
@@ -598,8 +596,8 @@ fun KahrobaGameplayScreen(
         }
         stagedAction is KahrobaStagedAction.BuyReserved && localPlayer != null -> {
             val buy = stagedAction as KahrobaStagedAction.BuyReserved
-            val pay = KahrobaRulesEngine.computePayment(localPlayer, buy.card)
-            pendingTextFa = "خرید رزرو — پرداخت: ${formatKahrobaPaymentFa(pay)}"
+            val pay = KahrobaRulesEngine.computeReservedPayment(localPlayer, buy.card)
+            pendingTextFa = "خرید کارت رزروشده — پرداخت: ${formatKahrobaPaymentFa(pay)}"
             canConfirmPending = isMyTurn && pay.canAfford
             executePendingAction = {
                 onPurchaseReservedCard(buy.card.id)
@@ -608,7 +606,7 @@ fun KahrobaGameplayScreen(
         }
         stagedAction is KahrobaStagedAction.ReserveBoard -> {
             val res = stagedAction as KahrobaStagedAction.ReserveBoard
-            val goldNote = if (state.bankCount(KahrobaGem.GOLD) > 0) " (\u200E+1\u200E طلا)" else ""
+            val goldNote = if (state.bankCount(KahrobaGem.GOLD) > 0) " (\u2066+1\u2069 طلا)" else ""
             pendingTextFa = "رزرو این کارت از روی میز$goldNote"
             canConfirmPending = isMyTurn
             executePendingAction = {
@@ -616,19 +614,9 @@ fun KahrobaGameplayScreen(
                 stagedAction = null
             }
         }
-        stagedAction is KahrobaStagedAction.ReserveDeck -> {
-            val res = stagedAction as KahrobaStagedAction.ReserveDeck
-            val goldNote = if (state.bankCount(KahrobaGem.GOLD) > 0) " (\u200E+1\u200E طلا)" else ""
-            pendingTextFa = "رزرو کور از دسته سطح ${res.tier}$goldNote"
-            canConfirmPending = isMyTurn
-            executePendingAction = {
-                onReserveDeckTop(res.tier)
-                stagedAction = null
-            }
-        }
         stagedAction is KahrobaStagedAction.GoldReserveMode -> {
-            val goldNote = if (state.bankCount(KahrobaGem.GOLD) > 0) " (\u200E+1\u200E طلا)" else ""
-            pendingTextFa = "حالت رزرو$goldNote: یک کارت یا دسته را لمس کنید"
+            val goldNote = if (state.bankCount(KahrobaGem.GOLD) > 0) " (\u2066+1\u2069 طلا)" else ""
+            pendingTextFa = "حالت رزرو$goldNote: یکی از کارت‌های روباز بازار را لمس کنید"
             canConfirmPending = false
             executePendingAction = {}
         }
@@ -813,7 +801,10 @@ fun KahrobaGameplayScreen(
                                     }
                                 } else {
                                     state.availableNobles.forEach { noble ->
-                                        val isEligible = isChooseNobleMode && noble.id in state.eligibleNobleIds
+                                        val isEligible = localPlayer != null &&
+                                            state.phase == KahrobaPhase.PLAYING &&
+                                            localPlayer.visitedNobles.isEmpty() &&
+                                            localPlayer.meetsNoble(noble)
                                         KahrobaNobleTileView(
                                             noble = noble,
                                             playerBonuses = myBonuses,
@@ -845,10 +836,6 @@ fun KahrobaGameplayScreen(
                                     val rowCards = state.boardByTier[tier].orEmpty()
                                     val rowArtMap = artIndicesByTier[tier].orEmpty()
                                     val remaining = state.deckCount(tier)
-                                    val deckCanReserve = isMyTurn &&
-                                        state.subPhase == KahrobaSubPhase.NORMAL_TURN &&
-                                        remaining > 0 &&
-                                        localPlayer.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS
 
                                     Row(
                                         modifier = Modifier
@@ -857,14 +844,12 @@ fun KahrobaGameplayScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        // Deck stack (empty dashed '0' slot when remaining == 0!)
+                                        // Deck stack (strictly display-only — NO blind deck reserve!)
                                         KahrobaDeckBackView(
                                             tier = tier,
                                             remainingCount = remaining,
-                                            isReserveTarget = isReserveModeActive && deckCanReserve,
-                                            onClick = if (deckCanReserve) {
-                                                { onDeckTap(tier, remaining) }
-                                            } else null,
+                                            isReserveTarget = false,
+                                            onClick = null,
                                             modifier = Modifier
                                                 .weight(0.84f)
                                                 .fillMaxHeight()
@@ -965,7 +950,7 @@ fun KahrobaGameplayScreen(
                                     val chipEnabled = isMyTurn &&
                                         state.subPhase == KahrobaSubPhase.NORMAL_TURN &&
                                         if (gem.isWild) {
-                                            (localPlayer?.reservedCards?.size ?: 99) < KahrobaConstants.MAX_RESERVED_CARDS
+                                            localPlayer.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS
                                         } else qty > 0
                                     KahrobaBankChipSlot(
                                         gem = gem,
@@ -1093,7 +1078,12 @@ fun KahrobaGameplayScreen(
             is KahrobaSelectedCard.ReservedCard -> sel.card
         }
         val artIdx = (sel as? KahrobaSelectedCard.BoardCard)?.artIndex
-        val payment = KahrobaRulesEngine.computePayment(localPlayer, card)
+        val isReservedInspect = sel is KahrobaSelectedCard.ReservedCard
+        val payment = if (isReservedInspect) {
+            KahrobaRulesEngine.computeReservedPayment(localPlayer, card)
+        } else {
+            KahrobaRulesEngine.computePayment(localPlayer, card)
+        }
         val missingMap = KahrobaGem.STANDARD_GEMS.associateWith { g ->
             val net = payment.netCostAfterBonuses[g] ?: 0
             (net - localPlayer.tokenCount(g)).coerceAtLeast(0)
@@ -1111,7 +1101,11 @@ fun KahrobaGameplayScreen(
             textContentColor = Color(0xFFE2E8F0),
             title = {
                 Text(
-                    text = "کارت سطح ${card.tier} — ${card.bonusGem.titleFa}",
+                    text = if (isReservedInspect) {
+                        "کارت رزروشده سطح ${card.tier} — ${card.bonusGem.titleFa}"
+                    } else {
+                        "کارت سطح ${card.tier} — ${card.bonusGem.titleFa}"
+                    },
                     fontWeight = FontWeight.Black,
                     fontSize = 15.sp
                 )
@@ -1132,6 +1126,15 @@ fun KahrobaGameplayScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        if (isReservedInspect) {
+                            Text(
+                                text = "خرید کارت رزروشده فقط با ژتون (بدون تخفیف کارت دائمی)",
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
                             text = if (payment.canAfford) {
                                 "پرداخت: ${formatKahrobaPaymentFa(payment)}"
@@ -1145,7 +1148,7 @@ fun KahrobaGameplayScreen(
                         )
                         if (sel is KahrobaSelectedCard.BoardCard) {
                             BeveledGameButton(
-                                text = if (state.bankCount(KahrobaGem.GOLD) > 0) "رزرو (\u200E+1\u200E طلا)" else "رزرو کارت",
+                                text = if (state.bankCount(KahrobaGem.GOLD) > 0) "رزرو (\u2066+1\u2069 طلا)" else "رزرو کارت",
                                 enabled = canReserve,
                                 icon = Icons.Filled.Bookmark,
                                 topColor = Color(0xFFF59E0B),
@@ -1302,75 +1305,175 @@ fun KahrobaGameplayScreen(
         )
     }
 
-    // D) Victory Podium Dialog
+    // D) Compact Landscape Victory Podium Dialog — guarantees ALL 2..4 players render with ZERO clipping!
     if (state.phase == KahrobaPhase.MATCH_FINISHED) {
-        val winnerId = state.winnerPlayerId
+        val rankedStandings = if (state.standings.size >= state.players.size && state.standings.isNotEmpty()) {
+            state.standings
+        } else {
+            KahrobaRulesEngine.buildStandings(state.players, state.variant.usesCities)
+        }
+        val winnerId = state.winnerPlayerId ?: rankedStandings.firstOrNull()?.playerId
         val winnerName = winnerId?.let { state.playerState(it)?.displayName } ?: "برنده"
-        AlertDialog(
+        Dialog(
             onDismissRequest = {},
-            containerColor = Color(0xFF111827),
-            titleContentColor = Color(0xFFFEF3C7),
-            textContentColor = Color(0xFFE2E8F0),
-            title = {
-                Text(
-                    text = "پایان مسابقه کهربا!",
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF78350F),
-                        border = BorderStroke(1.5.dp, Color(0xFFFDE047))
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.76f)
+                        .widthIn(min = 300.dp, max = 480.dp)
+                        .testTag("kahroba_victory_dialog"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF111827),
+                    border = BorderStroke(1.5.dp, Color(0xFFFDE047)),
+                    shadowElevation = 12.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Text(
-                            text = "قهرمان: $winnerName",
-                            color = Color(0xFFFFFBEB),
+                            text = "پایان مسابقه کهربا!",
+                            color = Color(0xFFFEF3C7),
                             fontWeight = FontWeight.Black,
                             fontSize = 15.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 6.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                    state.standings.forEach { st ->
-                        val p = state.playerState(st.playerId)
-                        Row(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF78350F),
+                            border = BorderStroke(1.2.dp, Color(0xFFFDE047))
                         ) {
                             Text(
-                                text = "${st.rank}. ${p?.displayName ?: st.playerId.value}",
-                                fontWeight = if (st.rank == 1) FontWeight.Black else FontWeight.Medium,
-                                fontSize = 13.sp
+                                text = "قهرمان: $winnerName",
+                                color = Color(0xFFFFFBEB),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 13.5.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 5.dp)
                             )
-                            Text(
-                                text = "${st.totalScore} امتیاز • ${p?.purchasedCount ?: 0} کارت • ${p?.visitedNobles?.size ?: 0} اشراف",
-                                fontSize = 11.5.sp,
-                                color = Color(0xFFFDE68A),
-                                fontWeight = FontWeight.Bold
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            rankedStandings.forEach { st ->
+                                val p = state.playerState(st.playerId)
+                                val isLocal = localPlayer?.playerId == st.playerId
+                                val penalty = p?.reservedPenaltyPoints ?: 0
+                                val rankMedal = when (st.rank) {
+                                    1 -> "🥇"
+                                    2 -> "🥈"
+                                    3 -> "🥉"
+                                    else -> "${st.rank}."
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("kahroba_victory_row_${st.playerId.value}"),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = when {
+                                        st.rank == 1 -> Color(0x33F59E0B)
+                                        isLocal -> Color(0x2810B981)
+                                        else -> Color(0x18FFFFFF)
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isLocal || st.rank == 1) 1.dp else 0.6.dp,
+                                        color = when {
+                                            st.rank == 1 -> Color(0xAAFDE047)
+                                            isLocal -> Color(0xAA34D399)
+                                            else -> Color(0x28FFFFFF)
+                                        }
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "$rankMedal ${st.rank}. ${p?.displayName ?: st.playerId.value}",
+                                                color = if (st.rank == 1) Color(0xFFFEF08A) else Color(0xFFF8FAFC),
+                                                fontWeight = if (st.rank == 1 || isLocal) FontWeight.Black else FontWeight.SemiBold,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (penalty > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(Color(0x55B91C1C))
+                                                        .border(0.8.dp, Color(0xFFFCA5A5), RoundedCornerShape(999.dp))
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "\u2066-$penalty\u2069 رزرو",
+                                                        color = Color(0xFFFECACA),
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Black
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = "${st.totalScore} امتیاز • ${p?.purchasedCount ?: 0} کارت • ${p?.visitedNobles?.size ?: 0} اشراف",
+                                                fontSize = 10.5.sp,
+                                                color = Color(0xFFFDE68A),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BeveledGameButton(
+                                text = "دست دوباره",
+                                topColor = Color(0xFF10B981),
+                                bottomLipColor = Color(0xFF047857),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f),
+                                onClick = onRematch
                             )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF1E293B),
+                                border = BorderStroke(1.2.dp, Color(0xFF64748B)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onExit)
+                                    .testTag("kahroba_victory_exit_btn")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "خروج",
+                                        color = Color(0xFFE2E8F0),
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                BeveledGameButton(
-                    text = "دست دوباره",
-                    topColor = Color(0xFF10B981),
-                    bottomLipColor = Color(0xFF047857),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    onClick = onRematch
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = onExit) { Text("خروج", color = Color(0xFFCBD5E1)) }
             }
-        )
+        }
     }
 }
 
@@ -1684,7 +1787,7 @@ private fun KahrobaCompactOpponentCard(
                     }
                 }
             }
-            // Bonuses + token circles
+            // Bonuses + 6 token circles (5 standard gems + 6th Gold token circle)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1693,7 +1796,8 @@ private fun KahrobaCompactOpponentCard(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Bottom
                 ) {
                     KahrobaGem.STANDARD_GEMS.forEach { gem ->
                         KahrobaMiniBonusCard(
@@ -1702,6 +1806,50 @@ private fun KahrobaCompactOpponentCard(
                             tokenCount = player.tokenCount(gem),
                             compact = true
                         )
+                    }
+                    // 6th Gold wild token circle beside the 5 standard gems
+                    val goldCount = player.tokenCount(KahrobaGem.GOLD)
+                    val goldColors = kahrobaGemColors(KahrobaGem.GOLD)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 13.dp, height = 15.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "G",
+                                style = kahrobaTightTextStyle(
+                                    fontSize = 8.sp,
+                                    color = Color(0xFFFDE047),
+                                    fontWeight = FontWeight.Black
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(if (goldCount > 0) goldColors.primary else Color(0x331E293B))
+                                .border(
+                                    0.7.dp,
+                                    if (goldCount > 0) Color(0xFFFEF08A) else Color.White.copy(alpha = 0.25f),
+                                    CircleShape
+                                )
+                                .testTag("kahroba_opp_gold_${player.playerId.value}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = goldCount.toString(),
+                                style = kahrobaTightTextStyle(
+                                    fontSize = 7.5.sp,
+                                    color = if (goldCount > 0) goldColors.badgeText else Color(0xFF94A3B8),
+                                    fontWeight = FontWeight.Black
+                                )
+                            )
+                        }
                     }
                 }
                 Row(
@@ -1719,21 +1867,11 @@ private fun KahrobaCompactOpponentCard(
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (player.tokenCount(KahrobaGem.GOLD) > 0) {
-                            Text(
-                                text = "G:${player.tokenCount(KahrobaGem.GOLD)}",
-                                style = kahrobaTightTextStyle(
-                                    fontSize = 8.sp,
-                                    color = Color(0xFFFDE047),
-                                    fontWeight = FontWeight.Black
-                                )
-                            )
-                        }
                         if (player.visitedNobles.isNotEmpty()) {
                             Text(
-                                text = "★${player.visitedNobles.size}",
+                                text = "★${player.noblePrestigePoints}",
                                 style = kahrobaTightTextStyle(
                                     fontSize = 8.sp,
                                     color = Color(0xFFFDE68A),
@@ -1742,14 +1880,31 @@ private fun KahrobaCompactOpponentCard(
                             )
                         }
                         if (player.reservedCards.isNotEmpty()) {
-                            Text(
-                                text = "R:${player.reservedCards.size}",
-                                style = kahrobaTightTextStyle(
-                                    fontSize = 8.sp,
-                                    color = Color(0xFFFCD34D),
-                                    fontWeight = FontWeight.Bold
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(Color(0x33F59E0B))
+                                    .border(0.6.dp, Color(0x88FDE047), RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 3.dp, vertical = 0.5.dp)
+                                    .testTag("kahroba_opp_reserved_${player.playerId.value}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bookmark,
+                                    contentDescription = "رزرو",
+                                    tint = Color(0xFFFDE047),
+                                    modifier = Modifier.size(7.5.dp)
                                 )
-                            )
+                                Text(
+                                    text = player.reservedCards.size.toString(),
+                                    style = kahrobaTightTextStyle(
+                                        fontSize = 7.5.sp,
+                                        color = Color(0xFFFEF08A),
+                                        fontWeight = FontWeight.Black
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -1948,20 +2103,20 @@ private fun KahrobaPhysicalPlayerMat(
                 }
             }
 
-            // 3) Face-Up Reserved Cards Strip (bottom of mat, up to 3 directly tappable cards!)
+            // 3) Face-Up Reserved Cards Strip (clean compact portrait card aspect ratio!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .height(64.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 for (i in 0 until KahrobaConstants.MAX_RESERVED_CARDS) {
                     val entry = player.reservedCards.getOrNull(i)
                     Box(
                         modifier = Modifier
-                            .weight(1f)
                             .fillMaxHeight()
+                            .aspectRatio(0.76f)
                     ) {
                         if (entry != null) {
                             val isHiddenHotseat = isHotseatMultiPlayer &&
@@ -1978,7 +2133,7 @@ private fun KahrobaPhysicalPlayerMat(
                             } else {
                                 KahrobaDevelopmentCardView(
                                     card = entry.card,
-                                    isAffordable = isMyTurn && player.canAfford(entry.card),
+                                    isAffordable = isMyTurn && player.canAffordReserved(entry.card),
                                     isSelected = selectedReservedCardId == entry.card.id,
                                     isCompact = true,
                                     onClick = { onReservedCardTap(entry.card, entry.isBlindReserved) },
@@ -2009,7 +2164,7 @@ private fun KahrobaPhysicalPlayerMat(
                                 }
                                 if (i == 0 && player.reservedCards.isEmpty()) {
                                     Text(
-                                        text = "رزرو (0/3)",
+                                        text = "0/3",
                                         style = kahrobaTightTextStyle(
                                             fontSize = 8.5.sp,
                                             color = Color(0x88FDE68A),

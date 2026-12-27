@@ -59,12 +59,14 @@ class KahrobaBotAiTest {
                     rng = Random(turns * 919L)
                 )
                 assertNotNull("Expected legal bot move at turn $turns subPhase=${sm.state.subPhase}", cmd)
+                assertTrue("Bot must NEVER blind-reserve deck", cmd !is KahrobaCommand.ReserveDeckTop)
                 val outcome = sm.applyCommandForActor(activeId, cmd!!)
                 assertTrue("Bot move must be legal: $cmd -> $outcome", outcome is GameTransitionOutcome.Applied)
             }
             assertEquals("Full 4-bot QUICK_12 game should finish cleanly", KahrobaPhase.MATCH_FINISHED, sm.state.phase)
             assertNotNull(sm.state.winnerPlayerId)
             assertEquals(4, sm.state.standings.size)
+            sm.state.players.forEach { p -> assertTrue("Bot noble cap <= 1", p.visitedNobles.size <= 1) }
         } finally {
             GamePacingConfig.instantForTests = false
         }
@@ -97,13 +99,17 @@ class KahrobaBotAiTest {
         val afterDiscard = KahrobaRulesEngine.discardTokens(overLimit, p1, discardCmd.tokens, logicalMs = 1L)
         assertTrue(afterDiscard is KahrobaRulesEngine.TransitionResult.Ok)
 
-        // CHOOSE_NOBLE sub-phase
+        // Manual noble claim (player meets nobleA requirements)
         val n1 = KahrobaDeckCatalog.allNobles[0]
         val n2 = KahrobaDeckCatalog.allNobles[5]
+        val bonusCards = buildList {
+            n1.requiredBonuses.forEach { (gem, req) ->
+                repeat(req) { i -> add(KahrobaCard(900 + gem.ordinal * 10 + i, 1, gem, 0, emptyMap(), KahrobaArtMotif.MINE_LANTERN)) }
+            }
+        }
         val chooseNobleState = base.copy(
-            subPhase = KahrobaSubPhase.CHOOSE_NOBLE,
-            availableNobles = listOf(n1, n2),
-            eligibleNobleIds = listOf(n1.id, n2.id)
+            players = listOf(base.players[0].copy(purchasedCards = bonusCards), base.players[1]),
+            availableNobles = listOf(n1, n2)
         )
         val nobleCmd = KahrobaBotAi.chooseNextAction(chooseNobleState, p1, BotDifficulty.MEDIUM)
         assertTrue(nobleCmd is KahrobaCommand.SelectNoble)
@@ -134,13 +140,49 @@ class KahrobaBotAiTest {
                     rng = Random(turns * 1337L)
                 )
                 assertNotNull("Expected legal bot move at turn $turns rem=${sm.state.remainingCenterCardsCount} subPhase=${sm.state.subPhase}", cmd)
+                assertTrue("Bot must NEVER blind-reserve deck", cmd !is KahrobaCommand.ReserveDeckTop)
                 val outcome = sm.applyCommandForActor(activeId, cmd!!)
                 assertTrue("Bot move must be legal: $cmd -> $outcome", outcome is GameTransitionOutcome.Applied)
             }
             assertEquals("Full 4-bot MARKET_EXHAUSTION match should finish cleanly", KahrobaPhase.MATCH_FINISHED, sm.state.phase)
             assertNotNull(sm.state.winnerPlayerId)
             assertEquals(4, sm.state.standings.size)
+            sm.state.players.forEach { p -> assertTrue("Bot noble cap <= 1", p.visitedNobles.size <= 1) }
             assertTrue("Expected most/all market cards exhausted, remaining=${sm.state.remainingCenterCardsCount}", sm.state.remainingCenterCardsCount <= 6)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    fun botAiCompletesFull4BotCitiesMatchWithoutStalling() {
+        GamePacingConfig.instantForTests = true
+        try {
+            val ps = participants(4)
+            val sm = KahrobaStateMachine(
+                config = KahrobaRulesConfig(variant = KahrobaVariant.CITIES_OF_KAHROBA),
+                initialParticipants = ps,
+                matchSeed = byteArrayOf(19, 23, 29, 31)
+            )
+            var turns = 0
+            val difficulties = listOf(BotDifficulty.HARD, BotDifficulty.MEDIUM, BotDifficulty.EASY, BotDifficulty.HARD)
+            while (sm.state.phase != KahrobaPhase.MATCH_FINISHED && turns < 450) {
+                turns++
+                val activeId = requireNotNull(sm.state.activePlayerId)
+                val seat = sm.state.activeSeatIndex
+                val cmd = KahrobaBotAi.chooseNextAction(
+                    state = sm.state,
+                    botPlayerId = activeId,
+                    difficulty = difficulties[seat],
+                    rng = Random(turns * 2027L)
+                )
+                assertNotNull("Expected legal bot move in CITIES at turn $turns", cmd)
+                assertTrue("Bot must NEVER blind-reserve deck", cmd !is KahrobaCommand.ReserveDeckTop)
+                val outcome = sm.applyCommandForActor(activeId, cmd!!)
+                assertTrue("Bot move must be legal: $cmd -> $outcome", outcome is GameTransitionOutcome.Applied)
+            }
+            assertEquals("Full 4-bot CITIES match should finish cleanly", KahrobaPhase.MATCH_FINISHED, sm.state.phase)
+            assertEquals(4, sm.state.standings.size)
         } finally {
             GamePacingConfig.instantForTests = false
         }

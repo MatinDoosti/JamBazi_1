@@ -168,6 +168,37 @@ object KahrobaRulesEngine {
         )
     }
 
+    /**
+     * محاسبه دقیق هزینه خرید کارت رزروشده — بدون هیچ تخفیف کارت دائمی!
+     * بازیکن باید کل هزینه چاپی کارت را فقط با ژتون‌های رنگی + ژتون طلا پرداخت کند.
+     */
+    fun computeReservedPayment(
+        player: KahrobaPlayerState,
+        card: KahrobaCard
+    ): KahrobaPaymentBreakdown {
+        val printedCost = LinkedHashMap<KahrobaGem, Int>()
+        val directPaid = LinkedHashMap<KahrobaGem, Int>()
+        var goldNeeded = 0
+
+        for (gem in KahrobaGem.STANDARD_GEMS) {
+            val rawCost = card.costOf(gem)
+            if (rawCost <= 0) continue
+            printedCost[gem] = rawCost
+            val available = player.tokenCount(gem)
+            val paid = minOf(rawCost, available)
+            if (paid > 0) directPaid[gem] = paid
+            goldNeeded += (rawCost - paid)
+        }
+
+        val canAfford = goldNeeded <= player.tokenCount(KahrobaGem.GOLD)
+        return KahrobaPaymentBreakdown(
+            canAfford = canAfford,
+            directGemPaid = directPaid,
+            goldPaid = goldNeeded,
+            netCostAfterBonuses = printedCost
+        )
+    }
+
     fun takeDifferentGems(
         state: KahrobaMatchState,
         actorPlayerId: PlayerId,
@@ -341,58 +372,7 @@ object KahrobaRulesEngine {
         tier: Int,
         logicalMs: Long
     ): TransitionResult {
-        val actor = validateNormalTurnActor(state, actorPlayerId)
-            ?: return TransitionResult.Rejected("الان نوبت شما برای رزرو از دسته نیست.")
-        if (actor.reservedCards.size >= KahrobaConstants.MAX_RESERVED_CARDS) {
-            return TransitionResult.Rejected("حداکثر ۳ کارت می‌توانید هم‌زمان رزرو داشته باشید.")
-        }
-        if (tier !in 1..3) {
-            return TransitionResult.Rejected("سطح دسته کارت نامعتبر است.")
-        }
-        val deck = state.decksByTier[tier].orEmpty()
-        if (deck.isEmpty()) {
-            return TransitionResult.Rejected("دسته کارت سطح $tier تمام شده است.")
-        }
-
-        val drawnCard = deck.first()
-        val remaining = deck.drop(1)
-        val newDecks = LinkedHashMap(state.decksByTier).apply { put(tier, remaining) }
-        val newCounts = LinkedHashMap(state.deckCountsByTier).apply { put(tier, remaining.size) }
-
-        val newBank = LinkedHashMap(state.bankTokens)
-        val newPlayerTokens = LinkedHashMap(actor.tokens)
-        val gotGold = (newBank[KahrobaGem.GOLD] ?: 0) > 0
-        if (gotGold) {
-            newBank[KahrobaGem.GOLD] = (newBank[KahrobaGem.GOLD] ?: 0) - 1
-            newPlayerTokens[KahrobaGem.GOLD] = (newPlayerTokens[KahrobaGem.GOLD] ?: 0) + 1
-        }
-
-        val updatedPlayer = actor.copy(
-            tokens = newPlayerTokens,
-            reservedCards = actor.reservedCards + KahrobaReservedCard(card = drawnCard, isBlindReserved = true)
-        )
-        val goldNote = if (gotGold) " و ۱ طلا گرفت" else ""
-        val summary = "${actor.displayName} مخفیانه یک کارت از دسته سطح $tier رزرو کرد$goldNote."
-        val nextSeq = state.sequenceNumber + 1L
-        val interim = state.copy(
-            players = replacePlayer(state.players, updatedPlayer),
-            bankTokens = newBank,
-            decksByTier = newDecks,
-            deckCountsByTier = newCounts,
-            sequenceNumber = nextSeq,
-            lastEventLogicalMs = logicalMs,
-            consecutiveNoProgressTurns = 0,
-            lastEvent = KahrobaLastEvent(
-                sequence = nextSeq,
-                kind = KahrobaEventKind.CARD_RESERVED,
-                actorPlayerId = actorPlayerId,
-                summaryFa = summary,
-                gemsDelta = if (gotGold) mapOf(KahrobaGem.GOLD to 1) else emptyMap(),
-                boardTier = tier
-            ),
-            lastActionEventFa = summary
-        )
-        return TransitionResult.Ok(finalizeAfterPrimaryAction(interim, updatedPlayer, logicalMs), summary)
+        return TransitionResult.Rejected("رزرو کور از دسته کارت‌ها مجاز نیست؛ فقط کارت‌های روباز بازار قابل رزرو هستند.")
     }
 
     fun purchaseBoardCard(
@@ -458,9 +438,9 @@ object KahrobaRulesEngine {
             return TransitionResult.Rejected("این کارت در لیست رزروهای شما نیست.")
         }
         val card = actor.reservedCards[entryIndex].card
-        val payment = computePayment(actor, card)
+        val payment = computeReservedPayment(actor, card)
         if (!payment.canAfford) {
-            return TransitionResult.Rejected("ژتون و تخفیف کافی برای خرید این کارت رزروشده ندارید.")
+            return TransitionResult.Rejected("ژتون کافی برای خرید این کارت رزروشده ندارید (کارت رزروشده تخفیف دائمی ندارد).")
         }
 
         val remainingReserved = actor.reservedCards.toMutableList().apply { removeAt(entryIndex) }
@@ -557,28 +537,31 @@ object KahrobaRulesEngine {
         nobleId: Int,
         logicalMs: Long
     ): TransitionResult {
-        if (state.phase != KahrobaPhase.PLAYING || state.subPhase != KahrobaSubPhase.CHOOSE_NOBLE) {
-            return TransitionResult.Rejected("در حال حاضر انتخاب اشراف‌زاده فعال نیست.")
+        if (state.phase != KahrobaPhase.PLAYING) {
+            return TransitionResult.Rejected("مسابقه در حال جریان نیست.")
         }
-        val actor = state.activePlayer
-        if (actor == null || actor.playerId != actorPlayerId) {
-            return TransitionResult.Rejected("الان نوبت شما برای انتخاب اشراف‌زاده نیست.")
+        if (state.variant.usesCities) {
+            return TransitionResult.Rejected("در گونه شهرهای کهربا اشراف‌زاده فعال نیست.")
         }
-        if (nobleId !in state.eligibleNobleIds) {
-            return TransitionResult.Rejected("این اشراف‌زاده در بین گزینه‌های واجد شرایط شما نیست.")
+        val actor = state.playerState(actorPlayerId)
+            ?: return TransitionResult.Rejected("بازیکن در این مسابقه حضور ندارد.")
+        if (actor.visitedNobles.isNotEmpty()) {
+            return TransitionResult.Rejected("هر بازیکن در کل مسابقه فقط مجاز به دریافت 1 اشراف‌زاده است.")
         }
         val noble = state.availableNobles.firstOrNull { it.id == nobleId }
             ?: return TransitionResult.Rejected("کاشی اشراف‌زاده مورد نظر یافت نشد.")
+        if (!actor.meetsNoble(noble)) {
+            return TransitionResult.Rejected("تعداد کارت‌های دائمی شما برای دریافت این اشراف‌زاده کافی نیست.")
+        }
 
         val updatedPlayer = actor.copy(visitedNobles = actor.visitedNobles + noble)
         val remainingNobles = state.availableNobles.filterNot { it.id == nobleId }
-        val summary = "${noble.titleFa} به دیدار ${actor.displayName} آمد! (+۳ امتیاز)"
+        val summary = "${noble.titleFa} به دیدار ${actor.displayName} آمد! (\u2066+3\u2069 امتیاز)"
         val nextSeq = state.sequenceNumber + 1L
-        val interim = state.copy(
+        val updatedState = state.copy(
             players = replacePlayer(state.players, updatedPlayer),
             availableNobles = remainingNobles,
-            eligibleNobleIds = emptyList(),
-            subPhase = KahrobaSubPhase.NORMAL_TURN,
+            eligibleNobleIds = state.eligibleNobleIds.filterNot { it == nobleId },
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
             lastEvent = KahrobaLastEvent(
@@ -591,7 +574,7 @@ object KahrobaRulesEngine {
             ),
             lastActionEventFa = summary
         )
-        return TransitionResult.Ok(advanceOrFinishAfterChecks(interim, updatedPlayer, logicalMs), summary)
+        return TransitionResult.Ok(updatedState, summary)
     }
 
     fun selectVariant(
@@ -626,13 +609,12 @@ object KahrobaRulesEngine {
                 if (KahrobaGem.STANDARD_GEMS.any { state.bankCount(it) >= KahrobaConstants.MIN_BANK_FOR_DOUBLE_PICK }) return true
                 if (player.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS) {
                     val hasBoardCard = (1..3).any { t -> state.boardByTier[t]?.any { it != null } == true }
-                    val hasDeckCard = (1..3).any { t -> state.deckCount(t) > 0 }
-                    if (hasBoardCard || hasDeckCard) return true
+                    if (hasBoardCard) return true
                 }
                 val canBuyBoard = (1..3).any { t ->
                     state.boardByTier[t].orEmpty().any { c -> c != null && player.canAfford(c) }
                 }
-                val canBuyReserve = player.reservedCards.any { !it.card.isRedacted && player.canAfford(it.card) }
+                val canBuyReserve = player.reservedCards.any { !it.card.isRedacted && player.canAffordReserved(it.card) }
                 canBuyBoard || canBuyReserve
             }
         }
@@ -644,7 +626,7 @@ object KahrobaRulesEngine {
     ): List<PlayerMatchStanding> {
         val sorted = players.sortedWith(
             compareByDescending<KahrobaPlayerState> { if (usesCities && it.claimedCity != null) 1 else 0 }
-                .thenByDescending { it.prestigePoints }
+                .thenByDescending { it.finalPrestigePoints }
                 .thenBy { it.purchasedCount }
                 .thenByDescending { it.visitedNobles.size }
                 .thenBy { it.totalTokens }
@@ -656,7 +638,7 @@ object KahrobaRulesEngine {
             if (idx > 0) {
                 val prev = sorted[idx - 1]
                 val sameCityTier = !usesCities || ((prev.claimedCity != null) == (player.claimedCity != null))
-                val sameScore = prev.prestigePoints == player.prestigePoints
+                val sameScore = prev.finalPrestigePoints == player.finalPrestigePoints
                 val sameCards = prev.purchasedCount == player.purchasedCount
                 val sameNobles = prev.visitedNobles.size == player.visitedNobles.size
                 val sameTokens = prev.totalTokens == player.totalTokens
@@ -666,7 +648,7 @@ object KahrobaRulesEngine {
             }
             result += PlayerMatchStanding(
                 playerId = player.playerId,
-                totalScore = player.prestigePoints,
+                totalScore = player.finalPrestigePoints,
                 rank = currentRank
             )
         }
@@ -740,39 +722,7 @@ object KahrobaRulesEngine {
             }
         }
 
-        // گونه‌های کلاسیک، سریع و حرفه‌ای: دیدار اشراف‌زاده (حداکثر ۱ در هر نوبت)
-        if (!curState.variant.usesCities) {
-            val eligibleNobles = curState.availableNobles.filter { curActor.meetsNoble(it) }
-            if (eligibleNobles.size == 1) {
-                val noble = eligibleNobles.first()
-                curActor = curActor.copy(visitedNobles = curActor.visitedNobles + noble)
-                val nextSeq = curState.sequenceNumber + 1L
-                val nobleMsg = "${noble.titleFa} به دیدار ${curActor.displayName} آمد! (+۳ امتیاز)"
-                curState = curState.copy(
-                    players = replacePlayer(curState.players, curActor),
-                    availableNobles = curState.availableNobles.filterNot { it.id == noble.id },
-                    eligibleNobleIds = emptyList(),
-                    sequenceNumber = nextSeq,
-                    lastEventLogicalMs = logicalMs,
-                    lastEvent = KahrobaLastEvent(
-                        sequence = nextSeq,
-                        kind = KahrobaEventKind.NOBLE_VISITED,
-                        actorPlayerId = curActor.playerId,
-                        summaryFa = nobleMsg,
-                        nobleId = noble.id,
-                        pointsGained = noble.prestigePoints
-                    ),
-                    lastActionEventFa = nobleMsg
-                )
-            } else if (eligibleNobles.size >= 2) {
-                return curState.copy(
-                    subPhase = KahrobaSubPhase.CHOOSE_NOBLE,
-                    eligibleNobleIds = eligibleNobles.map { it.id },
-                    lastActionEventFa = "${curActor.displayName} می‌تواند یکی از ${eligibleNobles.size} اشراف‌زاده را انتخاب کند!"
-                )
-            }
-        }
-
+        // اشراف‌زادگان به‌صورت دستی و در هر زمان (حتی خارج از نوبت) دریافت می‌شوند و حداکثر ۱ اشراف‌زاده برای هر بازیکن مجاز است.
         return advanceOrFinishAfterChecks(curState, curActor, logicalMs)
     }
 

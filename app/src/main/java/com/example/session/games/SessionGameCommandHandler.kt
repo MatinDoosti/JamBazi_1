@@ -1852,7 +1852,10 @@ internal class SessionGameCommandHandler(
         if (command is KahrobaCommand.SelectVariant && kh.sequenceNumber > 0L) {
             return Result.failure(IllegalStateException("تغییر گونه فقط پیش از اولین حرکت مجاز است."))
         }
-        if (command !is KahrobaCommand.SelectVariant && kh.activePlayerId != localPlayerId) {
+        if (command !is KahrobaCommand.SelectVariant &&
+            command !is KahrobaCommand.SelectNoble &&
+            kh.activePlayerId != localPlayerId
+        ) {
             return Result.failure(IllegalStateException("الان نوبت شما نیست."))
         }
         val matchNo = completedMatchCount()

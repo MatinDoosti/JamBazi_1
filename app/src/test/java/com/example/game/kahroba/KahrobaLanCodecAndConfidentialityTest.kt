@@ -72,22 +72,32 @@ class KahrobaLanCodecAndConfidentialityTest {
         val publicCardId = sm.state.boardCard(1, 0)!!.id
         assertTrue(sm.applyCommandForActor(p1, KahrobaCommand.ReserveBoardCard(1, 0)) is GameTransitionOutcome.Applied)
 
-        // p2 reserves a blind deck-top card (CONFIDENTIAL!)
-        val blindTopCardId = sm.state.decksByTier[3]!!.first().id
-        assertTrue(sm.applyCommandForActor(p2, KahrobaCommand.ReserveDeckTop(3)) is GameTransitionOutcome.Applied)
+        // Blind deck reserve command is rejected across the engine
+        val blindTopCard = sm.state.decksByTier[3]!!.first()
+        assertTrue(sm.applyCommandForActor(p2, KahrobaCommand.ReserveDeckTop(3)) is GameTransitionOutcome.Rejected)
+
+        // Legacy/model redaction still hides blind-reserved entries and deck order if present in state
+        val stateWithBlind = sm.state.copy(
+            players = sm.state.players.map { pl ->
+                if (pl.playerId == p2) {
+                    pl.copy(reservedCards = listOf(KahrobaReservedCard(blindTopCard, isBlindReserved = true)))
+                } else pl
+            }
+        )
+        val blindTopCardId = blindTopCard.id
 
         // Viewer p1 sees their own public reserve AND p2's blind card MUST be redacted!
-        val viewForP1 = sm.state.redactedForViewer(p1)
+        val viewForP1 = stateWithBlind.redactedForViewer(p1)
         assertEquals(publicCardId, viewForP1.playerState(p1)!!.reservedCards[0].card.id)
         val p2CardSeenByP1 = viewForP1.playerState(p2)!!.reservedCards[0]
         assertTrue(p2CardSeenByP1.card.isRedacted)
         assertEquals(3, p2CardSeenByP1.tier)
         assertEquals(KahrobaArtMotif.BLIND_BACK, p2CardSeenByP1.card.artMotif)
         assertTrue(viewForP1.decksByTier[3].orEmpty().isEmpty())
-        assertEquals(sm.state.deckCount(3), viewForP1.deckCount(3))
+        assertEquals(stateWithBlind.deckCount(3), viewForP1.deckCount(3))
 
         // Viewer p2 sees p1's PUBLIC reserve face-up AND sees their OWN blind reserve!
-        val viewForP2 = sm.state.redactedForViewer(p2)
+        val viewForP2 = stateWithBlind.redactedForViewer(p2)
         val p1CardSeenByP2 = viewForP2.playerState(p1)!!.reservedCards[0]
         assertFalse(p1CardSeenByP2.card.isRedacted)
         assertEquals(publicCardId, p1CardSeenByP2.card.id)

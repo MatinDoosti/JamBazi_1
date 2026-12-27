@@ -101,8 +101,11 @@ internal class PassAndPlayKahrobaRunner(
         return dispatch(actor, KahrobaCommand.DiscardTokens(tokens, nextLogicalMs()))
     }
 
-    fun selectNoble(nobleId: Int): Boolean {
-        val actor = sm.state.activePlayerId ?: return false
+    fun selectNoble(nobleId: Int, actorOverride: PlayerId? = null): Boolean {
+        val actor = actorOverride
+            ?: humanPlayerId
+            ?: sm.state.activePlayerId
+            ?: return false
         return dispatch(actor, KahrobaCommand.SelectNoble(nobleId, nextLogicalMs()))
     }
 

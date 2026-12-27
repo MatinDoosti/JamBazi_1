@@ -228,6 +228,12 @@ data class KahrobaPlayerState(
     val prestigePoints: Int
         get() = cardPrestigePoints + noblePrestigePoints
 
+    val reservedPenaltyPoints: Int
+        get() = reservedCards.sumOf { it.card.prestigePoints }
+
+    val finalPrestigePoints: Int
+        get() = prestigePoints - reservedPenaltyPoints
+
     val purchasedCount: Int
         get() = purchasedCards.size
 
@@ -238,8 +244,11 @@ data class KahrobaPlayerState(
     fun canAfford(card: KahrobaCard): Boolean =
         KahrobaRulesEngine.computePayment(this, card).canAfford
 
+    fun canAffordReserved(card: KahrobaCard): Boolean =
+        KahrobaRulesEngine.computeReservedPayment(this, card).canAfford
+
     fun meetsNoble(noble: KahrobaNoble): Boolean =
-        noble.requiredBonuses.all { (gem, req) -> bonusCount(gem) >= req }
+        visitedNobles.isEmpty() && noble.requiredBonuses.all { (gem, req) -> bonusCount(gem) >= req }
 
     fun meetsCity(city: KahrobaCity): Boolean =
         prestigePoints >= city.requiredPrestige &&

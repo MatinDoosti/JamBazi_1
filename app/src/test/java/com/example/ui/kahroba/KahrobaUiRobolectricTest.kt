@@ -9,8 +9,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.game.core.GameParticipantSnapshot
+import com.example.game.kahroba.KahrobaArtMotif
+import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaGem
 import com.example.game.kahroba.KahrobaPaymentBreakdown
+import com.example.game.kahroba.KahrobaPhase
+import com.example.game.kahroba.KahrobaReservedCard
 import com.example.game.kahroba.KahrobaRulesEngine
 import com.example.game.kahroba.KahrobaVariant
 import com.example.governance.ParticipantStatus
@@ -138,5 +142,116 @@ class KahrobaUiRobolectricTest {
             val artMap = resolveTierRowArtIndices(row)
             assertEquals("Row $tier must have 4 unique artworks", 4, artMap.values.toSet().size)
         }
+    }
+
+    @Test
+    fun victoryDialogRendersAllFourPlayersWithReservePenaltyAndExitButton() {
+        val ps = (1..4).map { idx ->
+            GameParticipantSnapshot(PlayerId("p$idx"), "بازیکن $idx", idx.toLong(), ParticipantStatus.ACTIVE)
+        }
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(2, 4, 6, 8))
+        val penaltyCard = KahrobaCard(90, 3, KahrobaGem.ONYX, 3, mapOf(KahrobaGem.DIAMOND to 6), KahrobaArtMotif.ROYAL_PALACE)
+        val players = listOf(
+            base.players[0].copy(
+                purchasedCards = listOf(KahrobaCard(1, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE)),
+                reservedCards = listOf(KahrobaReservedCard(penaltyCard, isBlindReserved = false))
+            ),
+            base.players[1].copy(
+                purchasedCards = listOf(KahrobaCard(2, 3, KahrobaGem.SAPPHIRE, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE))
+            ),
+            base.players[2].copy(
+                purchasedCards = listOf(KahrobaCard(3, 2, KahrobaGem.EMERALD, 3, emptyMap(), KahrobaArtMotif.MERCHANT_SHIP))
+            ),
+            base.players[3].copy(
+                purchasedCards = listOf(KahrobaCard(4, 1, KahrobaGem.DIAMOND, 1, emptyMap(), KahrobaArtMotif.MINE_LANTERN))
+            )
+        )
+        val standings = KahrobaRulesEngine.buildStandings(players, usesCities = false)
+        val finishedState = base.copy(
+            phase = KahrobaPhase.MATCH_FINISHED,
+            players = players,
+            standings = standings,
+            winnerPlayerId = standings.first().playerId
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = finishedState,
+                    viewerPlayerId = PlayerId("p1"),
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = {},
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("kahroba_victory_dialog").assertIsDisplayed()
+        for (i in 1..4) {
+            composeRule.onNodeWithTag("kahroba_victory_row_p$i").assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("kahroba_victory_exit_btn").assertIsDisplayed()
+    }
+
+    @Test
+    fun affordableReservedCardExitsReserveModeAndStagesPurchaseAndOpponentsShowGoldAndReserveCount() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val ps = listOf(
+            GameParticipantSnapshot(p1, "آرش", 1L, ParticipantStatus.ACTIVE),
+            GameParticipantSnapshot(p2, "سارا", 2L, ParticipantStatus.ACTIVE)
+        )
+        val resCard = KahrobaCard(55, 1, KahrobaGem.RUBY, 1, mapOf(KahrobaGem.DIAMOND to 2), KahrobaArtMotif.MINE_LANTERN)
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(3, 6, 9, 12))
+        val p1State = base.players[0].copy(
+            reservedCards = listOf(KahrobaReservedCard(resCard, isBlindReserved = false)),
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(KahrobaGem.DIAMOND to 2)
+        )
+        val p2State = base.players[1].copy(
+            reservedCards = listOf(KahrobaReservedCard(resCard.copy(id = 56), isBlindReserved = false)),
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(KahrobaGem.GOLD to 2)
+        )
+        val stagedState = base.copy(players = listOf(p1State, p2State))
+        var boughtReservedId: Int? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = stagedState,
+                    viewerPlayerId = p1,
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = { boughtReservedId = it },
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+
+        // Opponent card displays Gold token circle and reserve count badge
+        composeRule.onNodeWithTag("kahroba_opp_gold_p2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_opp_reserved_p2", useUnmergedTree = true).assertIsDisplayed()
+
+        // Enter Gold Reserve mode, then tap affordable reserved card -> exits reserve mode & stages purchase in top bar!
+        composeRule.onNodeWithTag("kahroba_bank_gold").performClick()
+        composeRule.onNodeWithTag("kahroba_reserved_slot_0").performClick()
+        composeRule.onNodeWithTag("kahroba_confirm_tokens_btn").assertIsDisplayed().performClick()
+        assertEquals(55, boughtReservedId)
     }
 }
