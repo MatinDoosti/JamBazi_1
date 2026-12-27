@@ -209,7 +209,7 @@ val SOLO_AI_GAME_OPTIONS: List<SoloAiGameOption> = listOf(
         gameId = KahrobaConstants.GAME_ID,
         titleFa = "کهربا",
         playerCountFa = "۲ تا ۴ نفره (ربات)",
-        descriptionFa = "موتورسازی استراتژیک گوهرها با دسته دقیق ۹۰ کارتی، ۱۰ اشراف‌زاده، ۴ گونه و ژتون‌های سه‌بعدی",
+        descriptionFa = "موتورسازی استراتژیک گوهرها با دسته دقیق ۹۰ کارتی، ۱۰ اشراف‌زاده، ۵ گونه (پیش‌فرض تخلیه کامل میز) و ژتون‌های سه‌بعدی",
         icon = Icons.Filled.GridOn,
         allowedPlayerCounts = setOf(2, 3, 4)
     )

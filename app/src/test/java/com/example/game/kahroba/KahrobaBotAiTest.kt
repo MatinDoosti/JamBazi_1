@@ -110,4 +110,39 @@ class KahrobaBotAiTest {
         val afterNoble = KahrobaRulesEngine.selectNoble(chooseNobleState, p1, (nobleCmd as KahrobaCommand.SelectNoble).nobleId, logicalMs = 2L)
         assertTrue(afterNoble is KahrobaRulesEngine.TransitionResult.Ok)
     }
+
+    @Test
+    fun botAiCompletesFull4BotMarketExhaustionMatchWithoutStalling() {
+        GamePacingConfig.instantForTests = true
+        try {
+            val ps = participants(4)
+            val sm = KahrobaStateMachine(
+                config = KahrobaRulesConfig(variant = KahrobaVariant.MARKET_EXHAUSTION),
+                initialParticipants = ps,
+                matchSeed = byteArrayOf(77, 55, 33, 11)
+            )
+            var turns = 0
+            val difficulties = listOf(BotDifficulty.HARD, BotDifficulty.MEDIUM, BotDifficulty.HARD, BotDifficulty.EASY)
+            while (sm.state.phase != KahrobaPhase.MATCH_FINISHED && turns < 600) {
+                turns++
+                val activeId = requireNotNull(sm.state.activePlayerId)
+                val seat = sm.state.activeSeatIndex
+                val cmd = KahrobaBotAi.chooseNextAction(
+                    state = sm.state,
+                    botPlayerId = activeId,
+                    difficulty = difficulties[seat],
+                    rng = Random(turns * 1337L)
+                )
+                assertNotNull("Expected legal bot move at turn $turns rem=${sm.state.remainingCenterCardsCount} subPhase=${sm.state.subPhase}", cmd)
+                val outcome = sm.applyCommandForActor(activeId, cmd!!)
+                assertTrue("Bot move must be legal: $cmd -> $outcome", outcome is GameTransitionOutcome.Applied)
+            }
+            assertEquals("Full 4-bot MARKET_EXHAUSTION match should finish cleanly", KahrobaPhase.MATCH_FINISHED, sm.state.phase)
+            assertNotNull(sm.state.winnerPlayerId)
+            assertEquals(4, sm.state.standings.size)
+            assertTrue("Expected most/all market cards exhausted, remaining=${sm.state.remainingCenterCardsCount}", sm.state.remainingCenterCardsCount <= 6)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
 }

@@ -43,7 +43,7 @@ fun SoloKahrobaSetupDialog(
     onDismiss: () -> Unit,
     onStart: (botCount: Int, config: KahrobaRulesConfig, difficulty: BotDifficulty) -> Unit
 ) {
-    var selectedVariant by remember { mutableStateOf(KahrobaVariant.CLASSIC_15) }
+    var selectedVariant by remember { mutableStateOf(KahrobaVariant.MARKET_EXHAUSTION) }
     var selectedBotCount by remember { mutableIntStateOf(3) }
     var selectedDifficulty by remember { mutableStateOf(BotDifficulty.MEDIUM) }
 
@@ -66,7 +66,7 @@ fun SoloKahrobaSetupDialog(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
-                KahrobaVariant.entries.forEach { variant ->
+                KahrobaVariant.DISPLAY_ORDER.forEach { variant ->
                     val isSelected = selectedVariant == variant
                     Surface(
                         modifier = Modifier

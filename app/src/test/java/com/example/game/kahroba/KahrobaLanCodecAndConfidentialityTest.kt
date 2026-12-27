@@ -29,8 +29,16 @@ class KahrobaLanCodecAndConfidentialityTest {
                 nowLogicalMs = 107L
             ),
             KahrobaCommand.SelectNoble(nobleId = 9, nowLogicalMs = 108L),
-            KahrobaCommand.SelectVariant(KahrobaVariant.CITIES_OF_KAHROBA, nowLogicalMs = 109L)
+            KahrobaCommand.SelectVariant(KahrobaVariant.CITIES_OF_KAHROBA, nowLogicalMs = 109L),
+            KahrobaCommand.SelectVariant(KahrobaVariant.MARKET_EXHAUSTION, nowLogicalMs = 110L)
         )
+
+        // Verify backwards-compatible ordinals (0..3 unchanged, MARKET_EXHAUSTION == 4)
+        assertEquals(0, KahrobaVariant.CLASSIC_15.ordinal)
+        assertEquals(1, KahrobaVariant.QUICK_12.ordinal)
+        assertEquals(2, KahrobaVariant.GRAND_18.ordinal)
+        assertEquals(3, KahrobaVariant.CITIES_OF_KAHROBA.ordinal)
+        assertEquals(4, KahrobaVariant.MARKET_EXHAUSTION.ordinal)
 
         for (cmd in commands) {
             val encoded = KahrobaWireCodec.encodePayload(cmd)

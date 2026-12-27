@@ -31,7 +31,8 @@ object KahrobaConstants {
 }
 
 /**
- * ۴ گونه قابل انتخاب بازی «کهربا».
+ * ۵ گونه قابل انتخاب بازی «کهربا».
+ * ترتیب ordinal های ۰..۳ برای سازگاری باینری کامل با پروتکل شبکه محلی (JBKH) حفظ شده است.
  */
 enum class KahrobaVariant(
     val wireCode: String,
@@ -39,7 +40,8 @@ enum class KahrobaVariant(
     val titleEn: String,
     val subtitleFa: String,
     val targetPoints: Int,
-    val usesCities: Boolean = false
+    val usesCities: Boolean = false,
+    val isMarketExhaustion: Boolean = false
 ) {
     CLASSIC_15(
         wireCode = "classic_15",
@@ -69,14 +71,30 @@ enum class KahrobaVariant(
         subtitleFa = "فتح یکی از ۳ شهر باستانی با امتیاز و ترکیب کارت‌های توسعه",
         targetPoints = 0,
         usesCities = true
+    ),
+    MARKET_EXHAUSTION(
+        wireCode = "market_exhaustion",
+        titleFa = "تخلیه کامل میز",
+        titleEn = "Market Exhaustion",
+        subtitleFa = "بازی با تمام شدن کل کارت‌های وسط صفحه تمام می‌شود و بیشترین امتیاز برنده است",
+        targetPoints = 0,
+        isMarketExhaustion = true
     );
 
     companion object {
+        val DISPLAY_ORDER: List<KahrobaVariant> = listOf(
+            MARKET_EXHAUSTION,
+            CLASSIC_15,
+            QUICK_12,
+            GRAND_18,
+            CITIES_OF_KAHROBA
+        )
+
         fun fromWireCode(code: String?): KahrobaVariant =
-            entries.firstOrNull { it.wireCode == code } ?: CLASSIC_15
+            entries.firstOrNull { it.wireCode == code } ?: MARKET_EXHAUSTION
 
         fun fromOrdinalSafe(ordinal: Int): KahrobaVariant =
-            entries.getOrNull(ordinal) ?: CLASSIC_15
+            entries.getOrNull(ordinal) ?: MARKET_EXHAUSTION
     }
 }
 
@@ -84,7 +102,7 @@ enum class KahrobaVariant(
  * تنظیمات قابل انتخاب برای شروع یک دست «کهربا».
  */
 data class KahrobaRulesConfig(
-    val variant: KahrobaVariant = KahrobaVariant.CLASSIC_15
+    val variant: KahrobaVariant = KahrobaVariant.MARKET_EXHAUSTION
 ) {
     fun validate(playerCount: Int): ConfigValidationResult {
         if (playerCount !in KahrobaConstants.MIN_PLAYERS..KahrobaConstants.MAX_PLAYERS) {
@@ -277,9 +295,18 @@ data class KahrobaMatchState(
     val winnerPlayerId: PlayerId?,
     val standings: List<PlayerMatchStanding>,
     val lastEvent: KahrobaLastEvent,
-    val lastActionEventFa: String
+    val lastActionEventFa: String,
+    val consecutiveNoProgressTurns: Int = 0
 ) {
     val variant: KahrobaVariant get() = config.variant
+
+    val remainingCenterCardsCount: Int
+        get() = (1..3).sumOf { tier ->
+            deckCount(tier) + boardByTier[tier].orEmpty().count { it != null }
+        }
+
+    val isCenterMarketExhausted: Boolean
+        get() = remainingCenterCardsCount == 0
 
     val activePlayer: KahrobaPlayerState?
         get() = players.getOrNull(activeSeatIndex)

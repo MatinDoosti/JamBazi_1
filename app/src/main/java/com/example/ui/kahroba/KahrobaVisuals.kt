@@ -6,18 +6,20 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,23 +30,21 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -58,26 +58,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.util.PersianDigits
-import com.example.game.kahroba.KahrobaArtMotif
 import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaCity
 import com.example.game.kahroba.KahrobaGem
 import com.example.game.kahroba.KahrobaNoble
+import com.example.game.kahroba.KahrobaPaymentBreakdown
 import com.example.ui.theme.VazirmatnFontFamily
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * سبک فشرده و دقیق متون/اعداد درون بج‌های «کهربا».
- * جلوگیری از ارث‌بری `lineHeight = 25.sp` از `bodyLarge` در `Surface` تا بج‌ها به‌صورت دایره‌ای/قرصی تمیز رندر شوند.
+ * سبک فشرده و دقیق متون/اعداد درون بج‌ها و کارت‌های «کهربا».
  */
 internal fun kahrobaTightTextStyle(
     fontSize: TextUnit,
     color: Color,
     fontWeight: FontWeight = FontWeight.Black,
     textAlign: TextAlign = TextAlign.Center,
-    lineHeightMultiplier: Float = 1.05f
+    lineHeightMultiplier: Float = 1.05f,
+    shadow: Shadow? = null
 ): TextStyle = TextStyle(
     fontFamily = VazirmatnFontFamily,
     fontSize = fontSize,
@@ -85,6 +82,7 @@ internal fun kahrobaTightTextStyle(
     fontWeight = fontWeight,
     color = color,
     textAlign = textAlign,
+    shadow = shadow,
     platformStyle = PlatformTextStyle(includeFontPadding = false)
 )
 
@@ -98,300 +96,102 @@ data class KahrobaGemColors(
     val rimLight: Color,
     val badgeBg: Color,
     val badgeText: Color,
-    val chipSide: Color
+    val chipSide: Color,
+    val ribbonTint: Color
 )
 
 fun kahrobaGemColors(gem: KahrobaGem): KahrobaGemColors = when (gem) {
     KahrobaGem.DIAMOND -> KahrobaGemColors(
         highlight = Color(0xFFFFFFFF),
-        primary = Color(0xFFCBD5E1),
-        deep = Color(0xFF64748B),
-        rimLight = Color(0xFFE0F2FE),
+        primary = Color(0xFFE2E8F0),
+        deep = Color(0xFF94A3B8),
+        rimLight = Color(0xFFF8FAFC),
         badgeBg = Color(0xFFF1F5F9),
         badgeText = Color(0xFF0F172A),
-        chipSide = Color(0xFF94A3B8)
+        chipSide = Color(0xFF94A3B8),
+        ribbonTint = Color(0xCCEFF6FF)
     )
     KahrobaGem.SAPPHIRE -> KahrobaGemColors(
-        highlight = Color(0xFFBFDBFE),
+        highlight = Color(0xFF93C5FD),
         primary = Color(0xFF2563EB),
         deep = Color(0xFF1E3A8A),
-        rimLight = Color(0xFF93C5FD),
+        rimLight = Color(0xFFBFDBFE),
         badgeBg = Color(0xFF1D4ED8),
         badgeText = Color.White,
-        chipSide = Color(0xFF172554)
+        chipSide = Color(0xFF1E40AF),
+        ribbonTint = Color(0xCC1D4ED8)
     )
     KahrobaGem.EMERALD -> KahrobaGemColors(
-        highlight = Color(0xFFA7F3D0),
+        highlight = Color(0xFF6EE7B7),
         primary = Color(0xFF059669),
-        deep = Color(0xFF064E3B),
-        rimLight = Color(0xFF6EE7B7),
+        deep = Color(0xFF065F46),
+        rimLight = Color(0xFFA7F3D0),
         badgeBg = Color(0xFF047857),
         badgeText = Color.White,
-        chipSide = Color(0xFF022C22)
+        chipSide = Color(0xFF065F46),
+        ribbonTint = Color(0xCC047857)
     )
     KahrobaGem.RUBY -> KahrobaGemColors(
-        highlight = Color(0xFFFECACA),
+        highlight = Color(0xFFFCA5A5),
         primary = Color(0xFFDC2626),
-        deep = Color(0xFF7F1D1D),
-        rimLight = Color(0xFFFCA5A5),
+        deep = Color(0xFF991B1B),
+        rimLight = Color(0xFFFECACA),
         badgeBg = Color(0xFFB91C1C),
         badgeText = Color.White,
-        chipSide = Color(0xFF450A0A)
+        chipSide = Color(0xFF991B1B),
+        ribbonTint = Color(0xCCB91C1C)
     )
     KahrobaGem.ONYX -> KahrobaGemColors(
         highlight = Color(0xFF94A3B8),
-        primary = Color(0xFF334155),
-        deep = Color(0xFF0F172A),
-        rimLight = Color(0xFFCBD5E1),
+        primary = Color(0xFF475569),
+        deep = Color(0xFF1E293B),
+        rimLight = Color(0xFFE2E8F0),
         badgeBg = Color(0xFF1E293B),
         badgeText = Color(0xFFF8FAFC),
-        chipSide = Color(0xFF020617)
+        chipSide = Color(0xFF334155),
+        ribbonTint = Color(0xCC1E293B)
     )
     KahrobaGem.GOLD -> KahrobaGemColors(
-        highlight = Color(0xFFFFFBEB),
+        highlight = Color(0xFFFEF08A),
         primary = Color(0xFFF59E0B),
         deep = Color(0xFFB45309),
         rimLight = Color(0xFFFDE68A),
         badgeBg = Color(0xFFD97706),
         badgeText = Color(0xFF451A03),
-        chipSide = Color(0xFF78350F)
+        chipSide = Color(0xFFB45309),
+        ribbonTint = Color(0xCCD97706)
     )
 }
 
 /**
- * ترسیم گوهر تراش‌خورده سه‌بعدی با انعکاس نور داخلی، وجه‌های سایه‌دار و درخشش سطحی.
+ * قالب‌بندی فارسی پیش‌نمایش پرداخت با حذف کامل مقادیر صفر (`amount > 0`).
  */
-fun DrawScope.drawFacetedGem3D(
-    gem: KahrobaGem,
-    center: Offset,
-    radius: Float
-) {
-    val c = kahrobaGemColors(gem)
-    when (gem) {
-        KahrobaGem.DIAMOND -> {
-            // Brilliant octagonal white-ice crystal
-            val outer = polygonPath(center, radius, sides = 8, startAngleDeg = 22.5)
-            val crown = polygonPath(center, radius * 0.56f, sides = 8, startAngleDeg = 22.5)
-            drawPath(
-                outer,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color.White, Color(0xFFE0F2FE), c.primary, c.deep),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius)
-                )
-            )
-            // Facet spokes
-            for (i in 0 until 8) {
-                val a = Math.toRadians(22.5 + i * 45.0)
-                val ox = center.x + (cos(a) * radius).toFloat()
-                val oy = center.y + (sin(a) * radius).toFloat()
-                val ix = center.x + (cos(a) * radius * 0.56f).toFloat()
-                val iy = center.y + (sin(a) * radius * 0.56f).toFloat()
-                drawLine(Color.White.copy(alpha = 0.72f), Offset(ix, iy), Offset(ox, oy), strokeWidth = (radius * 0.09f).coerceAtLeast(0.8f))
-            }
-            drawPath(
-                crown,
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White, Color(0xFFE0F2FE), Color(0xFF93C5FD).copy(alpha = 0.6f)),
-                    center = Offset(center.x - radius * 0.16f, center.y - radius * 0.16f),
-                    radius = radius * 0.7f
-                )
-            )
-            drawPath(outer, color = Color(0xFF475569).copy(alpha = 0.75f), style = Stroke(width = (radius * 0.1f).coerceAtLeast(0.9f)))
-            drawCircle(Color.White, radius = radius * 0.16f, center = Offset(center.x - radius * 0.2f, center.y - radius * 0.24f))
+fun formatKahrobaPaymentFa(payment: KahrobaPaymentBreakdown): String {
+    val parts = buildList {
+        KahrobaGem.STANDARD_GEMS.forEach { gem ->
+            val paid = payment.directGemPaid[gem] ?: 0
+            if (paid > 0) add("$paid ${gem.shortTitleFa}")
         }
-        KahrobaGem.SAPPHIRE -> {
-            // Royal blue cushion cut
-            val rectSize = Size(radius * 1.72f, radius * 1.62f)
-            val tl = Offset(center.x - rectSize.width / 2f, center.y - rectSize.height / 2f)
-            val cr = CornerRadius(radius * 0.52f, radius * 0.52f)
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(c.highlight, c.primary, c.deep),
-                    start = tl,
-                    end = Offset(tl.x + rectSize.width, tl.y + rectSize.height)
-                ),
-                topLeft = tl,
-                size = rectSize,
-                cornerRadius = cr
-            )
-            // Table facet
-            val innerSize = Size(rectSize.width * 0.58f, rectSize.height * 0.58f)
-            val itl = Offset(center.x - innerSize.width / 2f, center.y - innerSize.height / 2f)
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFDBEAFE), c.primary),
-                    start = itl,
-                    end = Offset(itl.x + innerSize.width, itl.y + innerSize.height)
-                ),
-                topLeft = itl,
-                size = innerSize,
-                cornerRadius = CornerRadius(radius * 0.24f, radius * 0.24f)
-            )
-            drawLine(c.highlight.copy(alpha = 0.75f), Offset(tl.x + radius * 0.18f, tl.y + radius * 0.18f), itl, strokeWidth = (radius * 0.08f).coerceAtLeast(0.8f))
-            drawLine(c.deep.copy(alpha = 0.7f), Offset(tl.x + rectSize.width - radius * 0.18f, tl.y + rectSize.height - radius * 0.18f), Offset(itl.x + innerSize.width, itl.y + innerSize.height), strokeWidth = (radius * 0.08f).coerceAtLeast(0.8f))
-            drawRoundRect(Color(0xFF0F172A).copy(alpha = 0.55f), topLeft = tl, size = rectSize, cornerRadius = cr, style = Stroke(width = (radius * 0.1f).coerceAtLeast(0.9f)))
-            drawCircle(Color.White.copy(alpha = 0.9f), radius = radius * 0.15f, center = Offset(center.x - radius * 0.24f, center.y - radius * 0.24f))
-        }
-        KahrobaGem.EMERALD -> {
-            // Vivid green step-cut emerald octagon
-            val w = radius * 1.48f
-            val h = radius * 1.82f
-            val cut = radius * 0.38f
-            val outer = emeraldCutPath(center, w, h, cut)
-            val inner = emeraldCutPath(center, w * 0.62f, h * 0.62f, cut * 0.6f)
-            drawPath(
-                outer,
-                brush = Brush.linearGradient(
-                    colors = listOf(c.highlight, c.primary, c.deep),
-                    start = Offset(center.x - w / 2f, center.y - h / 2f),
-                    end = Offset(center.x + w / 2f, center.y + h / 2f)
-                )
-            )
-            drawPath(
-                inner,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFD1FAE5), c.primary, Color(0xFF047857)),
-                    start = Offset(center.x - w * 0.3f, center.y - h * 0.3f),
-                    end = Offset(center.x + w * 0.3f, center.y + h * 0.3f)
-                )
-            )
-            drawPath(outer, color = Color(0xFF022C22), style = Stroke(width = (radius * 0.1f).coerceAtLeast(0.9f)))
-            drawPath(inner, color = Color.White.copy(alpha = 0.6f), style = Stroke(width = (radius * 0.07f).coerceAtLeast(0.7f)))
-            drawLine(
-                color = Color.White.copy(alpha = 0.85f),
-                start = Offset(center.x - w * 0.2f, center.y - h * 0.22f),
-                end = Offset(center.x - w * 0.04f, center.y - h * 0.08f),
-                strokeWidth = (radius * 0.13f).coerceAtLeast(1.1f)
-            )
-        }
-        KahrobaGem.RUBY -> {
-            // Deep crimson faceted marquise / oval drop
-            val outer = Path().apply {
-                moveTo(center.x, center.y - radius * 0.98f)
-                cubicTo(center.x + radius * 0.85f, center.y - radius * 0.42f, center.x + radius * 0.85f, center.y + radius * 0.42f, center.x, center.y + radius * 0.98f)
-                cubicTo(center.x - radius * 0.85f, center.y + radius * 0.42f, center.x - radius * 0.85f, center.y - radius * 0.42f, center.x, center.y - radius * 0.98f)
-                close()
-            }
-            val inner = Path().apply {
-                moveTo(center.x, center.y - radius * 0.56f)
-                lineTo(center.x + radius * 0.42f, center.y)
-                lineTo(center.x, center.y + radius * 0.56f)
-                lineTo(center.x - radius * 0.42f, center.y)
-                close()
-            }
-            drawPath(
-                outer,
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFCA5A5), c.primary, c.deep),
-                    center = Offset(center.x - radius * 0.2f, center.y - radius * 0.28f),
-                    radius = radius * 1.4f
-                )
-            )
-            drawPath(inner, color = Color(0xFFFEE2E2).copy(alpha = 0.42f))
-            drawPath(outer, color = Color(0xFF450A0A), style = Stroke(width = (radius * 0.1f).coerceAtLeast(0.9f)))
-            drawPath(inner, color = Color.White.copy(alpha = 0.55f), style = Stroke(width = (radius * 0.06f).coerceAtLeast(0.7f)))
-            drawCircle(Color.White.copy(alpha = 0.9f), radius = radius * 0.15f, center = Offset(center.x - radius * 0.18f, center.y - radius * 0.30f))
-        }
-        KahrobaGem.ONYX -> {
-            // Jet-black beveled hexagon with metallic sheen
-            val outer = polygonPath(center, radius * 0.96f, sides = 6, startAngleDeg = -90.0)
-            val inner = polygonPath(center, radius * 0.56f, sides = 6, startAngleDeg = -90.0)
-            drawPath(
-                outer,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF64748B), Color(0xFF1E293B), Color(0xFF020617)),
-                    start = Offset(center.x - radius, center.y - radius),
-                    end = Offset(center.x + radius, center.y + radius)
-                )
-            )
-            drawPath(
-                inner,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF475569), Color(0xFF0F172A)),
-                    start = Offset(center.x - radius * 0.5f, center.y - radius * 0.5f),
-                    end = Offset(center.x + radius * 0.5f, center.y + radius * 0.5f)
-                )
-            )
-            drawPath(outer, color = Color(0xFFE2E8F0).copy(alpha = 0.72f), style = Stroke(width = (radius * 0.1f).coerceAtLeast(0.9f)))
-            drawLine(
-                color = Color.White.copy(alpha = 0.68f),
-                start = Offset(center.x - radius * 0.42f, center.y - radius * 0.28f),
-                end = Offset(center.x + radius * 0.06f, center.y - radius * 0.58f),
-                strokeWidth = (radius * 0.14f).coerceAtLeast(1.0f)
-            )
-        }
-        KahrobaGem.GOLD -> {
-            // Luminous stacked gold/amber ingots
-            val barW = radius * 1.15f
-            val barH = radius * 0.52f
-            fun drawBar(cx: Float, cy: Float) {
-                val tl = Offset(cx - barW / 2f, cy - barH / 2f)
-                val barPath = Path().apply {
-                    moveTo(tl.x + barW * 0.12f, tl.y)
-                    lineTo(tl.x + barW * 0.88f, tl.y)
-                    lineTo(tl.x + barW, tl.y + barH)
-                    lineTo(tl.x, tl.y + barH)
-                    close()
-                }
-                drawPath(
-                    barPath,
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFFFFFBEB), Color(0xFFFACC15), Color(0xFFD97706), Color(0xFF92400E)),
-                        start = tl,
-                        end = Offset(tl.x + barW, tl.y + barH)
-                    )
-                )
-                drawPath(barPath, color = Color(0xFF78350F), style = Stroke(width = (radius * 0.08f).coerceAtLeast(0.8f)))
-                drawLine(
-                    color = Color.White.copy(alpha = 0.85f),
-                    start = Offset(tl.x + barW * 0.18f, tl.y + barH * 0.28f),
-                    end = Offset(tl.x + barW * 0.65f, tl.y + barH * 0.28f),
-                    strokeWidth = (radius * 0.09f).coerceAtLeast(0.8f)
-                )
-            }
-            drawBar(center.x - radius * 0.34f, center.y + radius * 0.30f)
-            drawBar(center.x + radius * 0.34f, center.y + radius * 0.30f)
-            drawBar(center.x, center.y - radius * 0.22f)
+        if (payment.goldPaid > 0) {
+            add("${payment.goldPaid} طلا")
         }
     }
-}
-
-private fun polygonPath(
-    center: Offset,
-    radius: Float,
-    sides: Int,
-    startAngleDeg: Double
-): Path = Path().apply {
-    for (i in 0 until sides) {
-        val a = Math.toRadians(startAngleDeg + i * (360.0 / sides))
-        val x = center.x + (cos(a) * radius).toFloat()
-        val y = center.y + (sin(a) * radius).toFloat()
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
-}
-
-private fun emeraldCutPath(center: Offset, width: Float, height: Float, cut: Float): Path {
-    val l = center.x - width / 2f
-    val r = center.x + width / 2f
-    val t = center.y - height / 2f
-    val b = center.y + height / 2f
-    return Path().apply {
-        moveTo(l + cut, t)
-        lineTo(r - cut, t)
-        lineTo(r, t + cut)
-        lineTo(r, b - cut)
-        lineTo(r - cut, b)
-        lineTo(l + cut, b)
-        lineTo(l, b - cut)
-        lineTo(l, t + cut)
-        close()
-    }
+    return if (parts.isEmpty()) "رایگان!" else parts.joinToString("، ")
 }
 
 /**
- * نگاشت منابع تصویری واقعی (فیزیکی) برای ژتون‌ها، پشت کارت‌ها، کارت‌های توسعه و اشراف‌زادگان.
+ * قالب‌بندی فارسی کسری جواهرهای کارت غیرقابل خرید با حذف کامل مقادیر صفر.
+ */
+fun formatKahrobaMissingGemsFa(missingByGem: Map<KahrobaGem, Int>): String {
+    val parts = KahrobaGem.STANDARD_GEMS.mapNotNull { gem ->
+        val qty = missingByGem[gem] ?: 0
+        if (qty > 0) "$qty ${gem.shortTitleFa}" else null
+    }
+    return if (parts.isEmpty()) "قابل خرید" else parts.joinToString("، ")
+}
+
+/**
+ * نگاشت منابع تصویری واقعی (فیزیکی) ژتون‌های پوکری، گوهرهای تراش‌خورده مرکزی، پشت کارت‌ها، کارت‌های توسعه و اشراف‌زادگان.
  */
 fun kahrobaChipDrawableRes(gem: KahrobaGem): Int = when (gem) {
     KahrobaGem.EMERALD -> R.drawable.ic_kh_chip_emerald
@@ -402,15 +202,44 @@ fun kahrobaChipDrawableRes(gem: KahrobaGem): Int = when (gem) {
     KahrobaGem.GOLD -> R.drawable.ic_kh_chip_gold
 }
 
+fun kahrobaGemMedallionDrawableRes(gem: KahrobaGem): Int = when (gem) {
+    KahrobaGem.EMERALD -> R.drawable.ic_kh_gem_emerald
+    KahrobaGem.DIAMOND -> R.drawable.ic_kh_gem_diamond
+    KahrobaGem.SAPPHIRE -> R.drawable.ic_kh_gem_sapphire
+    KahrobaGem.ONYX -> R.drawable.ic_kh_gem_onyx
+    KahrobaGem.RUBY -> R.drawable.ic_kh_gem_ruby
+    KahrobaGem.GOLD -> R.drawable.ic_kh_gem_gold
+}
+
 fun kahrobaCardBackDrawableRes(tier: Int): Int = when (tier) {
     1 -> R.drawable.ic_kh_card_back_t1
     2 -> R.drawable.ic_kh_card_back_t2
     else -> R.drawable.ic_kh_card_back_t3
 }
 
-fun kahrobaCardArtDrawableRes(card: KahrobaCard): Int {
-    val variant = ((card.id.hashCode() and 0x7fffffff) % 6) + 1
-    return when (card.tier) {
+/**
+ * تعیین اندیس نقاشی یکتا (۱..۶) برای ۴ کارت هم‌ردیف تا هرگز ۲ نقاشی تکراری کنار هم ظاهر نشوند.
+ */
+fun resolveTierRowArtIndices(rowCards: List<KahrobaCard?>): Map<Int, Int> {
+    val used = HashSet<Int>()
+    val result = HashMap<Int, Int>()
+    rowCards.forEach { card ->
+        if (card == null || card.isRedacted) return@forEach
+        var candidate = (((card.id * 7) + (card.bonusGem.ordinal * 3)) and 0x7fffffff) % 6 + 1
+        var guard = 0
+        while (candidate in used && guard < 6) {
+            candidate = (candidate % 6) + 1
+            guard++
+        }
+        used.add(candidate)
+        result[card.id] = candidate
+    }
+    return result
+}
+
+fun kahrobaCardArtDrawableRes(tier: Int, variantIndex: Int): Int {
+    val variant = ((variantIndex - 1).mod(6)) + 1
+    return when (tier) {
         1 -> when (variant) {
             1 -> R.drawable.img_kh_card_t1_1
             2 -> R.drawable.img_kh_card_t1_2
@@ -438,6 +267,11 @@ fun kahrobaCardArtDrawableRes(card: KahrobaCard): Int {
     }
 }
 
+fun kahrobaCardArtDrawableRes(card: KahrobaCard, artIndexOverride: Int? = null): Int {
+    val idx = artIndexOverride ?: ((((card.id * 7) + (card.bonusGem.ordinal * 3)) and 0x7fffffff) % 6 + 1)
+    return kahrobaCardArtDrawableRes(card.tier, idx)
+}
+
 fun kahrobaNobleDrawableRes(noble: KahrobaNoble): Int {
     val idx = ((noble.emblemIndex.coerceAtLeast(0)) % 10) + 1
     return when (idx) {
@@ -455,174 +289,262 @@ fun kahrobaNobleDrawableRes(noble: KahrobaNoble): Int {
 }
 
 /**
- * ژتون پوکری سه‌بعدی واقعی با تصویر فیزیکی برش‌خورده، سایه دایره‌ای طبیعی و لبه برجسته.
+ * مدالیون گوهر واقعی (استخراج‌شده از chips.jpg) داخل قاب دایره‌ای براق هم‌رنگ چیپ.
+ */
+@Composable
+fun KahrobaChipGemMedallion(
+    gem: KahrobaGem,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    ringWidth: Dp = 1.1.dp
+) {
+    val gc = kahrobaGemColors(gem)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(gc.badgeBg)
+            .border(ringWidth, gc.rimLight, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(ringWidth)
+                .clip(CircleShape)
+        )
+    }
+}
+
+/**
+ * ژتون پوکری سه‌بعدی واقعی — بدون هیچ لایه تاریک‌کننده یا Modifier.shadow مشکل‌ساز روی Image!
+ * همیشه در روشنایی و شفافیت کامل رندر می‌شود.
  */
 @Composable
 fun KahrobaTokenChip3D(
     gem: KahrobaGem,
-    size: Dp = 40.dp,
+    size: Dp = 38.dp,
     modifier: Modifier = Modifier,
-    thicknessFraction: Float = 0.16f
+    thicknessFraction: Float = 0.14f,
+    dimmedAlpha: Float = 1f
 ) {
     val c = kahrobaGemColors(gem)
     val chipRes = kahrobaChipDrawableRes(gem)
-    val thicknessDp = (size * thicknessFraction * 0.55f).coerceAtLeast(2.dp)
+    val thicknessDp = (size * thicknessFraction * 0.5f).coerceAtLeast(1.5.dp)
+
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .alpha(dimmedAlpha),
         contentAlignment = Alignment.Center
     ) {
-        // Soft circular cast shadow + subtle extruded edge under chip
+        // Soft ground shadow rendered cleanly strictly underneath via Canvas (never blackens chip face!)
+        Canvas(
+            modifier = Modifier
+                .size(size)
+                .offset(y = thicknessDp + 1.5.dp)
+        ) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent),
+                    center = Offset(this.size.width / 2f, this.size.height / 2f),
+                    radius = this.size.minDimension * 0.50f
+                ),
+                radius = this.size.minDimension * 0.50f
+            )
+        }
+        // Subtle extruded colored plastic rim edge strictly underneath top chip
         Box(
             modifier = Modifier
                 .size(size * 0.94f)
-                .offset(y = thicknessDp + 1.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.42f))
-        )
-        Box(
-            modifier = Modifier
-                .size(size * 0.95f)
-                .offset(y = thicknessDp * 0.65f)
+                .offset(y = thicknessDp * 0.72f)
                 .clip(CircleShape)
                 .background(c.chipSide)
-                .border(0.7.dp, Color(0x55FFFBEB), CircleShape)
+                .border(0.6.dp, c.rimLight.copy(alpha = 0.45f), CircleShape)
         )
+        // Vivid full-brightness poker chip top face (NO .shadow(), NO colorFilter, NO overlay!)
         Image(
             painter = painterResource(id = chipRes),
             contentDescription = gem.titleFa,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()
-                .offset(y = -thicknessDp * 0.2f)
-                .shadow(2.dp, CircleShape, clip = false)
+                .offset(y = -thicknessDp * 0.18f)
+                .clip(CircleShape)
         )
     }
 }
 
 /**
- * پشته سه‌بعدی واقعی ژتون‌های پوکری بانک (`۱..۷` ژتون چیده‌شده روی هم)
- * با بج تعداد فارسی و حلقه انتخاب درخشان.
+ * پشته عمودی/فشرده سه‌بعدی ژتون‌های بانک (ستون راست Landscape).
+ * حل مشکل تاریک‌شدن چیپ‌های انتخاب‌نشده:
+ * هیچ لایه سیاه روی چیپ‌های پایینی یا `shadow(clip = false)` روی `Image` وجود ندارد!
+ * فقط وقتی `count == 0` باشد آلفا `0.38f` می‌شود.
  */
 @Composable
-fun KahrobaTokenStack3D(
+fun KahrobaBankChipSlot(
     gem: KahrobaGem,
     count: Int,
     stagedCount: Int = 0,
     isDoubleEligible: Boolean = false,
+    isReserveModeActive: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    chipSize: Dp = 44.dp
+    chipSize: Dp = 40.dp
 ) {
     val c = kahrobaGemColors(gem)
-    val stackLayers = count.coerceIn(0, 7)
-    val isSelected = stagedCount > 0
-    val liftY = if (isSelected) (-3).dp else 0.dp
+    val isSelected = stagedCount > 0 || (gem.isWild && isReserveModeActive)
+    val liftY = if (isSelected) (-2).dp else 0.dp
+    val effectiveAlpha = if (count <= 0) 0.38f else 1f
+    val stackEdges = (count - 1).coerceIn(0, 3)
 
-    Column(
+    Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
-                    isSelected -> Color(0x44FBBF24)
-                    isDoubleEligible && enabled -> Color(0x18FDE68A)
-                    else -> Color.Transparent
+                    isSelected -> Color(0x38FBBF24)
+                    gem.isWild && enabled && count > 0 -> Color(0x18F59E0B)
+                    else -> Color(0x1FFFFFFF)
                 }
             )
             .border(
-                width = if (isSelected) 2.dp else if (isDoubleEligible && enabled) 1.dp else 0.dp,
+                width = if (isSelected) 2.dp else if (isDoubleEligible && enabled) 1.dp else 0.7.dp,
                 color = when {
                     isSelected -> Color(0xFFFDE047)
-                    isDoubleEligible && enabled -> Color(0x66FDE68A)
-                    else -> Color.Transparent
+                    gem.isWild && enabled && count > 0 -> Color(0x88FDE68A)
+                    isDoubleEligible && enabled -> Color(0x55FDE68A)
+                    else -> Color(0x28FFFFFF)
                 },
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(10.dp)
             )
-            .clickable(enabled = enabled && count > 0, onClick = onClick)
-            .padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clickable(enabled = enabled && (count > 0 || gem.isWild), onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(width = chipSize + 10.dp, height = chipSize + 14.dp)
+                .size(width = chipSize + 8.dp, height = chipSize + 6.dp)
                 .offset(y = liftY),
-            contentAlignment = Alignment.BottomCenter
+            contentAlignment = Alignment.Center
         ) {
-            if (stackLayers == 0) {
-                // Empty socket ring
-                Canvas(modifier = Modifier.size(chipSize * 0.86f).align(Alignment.Center)) {
+            if (count <= 0) {
+                // Empty socket ring with dimmed chip ghost
+                Canvas(modifier = Modifier.size(chipSize * 0.88f)) {
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.22f),
-                        radius = size.minDimension * 0.42f,
-                        style = Stroke(width = 2.dp.toPx())
+                        color = Color.White.copy(alpha = 0.25f),
+                        radius = size.minDimension * 0.44f,
+                        style = Stroke(
+                            width = 1.5.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                        )
                     )
                 }
+                Image(
+                    painter = painterResource(id = kahrobaChipDrawableRes(gem)),
+                    contentDescription = gem.titleFa,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(chipSize * 0.86f)
+                        .alpha(effectiveAlpha)
+                        .clip(CircleShape)
+                )
             } else {
-                // Render visible physical chip stack layers under the top real chip
-                val lowerEdges = (stackLayers - 1).coerceAtMost(4)
-                val chipRes = kahrobaChipDrawableRes(gem)
-                for (layer in 0 until lowerEdges) {
-                    val layerY = -(layer * 2.2f).dp
+                // Subtle clean colored side-edge ridges strictly below the vibrant face chip (no black discs!)
+                for (layer in 0 until stackEdges) {
+                    val yOff = ((stackEdges - layer) * 1.5f).dp
                     Box(
                         modifier = Modifier
-                            .size(chipSize * 0.95f)
-                            .offset(y = layerY + 1.dp)
+                            .size(chipSize * 0.90f)
+                            .offset(y = yOff)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.32f))
-                    )
-                    Image(
-                        painter = painterResource(id = chipRes),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(chipSize)
-                            .offset(y = layerY)
+                            .background(if (layer % 2 == 0) c.chipSide else c.deep)
+                            .border(0.6.dp, c.rimLight.copy(alpha = 0.5f), CircleShape)
                     )
                 }
-                KahrobaTokenChip3D(
-                    gem = gem,
-                    size = chipSize,
-                    modifier = Modifier.offset(y = -(lowerEdges * 2.2f).dp)
+                // Crisp full-brightness top chip face — zero dark overlays, zero shadow artifacts!
+                Image(
+                    painter = painterResource(id = kahrobaChipDrawableRes(gem)),
+                    contentDescription = gem.titleFa,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(chipSize)
+                        .offset(y = -(stackEdges * 0.4f).dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = if (isSelected) 1.8.dp else 0.6.dp,
+                            color = if (isSelected) Color(0xFFFDE047) else Color.White.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        )
                 )
             }
 
-            // Crisp circular Persian count badge tucked cleanly at corner without obscuring the gem
+            // Crisp 19.dp circular English count badge tucked neatly at top-right
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(20.dp)
-                    .shadow(2.dp, CircleShape)
+                    .size(19.dp)
                     .clip(CircleShape)
-                    .background(if (count == 0) Color(0xFF475569) else Color(0xFF0F172A))
-                    .border(1.2.dp, if (isSelected) Color(0xFFFDE047) else Color(0xFFFDF8EE), CircleShape),
+                    .background(if (count == 0) Color(0xFF334155) else Color(0xE80F172A))
+                    .border(
+                        width = 1.2.dp,
+                        color = if (isSelected) Color(0xFFFDE047) else Color(0xFFFDF8EE),
+                        shape = CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = PersianDigits.format(count),
+                    text = count.toString(),
                     style = kahrobaTightTextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         color = if (count == 0) Color(0xFF94A3B8) else Color.White,
                         fontWeight = FontWeight.Black
                     )
                 )
             }
 
+            // Staged +1 / +2 pill or Reserve badge
             if (stagedCount > 0) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .offset(y = 2.dp)
-                        .height(17.dp)
+                        .height(15.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(Color(0xFFF59E0B))
                         .border(1.dp, Color(0xFF451A03), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "+${PersianDigits.format(stagedCount)}",
+                        text = "+$stagedCount",
                         style = kahrobaTightTextStyle(
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
+                            color = Color(0xFF451A03),
+                            fontWeight = FontWeight.Black
+                        )
+                    )
+                }
+            } else if (gem.isWild && isReserveModeActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 2.dp)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFFFDE047))
+                        .border(1.dp, Color(0xFF451A03), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "رزرو",
+                        style = kahrobaTightTextStyle(
+                            fontSize = 8.5.sp,
                             color = Color(0xFF451A03),
                             fontWeight = FontWeight.Black
                         )
@@ -630,33 +552,29 @@ fun KahrobaTokenStack3D(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = gem.shortTitleFa,
-            style = kahrobaTightTextStyle(
-                fontSize = 10.sp,
-                color = if (count > 0) Color(0xFFFFFBEB) else Color(0xFF94A3B8),
-                fontWeight = FontWeight.Bold,
-                lineHeightMultiplier = 1.25f
-            ),
-            maxLines = 1
-        )
     }
 }
 
 /**
- * کارت توسعه اصیل «کهربا» (Splendor) با قاب طلایی سه‌بعدی:
- * - نوار عاجی نیمه‌شفاف بالایی: امتیاز پرستیژ برجسته (چپ) + گوهر سه‌بعدی دائمی (راست)
- * - تصویرگری رویه‌ای متناسب با سطح کارت (معدن، کاروان/کشتی، کاخ/بازار طلایی)
- * - دایره‌های رنگی هزینه در پایین چپ با اعداد فارسی پرکنتراست
- * - هاله زمردی لطیف برای کارت‌های قابل خرید در نوبت بازیکن فعال
+ * کارت توسعه اصیل فیزیکی «کهربا» (Splendor):
+ * - قاب سفید نازک فیزیکی (`1.2.dp`) دور نقاشی تمام‌کادر `img_kh_card_t[1..3]_[1..6].webp`
+ * - نوار شیشه‌ای بالایی (`~27%` ارتفاع):
+ *   - چپ: عدد انگلیسی امتیاز پرستیژ (`1..5`) سفید با سایه تیره برجسته
+ *   - راست: مدالیون چیپ-گوهر واقعی (`ic_kh_gem_*.webp`)
+ * - ستون عمودی هزینه‌ها در پایین-چپ: عدد انگلیسی (`1..7`) + آیکون مینیاتوری چیپ-گوهر دقیقاً کنارش!
+ * - تمام اعداد روی کارت‌ها به صورت انگلیسی (`0-9`) طبق طراحی نسخه فیزیکی.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KahrobaDevelopmentCardView(
     card: KahrobaCard,
     isAffordable: Boolean = false,
+    isSelected: Boolean = false,
+    isReserveTarget: Boolean = false,
+    artIndexOverride: Int? = null,
     isCompact: Boolean = true,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (card.isRedacted) {
@@ -670,67 +588,91 @@ fun KahrobaDevelopmentCardView(
         return
     }
 
-    val pulseAlpha by rememberInfiniteTransition(label = "card_afford_glow").animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
+    val pulseAlpha by rememberInfiniteTransition(label = "card_pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "card_afford_alpha"
+        label = "card_pulse_alpha"
     )
 
-    val corner = if (isCompact) 8.dp else 16.dp
-    val borderColor = if (isAffordable) {
-        Color(0xFF34D399).copy(alpha = pulseAlpha)
-    } else {
-        Color(0xFFD97706).copy(alpha = 0.85f)
+    val corner = if (isCompact) 7.dp else 14.dp
+    val borderColor = when {
+        isSelected -> Color(0xFFFDE047)
+        isReserveTarget -> Color(0xFFFBBF24).copy(alpha = pulseAlpha)
+        isAffordable -> Color(0xFF34D399).copy(alpha = pulseAlpha)
+        else -> Color(0xFFF8FAFC).copy(alpha = 0.90f)
     }
-    val borderWidth = if (isAffordable) (if (isCompact) 2.2.dp else 3.dp) else 1.3.dp
+    val borderWidth = when {
+        isSelected -> 2.4.dp
+        isReserveTarget -> 2.0.dp
+        isAffordable -> 1.9.dp
+        else -> 1.2.dp
+    }
 
     val costEntries = KahrobaGem.STANDARD_GEMS
         .mapNotNull { g -> card.cost[g]?.takeIf { it > 0 }?.let { g to it } }
+    val gc = kahrobaGemColors(card.bonusGem)
+
+    val interactionModifier = when {
+        onClick != null && onLongClick != null ->
+            Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+        onClick != null ->
+            Modifier.clickable(onClick = onClick)
+        else -> Modifier
+    }
 
     BoxWithConstraints(
         modifier = modifier
-            .shadow(if (isAffordable) 6.dp else 3.dp, RoundedCornerShape(corner))
+            .offset(y = if (isSelected) (-2).dp else 0.dp)
             .clip(RoundedCornerShape(corner))
-            .background(Color(0xFF1E293B))
+            .background(Color(0xFF0F172A))
             .border(borderWidth, borderColor, RoundedCornerShape(corner))
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .then(interactionModifier)
     ) {
-        val headerH = if (isCompact) 24.dp else 46.dp
-        val bodyAvail = (maxHeight - headerH - 8.dp).coerceAtLeast(48.dp)
-        val badgeSpacing = if (isCompact) 2.dp else 4.dp
-        val costBadgeSize = if (isCompact) {
-            ((bodyAvail - badgeSpacing * 4) / 4.2f).coerceIn(13.dp, 20.dp)
+        val totalH = maxHeight
+        val isMini = totalH < 66.dp
+        val headerH = if (isCompact) (totalH * 0.28f).coerceIn(15.dp, 24.dp) else 42.dp
+        val costAvail = (totalH - headerH - 4.dp).coerceAtLeast(24.dp)
+        val costSpacing = if (isMini) 1.dp else if (isCompact) 1.6.dp else 4.dp
+        val costRowH = if (isCompact) {
+            ((costAvail - costSpacing * (costEntries.size.coerceAtLeast(1))) / costEntries.size.coerceAtLeast(3))
+                .coerceIn(10.dp, 15.dp)
         } else {
-            28.dp
+            24.dp
         }
-        val costFontSp = if (isCompact) (costBadgeSize.value * 0.62f).sp else 15.sp
+        val costIconDp = if (isCompact) (costRowH - 2.dp).coerceIn(8.dp, 12.5.dp) else 19.dp
+        val costFontSp = if (isCompact) (costRowH.value * 0.72f).coerceIn(7.5f, 10.5f).sp else 14.sp
+        val prestigeSp = if (isCompact) (headerH.value * 0.72f).coerceIn(10f, 16f).sp else 28.sp
+        val gemMedallionDp = if (isCompact) (headerH - 4.dp).coerceIn(12.dp, 19.dp) else 32.dp
 
-        // Full-bleed physical card illustration
+        // Full-bleed oil painting illustration (never duplicated on the same tier row!)
         Image(
-            painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
+            painter = painterResource(id = kahrobaCardArtDrawableRes(card, artIndexOverride)),
             contentDescription = "${card.bonusGem.titleFa} سطح ${card.tier}",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        // Subtle inner vignette so cost circles & top strip always pop cleanly
+        // Subtle gradient vignette so English numerals & chip icons stay razor sharp
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.16f),
+                        0.0f to Color.Black.copy(alpha = 0.28f),
                         0.32f to Color.Transparent,
-                        0.78f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = 0.38f)
+                        0.70f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.42f)
                     )
                 )
         )
 
-        // Top frosted glass strip: Prestige (white/gold engraved) + 3D gem circle
+        // Top Frosted Ribbon Band (~28% height): English prestige (left) + chip-style gem medallion (right)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -738,9 +680,9 @@ fun KahrobaDevelopmentCardView(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xB8F8F4EC),
-                            Color(0x94EAE2D3),
-                            Color(0xB0F8F4EC)
+                            Color(0xA8111827),
+                            gc.ribbonTint.copy(alpha = 0.56f),
+                            Color(0xA8111827)
                         )
                     )
                 )
@@ -748,116 +690,104 @@ fun KahrobaDevelopmentCardView(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = if (isCompact) 4.dp else 9.dp),
+                    .padding(horizontal = if (isCompact) 3.dp else 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Engraved Prestige Points (1..5) with crisp dark ink + subtle gold/white highlight
                 if (card.prestigePoints > 0) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = PersianDigits.format(card.prestigePoints),
-                            style = kahrobaTightTextStyle(
-                                fontSize = if (isCompact) 15.sp else 30.sp,
-                                color = Color(0xCCFFFBEB),
-                                fontWeight = FontWeight.Black
-                            ),
-                            modifier = Modifier.offset(x = 0.8.dp, y = 0.8.dp)
-                        )
-                        Text(
-                            text = PersianDigits.format(card.prestigePoints),
-                            style = kahrobaTightTextStyle(
-                                fontSize = if (isCompact) 15.sp else 30.sp,
-                                color = Color(0xFF0F172A),
-                                fontWeight = FontWeight.Black
+                    Text(
+                        text = card.prestigePoints.toString(),
+                        style = kahrobaTightTextStyle(
+                            fontSize = prestigeSp,
+                            color = Color.White,
+                            fontWeight = FontWeight.Black,
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.92f),
+                                offset = Offset(1.2f, 1.4f),
+                                blurRadius = 3f
                             )
                         )
-                    }
+                    )
                 } else {
                     Spacer(modifier = Modifier.size(1.dp))
                 }
-                // Permanent gem bonus icon inside a 3D circular medallion
-                val gemBoxDp = if (isCompact) 18.dp else 34.dp
-                val gemDp = if (isCompact) 13.dp else 25.dp
-                Box(
-                    modifier = Modifier
-                        .size(gemBoxDp)
-                        .shadow(1.5.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(Color(0xFFFFFDF7), Color(0xFFD6CBB8))
-                            )
-                        )
-                        .border(0.9.dp, Color(0xFFFDE68A), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.size(gemDp)) {
-                        drawFacetedGem3D(
-                            gem = card.bonusGem,
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            radius = size.minDimension * 0.46f
-                        )
-                    }
-                }
+                KahrobaChipGemMedallion(
+                    gem = card.bonusGem,
+                    size = gemMedallionDp,
+                    ringWidth = if (isCompact) 1.dp else 1.8.dp
+                )
             }
-            // Crisp hairline gold divider along the bottom edge of frosted header
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(0.8.dp)
                     .align(Alignment.BottomCenter)
-                    .background(Color(0xCCF59E0B))
+                    .background(Color.White.copy(alpha = 0.52f))
             )
         }
 
-        // Bottom-Start vertical Gem Cost Circles (in RTL sits at bottom-right; artwork focal point is shifted left)
+        // Bottom-Left Vertical Cost Column: English digit + miniature chip-gem icon right beside it!
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = if (isCompact) 4.dp else 8.dp, bottom = if (isCompact) 4.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(badgeSpacing)
+                .padding(
+                    start = if (isCompact) 2.5.dp else 7.dp,
+                    bottom = if (isCompact) 2.5.dp else 7.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(costSpacing)
         ) {
             costEntries.forEach { (gem, qty) ->
-                val gc = kahrobaGemColors(gem)
-                Box(
+                val cGem = kahrobaGemColors(gem)
+                Row(
                     modifier = Modifier
-                        .size(costBadgeSize)
-                        .shadow(1.5.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(gc.badgeBg)
-                        .border(if (isCompact) 1.2.dp else 2.dp, Color.White.copy(alpha = 0.94f), CircleShape),
-                    contentAlignment = Alignment.Center
+                        .height(costRowH)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(cGem.badgeBg.copy(alpha = 0.96f))
+                        .border(
+                            width = if (isCompact) 0.9.dp else 1.4.dp,
+                            color = Color.White.copy(alpha = 0.92f),
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .padding(start = if (isCompact) 3.dp else 6.dp, end = if (isCompact) 1.5.dp else 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 1.5.dp else 3.dp)
                 ) {
                     Text(
-                        text = PersianDigits.format(qty),
+                        text = qty.toString(),
                         style = kahrobaTightTextStyle(
                             fontSize = costFontSp,
-                            color = gc.badgeText,
+                            color = cGem.badgeText,
                             fontWeight = FontWeight.Black
                         )
+                    )
+                    Image(
+                        painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(costIconDp)
+                            .clip(CircleShape)
                     )
                 }
             }
         }
 
-        // Crisp emerald affordable corner badge
-        if (isAffordable) {
+        // Small glowing corner check when affordable & not in mini reserve strip
+        if (isAffordable && !isMini) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(if (isCompact) 4.dp else 8.dp)
-                    .size(if (isCompact) 17.dp else 26.dp)
-                    .shadow(2.dp, CircleShape)
+                    .padding(if (isCompact) 2.5.dp else 7.dp)
+                    .size(if (isCompact) 13.dp else 24.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF059669))
-                    .border(1.2.dp, Color(0xFFECFDF5), CircleShape),
+                    .border(1.dp, Color(0xFFECFDF5), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "✓",
                     style = kahrobaTightTextStyle(
-                        fontSize = if (isCompact) 11.sp else 15.sp,
+                        fontSize = if (isCompact) 8.5.sp else 14.sp,
                         color = Color.White,
                         fontWeight = FontWeight.Black
                     )
@@ -868,184 +798,65 @@ fun KahrobaDevelopmentCardView(
 }
 
 /**
- * تصویرگری رویه‌ای دقیق سطوح ۱ (معدن)، ۲ (کاروان و کوره) و ۳ (کاخ و خزانه).
- */
-private fun DrawScope.drawTierArtMotif(
-    tier: Int,
-    motif: KahrobaArtMotif,
-    bonusGem: KahrobaGem
-) {
-    val gemAccent = kahrobaGemColors(bonusGem).primary
-    when (tier) {
-        1 -> {
-            // Warm subterranean mine cavern backdrop
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color(0xFF271F19), Color(0xFF433022), Color(0xFF1A1410))
-                )
-            )
-            // Lantern glow shifted left so it stays clear of RTL bottom-right cost badges
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0x88FBBF24), Color(0x28D97706), Color.Transparent),
-                    center = Offset(size.width * 0.36f, size.height * 0.42f),
-                    radius = size.maxDimension * 0.52f
-                ),
-                center = Offset(size.width * 0.36f, size.height * 0.42f),
-                radius = size.maxDimension * 0.52f
-            )
-            // Timber support beams
-            val beamColor = Color(0xFF5C3A21)
-            drawRect(beamColor, topLeft = Offset(size.width * 0.14f, size.height * 0.18f), size = Size(size.width * 0.08f, size.height * 0.82f))
-            drawRect(beamColor, topLeft = Offset(size.width * 0.78f, size.height * 0.18f), size = Size(size.width * 0.08f, size.height * 0.82f))
-            drawRect(beamColor, topLeft = Offset(0f, size.height * 0.30f), size = Size(size.width, size.height * 0.065f))
-            // Raw sparkling gem ore veins in rock (shifted left-center)
-            val veins = listOf(
-                Offset(size.width * 0.34f, size.height * 0.60f) to size.minDimension * 0.12f,
-                Offset(size.width * 0.48f, size.height * 0.72f) to size.minDimension * 0.10f,
-                Offset(size.width * 0.30f, size.height * 0.80f) to size.minDimension * 0.09f
-            )
-            veins.forEach { (pt, r) ->
-                drawFacetedGem3D(bonusGem, pt, r)
-            }
-            if (motif == KahrobaArtMotif.MINE_LANTERN) {
-                val lx = size.width * 0.36f
-                val ly = size.height * 0.43f
-                drawLine(Color(0xFF78350F), Offset(lx, size.height * 0.33f), Offset(lx, ly - size.minDimension * 0.05f), strokeWidth = 2f)
-                drawRoundRect(
-                    color = Color(0xFFFEF08A),
-                    topLeft = Offset(lx - size.minDimension * 0.055f, ly - size.minDimension * 0.06f),
-                    size = Size(size.minDimension * 0.11f, size.minDimension * 0.14f),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-            }
-        }
-        2 -> {
-            // Amber sunset caravan / coastal merchant horizon
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color(0xFF78350F), Color(0xFFD97706), Color(0xFF1E3A8A).copy(alpha = 0.75f))
-                )
-            )
-            // Warm sun disk shifted left-center
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xCCFEF08A), Color(0x33F59E0B), Color.Transparent),
-                    center = Offset(size.width * 0.38f, size.height * 0.40f),
-                    radius = size.minDimension * 0.48f
-                ),
-                center = Offset(size.width * 0.38f, size.height * 0.40f),
-                radius = size.minDimension * 0.48f
-            )
-            when (motif) {
-                KahrobaArtMotif.MERCHANT_SHIP -> {
-                    // Sea waves
-                    drawRect(Color(0xFF0F3D6E), topLeft = Offset(0f, size.height * 0.66f), size = Size(size.width, size.height * 0.36f))
-                    // Hull & sail shifted left away from cost stack
-                    val hull = Path().apply {
-                        moveTo(size.width * 0.10f, size.height * 0.68f)
-                        lineTo(size.width * 0.66f, size.height * 0.68f)
-                        lineTo(size.width * 0.56f, size.height * 0.81f)
-                        lineTo(size.width * 0.20f, size.height * 0.81f)
-                        close()
-                    }
-                    drawPath(hull, Color(0xFF451A03))
-                    val sail = Path().apply {
-                        moveTo(size.width * 0.38f, size.height * 0.32f)
-                        quadraticTo(size.width * 0.60f, size.height * 0.50f, size.width * 0.40f, size.height * 0.66f)
-                        close()
-                    }
-                    drawPath(sail, Color(0xFFFFFBEB).copy(alpha = 0.92f))
-                }
-                else -> {
-                    // Rolling Persian sand dunes & arched caravan pavilion on the left
-                    val dune1 = Path().apply {
-                        moveTo(0f, size.height * 0.72f)
-                        quadraticTo(size.width * 0.52f, size.height * 0.52f, size.width, size.height * 0.76f)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
-                    drawPath(dune1, Color(0xFF451A03).copy(alpha = 0.88f))
-                    // Caravan arch pavilion tinted cleanly with bonus gem
-                    val archX = size.width * 0.38f
-                    drawRoundRect(
-                        color = Color(0xFF78350F),
-                        topLeft = Offset(archX - size.width * 0.18f, size.height * 0.50f),
-                        size = Size(size.width * 0.36f, size.height * 0.28f),
-                        cornerRadius = CornerRadius(size.width * 0.18f, size.width * 0.18f)
-                    )
-                    drawRoundRect(
-                        color = gemAccent.copy(alpha = 0.88f),
-                        topLeft = Offset(archX - size.width * 0.09f, size.height * 0.58f),
-                        size = Size(size.width * 0.18f, size.height * 0.20f),
-                        cornerRadius = CornerRadius(size.width * 0.09f, size.width * 0.09f)
-                    )
-                    drawLine(
-                        color = Color(0xFFFDE68A).copy(alpha = 0.65f),
-                        start = Offset(archX, size.height * 0.42f),
-                        end = Offset(archX, size.height * 0.50f),
-                        strokeWidth = 2f
-                    )
-                }
-            }
-        }
-        else -> {
-            // Tier 3: Royal Sapphire & Gilded Palace / Grand Bazaar
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF312E81))
-                )
-            )
-            // Radiant golden palace halo shifted left away from RTL cost badges
-            val cx = size.width * 0.40f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0x80FDE047), Color(0x22F59E0B), Color.Transparent),
-                    center = Offset(cx, size.height * 0.48f),
-                    radius = size.maxDimension * 0.56f
-                ),
-                center = Offset(cx, size.height * 0.48f),
-                radius = size.maxDimension * 0.56f
-            )
-            // Central Persian dome + flanking minarets
-            val domeColor = Brush.verticalGradient(listOf(Color(0xFFFEF08A), Color(0xFFD97706), Color(0xFF78350F)))
-            drawRect(Color(0xFF1E1B4B), topLeft = Offset(0f, size.height * 0.72f), size = Size(size.width, size.height * 0.30f))
-            // Dome
-            drawCircle(brush = domeColor, radius = size.width * 0.20f, center = Offset(cx, size.height * 0.56f))
-            drawRect(color = Color(0xFFB45309), topLeft = Offset(cx - size.width * 0.22f, size.height * 0.56f), size = Size(size.width * 0.44f, size.height * 0.28f))
-            // Minarets
-            drawRect(color = Color(0xFFD97706), topLeft = Offset(cx - size.width * 0.28f, size.height * 0.36f), size = Size(size.width * 0.06f, size.height * 0.48f))
-            drawRect(color = Color(0xFFD97706), topLeft = Offset(cx + size.width * 0.22f, size.height * 0.36f), size = Size(size.width * 0.06f, size.height * 0.48f))
-            // Glowing arched portal tinted with card bonus gem
-            drawRoundRect(
-                color = gemAccent.copy(alpha = 0.88f),
-                topLeft = Offset(cx - size.width * 0.08f, size.height * 0.64f),
-                size = Size(size.width * 0.16f, size.height * 0.20f),
-                cornerRadius = CornerRadius(size.width * 0.08f, size.width * 0.08f)
-            )
-            // Gold finial spire
-            drawLine(Color(0xFFFEF08A), Offset(cx, size.height * 0.28f), Offset(cx, size.height * 0.40f), strokeWidth = 2f)
-        }
-    }
-}
-
-/**
- * پشت کارت اصیل دسته‌های سه‌گانه با تصویر فیزیکی واقعی (`•` زمردی، `••` کهربایی، `•••` لاجوردی).
+ * پشت کارت اصیل دسته‌های سه‌گانه با تصویر فیزیکی واقعی.
+ * **رفع باگ #۴:** وقتی `remainingCount == 0` است، به جای پشت کارت یک کادر خط‌چین خالی با عدد انگلیسی `0` نمایش می‌دهد!
  */
 @Composable
 fun KahrobaDeckBackView(
     tier: Int,
     remainingCount: Int?,
     labelOverride: String? = null,
+    isReserveTarget: Boolean = false,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    if (remainingCount == 0) {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color(0x280F172A)),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.28f),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    style = Stroke(
+                        width = 1.4.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                    )
+                )
+            }
+            Text(
+                text = "0",
+                style = kahrobaTightTextStyle(
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontWeight = FontWeight.Black
+                )
+            )
+        }
+        return
+    }
+
+    val pulseAlpha by rememberInfiniteTransition(label = "deck_pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "deck_pulse_alpha"
+    )
+
     Box(
         modifier = modifier
-            .shadow(4.dp, RoundedCornerShape(8.dp))
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.3.dp, Color(0xB8FDE68A), RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .border(
+                width = if (isReserveTarget) 2.dp else 1.2.dp,
+                color = if (isReserveTarget) Color(0xFFFDE047).copy(alpha = pulseAlpha) else Color(0xB8FDE68A),
+                shape = RoundedCornerShape(7.dp)
+            )
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         contentAlignment = Alignment.Center
     ) {
@@ -1055,27 +866,25 @@ fun KahrobaDeckBackView(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-
         Column(
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (remainingCount != null) {
                 Box(
                     modifier = Modifier
-                        .sizeIn(minWidth = 28.dp, minHeight = 22.dp)
-                        .shadow(2.dp, RoundedCornerShape(999.dp))
+                        .sizeIn(minWidth = 24.dp, minHeight = 19.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xCC0F172A))
+                        .background(Color(0xDD0F172A))
                         .border(1.dp, Color(0xDDFDE68A), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = PersianDigits.format(remainingCount),
+                        text = remainingCount.toString(),
                         style = kahrobaTightTextStyle(
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = Color(0xFFFFFBEB),
                             fontWeight = FontWeight.Black
                         )
@@ -1085,14 +894,14 @@ fun KahrobaDeckBackView(
             if (labelOverride != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xC00F172A))
-                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xCC0F172A))
+                        .padding(horizontal = 4.dp, vertical = 1.5.dp)
                 ) {
                     Text(
                         text = labelOverride,
                         style = kahrobaTightTextStyle(
-                            fontSize = 9.5.sp,
+                            fontSize = 8.5.sp,
                             color = Color(0xFFFEF3C7),
                             fontWeight = FontWeight.Bold,
                             lineHeightMultiplier = 1.2f
@@ -1107,7 +916,7 @@ fun KahrobaDeckBackView(
 }
 
 /**
- * کاشی مربعی اصیل «اشراف‌زاده» (`+۳` امتیاز پرستیژ) با نیازمندی‌های کارتی مربعی.
+ * کاشی مربعی اصیل «اشراف‌زاده» (`3` انگلیسی + نشان‌های مربعی گرد با عدد انگلیسی و آیکون گوهر).
  */
 @Composable
 fun KahrobaNobleTileView(
@@ -1122,29 +931,29 @@ fun KahrobaNobleTileView(
     val missingCards = reqList.sumOf { (g, req) -> (req - (playerBonuses[g] ?: 0)).coerceAtLeast(0) }
     val oneAway = missingCards == 1
 
-    val borderCol = when {
-        isHighlighted || missingCards == 0 -> Color(0xFFFDE047)
-        oneAway -> Color(0xFFF59E0B)
-        else -> Color(0xFFB45309)
-    }
-
-    val portraitPalettes = listOf(
-        Color(0xFF4C1D95) to Color(0xFF9D174D),
-        Color(0xFF1E3A8A) to Color(0xFF0F766E),
-        Color(0xFF7F1D1D) to Color(0xFF78350F),
-        Color(0xFF064E3B) to Color(0xFF1E3A8A),
-        Color(0xFF581C87) to Color(0xFF334155)
+    val pulseAlpha by rememberInfiniteTransition(label = "noble_pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "noble_pulse_alpha"
     )
-    val (p1, p2) = portraitPalettes[noble.emblemIndex % portraitPalettes.size]
+
+    val borderCol = when {
+        isHighlighted -> Color(0xFFFDE047).copy(alpha = pulseAlpha)
+        missingCards == 0 -> Color(0xFF34D399)
+        oneAway -> Color(0xFFF59E0B)
+        else -> Color(0xFFE5C07B)
+    }
 
     Box(
         modifier = modifier
-            .shadow(if (oneAway || isHighlighted) 6.dp else 3.dp, RoundedCornerShape(9.dp))
-            .clip(RoundedCornerShape(9.dp))
-            .border(if (oneAway || isHighlighted) 2.2.dp else 1.4.dp, borderCol, RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .border(if (isHighlighted) 2.4.dp else if (oneAway) 1.8.dp else 1.1.dp, borderCol, RoundedCornerShape(7.dp))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
-        // Full-bleed authentic Renaissance noble portrait
         Image(
             painter = painterResource(id = kahrobaNobleDrawableRes(noble)),
             contentDescription = noble.titleFa,
@@ -1152,36 +961,34 @@ fun KahrobaNobleTileView(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Vertical frosted glass strip along start edge (holds gold prestige '3' + requirement squares)
+        // Vertical frosted strip along left edge (English '3' + vertical rounded requirement pills with mini gem icon)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .width(22.dp)
-                .fillMaxSize()
+                .width(24.dp)
+                .fillMaxHeight()
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xB80F172A),
-                            Color(0x881E293B),
-                            Color(0x220F172A)
+                            Color(0xD80F172A),
+                            Color(0xA61E293B),
+                            Color(0x330F172A)
                         )
                     )
                 )
-                .padding(horizontal = 2.dp, vertical = 2.dp),
+                .padding(horizontal = 1.5.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Gold Prestige '3'
             Text(
-                text = PersianDigits.format(noble.prestigePoints),
+                text = noble.prestigePoints.toString(),
                 style = kahrobaTightTextStyle(
-                    fontSize = 11.sp,
-                    color = Color(0xFFFDE047),
-                    fontWeight = FontWeight.Black
+                    fontSize = 11.5.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    shadow = Shadow(Color.Black, Offset(0.8f, 1f), 2f)
                 )
             )
-
-            // Miniature requirement bonus squares stacked vertically
             Column(
                 verticalArrangement = Arrangement.spacedBy(1.5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -1189,25 +996,35 @@ fun KahrobaNobleTileView(
                 reqList.forEach { (gem, req) ->
                     val gc = kahrobaGemColors(gem)
                     val met = (playerBonuses[gem] ?: 0) >= req
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(width = 13.dp, height = 13.dp)
+                            .height(10.5.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .background(gc.badgeBg)
                             .border(
-                                width = if (met) 1.4.dp else 0.9.dp,
-                                color = if (met) Color(0xFF34D399) else Color.White.copy(alpha = 0.92f),
+                                width = if (met) 1.1.dp else 0.7.dp,
+                                color = if (met) Color(0xFF34D399) else Color.White.copy(alpha = 0.9f),
                                 shape = RoundedCornerShape(3.dp)
-                            ),
-                        contentAlignment = Alignment.Center
+                            )
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Text(
-                            text = PersianDigits.format(req),
+                            text = req.toString(),
                             style = kahrobaTightTextStyle(
-                                fontSize = 9.sp,
+                                fontSize = 8.sp,
                                 color = gc.badgeText,
                                 fontWeight = FontWeight.Black
                             )
+                        )
+                        Image(
+                            painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
                         )
                     }
                 }
@@ -1235,16 +1052,15 @@ fun KahrobaCityTileView(
 
     Box(
         modifier = modifier
-            .shadow(4.dp, RoundedCornerShape(9.dp))
-            .clip(RoundedCornerShape(9.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF1E3A8A), Color(0xFF0F766E))
-                )
+            .clip(RoundedCornerShape(7.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF1E3A8A), Color(0xFF0F766E))))
+            .border(
+                width = if (ready) 2.dp else 1.2.dp,
+                color = if (ready) Color(0xFF34D399) else Color(0xFFFBBF24),
+                shape = RoundedCornerShape(7.dp)
             )
-            .border(if (ready) 2.2.dp else 1.3.dp, if (ready) Color(0xFF34D399) else Color(0xFFFBBF24), RoundedCornerShape(9.dp))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 5.dp, vertical = 4.dp)
+            .padding(horizontal = 5.dp, vertical = 3.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -1252,17 +1068,17 @@ fun KahrobaCityTileView(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = city.titleFa,
                     style = kahrobaTightTextStyle(
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         color = Color(0xFFFEF3C7),
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Start,
-                        lineHeightMultiplier = 1.2f
+                        lineHeightMultiplier = 1.15f
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1270,16 +1086,16 @@ fun KahrobaCityTileView(
                 )
                 Box(
                     modifier = Modifier
-                        .sizeIn(minWidth = 20.dp, minHeight = 18.dp)
+                        .sizeIn(minWidth = 18.dp, minHeight = 16.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(if (prestigeOk) Color(0xFF059669) else Color(0xEAFDFBF5))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = PersianDigits.format(city.requiredPrestige),
+                        text = city.requiredPrestige.toString(),
                         style = kahrobaTightTextStyle(
-                            fontSize = 10.5.sp,
+                            fontSize = 9.5.sp,
                             color = if (prestigeOk) Color.White else Color(0xFF1E293B),
                             fontWeight = FontWeight.Black
                         )
@@ -1287,27 +1103,35 @@ fun KahrobaCityTileView(
                 }
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 reqList.forEach { (gem, req) ->
                     val gc = kahrobaGemColors(gem)
                     val met = (playerBonuses[gem] ?: 0) >= req
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(width = 16.dp, height = 16.dp)
+                            .height(13.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .background(gc.badgeBg)
-                            .border(1.dp, if (met) Color(0xFF34D399) else Color.White, RoundedCornerShape(3.dp)),
-                        contentAlignment = Alignment.Center
+                            .border(0.9.dp, if (met) Color(0xFF34D399) else Color.White, RoundedCornerShape(3.dp))
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Text(
-                            text = PersianDigits.format(req),
+                            text = req.toString(),
                             style = kahrobaTightTextStyle(
-                                fontSize = 10.sp,
+                                fontSize = 8.5.sp,
                                 color = gc.badgeText,
                                 fontWeight = FontWeight.Black
                             )
+                        )
+                        Image(
+                            painter = painterResource(id = kahrobaGemMedallionDrawableRes(gem)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(8.dp).clip(CircleShape)
                         )
                     }
                 }
@@ -1317,7 +1141,7 @@ fun KahrobaCityTileView(
 }
 
 /**
- * نشانگر فشرده کارت تخفیف دائمی + تعداد ژتون برای پنل بازیکن یا حریفان.
+ * نشانگر فشرده کارت تخفیف دائمی + تعداد ژتون برای پنل حریفان.
  */
 @Composable
 fun KahrobaMiniBonusCard(
@@ -1327,40 +1151,303 @@ fun KahrobaMiniBonusCard(
     compact: Boolean = true
 ) {
     val gc = kahrobaGemColors(gem)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(width = if (compact) 13.5.dp else 22.dp, height = if (compact) 17.5.dp else 26.dp)
-                .clip(RoundedCornerShape(if (compact) 3.dp else 4.dp))
-                .background(gc.badgeBg.copy(alpha = if (bonusCount > 0) 1f else 0.55f))
+                .size(width = if (compact) 13.dp else 20.dp, height = if (compact) 15.dp else 23.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(gc.badgeBg.copy(alpha = if (bonusCount > 0) 1f else 0.42f))
                 .border(
-                    width = 1.dp,
-                    color = if (bonusCount > 0) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(if (compact) 3.dp else 4.dp)
+                    width = 0.9.dp,
+                    color = if (bonusCount > 0) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(3.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = PersianDigits.format(bonusCount),
+                text = bonusCount.toString(),
                 style = kahrobaTightTextStyle(
-                    fontSize = if (compact) 9.5.sp else 13.sp,
+                    fontSize = if (compact) 8.5.sp else 11.sp,
                     color = gc.badgeText,
                     fontWeight = FontWeight.Black
                 )
             )
         }
         if (tokenCount != null) {
-            Text(
-                text = PersianDigits.format(tokenCount),
-                style = kahrobaTightTextStyle(
-                    fontSize = if (compact) 9.sp else 12.5.sp,
-                    color = Color(0xFFFFFBEB).copy(alpha = if (tokenCount > 0) 1f else 0.65f),
-                    fontWeight = FontWeight.Bold
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 12.dp else 17.dp)
+                    .clip(CircleShape)
+                    .background(if (tokenCount > 0) gc.primary else Color(0x331E293B))
+                    .border(0.7.dp, if (tokenCount > 0) Color.White else Color.White.copy(alpha = 0.25f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tokenCount.toString(),
+                    style = kahrobaTightTextStyle(
+                        fontSize = if (compact) 7.5.sp else 10.sp,
+                        color = if (tokenCount > 0) gc.badgeText else Color(0xFF94A3B8),
+                        fontWeight = FontWeight.Black
+                    )
                 )
+            }
+        }
+    }
+}
+
+/**
+ * ستون آبشاری کارت‌های خریداری‌شده یک رنگ به همراه ژتون‌های سه‌بعدی چیده‌شده روی همان ستون!
+ * (دقیقاً منطبق بر چیدمان فیزیکی واقعی روی میز بازیکن `میز خودت`)
+ */
+@Composable
+fun KahrobaPlayerColorColumn(
+    gem: KahrobaGem,
+    cards: List<KahrobaCard>,
+    tokenCount: Int,
+    stagedReturnCount: Int = 0,
+    isDiscardMode: Boolean = false,
+    onTapChipsToReturn: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val gc = kahrobaGemColors(gem)
+    // Sort purchased cards descending by prestige points so highest-prestige crowns the column
+    val sortedCards = cards.sortedWith(
+        compareByDescending<KahrobaCard> { it.prestigePoints }
+            .thenByDescending { it.tier }
+            .thenBy { it.id }
+    )
+    val pulseAlpha by rememberInfiniteTransition(label = "discard_pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "discard_pulse_alpha"
+    )
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0x360F172A))
+            .border(
+                width = if (isDiscardMode && tokenCount > 0) 1.5.dp else 0.7.dp,
+                color = when {
+                    stagedReturnCount > 0 -> Color(0xFFEF4444)
+                    isDiscardMode && tokenCount > 0 -> Color(0xFFFDE047).copy(alpha = pulseAlpha)
+                    else -> gc.primary.copy(alpha = 0.40f)
+                },
+                shape = RoundedCornerShape(6.dp)
             )
+            .let {
+                if (isDiscardMode && tokenCount > 0 && onTapChipsToReturn != null) {
+                    it.clickable(onClick = onTapChipsToReturn)
+                } else it
+            }
+            .padding(2.dp)
+    ) {
+        val colW = maxWidth
+        val colH = maxHeight
+        val baseCardH = (colH * 0.62f).coerceIn(36.dp, 72.dp)
+
+        // Subtle bonus counter tag at top of column
+        if (sortedCards.isEmpty()) {
+            // Empty color slot: show subtle recessed gem medallion icon
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(gc.badgeBg.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "0",
+                        style = kahrobaTightTextStyle(
+                            fontSize = 8.5.sp,
+                            color = gc.badgeText.copy(alpha = 0.75f),
+                            fontWeight = FontWeight.Black
+                        )
+                    )
+                }
+                KahrobaChipGemMedallion(
+                    gem = gem,
+                    size = (colW * 0.56f).coerceIn(18.dp, 28.dp),
+                    ringWidth = 1.dp,
+                    modifier = Modifier.alpha(0.32f)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        } else {
+            // Cascading purchased cards sorted by prestige — EVERY card's top prestige header stays visible!
+            val extraCards = (sortedCards.size - 1).coerceAtLeast(0)
+            val maxStackSpace = (colH - baseCardH).coerceAtLeast(0.dp)
+            val headerPeekDp = if (extraCards == 0) {
+                0.dp
+            } else {
+                val naturalPeek = 17.dp
+                val maxFitPeek = (maxStackSpace / extraCards.toFloat())
+                minOf(naturalPeek, maxFitPeek).coerceAtLeast(9.dp)
+            }
+            val effectiveCardH = (colH - headerPeekDp * extraCards).coerceIn(28.dp, baseCardH)
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                sortedCards.forEachIndexed { idx, card ->
+                    val yOffset = headerPeekDp * idx
+                    val isTopCard = idx == sortedCards.lastIndex
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isTopCard) effectiveCardH else headerPeekDp + 10.dp)
+                            .offset(y = yOffset)
+                            .clip(RoundedCornerShape(5.dp))
+                            .border(0.9.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(5.dp))
+                    ) {
+                        // Card painting background
+                        Image(
+                            painter = painterResource(id = kahrobaCardArtDrawableRes(card)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        // Frosted prestige header strip ALWAYS visible on every cascaded card!
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(15.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xC80F172A), gc.ribbonTint.copy(alpha = 0.70f), Color(0xC80F172A))
+                                    )
+                                )
+                                .padding(horizontal = 2.5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (card.prestigePoints > 0) card.prestigePoints.toString() else "",
+                                style = kahrobaTightTextStyle(
+                                    fontSize = 9.5.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    shadow = Shadow(Color.Black, Offset(0.6f, 0.8f), 2f)
+                                )
+                            )
+                            KahrobaChipGemMedallion(
+                                gem = card.bonusGem,
+                                size = 10.5.dp,
+                                ringWidth = 0.7.dp
+                            )
+                        }
+                    }
+                }
+                // Compact total count badge at top-center edge if 2+ cards
+                if (sortedCards.size >= 2) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(y = 1.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xDD0F172A))
+                            .border(0.7.dp, Color(0xFFFDE68A), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 4.dp, vertical = 0.5.dp)
+                    ) {
+                        Text(
+                            text = "${sortedCards.size}×",
+                            style = kahrobaTightTextStyle(
+                                fontSize = 7.5.sp,
+                                color = Color(0xFFFDE047),
+                                fontWeight = FontWeight.Black
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Owned 3D WebP chips neatly stacked RIGHT ON TOP of this color's column!
+        if (tokenCount > 0) {
+            val chipDp = (colW * 0.56f).coerceIn(22.dp, 31.dp)
+            val stackLayers = (tokenCount - 1).coerceIn(0, 3)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 3.dp)
+                    .size(width = chipDp + 8.dp, height = chipDp + (stackLayers * 2.5f).dp + 2.dp),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                for (layer in 0 until stackLayers) {
+                    Box(
+                        modifier = Modifier
+                            .size(chipDp * 0.90f)
+                            .offset(y = -(layer * 2.4f).dp)
+                            .clip(CircleShape)
+                            .background(if (layer % 2 == 0) gc.chipSide else gc.deep)
+                            .border(0.5.dp, gc.rimLight.copy(alpha = 0.5f), CircleShape)
+                    )
+                }
+                Image(
+                    painter = painterResource(id = kahrobaChipDrawableRes(gem)),
+                    contentDescription = gem.titleFa,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(chipDp)
+                        .offset(y = -(stackLayers * 2.4f).dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = if (stagedReturnCount > 0) 1.6.dp else 0.7.dp,
+                            color = if (stagedReturnCount > 0) Color(0xFFEF4444) else Color.White.copy(alpha = 0.55f),
+                            shape = CircleShape
+                        )
+                )
+                // Crisp English count badge when > 1 (or always clearly readable!)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(if (stagedReturnCount > 0) Color(0xFFB91C1C) else Color(0xEE0F172A))
+                        .border(0.9.dp, Color(0xFFFDE68A), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = tokenCount.toString(),
+                        style = kahrobaTightTextStyle(
+                            fontSize = 8.5.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.Black
+                        )
+                    )
+                }
+                if (stagedReturnCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFFDC2626))
+                            .border(0.8.dp, Color.White, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 3.dp)
+                    ) {
+                        Text(
+                            text = "-$stagedReturnCount",
+                            style = kahrobaTightTextStyle(
+                                fontSize = 8.sp,
+                                color = Color.White,
+                                fontWeight = FontWeight.Black
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 }

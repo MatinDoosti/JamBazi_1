@@ -221,7 +221,11 @@ class KahrobaRulesEngineTest {
             KahrobaCard(303, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE)
         )
 
-        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(9, 8, 7, 6))
+        val base = KahrobaRulesEngine.createInitialState(
+            config = KahrobaRulesConfig(variant = KahrobaVariant.CLASSIC_15),
+            participants = ps,
+            matchSeed = byteArrayOf(9, 8, 7, 6)
+        )
         val staged = base.copy(
             players = listOf(
                 base.players[0].copy(purchasedCards = p1Cards),
@@ -263,5 +267,88 @@ class KahrobaRulesEngineTest {
         assertNotNull(finalTurn.newState.finalRoundTriggeredByPlayerId)
         assertEquals(p1, finalTurn.newState.finalRoundTriggeredByPlayerId)
         assertNull(finalTurn.newState.eligibleNobleIds.firstOrNull())
+    }
+
+    @Test
+    fun marketExhaustionIsDefaultDoesNotEndAt15AndEndsWhenCenterMarketEmpty() {
+        assertEquals(KahrobaVariant.MARKET_EXHAUSTION, KahrobaRulesConfig().variant)
+        val ps = participants(2)
+        val p1 = ps[0].playerId
+        val p2 = ps[1].playerId
+
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(3, 5, 7, 9))
+        assertEquals(KahrobaVariant.MARKET_EXHAUSTION, base.variant)
+        assertEquals(90, base.remainingCenterCardsCount)
+
+        // Give p1 14 pts, and leave only 1 card in the entire center market (worth 3 pts -> 17 pts!)
+        val highCardsP1 = listOf(
+            KahrobaCard(301, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE),
+            KahrobaCard(302, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE),
+            KahrobaCard(303, 3, KahrobaGem.RUBY, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE)
+        )
+        val penultimateCard = KahrobaCard(401, 2, KahrobaGem.DIAMOND, 2, emptyMap(), KahrobaArtMotif.MERCHANT_SHIP)
+        val lastCard = KahrobaCard(402, 1, KahrobaGem.EMERALD, 1, emptyMap(), KahrobaArtMotif.MINE_LANTERN)
+
+        val staged = base.copy(
+            players = listOf(
+                base.players[0].copy(purchasedCards = highCardsP1),
+                base.players[1].copy(purchasedCards = listOf(KahrobaCard(304, 3, KahrobaGem.DIAMOND, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE)))
+            ),
+            boardByTier = mapOf(
+                1 to listOf(lastCard, null, null, null),
+                2 to listOf(penultimateCard, null, null, null),
+                3 to listOf(null, null, null, null)
+            ),
+            decksByTier = mapOf(1 to emptyList(), 2 to emptyList(), 3 to emptyList()),
+            deckCountsByTier = mapOf(1 to 0, 2 to 0, 3 to 0)
+        )
+        assertEquals(2, staged.remainingCenterCardsCount)
+
+        // p1 buys penultimateCard -> reaches 16 pts, BUT 1 center card remains so finalRound MUST stay false!
+        val afterFirst = KahrobaRulesEngine.purchaseBoardCard(staged, p1, tier = 2, slot = 0, logicalMs = 1L)
+            as KahrobaRulesEngine.TransitionResult.Ok
+        assertEquals(16, afterFirst.newState.playerState(p1)?.prestigePoints)
+        assertFalse("MARKET_EXHAUSTION must NOT trigger final round at 15+ pts", afterFirst.newState.isFinalRound)
+        assertEquals(KahrobaPhase.PLAYING, afterFirst.newState.phase)
+
+        // p2 buys the very last center card -> 0 center cards left, p2 is last seat -> match ends!
+        val afterLast = KahrobaRulesEngine.purchaseBoardCard(afterFirst.newState, p2, tier = 1, slot = 0, logicalMs = 2L)
+            as KahrobaRulesEngine.TransitionResult.Ok
+        assertEquals(0, afterLast.newState.remainingCenterCardsCount)
+        assertTrue(afterLast.newState.isCenterMarketExhausted)
+        assertEquals(KahrobaPhase.MATCH_FINISHED, afterLast.newState.phase)
+        assertEquals(p1, afterLast.newState.winnerPlayerId)
+    }
+
+    @Test
+    fun standingsTieBreakerFollowsScoreThenCardsThenNoblesThenTokens() {
+        val ps = participants(3)
+        val n1 = KahrobaDeckCatalog.allNobles[0]
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(1, 2, 3, 4))
+        // All 3 players: 12 pts, 3 cards.
+        // p2 has 1 noble & 2 tokens -> rank 1
+        // p3 has 0 nobles & 1 token -> rank 2
+        // p1 has 0 nobles & 4 tokens -> rank 3
+        val p1 = base.players[0].copy(
+            purchasedCards = List(3) { KahrobaCard(10 + it, 3, KahrobaGem.DIAMOND, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE) },
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(KahrobaGem.RUBY to 4)
+        )
+        val p2 = base.players[1].copy(
+            purchasedCards = listOf(
+                KahrobaCard(20, 3, KahrobaGem.SAPPHIRE, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE),
+                KahrobaCard(21, 3, KahrobaGem.SAPPHIRE, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE),
+                KahrobaCard(22, 1, KahrobaGem.SAPPHIRE, 0, emptyMap(), KahrobaArtMotif.MINE_LANTERN)
+            ),
+            visitedNobles = listOf(n1), // +3 = 12 pts
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(KahrobaGem.EMERALD to 2)
+        )
+        val p3 = base.players[2].copy(
+            purchasedCards = List(3) { KahrobaCard(30 + it, 3, KahrobaGem.RUBY, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE) },
+            tokens = KahrobaRulesEngine.emptyTokenMap() + mapOf(KahrobaGem.ONYX to 1)
+        )
+        val standings = KahrobaRulesEngine.buildStandings(listOf(p1, p2, p3), usesCities = false)
+        assertEquals(ps[1].playerId, standings[0].playerId)
+        assertEquals(ps[2].playerId, standings[1].playerId)
+        assertEquals(ps[0].playerId, standings[2].playerId)
     }
 }

@@ -743,7 +743,8 @@ fun PassAndPlayHostScreen(
                         onFootballAnimationBusyChanged = { isFootballAnimating = it },
                         onOpenGuide = { isQuickGuideOpen = true },
                         onOpenQuickSettings = { isQuickSettingsOpen = true },
-                        soundEffectsEnabled = inGamePreferences.soundEffectsEnabled
+                        soundEffectsEnabled = inGamePreferences.soundEffectsEnabled,
+                        onToggleSound = { onSoundEffectsToggled(!inGamePreferences.soundEffectsEnabled) }
                     )
                 }
             }
@@ -1014,7 +1015,8 @@ private fun PassAndPlayGameContent(
     onFootballAnimationBusyChanged: (Boolean) -> Unit = {},
     onOpenGuide: (() -> Unit)? = null,
     onOpenQuickSettings: (() -> Unit)? = null,
-    soundEffectsEnabled: Boolean = true
+    soundEffectsEnabled: Boolean = true,
+    onToggleSound: (() -> Unit)? = null
 ) {
     val snapshot = uiState.snapshot
     val noopBool: (Boolean) -> Unit = {}
@@ -1582,6 +1584,7 @@ private fun PassAndPlayGameContent(
                 viewerPlayerId = viewerId,
                 isHotseatMultiPlayer = !uiState.isSoloAiMode && state.players.size > 1,
                 soundEffectsEnabled = soundEffectsEnabled,
+                onToggleSound = onToggleSound,
                 onTakeDifferentGems = { controller.takeKahrobaDifferentGems(it) },
                 onTakeTwoSameGem = { controller.takeKahrobaTwoSameGem(it) },
                 onReserveBoardCard = { t, s -> controller.reserveKahrobaBoardCard(t, s) },

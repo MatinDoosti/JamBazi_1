@@ -638,7 +638,7 @@ fun PassAndPlaySetupSheet(
     var dabernaVariant by remember(option.gameId) { mutableStateOf(DabernaVariant.CLASSIC_90) }
     var dabernaDaubMode by remember(option.gameId) { mutableStateOf(DabernaDaubMode.MANUAL) }
     var dabernaPartyCallerMode by remember(option.gameId) { mutableStateOf(false) }
-    var kahrobaVariant by remember(option.gameId) { mutableStateOf(KahrobaVariant.CLASSIC_15) }
+    var kahrobaVariant by remember(option.gameId) { mutableStateOf(KahrobaVariant.MARKET_EXHAUSTION) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showQuickGuide by remember(option.gameId) { mutableStateOf(false) }
     var showSaveRosterDialog by remember(option.gameId) { mutableStateOf(false) }
@@ -964,7 +964,7 @@ fun PassAndPlaySetupSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        KahrobaVariant.entries.forEach { variant ->
+                        KahrobaVariant.DISPLAY_ORDER.forEach { variant ->
                             FilterChip(
                                 selected = kahrobaVariant == variant,
                                 onClick = { kahrobaVariant = variant },

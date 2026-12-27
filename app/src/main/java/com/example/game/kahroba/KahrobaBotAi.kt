@@ -153,6 +153,7 @@ object KahrobaBotAi {
             }
 
             // ۵) برداشت ۳ گوهر متفاوت (یا تمام رنگ‌های موجود اگر < 3)
+            // در حالت تخلیه کامل میز، اگر کارت باقی مانده ولی توکن کم است و بازیکن سقف دارد، همچنان هدفمند توکن بردار.
             val pickCount = minOf(3, availableColors.size)
             val rankedGems = if (difficulty == BotDifficulty.EASY && rng.nextDouble() < 0.45) {
                 availableColors.shuffled(rng)
@@ -162,6 +163,21 @@ object KahrobaBotAi {
                     (deficitByGem[gem] ?: 0) * 18 +
                         (nobleNeed[gem] ?: 0) * 5 +
                         if (state.bankCount(gem) <= 2) 3 else 0
+                }
+            }
+            // If bot already has >= 10 tokens in MARKET_EXHAUSTION and can't buy, try reserving a center card to clear the board
+            if (state.variant.isMarketExhaustion &&
+                bot.totalTokens >= KahrobaConstants.MAX_TOKEN_LIMIT &&
+                bot.reservedCards.size < KahrobaConstants.MAX_RESERVED_CARDS
+            ) {
+                for (tier in 3 downTo 1) {
+                    val slotIdx = state.boardByTier[tier].orEmpty().indexOfFirst { it != null }
+                    if (slotIdx >= 0) {
+                        return KahrobaCommand.ReserveBoardCard(tier = tier, slot = slotIdx, nowLogicalMs = logicalMs)
+                    }
+                    if (state.deckCount(tier) > 0) {
+                        return KahrobaCommand.ReserveDeckTop(tier = tier, nowLogicalMs = logicalMs)
+                    }
                 }
             }
             return KahrobaCommand.TakeDifferentGems(
@@ -229,13 +245,30 @@ object KahrobaBotAi {
         difficulty: BotDifficulty
     ): Double {
         val payment = KahrobaRulesEngine.computePayment(bot, card)
-        var score = card.prestigePoints * 26.0
+        var score = card.prestigePoints * if (state.variant.isMarketExhaustion) 28.0 else 26.0
         val newPoints = bot.prestigePoints + card.prestigePoints
-        val target = if (state.variant.usesCities) 15 else state.variant.targetPoints
 
-        // برد فوری یا فعال کردن دور آخر
-        if (!state.variant.usesCities && newPoints >= target) {
-            score += 500.0
+        // برد فوری یا فعال کردن دور آخر (در تخلیه کامل میز، رسیدن به ۱۵ بازی را تمام نمی‌کند)
+        if (!state.variant.usesCities && !state.variant.isMarketExhaustion) {
+            val target = state.variant.targetPoints
+            if (newPoints >= target) {
+                score += 500.0
+            }
+        }
+
+        // در تخلیه کامل میز: هنگام کم شدن کارت‌های میز، پاک‌سازی باقی‌مانده‌ها را تسریع کن
+        if (state.variant.isMarketExhaustion) {
+            if (state.remainingCenterCardsCount <= 12) {
+                score += 40.0 + card.prestigePoints * 8.0
+            }
+            if (bot.purchasedCount < 10) {
+                score += 18.0
+            }
+            // Prefer buying from the center board when equal value to exhaust the market cleanly
+            val isOnBoard = state.boardByTier[card.tier].orEmpty().any { it?.id == card.id }
+            if (isOnBoard) {
+                score += 6.0
+            }
         }
 
         // ارزش تخفیف دائمی در مراحل ابتدایی و میانی
@@ -250,7 +283,7 @@ object KahrobaBotAi {
         if (!state.variant.usesCities) {
             val hypothetical = bot.copy(purchasedCards = bot.purchasedCards + card)
             if (state.availableNobles.any { hypothetical.meetsNoble(it) }) {
-                score += 95.0
+                score += if (state.variant.isMarketExhaustion) 110.0 else 95.0
             }
         }
 
@@ -344,6 +377,22 @@ object KahrobaBotAi {
         state: KahrobaMatchState,
         bot: KahrobaPlayerState
     ): Pair<Int, Int>? {
+        if (state.variant.isMarketExhaustion) {
+            // In Market Exhaustion, only block very high-value (4-5pt) cards an opponent can buy immediately
+            var bestThreat = 0
+            var bestPos: Pair<Int, Int>? = null
+            val row3 = state.boardByTier[3].orEmpty()
+            row3.forEachIndexed { slot, card ->
+                if (card != null && card.prestigePoints >= 4) {
+                    val oppCanBuy = state.players.any { it.playerId != bot.playerId && it.canAfford(card) }
+                    if (oppCanBuy && card.prestigePoints > bestThreat) {
+                        bestThreat = card.prestigePoints
+                        bestPos = 3 to slot
+                    }
+                }
+            }
+            return bestPos
+        }
         val target = if (state.variant.usesCities) 13 else state.variant.targetPoints
         val threats = state.players.filter {
             it.playerId != bot.playerId && it.prestigePoints >= target - 5

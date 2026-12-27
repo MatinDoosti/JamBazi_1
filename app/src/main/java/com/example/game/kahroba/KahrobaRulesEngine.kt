@@ -221,6 +221,7 @@ object KahrobaRulesEngine {
             bankTokens = newBank,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = state.consecutiveNoProgressTurns + 1,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.TOKENS_TAKEN,
@@ -263,6 +264,7 @@ object KahrobaRulesEngine {
             bankTokens = newBank,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = state.consecutiveNoProgressTurns + 1,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.TOKENS_TAKEN,
@@ -317,6 +319,7 @@ object KahrobaRulesEngine {
             deckCountsByTier = newCounts,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = 0,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.CARD_RESERVED,
@@ -378,6 +381,7 @@ object KahrobaRulesEngine {
             deckCountsByTier = newCounts,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = 0,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.CARD_RESERVED,
@@ -424,6 +428,7 @@ object KahrobaRulesEngine {
             deckCountsByTier = newCounts,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = 0,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.CARD_PURCHASED,
@@ -473,6 +478,7 @@ object KahrobaRulesEngine {
             bankTokens = newBank,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
+            consecutiveNoProgressTurns = 0,
             lastEvent = KahrobaLastEvent(
                 sequence = nextSeq,
                 kind = KahrobaEventKind.CARD_PURCHASED,
@@ -640,6 +646,8 @@ object KahrobaRulesEngine {
             compareByDescending<KahrobaPlayerState> { if (usesCities && it.claimedCity != null) 1 else 0 }
                 .thenByDescending { it.prestigePoints }
                 .thenBy { it.purchasedCount }
+                .thenByDescending { it.visitedNobles.size }
+                .thenBy { it.totalTokens }
                 .thenBy { it.seatIndex }
         )
         val result = ArrayList<PlayerMatchStanding>(sorted.size)
@@ -650,7 +658,9 @@ object KahrobaRulesEngine {
                 val sameCityTier = !usesCities || ((prev.claimedCity != null) == (player.claimedCity != null))
                 val sameScore = prev.prestigePoints == player.prestigePoints
                 val sameCards = prev.purchasedCount == player.purchasedCount
-                if (!(sameCityTier && sameScore && sameCards)) {
+                val sameNobles = prev.visitedNobles.size == player.visitedNobles.size
+                val sameTokens = prev.totalTokens == player.totalTokens
+                if (!(sameCityTier && sameScore && sameCards && sameNobles && sameTokens)) {
                     currentRank = idx + 1
                 }
             }
@@ -775,33 +785,32 @@ object KahrobaRulesEngine {
         var triggeredBy = state.finalRoundTriggeredByPlayerId
         var extraNote = ""
 
-        if (!finalRound && !state.variant.usesCities && actor.prestigePoints >= state.variant.targetPoints) {
-            finalRound = true
-            triggeredBy = actor.playerId
-            extraNote = " • دور آخر! فرصت جبران برای بقیه."
+        if (!finalRound) {
+            if (state.variant.isMarketExhaustion) {
+                if (state.isCenterMarketExhausted) {
+                    finalRound = true
+                    triggeredBy = actor.playerId
+                    extraNote = " • کل کارت‌های میز تمام شد! دور آخر."
+                }
+            } else if (!state.variant.usesCities && actor.prestigePoints >= state.variant.targetPoints) {
+                finalRound = true
+                triggeredBy = actor.playerId
+                extraNote = " • دور آخر! فرصت جبران برای بقیه."
+            }
         }
+
+        val isDeadlockedByNoProgress = state.variant.isMarketExhaustion &&
+            state.consecutiveNoProgressTurns >= state.players.size * 6 &&
+            state.remainingCenterCardsCount <= 6
 
         val isLastSeat = state.activeSeatIndex == state.players.lastIndex
-        if (finalRound && isLastSeat) {
-            val standings = buildStandings(state.players, state.variant.usesCities)
-            val winnerId = standings.firstOrNull()?.playerId
-            val winnerName = winnerId?.let { id -> state.playerState(id)?.displayName } ?: "برنده"
-            return state.copy(
-                phase = KahrobaPhase.MATCH_FINISHED,
-                subPhase = KahrobaSubPhase.NORMAL_TURN,
-                isFinalRound = true,
-                finalRoundTriggeredByPlayerId = triggeredBy,
-                eligibleNobleIds = emptyList(),
-                winnerPlayerId = winnerId,
-                standings = standings,
-                lastEventLogicalMs = logicalMs,
-                lastActionEventFa = "پایان بازی! $winnerName با ${standings.firstOrNull()?.totalScore ?: 0} امتیاز پیروز شد."
-            )
+        if ((finalRound && isLastSeat) || isDeadlockedByNoProgress) {
+            return finishMatchState(state, triggeredBy, logicalMs, isDeadlockedByNoProgress)
         }
 
-        val nextSeat = (state.activeSeatIndex + 1) % state.players.size
-        val nextTurn = if (nextSeat == 0) state.turnNumber + 1 else state.turnNumber
-        return state.copy(
+        var nextSeat = (state.activeSeatIndex + 1) % state.players.size
+        var nextTurn = if (nextSeat == 0) state.turnNumber + 1 else state.turnNumber
+        var candidate = state.copy(
             activeSeatIndex = nextSeat,
             turnNumber = nextTurn,
             subPhase = KahrobaSubPhase.NORMAL_TURN,
@@ -810,6 +819,46 @@ object KahrobaRulesEngine {
             finalRoundTriggeredByPlayerId = triggeredBy,
             lastEventLogicalMs = logicalMs,
             lastActionEventFa = state.lastActionEventFa + extraNote
+        )
+
+        // Deadlock safety guard: skip seats with zero legal moves; end cleanly if nobody can act
+        var skipped = 0
+        while (skipped < state.players.size && !hasAnyLegalAction(candidate, candidate.players[nextSeat].playerId)) {
+            skipped++
+            if (finalRound && nextSeat == state.players.lastIndex) {
+                return finishMatchState(candidate, triggeredBy, logicalMs, false)
+            }
+            nextSeat = (nextSeat + 1) % state.players.size
+            if (nextSeat == 0) nextTurn += 1
+            candidate = candidate.copy(activeSeatIndex = nextSeat, turnNumber = nextTurn)
+        }
+        if (skipped >= state.players.size) {
+            return finishMatchState(candidate, triggeredBy, logicalMs, true)
+        }
+        return candidate
+    }
+
+    private fun finishMatchState(
+        state: KahrobaMatchState,
+        triggeredBy: PlayerId?,
+        logicalMs: Long,
+        endedByDeadlockGuard: Boolean
+    ): KahrobaMatchState {
+        val standings = buildStandings(state.players, state.variant.usesCities)
+        val winnerId = standings.firstOrNull()?.playerId
+        val winnerName = winnerId?.let { id -> state.playerState(id)?.displayName } ?: "برنده"
+        val score = standings.firstOrNull()?.totalScore ?: 0
+        val reasonNote = if (endedByDeadlockGuard) " (توقف ایمن کارت‌های غیرقابل‌خرید)" else ""
+        return state.copy(
+            phase = KahrobaPhase.MATCH_FINISHED,
+            subPhase = KahrobaSubPhase.NORMAL_TURN,
+            isFinalRound = true,
+            finalRoundTriggeredByPlayerId = triggeredBy,
+            eligibleNobleIds = emptyList(),
+            winnerPlayerId = winnerId,
+            standings = standings,
+            lastEventLogicalMs = logicalMs,
+            lastActionEventFa = "پایان بازی$reasonNote! $winnerName با $score امتیاز پیروز شد."
         )
     }
 
