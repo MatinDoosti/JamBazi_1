@@ -1,15 +1,20 @@
 package com.example.game.tajershahr
 
 import com.example.domain.model.BotDifficulty
+import kotlin.math.roundToInt
 
 /**
- * هوش مصنوعی قطعی و ۳‌سطحی (`EASY` / `MEDIUM` / `HARD`) برای بازی ۴۰‌خانه‌ای «مونوپولی».
+ * هوش مصنوعی قطعی، استراتژیک و ۳‌سطحی (`EASY` / `MEDIUM` / `HARD`) برای بازی ۴۰‌خانه‌ای «مونوپولی / تاجرشهر» (Phase 72).
+ *
+ * ویژگی‌ها:
+ * - ذخیره نقدی پویا بر اساس اجاره موردانتظار محدوده تاس ۲ تا ۱۲ و فاز بازی
+ * - ارزش‌گذاری گروهی رنگ‌ها (ترافیک نارنجی/قرمز/زرد/سرمه‌ای)، پاداش تکمیل مونوپولی و مسدودسازی حریف
+ * - مزایده هوشمند بر اساس سقف واقعی ارزش استراتژیک بدون پرداخت اضافی
+ * - ارزیابی دقیق دلتای ارزش معامله و پیشنهاد معامله ضداسپم (بدون حلقه یا تکرار)
+ * - ساخت‌وساز متوازن با اولویت نقطه شیرین ۳ خانه، استراتژی زندان فازمحور، و رهن پیش از فروش خانه
  *
  * ضمانت پایان‌پذیری:
- * - در `AWAITING_AUCTION` ربات بر اساس ارزش استراتژیک ملک تا سقف مشخص پیشنهاد می‌دهد یا `PassAuction` می‌کند.
- * - در `AWAITING_TRADE_RESPONSE` ربات ارزش ریاضی معامله را محاسبه می‌کند و `AcceptTrade` یا `RejectTrade` برمی‌گرداند.
- * - در `AWAITING_DEBT_RESOLUTION` ابتدا `PayDebt`، سپس فروش خانه، سپس رهن (شهر/ایستگاه/خدماتی)، و نهایتاً `DeclareBankruptcy`.
- * - در `AWAITING_BUY_DECISION` ملک‌های باارزش را می‌خرد و موارد نامناسب/غیرقابل‌خرید را به `StartAuction` می‌فرستد.
+ * - در تمام فازها دقیقاً یک فرمان معتبر و قابل‌اجرا تولید می‌کند و هرگز به حلقه نامحدود نمی‌رسد.
  */
 object TajerShahrBot {
 
@@ -41,7 +46,7 @@ object TajerShahrBot {
         if (actor.playerId != botPlayerId) return null
 
         return when (state.phase) {
-            TajerTurnPhase.AWAITING_DEBT_RESOLUTION -> chooseDebtCommand(state, actor)
+            TajerTurnPhase.AWAITING_DEBT_RESOLUTION -> chooseDebtCommand(state, actor, difficulty)
             TajerTurnPhase.AWAITING_BUY_DECISION -> chooseBuyCommand(state, actor, difficulty)
             TajerTurnPhase.AWAITING_ROLL -> chooseRollPhaseCommand(state, actor, difficulty)
             TajerTurnPhase.AWAITING_END_TURN -> chooseEndTurnCommand(state, actor, difficulty)
@@ -51,6 +56,13 @@ object TajerShahrBot {
         }
     }
 
+    fun evaluateTileStrategicValue(
+        state: TajerShahrState,
+        tile: TajerBoardTile,
+        playerId: String,
+        difficulty: BotDifficulty
+    ): Int = TajerShahrBotValuation.evaluateTileStrategicValue(state, tile, playerId, difficulty)
+
     private fun chooseAuctionCommand(
         state: TajerShahrState,
         bot: TajerPlayerState,
@@ -58,20 +70,50 @@ object TajerShahrBot {
         difficulty: BotDifficulty
     ): TajerShahrCommand {
         val tile = TajerShahrBoardAndDecks.tileAt(auction.tileIndex)
-        val valuation = evaluateTileStrategicValue(state, tile, bot.playerId, difficulty)
-        val reserve = when (difficulty) {
-            BotDifficulty.HARD -> 100
-            BotDifficulty.MEDIUM -> 140
-            BotDifficulty.EASY -> 200
+        val baseValuation = evaluateTileStrategicValue(state, tile, bot.playerId, difficulty)
+        val reserve = TajerShahrBotValuation.computeSafetyReserve(
+            state,
+            bot,
+            difficulty,
+            TajerShahrBotValuation.ReservePurpose.AUCTION
+        )
+
+        val group = tile.colorGroup
+        val completesOwnMonopoly = group != null && TajerShahrBoardAndDecks.tilesInGroup(group).all {
+            it.index == tile.index || state.properties[it.index]?.ownerId == bot.playerId
         }
+        val blocksRivalMonopoly = group != null && state.players.any { p ->
+            !p.isBankrupt && p.playerId != bot.playerId &&
+                TajerShahrBoardAndDecks.tilesInGroup(group).all {
+                    it.index == tile.index || state.properties[it.index]?.ownerId == p.playerId
+                }
+        }
+
+        // Sharp ceiling: Hard never overpays on contested low-value lots, but stretches for monopoly/block
+        val ceilingMultiplier = when {
+            completesOwnMonopoly && difficulty == BotDifficulty.HARD -> 1.12
+            blocksRivalMonopoly && difficulty == BotDifficulty.HARD -> 1.04
+            difficulty == BotDifficulty.EASY -> 0.88
+            else -> 1.0
+        }
+        val trueCeiling = (baseValuation * ceilingMultiplier).roundToInt()
+
         val step = when {
             auction.currentBid < 60 -> 10
             auction.currentBid < 180 -> 20
             else -> 25
         }
         val nextBid = if (auction.currentBid == 0) maxOf(20, tile.price / 3) else auction.currentBid + step
-        val maxAffordable = (bot.cash - reserve).coerceAtLeast(0)
-        val maxWilling = minOf(valuation, maxAffordable)
+
+        // Relax safety buffer slightly only for monopoly-completing or critical-blocking lots
+        val effectiveReserve = when {
+            completesOwnMonopoly && difficulty != BotDifficulty.EASY -> (reserve * 0.45).roundToInt()
+            blocksRivalMonopoly && difficulty == BotDifficulty.HARD -> (reserve * 0.65).roundToInt()
+            else -> reserve
+        }
+        val maxAffordable = (bot.cash - effectiveReserve).coerceAtLeast(0)
+        val maxWilling = minOf(trueCeiling, maxAffordable)
+
         return if (nextBid <= maxWilling && nextBid <= bot.cash && nextBid > auction.currentBid) {
             TajerShahrCommand.PlaceAuctionBid(nextBid)
         } else {
@@ -85,121 +127,105 @@ object TajerShahrBot {
         trade: TajerTradeOffer,
         difficulty: BotDifficulty
     ): TajerShahrCommand {
-        // Evaluate value gained by bot minus value given by bot
-        val valueReceived = trade.offeredCash + trade.offeredTileIds.sumOf { tileId ->
-            val tile = TajerShahrBoardAndDecks.tileAt(tileId)
-            val own = state.properties[tileId]
-            val base = if (own?.isMortgaged == true) tile.mortgageValue else evaluateTileStrategicValue(state, tile, bot.playerId, difficulty)
-            base
-        }
-        val valueGiven = trade.requestedCash + trade.requestedTileIds.sumOf { tileId ->
-            val tile = TajerShahrBoardAndDecks.tileAt(tileId)
-            val own = state.properties[tileId]
-            val base = if (own?.isMortgaged == true) tile.mortgageValue else evaluateTileStrategicValue(state, tile, bot.playerId, difficulty)
-            // Protect tiles that would complete proposer's monopoly
-            val group = tile.colorGroup
-            val completesOpponentMonopoly = group != null &&
-                TajerShahrBoardAndDecks.tilesInGroup(group).all { t ->
-                    t.index == tileId || state.properties[t.index]?.ownerId == trade.proposerId
-                }
-            if (completesOpponentMonopoly) (base * 135) / 100 else base
-        }
-
-        val thresholdPercent = when (difficulty) {
-            BotDifficulty.HARD -> 105
-            BotDifficulty.MEDIUM -> 95
-            BotDifficulty.EASY -> 80
-        }
-        val canAfford = bot.cash >= trade.requestedCash
-        return if (canAfford && valueReceived * 100 >= valueGiven * thresholdPercent) {
-            TajerShahrCommand.AcceptTrade
-        } else {
-            TajerShahrCommand.RejectTrade
-        }
-    }
-
-    fun evaluateTileStrategicValue(
-        state: TajerShahrState,
-        tile: TajerBoardTile,
-        playerId: String,
-        difficulty: BotDifficulty
-    ): Int {
-        if (!tile.isOwnable) return 0
-        val basePercent = when (difficulty) {
-            BotDifficulty.HARD -> 100
-            BotDifficulty.MEDIUM -> 92
-            BotDifficulty.EASY -> 85
-        }
-        var score = (tile.price * basePercent) / 100
-        when (tile.type) {
-            TajerTileType.PROPERTY -> {
-                val group = tile.colorGroup ?: return score
-                val groupTiles = TajerShahrBoardAndDecks.tilesInGroup(group)
-                val ownedBySelf = groupTiles.count { state.properties[it.index]?.ownerId == playerId }
-                val ownedByOthers = groupTiles.count {
-                    val o = state.properties[it.index]?.ownerId
-                    o != null && o != playerId
-                }
-                if (ownedBySelf == groupTiles.size - 1 && ownedByOthers == 0) {
-                    // Completing a monopoly!
-                    score = (tile.price * 115) / 100
-                } else if (ownedBySelf > 0 && ownedByOthers == 0) {
-                    score = (tile.price * 105) / 100
-                } else if (ownedByOthers == groupTiles.size - 1) {
-                    // Blocking an opponent monopoly
-                    score = (tile.price * 108) / 100
-                }
-            }
-            TajerTileType.STATION -> {
-                val owned = state.countOwnedStations(playerId)
-                score = (tile.price * (88 + owned * 10)) / 100
-            }
-            TajerTileType.UTILITY -> {
-                val owned = state.countOwnedUtilities(playerId)
-                score = (tile.price * (82 + owned * 16)) / 100
-            }
-            else -> Unit
-        }
-        return score
+        val accept = TajerShahrBotValuation.evaluateTradeAcceptance(state, bot, trade, difficulty)
+        return if (accept) TajerShahrCommand.AcceptTrade else TajerShahrCommand.RejectTrade
     }
 
     private fun chooseDebtCommand(
         state: TajerShahrState,
-        actor: TajerPlayerState
+        actor: TajerPlayerState,
+        difficulty: BotDifficulty
     ): TajerShahrCommand {
         val debt = state.pendingDebt ?: return TajerShahrCommand.DeclareBankruptcy
         if (actor.cash >= debt.amount) {
             return TajerShahrCommand.PayDebt
         }
 
-        // 1. Sell house (even-selling rule, lowest-price group first)
-        val sellableTile = state.propertiesOwnedBy(actor.playerId)
+        val owned = state.propertiesOwnedBy(actor.playerId)
+
+        // 1. Mortgage NON-MONOPOLY unimproved assets first (10% interest beats losing 50% on selling houses!)
+        val nonMonopolyMortgage = owned
+            .filter { (tile, own) ->
+                val group = tile.colorGroup
+                !own.isMortgaged &&
+                    (group == null || (!state.ownsFullGroup(actor.playerId, group) && state.groupMaxLevel(group) == 0))
+            }
+            .minWithOrNull(
+                compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { (tile, _) ->
+                    liquidationPriorityTier(state, tile, actor.playerId)
+                }.thenBy { (tile, _) ->
+                    evaluateTileStrategicValue(state, tile, actor.playerId, difficulty)
+                }.thenBy { it.first.index }
+            )
+        if (nonMonopolyMortgage != null) {
+            return TajerShahrCommand.MortgageProperty(nonMonopolyMortgage.first.index)
+        }
+
+        // 2. Sell houses evenly from lowest-yield / above-3-house groups first
+        val sellableTile = owned
             .filter { (tile, own) ->
                 val group = tile.colorGroup ?: return@filter false
                 own.level > 0 && own.level >= state.groupMaxLevel(group)
             }
-            .minWithOrNull(compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { it.first.price }.thenBy { it.first.index })
+            .minWithOrNull(
+                compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { (tile, own) ->
+                    val group = tile.colorGroup
+                    val traffic = if (group != null) {
+                        (TajerShahrBotValuation.colorGroupTrafficMultiplier(group) * 100).roundToInt()
+                    } else 100
+                    // Prefer trimming hotels/4th houses before dropping below the 3-house sweet spot
+                    val excessPenalty = if (own.level >= 4) -40 else 0
+                    traffic + excessPenalty
+                }.thenBy { it.first.price }.thenBy { it.first.index }
+            )
         if (sellableTile != null) {
             return TajerShahrCommand.SellHouse(sellableTile.first.index)
         }
 
-        // 2. Mortgage property/station/utility (0 buildings in group; non-monopoly first, lowest price first)
-        val mortgageableTile = state.propertiesOwnedBy(actor.playerId)
+        // 3. Last resort before bankruptcy: mortgage unimproved monopoly properties (lowest-yield group first)
+        val monopolyMortgage = owned
             .filter { (tile, own) ->
                 val group = tile.colorGroup
                 !own.isMortgaged && (group == null || state.groupMaxLevel(group) == 0)
             }
             .minWithOrNull(
                 compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { (tile, _) ->
-                    val group = tile.colorGroup
-                    if (group != null && state.ownsFullGroup(actor.playerId, group)) 1 else 0
+                    tile.colorGroup?.let {
+                        (TajerShahrBotValuation.colorGroupTrafficMultiplier(it) * 100).roundToInt()
+                    } ?: 100
                 }.thenBy { it.first.price }.thenBy { it.first.index }
             )
-        if (mortgageableTile != null) {
-            return TajerShahrCommand.MortgageProperty(mortgageableTile.first.index)
+        if (monopolyMortgage != null) {
+            return TajerShahrCommand.MortgageProperty(monopolyMortgage.first.index)
         }
 
         return TajerShahrCommand.DeclareBankruptcy
+    }
+
+    /**
+     * اولویت نقدشوندگی املاک غیرمونوپولی:
+     * ۰ = شرکت خدماتی تکی / گروه رنگی مسدودشده (ارزش بلوکه حفظ می‌شود)
+     * ۱ = ایستگاه تکی
+     * ۲ = ملک جزئی بدون رقیب (پتانسیل آینده)
+     * ۳ = ایستگاه ۲+ یا شرکت خدماتی دوتایی
+     */
+    private fun liquidationPriorityTier(
+        state: TajerShahrState,
+        tile: TajerBoardTile,
+        playerId: String
+    ): Int = when (tile.type) {
+        TajerTileType.UTILITY -> if (state.countOwnedUtilities(playerId) <= 1) 0 else 3
+        TajerTileType.STATION -> if (state.countOwnedStations(playerId) <= 1) 1 else 3
+        TajerTileType.PROPERTY -> {
+            val group = tile.colorGroup ?: return 0
+            val tiles = TajerShahrBoardAndDecks.tilesInGroup(group)
+            val rivalOwnsAny = tiles.any {
+                val o = state.properties[it.index]?.ownerId
+                o != null && o != playerId && state.playerById(o)?.isBankrupt == false
+            }
+            if (rivalOwnsAny) 0 else 2
+        }
+        else -> 0
     }
 
     private fun chooseBuyCommand(
@@ -217,20 +243,40 @@ object TajerShahrBot {
         val completesGroup = group != null && TajerShahrBoardAndDecks.tilesInGroup(group).all {
             it.index == tileIndex || state.properties[it.index]?.ownerId == actor.playerId
         }
+        val blocksRivalMonopoly = group != null && state.players.any { p ->
+            !p.isBankrupt && p.playerId != actor.playerId &&
+                TajerShahrBoardAndDecks.tilesInGroup(group).all {
+                    it.index == tileIndex || state.properties[it.index]?.ownerId == p.playerId
+                }
+        }
         val ownsAnyInGroup = group != null && TajerShahrBoardAndDecks.partnerTileIndices(tileIndex).any {
             state.properties[it]?.ownerId == actor.playerId
         }
 
+        val reserve = TajerShahrBotValuation.computeSafetyReserve(
+            state,
+            actor,
+            difficulty,
+            TajerShahrBotValuation.ReservePurpose.PURCHASE
+        )
+        val cashAfterBuy = actor.cash - tile.price
+
         val shouldBuy = when (difficulty) {
             BotDifficulty.HARD -> {
-                completesGroup || ownsAnyInGroup || (actor.cash - tile.price) >= 100
+                completesGroup ||
+                    blocksRivalMonopoly ||
+                    (ownsAnyInGroup && cashAfterBuy >= (reserve / 2)) ||
+                    (cashAfterBuy >= reserve && tile.type != TajerTileType.UTILITY) ||
+                    (tile.type == TajerTileType.UTILITY && cashAfterBuy >= reserve + 80)
             }
             BotDifficulty.MEDIUM -> {
-                completesGroup || (actor.cash - tile.price) >= 140
+                completesGroup ||
+                    (blocksRivalMonopoly && cashAfterBuy >= reserve / 2) ||
+                    (cashAfterBuy >= reserve)
             }
             BotDifficulty.EASY -> {
                 val deterministicSkip = ((state.rngState xor state.turnNumber.toLong()) and 3L) == 0L
-                !deterministicSkip && (actor.cash - tile.price) >= 220
+                !deterministicSkip && cashAfterBuy >= reserve
             }
         }
         return if (shouldBuy) TajerShahrCommand.BuyProperty else TajerShahrCommand.StartAuction
@@ -243,26 +289,19 @@ object TajerShahrBot {
     ): TajerShahrCommand {
         if (!actor.inJail) return TajerShahrCommand.RollDice
 
-        if (actor.jailFreeCards > 0) {
-            val useCard = when (difficulty) {
-                BotDifficulty.HARD -> true
-                BotDifficulty.MEDIUM -> true
-                BotDifficulty.EASY -> actor.jailTurns >= 1
-            }
-            if (useCard) return TajerShahrCommand.UseJailFreeCard
+        if (actor.jailFreeCards > 0 &&
+            TajerShahrBotValuation.shouldExitJail(state, actor, difficulty, usingFreeCard = true)
+        ) {
+            return TajerShahrCommand.UseJailFreeCard
         }
 
-        val unownedCount = TajerShahrBoardAndDecks.boardTiles.count {
-            it.isOwnable && !state.properties.containsKey(it.index)
+        if (actor.cash >= TajerShahrConstants.JAIL_FINE &&
+            TajerShahrBotValuation.shouldExitJail(state, actor, difficulty, usingFreeCard = false)
+        ) {
+            return TajerShahrCommand.PayJailFine
         }
-        val fineReserve = when (difficulty) {
-            BotDifficulty.HARD -> 180
-            BotDifficulty.MEDIUM -> 250
-            BotDifficulty.EASY -> 400
-        }
-        val shouldPayFine = actor.cash >= TajerShahrConstants.JAIL_FINE + fineReserve &&
-            (unownedCount >= 3 || difficulty == BotDifficulty.HARD)
-        return if (shouldPayFine) TajerShahrCommand.PayJailFine else TajerShahrCommand.RollDice
+
+        return TajerShahrCommand.RollDice
     }
 
     private fun chooseEndTurnCommand(
@@ -270,13 +309,14 @@ object TajerShahrBot {
         actor: TajerPlayerState,
         difficulty: BotDifficulty
     ): TajerShahrCommand {
-        val reserve = when (difficulty) {
-            BotDifficulty.HARD -> 180
-            BotDifficulty.MEDIUM -> 260
-            BotDifficulty.EASY -> 420
-        }
+        val reserve = TajerShahrBotValuation.computeSafetyReserve(
+            state,
+            actor,
+            difficulty,
+            TajerShahrBotValuation.ReservePurpose.BUILDING
+        )
 
-        // 1. Unmortgage profitable properties when above reserve (monopoly groups first)
+        // 1. Unmortgage profitable properties when safely above dynamic reserve (monopoly groups first by traffic)
         if (difficulty != BotDifficulty.EASY) {
             val unmortgageCandidate = state.propertiesOwnedBy(actor.playerId)
                 .filter { (tile, own) ->
@@ -285,7 +325,13 @@ object TajerShahrBot {
                 .minWithOrNull(
                     compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { (tile, _) ->
                         val group = tile.colorGroup
-                        if (group != null && state.ownsFullGroup(actor.playerId, group)) 0 else 1
+                        when {
+                            group != null && state.ownsFullGroup(actor.playerId, group) -> 0
+                            tile.type == TajerTileType.STATION && state.countOwnedStations(actor.playerId) >= 2 -> 1
+                            else -> 2
+                        }
+                    }.thenByDescending { (tile, _) ->
+                        tile.colorGroup?.let { TajerShahrBotValuation.colorGroupTrafficMultiplier(it) } ?: 1.0
                     }.thenBy { it.first.unmortgageCost }.thenBy { it.first.index }
                 )
             if (unmortgageCandidate != null) {
@@ -293,7 +339,7 @@ object TajerShahrBot {
             }
         }
 
-        // 2. Build houses evenly on unmortgaged monopolies when comfortably above reserve
+        // 2. Build houses evenly on unmortgaged monopolies, prioritizing the 3-house ROI sweet spot
         val buildCandidate = state.propertiesOwnedBy(actor.playerId)
             .filter { (tile, own) ->
                 val group = tile.colorGroup ?: return@filter false
@@ -305,17 +351,17 @@ object TajerShahrBot {
             }
             .maxWithOrNull(
                 compareBy<Pair<TajerBoardTile, TajerPropertyOwnership>> { (tile, own) ->
-                    if (difficulty == BotDifficulty.HARD) {
-                        val nextRent = tile.rentLevels.getOrElse(own.level + 1) { 0 }
-                        val curRent = tile.rentLevels.getOrElse(own.level) { 0 }
-                        (nextRent - curRent) * 100 / tile.houseCost.coerceAtLeast(1)
-                    } else {
-                        tile.price
-                    }
+                    TajerShahrBotValuation.scoreBuildCandidate(tile, own, difficulty)
                 }.thenBy { -it.first.index }
             )
         if (buildCandidate != null) {
             return TajerShahrCommand.BuildHouse(buildCandidate.first.index)
+        }
+
+        // 3. Propose a high-value, mutually plausible, cooldown-guarded strategic trade
+        val tradeProposal = TajerShahrBotValuation.findBestTradeProposal(state, actor, difficulty)
+        if (tradeProposal != null) {
+            return tradeProposal
         }
 
         return TajerShahrCommand.EndTurn

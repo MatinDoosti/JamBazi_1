@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -487,7 +488,7 @@ fun BluffGameplayScreen(
                                 state = safeState,
                                 playerId = seatPartition.leftSeat,
                                 compact = true,
-                                modifier = Modifier.widthIn(max = if (isNarrowPortrait) 86.dp else 104.dp)
+                                modifier = Modifier.widthIn(max = if (isNarrowPortrait) 82.dp else 104.dp)
                             )
                         } else {
                             Spacer(Modifier.size(2.dp))
@@ -496,7 +497,7 @@ fun BluffGameplayScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -504,13 +505,13 @@ fun BluffGameplayScreen(
                                 state = safeState,
                                 compact = isCompactPortrait
                             )
-                            Spacer(Modifier.height(if (isCompactPortrait) 4.dp else 6.dp))
+                            Spacer(Modifier.height(if (isCompactPortrait) 3.dp else 6.dp))
                             BluffLiveEventPill(
                                 text = safeState.lastEventTextFa,
                                 compact = isCompactPortrait
                             )
                             if (safeState.phase == BluffPhase.FINAL_CHALLENGE && isMyTurn) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(3.dp))
                                 BluffFinalChallengeBanner(compact = isCompactPortrait)
                             }
                         }
@@ -520,7 +521,7 @@ fun BluffGameplayScreen(
                                 state = safeState,
                                 playerId = seatPartition.rightSeat,
                                 compact = true,
-                                modifier = Modifier.widthIn(max = if (isNarrowPortrait) 86.dp else 104.dp)
+                                modifier = Modifier.widthIn(max = if (isNarrowPortrait) 82.dp else 104.dp)
                             )
                         } else {
                             Spacer(Modifier.size(2.dp))
@@ -530,7 +531,7 @@ fun BluffGameplayScreen(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(if (isCompactPortrait) 3.dp else 6.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactPortrait) 2.5.dp else 6.dp)
                     ) {
                         if (canChooseRank) {
                             BluffRankSelectorStrip(
@@ -544,7 +545,7 @@ fun BluffGameplayScreen(
                             )
                         }
 
-                        val actionBtnH = if (isCompactPortrait) 37.dp else 44.dp
+                        val actionBtnH = if (isCompactPortrait) 34.dp else 44.dp
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -724,13 +725,18 @@ private fun BluffLocalPlayerStatusBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (compact) Modifier.heightIn(max = 20.dp) else Modifier)
             .padding(horizontal = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "$playerName • ${bluffBidiIsolate("${PersianDigits.format(handCount)} کارت")}",
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = if (compact) 10.sp else 11.5.sp),
+            style = bluffTightTextStyle(
+                MaterialTheme.typography.labelMedium,
+                fontSize = if (compact) 10.sp else 11.5.sp,
+                lineHeight = if (compact) 12.5.sp else 15.sp
+            ),
             fontWeight = FontWeight.Bold,
             color = if (isMyTurn) SaffronGoldLight else Color(0xFFDDEEE6),
             maxLines = 1,
@@ -742,7 +748,11 @@ private fun BluffLocalPlayerStatusBar(
             } else {
                 "نوبت $activePlayerName..."
             },
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (compact) 9.5.sp else 10.5.sp),
+            style = bluffTightTextStyle(
+                MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                lineHeight = if (compact) 12.sp else 14.sp
+            ),
             fontWeight = FontWeight.Bold,
             color = if (isMyTurn) Color(0xFF6EE7B7) else Color(0xFFC8DCD3),
             maxLines = 1,
@@ -759,16 +769,21 @@ private fun BluffLiveEventPill(
     Surface(
         shape = RoundedCornerShape(11.dp),
         color = Color(0xCC071813),
-        border = BorderStroke(0.8.dp, BluffPalette.BrassMid.copy(alpha = 0.45f))
+        border = BorderStroke(0.8.dp, BluffPalette.BrassMid.copy(alpha = 0.45f)),
+        modifier = if (compact) Modifier.heightIn(max = 22.dp) else Modifier
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (compact) 9.5.sp else 10.5.sp),
+            style = bluffTightTextStyle(
+                MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 9.sp else 10.5.sp,
+                lineHeight = if (compact) 11.5.sp else 14.sp
+            ),
             color = Color(0xFFF3EFE2),
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 4.dp)
+            modifier = Modifier.padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 2.5.dp else 4.dp)
         )
     }
 }
@@ -778,15 +793,21 @@ private fun BluffFinalChallengeBanner(compact: Boolean) {
     Surface(
         shape = RoundedCornerShape(9.dp),
         color = Color(0xF0B91C1C),
-        border = BorderStroke(1.dp, Color(0xFFFECACA))
+        border = BorderStroke(1.dp, Color(0xFFFECACA)),
+        modifier = if (compact) Modifier.heightIn(max = 20.dp) else Modifier
     ) {
         Text(
             text = "آخرین کارت حریف! «بلوف زدی!» یا «قبول»",
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (compact) 9.sp else 10.5.sp),
+            style = bluffTightTextStyle(
+                MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 9.sp else 10.5.sp,
+                lineHeight = if (compact) 11.5.sp else 14.sp
+            ),
             fontWeight = FontWeight.ExtraBold,
             color = Color.White,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }
@@ -827,7 +848,8 @@ private fun BluffTopBar(
         Surface(
             shape = RoundedCornerShape(11.dp),
             color = Color(0xD8091D16),
-            border = BorderStroke(1.dp, BluffPalette.BrassMid.copy(alpha = 0.65f))
+            border = BorderStroke(1.dp, BluffPalette.BrassMid.copy(alpha = 0.65f)),
+            modifier = if (compact) Modifier.heightIn(max = 31.dp) else Modifier
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -839,8 +861,10 @@ private fun BluffTopBar(
             ) {
                 Text(
                     text = "بلوف • ${state.config.variant.titleFa}",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = if (compact) 10.5.sp else 12.sp
+                    style = bluffTightTextStyle(
+                        MaterialTheme.typography.labelMedium,
+                        fontSize = if (compact) 10.5.sp else 12.sp,
+                        lineHeight = if (compact) 13.sp else 15.sp
                     ),
                     fontWeight = FontWeight.ExtraBold,
                     color = SaffronGoldLight,
@@ -849,8 +873,10 @@ private fun BluffTopBar(
                 )
                 Text(
                     text = "دور ${bluffBidiIsolate(PersianDigits.format(state.roundNumber))}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (compact) 9.5.sp else 10.5.sp
+                    style = bluffTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 9.5.sp else 10.5.sp,
+                        lineHeight = if (compact) 12.sp else 14.sp
                     ),
                     color = Color(0xFFD5E9DF),
                     maxLines = 1
@@ -858,8 +884,10 @@ private fun BluffTopBar(
                 if (state.burnedCardCount > 0) {
                     Text(
                         text = "سوخته ${bluffBidiIsolate(PersianDigits.format(state.burnedCardCount))}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compact) 9.5.sp else 10.5.sp
+                        style = bluffTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 9.5.sp else 10.5.sp,
+                            lineHeight = if (compact) 12.sp else 14.sp
                         ),
                         color = Color(0xFFFCD34D),
                         maxLines = 1

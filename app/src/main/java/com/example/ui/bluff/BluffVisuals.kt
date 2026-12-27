@@ -65,7 +65,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -153,6 +156,22 @@ internal object BluffPalette {
  * ایزوله‌سازی عددی/ترکیبی BiDi تا متن‌هایی مثل `۱ کارت` یا `۱۲ برگ` در چیدمان راست‌به‌چپ جابه‌جا نشوند.
  */
 internal fun bluffBidiIsolate(text: String): String = "\u2066$text\u2069"
+
+internal val BluffTightLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both
+)
+
+internal fun bluffTightTextStyle(
+    base: TextStyle,
+    fontSize: TextUnit,
+    lineHeight: TextUnit
+): TextStyle = base.copy(
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = BluffTightLineHeightStyle
+)
 
 internal fun bluffScaledDuration(baseMs: Int, speed: GameAnimationSpeed): Int = when (speed) {
     GameAnimationSpeed.SLOW -> (baseMs * 1.35f).toInt()
@@ -407,11 +426,15 @@ fun BluffSpeechBubbleChip(
         color = bgColor,
         border = BorderStroke(1.dp, rimColor),
         shadowElevation = 4.dp,
-        modifier = modifier
+        modifier = if (compact) modifier.heightIn(max = 18.dp) else modifier
     ) {
         Text(
             text = bubble.textFa,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = if (compact) 8.5.sp else 9.5.sp),
+            style = bluffTightTextStyle(
+                MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 8.5.sp else 9.5.sp,
+                lineHeight = if (compact) 11.sp else 12.sp
+            ),
             fontWeight = FontWeight.ExtraBold,
             color = Color.White,
             maxLines = 1,
@@ -494,12 +517,14 @@ fun BluffRivalSeatCard(
                 color = borderColor
             ),
             shadowElevation = if (isTurn) 8.dp else 4.dp,
-            modifier = Modifier.graphicsLayer {
-                if (isTurn) {
-                    scaleX = pulseScale
-                    scaleY = pulseScale
+            modifier = Modifier
+                .then(if (compact || landscapeCompact) Modifier.heightIn(max = 44.dp) else Modifier)
+                .graphicsLayer {
+                    if (isTurn) {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                    }
                 }
-            }
         ) {
             Row(
                 modifier = Modifier.padding(
@@ -553,14 +578,16 @@ fun BluffRivalSeatCard(
                     ) {
                         Text(
                             text = shortName,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = if (landscapeCompact) 9.5.sp else if (compact) 10.sp else 11.sp
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (landscapeCompact) 9.5.sp else if (compact) 10.sp else 11.sp,
+                                lineHeight = if (landscapeCompact) 12.sp else if (compact) 12.5.sp else 14.sp
                             ),
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isTurn) BluffPalette.BrassBright else Color(0xFFF3EFE2),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = if (landscapeCompact) 66.dp else if (compact) 58.dp else 82.dp)
+                            modifier = Modifier.widthIn(max = if (landscapeCompact) 66.dp else if (compact) 52.dp else 82.dp)
                         )
                         if (isPassed) {
                             Surface(
@@ -569,7 +596,11 @@ fun BluffRivalSeatCard(
                             ) {
                                 Text(
                                     text = "پاس",
-                                    fontSize = 8.sp,
+                                    style = bluffTightTextStyle(
+                                        MaterialTheme.typography.labelSmall,
+                                        fontSize = 8.sp,
+                                        lineHeight = 10.sp
+                                    ),
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 0.5.dp)
@@ -593,11 +624,16 @@ fun BluffRivalSeatCard(
                             border = BorderStroke(
                                 0.7.dp,
                                 if (isUrgentOne) Color(0xFFFCA5A5) else BluffPalette.BrassMid.copy(alpha = 0.5f)
-                            )
+                            ),
+                            modifier = if (compact || landscapeCompact) Modifier.heightIn(max = 18.dp) else Modifier
                         ) {
                             Text(
                                 text = bluffBidiIsolate(PersianDigits.format(cardCount)),
-                                fontSize = if (landscapeCompact) 8.5.sp else 9.sp,
+                                style = bluffTightTextStyle(
+                                    MaterialTheme.typography.labelSmall,
+                                    fontSize = if (landscapeCompact) 8.5.sp else 9.sp,
+                                    lineHeight = 11.sp
+                                ),
                                 fontWeight = FontWeight.Black,
                                 color = if (isUrgentOne) Color.White else BluffPalette.BrassBright,
                                 maxLines = 1,
@@ -625,6 +661,7 @@ fun BluffRivalSeatCard(
                         ),
                         shadowElevation = 3.dp,
                         modifier = Modifier
+                            .then(if (compact || landscapeCompact) Modifier.heightIn(max = 18.dp) else Modifier)
                             .graphicsLayer {
                                 if (isUrgentOne) {
                                     scaleX = pulseScale
@@ -639,7 +676,11 @@ fun BluffRivalSeatCard(
                             } else {
                                 "${bluffBidiIsolate("۲")} کارت مانده!"
                             },
-                            fontSize = if (landscapeCompact) 7.5.sp else 8.5.sp,
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (landscapeCompact) 7.5.sp else 8.5.sp,
+                                lineHeight = 11.sp
+                            ),
                             fontWeight = FontWeight.Black,
                             color = if (isUrgentOne) Color.White else Color(0xFF281600),
                             maxLines = 1,
@@ -745,15 +786,15 @@ fun BluffCenterPileArena(
         else -> BluffPalette.BrassMid
     }
 
-    val pileBoxW = if (landscapeCompact) 144.dp else if (compact) 142.dp else 174.dp
-    val pileBoxH = if (landscapeCompact) 84.dp else if (compact) 94.dp else 122.dp
-    val cardW = if (landscapeCompact) 48.dp else if (compact) 52.dp else 64.dp
-    val cardH = if (landscapeCompact) 69.dp else if (compact) 76.dp else 92.dp
+    val pileBoxW = if (landscapeCompact) 144.dp else if (compact) 110.dp else 174.dp
+    val pileBoxH = if (landscapeCompact) 84.dp else if (compact) 76.dp else 122.dp
+    val cardW = if (landscapeCompact) 48.dp else if (compact) 46.dp else 64.dp
+    val cardH = if (landscapeCompact) 69.dp else if (compact) 66.dp else 92.dp
 
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (landscapeCompact) 4.dp else if (compact) 5.dp else 8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (landscapeCompact) 4.dp else if (compact) 4.dp else 8.dp)
     ) {
         // پلاک موم لاکی و برنج ادعای فعلی / رتبه اجباری
         BluffClaimSealPlaque(
@@ -814,11 +855,14 @@ fun BluffCenterPileArena(
             if (visibleCards == 0) {
                 Text(
                     text = "میز خالی است",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = if (landscapeCompact) 10.sp else 11.5.sp
+                    style = bluffTightTextStyle(
+                        MaterialTheme.typography.labelMedium,
+                        fontSize = if (landscapeCompact || compact) 10.sp else 11.5.sp,
+                        lineHeight = 13.sp
                     ),
                     color = Color(0xB8F6E8C6),
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
             } else {
                 // افست‌ها و زاویه‌های قطعی بدون تصادفی‌سازی در هر فریم
@@ -938,20 +982,22 @@ private fun BluffClaimSealPlaque(
             color = if (hasActiveClaim) BluffPalette.BrassBright else BluffPalette.BrassMid.copy(alpha = 0.62f)
         ),
         shadowElevation = 7.dp,
-        modifier = Modifier.testTag("bluff_claim_medallion")
+        modifier = Modifier
+            .then(if (compact) Modifier.heightIn(max = 40.dp) else Modifier)
+            .testTag("bluff_claim_medallion")
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = if (compact) 9.dp else 12.dp,
-                vertical = if (compact) 4.dp else 6.dp
+                horizontal = if (compact) 7.dp else 12.dp,
+                vertical = if (compact) 3.dp else 6.dp
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp)
         ) {
             // مهر موم لاکی و برنج با رتبه کاملاً LTR
             Box(
                 modifier = Modifier
-                    .size(if (compact) 28.dp else 34.dp)
+                    .size(if (compact) 26.dp else 34.dp)
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
@@ -972,7 +1018,11 @@ private fun BluffClaimSealPlaque(
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
                         text = sealRank?.faceBadge ?: "?",
-                        fontSize = if (compact) 12.sp else 14.sp,
+                        style = bluffTightTextStyle(
+                            MaterialTheme.typography.labelMedium,
+                            fontSize = if (compact) 11.5.sp else 14.sp,
+                            lineHeight = if (compact) 13.sp else 16.sp
+                        ),
                         fontWeight = FontWeight.Black,
                         color = Color(0xFFFFF8E1),
                         maxLines = 1
@@ -985,12 +1035,15 @@ private fun BluffClaimSealPlaque(
                     claimedRank != null && lastCount > 0 -> {
                         Text(
                             text = "ادعا: ${bluffBidiIsolate(BluffRulesEngine.formatClaimFa(lastCount, claimedRank))}",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = if (compact) 11.5.sp else 13.sp
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.titleSmall,
+                                fontSize = if (compact) 10.5.sp else 13.sp,
+                                lineHeight = if (compact) 13.sp else 16.sp
                             ),
                             fontWeight = FontWeight.Black,
                             color = SaffronGoldLight,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         val accusedName = state.lastBatchPlayerId?.let { state.displayNameOf(it) }
                         Text(
@@ -999,8 +1052,10 @@ private fun BluffClaimSealPlaque(
                             } else {
                                 bluffBidiIsolate(BluffRulesEngine.formatClaimEn(lastCount, claimedRank))
                             },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = if (compact) 8.5.sp else 9.5.sp
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.5.sp else 9.5.sp,
+                                lineHeight = if (compact) 11.sp else 12.sp
                             ),
                             color = Color(0xFFD6EADF),
                             maxLines = 1,
@@ -1010,35 +1065,50 @@ private fun BluffClaimSealPlaque(
                     state.config.variant.isAscending && requiredRank != null -> {
                         Text(
                             text = "رتبه اجباری: ${requiredRank.titleFa}",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = if (compact) 11.sp else 12.5.sp
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.titleSmall,
+                                fontSize = if (compact) 10.5.sp else 12.5.sp,
+                                lineHeight = if (compact) 13.sp else 16.sp
                             ),
                             fontWeight = FontWeight.ExtraBold,
                             color = SaffronGoldLight,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "دور صعودی (${bluffBidiIsolate(requiredRank.faceBadge)})",
-                            fontSize = if (compact) 8.5.sp else 9.5.sp,
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.5.sp else 9.5.sp,
+                                lineHeight = if (compact) 11.sp else 12.sp
+                            ),
                             color = Color(0xFFD6EADF),
                             maxLines = 1
                         )
                     }
                     else -> {
                         Text(
-                            text = "دور تازه — انتخاب رتبه آزاد",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = if (compact) 11.sp else 12.5.sp
+                            text = if (compact) "انتخاب رتبه آزاد" else "دور تازه — انتخاب رتبه آزاد",
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.titleSmall,
+                                fontSize = if (compact) 10.5.sp else 12.5.sp,
+                                lineHeight = if (compact) 13.sp else 16.sp
                             ),
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE7F5EE),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "رتبه مورد ادعا را از نوار عاج انتخاب کنید",
-                            fontSize = if (compact) 8.sp else 9.sp,
+                            text = if (compact) "رتبه را از نوار انتخاب کنید" else "رتبه مورد ادعا را از نوار عاج انتخاب کنید",
+                            style = bluffTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.sp else 9.sp,
+                                lineHeight = if (compact) 10.5.sp else 12.sp
+                            ),
                             color = Color(0xFFB5D8C9),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1120,12 +1190,17 @@ fun BluffRevealOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xD1040C09))
-            .clickable(onClick = onContinueClick)
             .testTag("bluff_reveal_overlay"),
         contentAlignment = Alignment.Center
     ) {
+        // لایه پس‌زمینه قابل‌کلیک جدا از Surface تا درخت معنایی کارت و بنر نتیجه ادغام نشود.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onContinueClick)
+        )
         Surface(
-            shape = RoundedCornerShape(if (compactLandscape) 18.dp else 24.dp),
+            shape = RoundedCornerShape(if (compactLandscape) 18.dp else 22.dp),
             color = Color(0xF70D201A),
             border = BorderStroke(
                 width = 2.dp,
@@ -1133,16 +1208,16 @@ fun BluffRevealOverlay(
             ),
             shadowElevation = 20.dp,
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .widthIn(min = 280.dp, max = if (compactLandscape) 540.dp else 390.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .widthIn(min = 260.dp, max = if (compactLandscape) 540.dp else 390.dp)
         ) {
             Column(
                 modifier = Modifier.padding(
-                    horizontal = if (compactLandscape) 16.dp else 18.dp,
-                    vertical = if (compactLandscape) 10.dp else 16.dp
+                    horizontal = if (compactLandscape) 16.dp else 14.dp,
+                    vertical = if (compactLandscape) 10.dp else 12.dp
                 ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 12.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 10.dp)
             ) {
                 // تیتر مهرشده نتیجه چالش
                 Box(
@@ -1156,8 +1231,8 @@ fun BluffRevealOverlay(
                             shape = RoundedCornerShape(13.dp)
                         )
                         .padding(
-                            vertical = if (compactLandscape) 6.dp else 10.dp,
-                            horizontal = 12.dp
+                            vertical = if (compactLandscape) 6.dp else 8.dp,
+                            horizontal = 10.dp
                         )
                         .testTag("bluff_reveal_verdict_banner"),
                     contentAlignment = Alignment.Center
@@ -1170,27 +1245,33 @@ fun BluffRevealOverlay(
                             imageVector = if (outcome.wasBluff) Icons.Filled.Warning else Icons.Filled.CheckCircle,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(if (compactLandscape) 20.dp else 24.dp)
+                            modifier = Modifier.size(if (compactLandscape) 20.dp else 22.dp)
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = bannerTitleFa,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = if (compactLandscape) 14.5.sp else 17.sp
+                                style = bluffTightTextStyle(
+                                    MaterialTheme.typography.titleMedium,
+                                    fontSize = if (compactLandscape) 14.5.sp else 15.5.sp,
+                                    lineHeight = if (compactLandscape) 19.sp else 20.sp
                                 ),
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "ادعا: ${bluffBidiIsolate(BluffRulesEngine.formatClaimFa(outcome.revealedCards.size, outcome.claimedRank))} توسط $accusedName",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontSize = if (compactLandscape) 10.sp else 11.5.sp
+                                style = bluffTightTextStyle(
+                                    MaterialTheme.typography.labelMedium,
+                                    fontSize = if (compactLandscape) 10.sp else 11.sp,
+                                    lineHeight = if (compactLandscape) 13.sp else 15.sp
                                 ),
                                 color = Color(0xFFFFF3CC),
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1243,13 +1324,16 @@ fun BluffRevealOverlay(
 
                 Text(
                     text = bannerSubFa,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = if (compactLandscape) 11.5.sp else 13.5.sp
+                    style = bluffTightTextStyle(
+                        MaterialTheme.typography.bodyMedium,
+                        fontSize = if (compactLandscape) 11.5.sp else 13.sp,
+                        lineHeight = if (compactLandscape) 15.sp else 17.sp
                     ),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFF3F8F5),
                     textAlign = TextAlign.Center,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 BeveledGameButton(
@@ -1290,10 +1374,14 @@ fun BluffRankSelectorStrip(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (landscapeCompact) 2.dp else 3.dp)
     ) {
-        if (!landscapeCompact) {
+        if (!landscapeCompact && !compactTwoRow) {
             Text(
                 text = "رتبه ادعای دور جدید:",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                style = bluffTightTextStyle(
+                    MaterialTheme.typography.labelSmall,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp
+                ),
                 color = BluffPalette.BrassBright,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -1303,7 +1391,7 @@ fun BluffRankSelectorStrip(
             if (compactTwoRow && availableRanks.size > 7) {
                 val splitIdx = (availableRanks.size + 1) / 2
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     RankMedallionRow(
@@ -1347,6 +1435,8 @@ private fun RankMedallionRow(
             val shape = RoundedCornerShape(if (compact) 6.dp else 8.dp)
             Box(
                 modifier = Modifier
+                    .height(if (compact) 22.dp else 26.dp)
+                    .widthIn(min = if (compact) 24.dp else 26.dp)
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
@@ -1363,16 +1453,17 @@ private fun RankMedallionRow(
                         shape = shape
                     )
                     .clickable { onSelectRank(rank) }
-                    .padding(
-                        horizontal = if (compact) 5.5.dp else 6.5.dp,
-                        vertical = if (compact) 2.5.dp else 4.dp
-                    )
+                    .padding(horizontal = if (compact) 5.dp else 6.5.dp)
                     .testTag("bluff_rank_${rank.wireCode}"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = rank.faceBadge,
-                    fontSize = if (compact) 10.sp else 11.sp,
+                    style = bluffTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 10.sp else 11.sp,
+                        lineHeight = if (compact) 12.sp else 13.sp
+                    ),
                     fontWeight = FontWeight.Black,
                     color = if (isSelected) Color(0xFF281702) else BluffPalette.IvoryInk,
                     maxLines = 1

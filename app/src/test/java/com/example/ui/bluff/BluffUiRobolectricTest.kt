@@ -86,9 +86,6 @@ class BluffUiRobolectricTest {
 
         composeRule.onNodeWithTag("bluff_claim_medallion").assertIsDisplayed()
         composeRule.onNodeWithTag("bluff_center_pile").assertIsDisplayed()
-        println("RANK_SELECTOR_BOUNDS=" + composeRule.onNodeWithTag("bluff_rank_selector").getUnclippedBoundsInRoot())
-        println("RANK_SELECTOR_TREE=" + composeRule.onNodeWithTag("bluff_portrait_table").fetchSemanticsNode().let { "children=${it.children.size} bounds=${it.boundsInRoot}" })
-        println("RANK_SELECTOR_NODE=" + composeRule.onNodeWithTag("bluff_rank_selector").fetchSemanticsNode().let { "bounds=${it.boundsInRoot} unclipped=${it.boundsInWindow} isTransparent=${it.layoutInfo.isPlaced}" })
         composeRule.onNodeWithTag("bluff_rank_selector").assertIsDisplayed()
         composeRule.onNodeWithTag("bluff_hand_fan").assertIsDisplayed()
 
@@ -258,8 +255,6 @@ class BluffUiRobolectricTest {
         composeRule.onNodeWithTag("bluff_reveal_overlay").assertIsDisplayed()
         composeRule.onNodeWithTag("bluff_reveal_verdict_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("bluff_reveal_card_0").assertIsDisplayed()
-        println("REVEAL_BANNER=" + composeRule.onNodeWithTag("bluff_reveal_verdict_banner").fetchSemanticsNode().boundsInRoot)
-        println("REVEAL_TITLE=" + composeRule.onNodeWithText("دروغ گفت! بلوفش لو رفت!").fetchSemanticsNode().let { "bounds=${it.boundsInRoot} text=${it.config}" })
         composeRule.onNodeWithText("دروغ گفت! بلوفش لو رفت!").assertIsDisplayed()
         composeRule.onNodeWithTag("bluff_reveal_continue_btn").assertIsEnabled().performClick()
         assertTrue(continued)
