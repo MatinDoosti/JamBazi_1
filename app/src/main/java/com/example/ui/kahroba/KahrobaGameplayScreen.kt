@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -66,7 +67,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1321,8 +1321,9 @@ fun KahrobaGameplayScreen(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth(0.76f)
-                        .widthIn(min = 300.dp, max = 480.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .fillMaxWidth(0.92f)
+                        .widthIn(min = 288.dp, max = 480.dp)
                         .testTag("kahroba_victory_dialog"),
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFF111827),
@@ -1446,7 +1447,10 @@ fun KahrobaGameplayScreen(
                                 topColor = Color(0xFF10B981),
                                 bottomLipColor = Color(0xFF047857),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("kahroba_victory_rematch_btn"),
                                 onClick = onRematch
                             )
                             Surface(
@@ -1455,7 +1459,7 @@ fun KahrobaGameplayScreen(
                                 border = BorderStroke(1.2.dp, Color(0xFF64748B)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(36.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onExit)
                                     .testTag("kahroba_victory_exit_btn")
@@ -1507,7 +1511,7 @@ private fun KahrobaLandscapeTopBar(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(48.dp)
             .testTag(if (hasPendingBar) "kahroba_staged_tokens_bar" else "kahroba_top_bar"),
         shape = RoundedCornerShape(10.dp),
         color = bgColor,
@@ -1545,7 +1549,7 @@ private fun KahrobaLandscapeTopBar(
                                 if (canConfirmPending) Color(0xFF6EE7B7) else Color(0xFF64748B)
                             ),
                             modifier = Modifier
-                                .height(26.dp)
+                                .heightIn(min = 38.dp)
                                 .clip(RoundedCornerShape(7.dp))
                                 .clickable(enabled = canConfirmPending, onClick = onConfirmPending)
                                 .testTag("kahroba_confirm_tokens_btn")
@@ -1577,7 +1581,7 @@ private fun KahrobaLandscapeTopBar(
                         color = Color(0xFF991B1B),
                         border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
                         modifier = Modifier
-                            .height(26.dp)
+                            .heightIn(min = 38.dp)
                             .clip(RoundedCornerShape(7.dp))
                             .clickable(onClick = onCancelPending)
                             .testTag("kahroba_cancel_tokens_btn")
@@ -1605,12 +1609,15 @@ private fun KahrobaLandscapeTopBar(
                     }
                 } else {
                     // Idle / Bot Turn Live Bar
-                    IconButton(onClick = onExit, modifier = Modifier.size(28.dp)) {
+                    IconButton(
+                        onClick = onExit,
+                        modifier = Modifier.testTag("kahroba_exit_btn")
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "خروج",
                             tint = Color(0xFFFFFBEB),
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                     // Turn indicator pill
@@ -1694,29 +1701,38 @@ private fun KahrobaLandscapeTopBar(
                         )
                     }
                     if (onToggleSound != null) {
-                        IconButton(onClick = onToggleSound, modifier = Modifier.size(26.dp)) {
+                        IconButton(
+                            onClick = onToggleSound,
+                            modifier = Modifier.testTag("kahroba_sound_btn")
+                        ) {
                             Icon(
                                 imageVector = if (soundEffectsEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                                 contentDescription = "صدا",
                                 tint = if (soundEffectsEnabled) Color(0xFFFDE68A) else Color(0xFF94A3B8),
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onOpenGuide, modifier = Modifier.size(26.dp)) {
+                    IconButton(
+                        onClick = onOpenGuide,
+                        modifier = Modifier.testTag("kahroba_guide_btn")
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Filled.HelpOutline,
                             contentDescription = "راهنما",
                             tint = Color(0xFFFDE68A),
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onOpenQuickSettings, modifier = Modifier.size(26.dp)) {
+                    IconButton(
+                        onClick = onOpenQuickSettings,
+                        modifier = Modifier.testTag("kahroba_settings_btn")
+                    ) {
                         Icon(
                             Icons.Filled.Settings,
                             contentDescription = "تنظیمات",
                             tint = Color(0xFFE2E8F0),
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

@@ -2,12 +2,16 @@ package com.example.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import com.example.governance.LobbySettings
 import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
@@ -333,5 +337,133 @@ class RoomLobbyQrRobolectricTest {
         composeRule.runOnIdle { inputState.value = "not-a-valid-invite" }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("manual_join_parsed_hint").assertDoesNotExist()
+    }
+
+    private fun buildLobbySnapshot(roomIdValue: String): LiveSessionUiSnapshot {
+        val roomId = RoomId(roomIdValue)
+        val joinCode = CompactJoinCode.encode("192.168.43.1", 45123, roomId).getOrThrow()
+        val localPeer = PeerId("peer-local")
+        val localPlayer = PlayerId("player-local")
+        val otherPlayer = PlayerId("player-other")
+        val roomState = RoomState(
+            roomId = roomId,
+            mode = RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = localPlayer,
+            settings = LobbySettings(selectedGameId = "mafia", maxPlayers = 8, minPlayersToStart = 2),
+            participants = mapOf(
+                localPlayer to RoomParticipant(
+                    playerId = localPlayer,
+                    nodeId = RaftNodeId(localPeer.value),
+                    displayName = "علی",
+                    joinOrder = 1L,
+                    status = ParticipantStatus.ACTIVE,
+                    isReady = true
+                ),
+                otherPlayer to RoomParticipant(
+                    playerId = otherPlayer,
+                    nodeId = RaftNodeId("peer-other"),
+                    displayName = "سارا",
+                    joinOrder = 2L,
+                    status = ParticipantStatus.ACTIVE,
+                    isReady = true
+                )
+            )
+        )
+        return LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            roomId = roomId,
+            localPeerId = localPeer,
+            localPlayerId = localPlayer,
+            roomState = roomState,
+            compactJoinCode = joinCode,
+            listeningEndpoint = ListeningEndpoint(
+                transportKind = TransportKind.TCP_LAN,
+                bindHost = "0.0.0.0",
+                port = 45123,
+                advertisedHost = "192.168.43.1"
+            )
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun lobbyScreen_landscape844x390_meetsTouchTargetsAndOpensSiblingLeaveModal() {
+        val snapshot = buildLobbySnapshot("room-land-01")
+        composeRule.setContent {
+            JamBaziTheme {
+                RoomLobbyScreen(
+                    snapshot = snapshot,
+                    errorFa = null,
+                    statusMessageFa = null,
+                    onToggleReady = {},
+                    onOpenGameSettings = {},
+                    onStartMatch = {},
+                    onKickPlayer = {},
+                    onTransferHost = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("room_lobby_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("lobby_room_title").assertIsDisplayed()
+        val leaveBtn = composeRule.onNodeWithTag("leave_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("leave_room_button >= 48dp", leaveBtn.bottom - leaveBtn.top >= 47.dp)
+
+        composeRule.onNodeWithTag("lobby_list").performScrollToNode(hasTestTag("lobby_show_qr_button"))
+        val qrBtn = composeRule.onNodeWithTag("lobby_show_qr_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("lobby_show_qr_button >= 48dp", qrBtn.bottom - qrBtn.top >= 48.dp)
+
+        composeRule.onNodeWithTag("lobby_list").performScrollToNode(hasTestTag("lobby_category_chip_all"))
+        val chipBounds = composeRule.onNodeWithTag("lobby_category_chip_all").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("lobby_category_chip_all >= 48dp", chipBounds.bottom - chipBounds.top >= 47.dp)
+
+        composeRule.onNodeWithTag("lobby_list").performScrollToNode(hasTestTag("start_match_button"))
+        val startBounds = composeRule.onNodeWithTag("start_match_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val readyBounds = composeRule.onNodeWithTag("ready_toggle_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("start_match_button >= 48dp", startBounds.bottom - startBounds.top >= 48.dp)
+        assertTrue("ready_toggle_button >= 48dp", readyBounds.bottom - readyBounds.top >= 48.dp)
+
+        composeRule.onNodeWithTag("leave_room_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("leave_confirm_dialog").assertIsDisplayed()
+        val confirmLeave = composeRule.onNodeWithTag("confirm_leave_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("confirm_leave_room_button >= 48dp", confirmLeave.bottom - confirmLeave.top >= 48.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun lobbyScreen_compactPortrait320x470_keepsControlsReachableAndMeetsTouchTargets() {
+        val snapshot = buildLobbySnapshot("room-compact-01")
+        composeRule.setContent {
+            JamBaziTheme {
+                RoomLobbyScreen(
+                    snapshot = snapshot,
+                    errorFa = null,
+                    statusMessageFa = null,
+                    onToggleReady = {},
+                    onOpenGameSettings = {},
+                    onStartMatch = {},
+                    onKickPlayer = {},
+                    onTransferHost = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("room_lobby_screen").assertIsDisplayed()
+        val leaveBtn = composeRule.onNodeWithTag("leave_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("leave_room_button >= 48dp", leaveBtn.bottom - leaveBtn.top >= 47.dp)
+
+        composeRule.onNodeWithTag("lobby_list").performScrollToNode(hasTestTag("lobby_show_qr_button"))
+        val qrBtn = composeRule.onNodeWithTag("lobby_show_qr_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("lobby_show_qr_button fits 320dp: $qrBtn", qrBtn.right <= 321.dp && qrBtn.bottom - qrBtn.top >= 48.dp)
+
+        composeRule.onNodeWithTag("lobby_list").performScrollToNode(hasTestTag("start_match_button"))
+        val startBounds = composeRule.onNodeWithTag("start_match_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("start_match_button >= 48dp", startBounds.bottom - startBounds.top >= 48.dp)
+        assertTrue("start_match_button fits 320dp: $startBounds", startBounds.left >= (-1).dp && startBounds.right <= 321.dp)
     }
 }

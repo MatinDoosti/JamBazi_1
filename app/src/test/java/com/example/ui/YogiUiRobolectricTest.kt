@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,7 +72,9 @@ import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.JamBaziTheme
+import com.example.ui.yogi.YogiGameplayScreen
 import com.example.ui.yogi.YogiIllustratedCard
+import com.example.ui.yogi.YogiResultsScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -628,6 +631,242 @@ class YogiUiRobolectricTest {
                 .performScrollToNode(hasTestTag("yogi_card_${card.id}"))
             composeRule.onNodeWithTag("yogi_card_${card.id}").assertIsDisplayed()
         }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeTwoZoneDesk_rendersWithoutScrolling_meetsMinTouchTargets_andRulesModalWorks() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val greenCard = YogiCardCatalog.GREEN_CARDS[0]
+        val ygState = buildYogiMatchState(
+            phase = YogiPhase.TURN_DRAW,
+            turnPlayer = p1,
+            pendingDrawn = emptyList(),
+            constraintsByPlayer = mapOf(p1 to listOf(greenCard), p2 to emptyList())
+        )
+        var drawClicked = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                YogiGameplayScreen(
+                    snapshot = buildInMatchSnapshot(p1, ygState),
+                    ygState = ygState,
+                    errorFa = null,
+                    onDrawCard = { drawClicked = true },
+                    onConfirmPoseAdopted = {},
+                    onForfeitPose = {},
+                    onReportViolation = {},
+                    onConfirmViolation = {},
+                    onDismissViolation = {},
+                    onDeclareSharedVictory = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Dual-zone desk visible simultaneously without scrolling
+        composeRule.onNodeWithTag("yogi_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_players_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_turn_draw_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_draw_card_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_my_constraints_section").assertIsDisplayed()
+
+        // Verify >= 48dp touch targets on top HUD IconButtons and primary CTA
+        val density = composeRule.density.density
+        listOf("yogi_rules_button", "yg_more_menu_button", "yg_draw_card_button").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
+            val widthDp = (bounds.right - bounds.left) / density
+            val heightDp = (bounds.bottom - bounds.top) / density
+            assertTrue("Expected $tag width >= 48dp, got $widthDp", widthDp >= 47.5f)
+            assertTrue("Expected $tag height >= 48dp, got $heightDp", heightDp >= 47.5f)
+        }
+
+        // Rules sibling modal open & dismiss
+        composeRule.onNodeWithTag("yogi_rules_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_rules_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("yogi_rules_close_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_rules_modal").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("yg_draw_card_button").performClick()
+        assertTrue(drawClicked)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun colorBlindCategoryEmblems_andSiblingInspectAndLeaveModals_workCleanly() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val greenCard = YogiCardCatalog.GREEN_CARDS[0]
+        val orangeCard = YogiCardCatalog.ALL_CURATED_CARDS.first { it.color == YogiCardColor.ORANGE }
+        var reportedTarget: PlayerId? = null
+        var leaveConfirmed = false
+
+        val ygState = buildYogiMatchState(
+            phase = YogiPhase.POSE_ADOPT,
+            turnPlayer = p1,
+            pendingDrawn = listOf(orangeCard),
+            constraintsByPlayer = mapOf(p1 to listOf(greenCard), p2 to listOf(orangeCard))
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                YogiGameplayScreen(
+                    snapshot = buildInMatchSnapshot(p1, ygState),
+                    ygState = ygState,
+                    errorFa = null,
+                    onDrawCard = {},
+                    onConfirmPoseAdopted = {},
+                    onForfeitPose = {},
+                    onReportViolation = { reportedTarget = it },
+                    onConfirmViolation = {},
+                    onDismissViolation = {},
+                    onDeclareSharedVictory = {},
+                    onProposeEarlyTermination = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { leaveConfirmed = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Distinct geometric category emblems for color-blind accessibility
+        composeRule.onNodeWithContentDescription("لوزی تماس و تعادل", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("yogi_gameplay_list")
+            .performScrollToNode(hasTestTag("yg_my_constraints_section"))
+        composeRule.onNodeWithContentDescription("مثلث وضعیت ثابت", useUnmergedTree = true).assertIsDisplayed()
+
+        // Tapping p2 card opens sibling constraint inspector modal and reports violation
+        composeRule.onNodeWithTag("yogi_gameplay_list")
+            .performScrollToNode(hasTestTag("yg_player_card_p2"))
+        composeRule.onNodeWithTag("yg_player_card_p2").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_inspect_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_dialog_report_violation_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(p2, reportedTarget)
+
+        // Safe leave menu opens sibling leave confirmation modal
+        composeRule.onNodeWithTag("yg_more_menu_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("خروج امن از اتاق").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_leave_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_confirm_leave_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(leaveConfirmed)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun resultsScreen_landscape_showsVictoryCardAndSideBySideActionsWithoutScrolling() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val finishedState = buildYogiMatchState(
+            phase = YogiPhase.MATCH_FINISHED,
+            turnPlayer = null,
+            pendingDrawn = emptyList(),
+            constraintsByPlayer = emptyMap()
+        ).copy(
+            eliminatedOrder = listOf(p2),
+            livesRemainingByPlayer = mapOf(p1 to 1, p2 to 0),
+            maxConstraintsHeldByPlayer = mapOf(p1 to 5, p2 to 4),
+            turnsSurvivedByPlayer = mapOf(p1 to 5, p2 to 4),
+            standings = listOf(
+                PlayerMatchStanding(p1, totalScore = 120, rank = 1),
+                PlayerMatchStanding(p2, totalScore = 26, rank = 2)
+            ),
+            finishReason = YogiFinishReason.LAST_SURVIVOR
+        )
+
+        var replayClicked = false
+        var leaveConfirmed = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                YogiResultsScreen(
+                    snapshot = buildInMatchSnapshot(p1, finishedState),
+                    ygState = finishedState,
+                    onReturnToLobby = { replayClicked = true },
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { leaveConfirmed = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("yg_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_standings_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_return_to_lobby_button").assertIsDisplayed().assertTextContains("دست دوباره", substring = true)
+        composeRule.onNodeWithTag("yg_leave_button").assertIsDisplayed().assertTextContains("خروج", substring = true)
+
+        composeRule.onNodeWithTag("yg_return_to_lobby_button").performClick()
+        assertTrue(replayClicked)
+
+        composeRule.onNodeWithTag("yg_leave_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_leave_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_confirm_leave_button").performClick()
+        assertTrue(leaveConfirmed)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun resultsScreen_compactPortrait_showsVictoryCardAndSideBySideActionsWithoutScrolling() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val finishedState = buildYogiMatchState(
+            phase = YogiPhase.MATCH_FINISHED,
+            turnPlayer = null,
+            pendingDrawn = emptyList(),
+            constraintsByPlayer = emptyMap()
+        ).copy(
+            eliminatedOrder = listOf(p2),
+            livesRemainingByPlayer = mapOf(p1 to 1, p2 to 0),
+            maxConstraintsHeldByPlayer = mapOf(p1 to 4, p2 to 3),
+            turnsSurvivedByPlayer = mapOf(p1 to 4, p2 to 3),
+            standings = listOf(
+                PlayerMatchStanding(p1, totalScore = 100, rank = 1),
+                PlayerMatchStanding(p2, totalScore = 20, rank = 2)
+            ),
+            finishReason = YogiFinishReason.LAST_SURVIVOR
+        )
+
+        var leaveConfirmed = false
+        composeRule.setContent {
+            JamBaziTheme {
+                YogiResultsScreen(
+                    snapshot = buildInMatchSnapshot(p1, finishedState),
+                    ygState = finishedState,
+                    onReturnToLobby = {},
+                    onCastEarlyTerminationVote = {},
+                    onRequestLeaveRoom = { leaveConfirmed = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("yg_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_return_to_lobby_button").assertIsDisplayed().assertTextContains("دست دوباره", substring = true)
+        composeRule.onNodeWithTag("yg_leave_button").assertIsDisplayed().assertTextContains("خروج", substring = true)
+
+        val density = composeRule.density.density
+        listOf("yg_return_to_lobby_button", "yg_leave_button").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
+            val heightDp = (bounds.bottom - bounds.top) / density
+            assertTrue("Expected $tag height >= 48dp, got $heightDp", heightDp >= 47.5f)
+        }
+
+        composeRule.onNodeWithTag("yg_leave_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("yogi_leave_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("yg_confirm_leave_button").performClick()
+        assertTrue(leaveConfirmed)
     }
 
     private fun buildLobbySnapshot(

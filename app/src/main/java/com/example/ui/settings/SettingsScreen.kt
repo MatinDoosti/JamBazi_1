@@ -8,18 +8,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +78,14 @@ import com.example.domain.model.CardBackStyle
 import com.example.domain.model.ChaharBargTableStyle
 import com.example.domain.model.GameAnimationSpeed
 import com.example.ui.carddeck.CardBackPatternCanvas
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellTabletopSurface
+import com.example.ui.components.shellBidiIsolate
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellTightTextStyle
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PlayingCardIvoryFace
 import com.example.ui.theme.PlayingCardIvoryRim
@@ -104,113 +116,157 @@ fun SettingsScreen(
     onChaharBargTableStyleSelected: (ChaharBargTableStyle) -> Unit = {}
 ) {
     BackHandler(onBack = onNavigateBack)
+    val haptics = rememberTabletopHaptics(enabled = hapticsEnabled)
+    val salonColorScheme = remember { shellSalonDarkColorScheme() }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                ),
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.testTag("settings_screen_title")
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("settings_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_back_cd)
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+    MaterialTheme(
+        colorScheme = salonColorScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
+    ) {
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.ROYAL_PARLOR,
+            modifier = modifier.fillMaxSize()
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("settings_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item(key = "appearance_section") {
-                    Text(
-                        text = stringResource(R.string.settings_appearance_section),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                item(key = "theme_card") {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText,
+                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
                             Text(
-                                text = stringResource(R.string.settings_theme_label),
-                                style = MaterialTheme.typography.titleSmall
+                                text = stringResource(R.string.settings_title),
+                                style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
+                                fontWeight = FontWeight.Black,
+                                color = AppShellSalonPalette.IvoryText,
+                                modifier = Modifier.testTag("settings_screen_title")
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        },
+                        navigationIcon = {
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                modifier = Modifier.padding(start = 6.dp)
                             ) {
-                                ThemeChoiceChip(
-                                    label = stringResource(R.string.settings_theme_system),
-                                    icon = Icons.Filled.PhoneAndroid,
-                                    selected = themeMode == AppThemeMode.SYSTEM,
-                                    onClick = { onThemeModeSelected(AppThemeMode.SYSTEM) },
-                                    testTag = "theme_option_system",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                ThemeChoiceChip(
-                                    label = stringResource(R.string.settings_theme_light),
-                                    icon = Icons.Filled.LightMode,
-                                    selected = themeMode == AppThemeMode.LIGHT,
-                                    onClick = { onThemeModeSelected(AppThemeMode.LIGHT) },
-                                    testTag = "theme_option_light",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                ThemeChoiceChip(
-                                    label = stringResource(R.string.settings_theme_dark),
-                                    icon = Icons.Filled.DarkMode,
-                                    selected = themeMode == AppThemeMode.DARK,
-                                    onClick = { onThemeModeSelected(AppThemeMode.DARK) },
-                                    testTag = "theme_option_dark",
-                                    modifier = Modifier.weight(1f)
-                                )
+                                IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("settings_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.settings_back_cd),
+                                        tint = AppShellSalonPalette.IvoryText
+                                    )
+                                }
                             }
                         }
-                    }
+                    )
                 }
+            ) { innerPadding ->
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                    val compactPortrait = !isLandscape && maxWidth <= 340.dp
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = if (isLandscape) 940.dp else 720.dp)
+                            .navigationBarsPadding()
+                            .testTag("settings_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (compactPortrait) 12.dp else 16.dp,
+                            vertical = if (isLandscape) 10.dp else 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+                    ) {
+                        item(key = "appearance_section") {
+                            Text(
+                                text = stringResource(R.string.settings_appearance_section),
+                                style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
+                                fontWeight = FontWeight.Bold,
+                                color = AppShellSalonPalette.BrassBright
+                            )
+                        }
+
+                        item(key = "theme_card") {
+                            ElevatedCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 1.dp,
+                                        brush = shellBrassBorderBrush(0.60f),
+                                        shape = MaterialTheme.shapes.large
+                                    ),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.elevatedCardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(if (compactPortrait) 12.dp else 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_theme_label),
+                                        style = shellTightTextStyle(MaterialTheme.typography.titleSmall),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        ThemeChoiceChip(
+                                            label = stringResource(R.string.settings_theme_system),
+                                            icon = Icons.Filled.PhoneAndroid,
+                                            selected = themeMode == AppThemeMode.SYSTEM,
+                                            onClick = {
+                                                haptics.lightTap()
+                                                onThemeModeSelected(AppThemeMode.SYSTEM)
+                                            },
+                                            testTag = "theme_option_system",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeChoiceChip(
+                                            label = stringResource(R.string.settings_theme_light),
+                                            icon = Icons.Filled.LightMode,
+                                            selected = themeMode == AppThemeMode.LIGHT,
+                                            onClick = {
+                                                haptics.lightTap()
+                                                onThemeModeSelected(AppThemeMode.LIGHT)
+                                            },
+                                            testTag = "theme_option_light",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ThemeChoiceChip(
+                                            label = stringResource(R.string.settings_theme_dark),
+                                            icon = Icons.Filled.DarkMode,
+                                            selected = themeMode == AppThemeMode.DARK,
+                                            onClick = {
+                                                haptics.lightTap()
+                                                onThemeModeSelected(AppThemeMode.DARK)
+                                            },
+                                            testTag = "theme_option_dark",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                 item(key = "feedback_section") {
                     Text(
@@ -261,7 +317,10 @@ fun SettingsScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             AnimationSpeedControlRow(
                                 selectedSpeed = animationSpeed,
-                                onSpeedSelected = onAnimationSpeedSelected
+                                onSpeedSelected = {
+                                    haptics.lightTap()
+                                    onAnimationSpeedSelected(it)
+                                }
                             )
                         }
                     }
@@ -335,8 +394,12 @@ fun SettingsScreen(
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable { onCardBackStyleSelected(style) }
+                                            .clickable {
+                                                haptics.lightTap()
+                                                onCardBackStyleSelected(style)
+                                            }
                                             .testTag("settings_card_back_${style.wireCode}")
                                     ) {
                                         Column(
@@ -446,8 +509,12 @@ fun SettingsScreen(
                                             ),
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .clickable { onChaharBargTableStyleSelected(style) }
+                                                .clickable {
+                                                    haptics.lightTap()
+                                                    onChaharBargTableStyleSelected(style)
+                                                }
                                                 .testTag("settings_cb_table_${style.wireCode}")
                                         ) {
                                             Row(
@@ -506,13 +573,16 @@ fun SettingsScreen(
                 }
 
                 item(key = "version_info") {
-                    val versionFa = PersianDigits.toPersianDigits(BuildConfig.VERSION_NAME)
-                        .replace('.', '٫')
+                    val versionFa = shellBidiIsolate(
+                        PersianDigits.toPersianDigits(BuildConfig.VERSION_NAME).replace('.', '٫')
+                    )
                     SettingsInfoCard(
                         icon = Icons.Filled.Info,
                         title = stringResource(R.string.settings_version_title),
                         body = stringResource(R.string.settings_version_value, versionFa)
                     )
+                }
+                    }
                 }
             }
         }
@@ -531,7 +601,9 @@ private fun ThemeChoiceChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.testTag(testTag),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(testTag),
         leadingIcon = {
             Icon(
                 imageVector = icon,
@@ -542,8 +614,9 @@ private fun ThemeChoiceChip(
         label = {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1
+                style = shellTightTextStyle(MaterialTheme.typography.labelMedium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     )
@@ -645,6 +718,7 @@ private fun AnimationSpeedControlRow(
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("settings_speed_${speed.wireCode}")
                 )
             }

@@ -1,18 +1,21 @@
 package com.example.ui.trivia
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,32 +33,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
 import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaLifeline
 import com.example.game.trivia.TriviaMatchState
 import com.example.game.trivia.TriviaPhase
 import com.example.game.trivia.TriviaPlayMode
+import com.example.game.trivia.TriviaQuestion
 import com.example.governance.PlayerId
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.ConfettiCannonOverlay
 import com.example.ui.motion.FloatingDeltaPopup
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 import com.example.ui.motion.PulsingUrgentTimerBar
 import kotlinx.coroutines.delay
 
 /**
- * صفحه اصلی و بدون اسکرول مسابقه «اطلاعات عمومی» با استیج طلایی `PARTY_STAGE`،
- * تایمر تپنده، کارت سه‌بعدی `Card3DFlip`، دکمه‌های آرکید چهارگانه، نوار راهنماها،
- * `FloatingDeltaPopup` و سکوی قهرمانی همراه با `ConfettiCannonOverlay`!
+ * صفحه اصلی و بدون اسکرول مسابقه «اطلاعات عمومی» با میز چوب گردو، زه برنجی دوبل و مخمل استودیویی،
+ * چیدمان تطبیقی دو-ستونه در لندسکیپ (`844×390dp`)، شبکه ۲×۲ فشرده در پرتره کوچک (`320×470dp`)،
+ * لمس-لرزش (`TabletopHaptics`) و سکوی قهرمانی با دکمه‌های کنار هم «دست دوباره» و «خروج».
  */
 @Composable
 fun TriviaGameplayScreen(
@@ -72,6 +76,8 @@ fun TriviaGameplayScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberTabletopHaptics()
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val actingPlayerId = if (state.config.playMode == TriviaPlayMode.HOTSEAT_TURN_BASED) {
         state.activePlayerId
     } else {
@@ -80,24 +86,33 @@ fun TriviaGameplayScreen(
     val actingPlayer = actingPlayerId?.let { state.playersById[it] }
     val myAnswer = actingPlayerId?.let { state.currentAnswers[it] }
     val myEliminatedOptions = actingPlayerId?.let { state.eliminatedOptionIndicesByPlayer[it] }.orEmpty()
+    val viewerReveal = if (state.phase == TriviaPhase.ANSWER_REVEAL) {
+        actingPlayerId?.let { state.lastReveal?.answersByPlayer?.get(it) }
+    } else {
+        null
+    }
+    val tableMood = resolveTriviaTableMood(
+        phase = state.phase,
+        viewerIsCorrect = viewerReveal?.isCorrect
+    )
 
     val effectiveTotalSeconds = state.effectiveTimerSecondsFor(actingPlayerId)
     val questionKey = "${state.currentQuestionIndex}:${state.currentQuestion?.id.orEmpty()}"
 
-    // زمان شروع و تایمر زنده سوال فعلی
     var elapsedMs by remember(questionKey) { mutableLongStateOf(0L) }
     var remainingSeconds by remember(questionKey, effectiveTotalSeconds) {
         mutableIntStateOf((effectiveTotalSeconds - (elapsedMs / 1000L).toInt()).coerceAtLeast(0))
     }
-    var cardFaceUp by remember(questionKey) { mutableStateOf(GamePacingConfig.instantForTests) }
+    var cardFaceUp by remember(questionKey) {
+        mutableStateOf(GamePacingConfig.instantForTests || !animationsEnabled)
+    }
     var popupTrigger by remember { mutableIntStateOf(0) }
     var popupText by remember { mutableStateOf("") }
     var popupPositive by remember { mutableStateOf(true) }
 
-    // فلیپ کارت سوال و صدای ملایم با آمدن هر سوال جدید
-    LaunchedEffect(questionKey) {
+    LaunchedEffect(questionKey, animationsEnabled) {
         if (state.currentQuestion != null) {
-            if (!GamePacingConfig.instantForTests) {
+            if (!GamePacingConfig.instantForTests && animationsEnabled) {
                 cardFaceUp = false
                 delay(60L)
                 cardFaceUp = true
@@ -108,7 +123,6 @@ fun TriviaGameplayScreen(
         }
     }
 
-    // شمارش معکوس تایمر
     LaunchedEffect(questionKey, state.phase, effectiveTotalSeconds, myAnswer != null) {
         if (state.phase != TriviaPhase.QUESTION_ACTIVE || state.currentQuestion == null) return@LaunchedEffect
         if (GamePacingConfig.instantForTests) return@LaunchedEffect
@@ -129,25 +143,27 @@ fun TriviaGameplayScreen(
         }
     }
 
-    // نمایش پاپ‌آپ امتیاز و پخش افکت صوتی پس از اعلام پاسخ
     LaunchedEffect(state.phase, state.lastReveal?.questionId) {
         val reveal = state.lastReveal
         if (state.phase == TriviaPhase.ANSWER_REVEAL && reveal != null) {
             val viewerAns = actingPlayerId?.let { reveal.answersByPlayer[it] }
             if (viewerAns != null) {
                 if (viewerAns.isCorrect) {
-                    popupText = "+${PersianDigits.format(viewerAns.pointsAwarded)} امتیاز!"
+                    popupText = "${tvBidiIsolate("+${PersianDigits.format(viewerAns.pointsAwarded)}")} امتیاز!"
                     popupPositive = true
                     popupTrigger++
+                    haptics.accentPulse()
                     GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
                 } else {
                     popupText = if (viewerAns.optionIndex == -1) "زمان تمام شد!" else "اشتباه!"
                     popupPositive = false
                     popupTrigger++
+                    haptics.accentPulse()
                     GameSfxSynthesizer.play(GameSfxCue.COIN_PAY)
                 }
             }
         } else if (state.phase == TriviaPhase.MATCH_FINISHED) {
+            haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
         }
     }
@@ -157,194 +173,325 @@ fun TriviaGameplayScreen(
     val canAnswer = state.phase == TriviaPhase.QUESTION_ACTIVE &&
         myAnswer == null &&
         actingPlayer?.isEliminated != true
+    val turnBannerFa = if (!isSimultaneous) {
+        "نوبت ${actingPlayer?.displayName.orEmpty()}"
+    } else {
+        null
+    }
+    val revealEnter = if (GamePacingConfig.instantForTests || !animationsEnabled) {
+        EnterTransition.None
+    } else {
+        fadeIn() + slideInVertically { it / 2 }
+    }
+    val revealExit = if (GamePacingConfig.instantForTests || !animationsEnabled) {
+        ExitTransition.None
+    } else {
+        fadeOut()
+    }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.PARTY_STAGE,
-        showInnerTrim = true,
+    TriviaTableShell(
+        mood = tableMood,
         modifier = modifier.fillMaxSize()
     ) {
         TriviaSpotlightOverlay()
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
+            val isLandscape = maxWidth >= maxHeight
+            val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+            val isCompact = isLandscape || isCompactPortrait
+
             Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        horizontal = if (isCompactPortrait) 10.dp else 14.dp,
+                        vertical = if (isCompact) 5.dp else 8.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp)
             ) {
-                // 1. Marquee Round Header
                 TriviaMarqueeHeader(
                     currentQuestionNumber = (state.currentQuestionIndex + 1).coerceAtMost(state.totalPlannedQuestions),
                     totalQuestions = state.totalPlannedQuestions,
                     variant = state.config.variant,
                     isDoublePoints = state.isDoublePointsQuestion,
                     modeTagFa = if (isSimultaneous) "هم‌زمان" else "نوبتی",
-                    onExit = onExit
+                    compact = isCompact,
+                    onExit = {
+                        haptics.lightTap()
+                        onExit()
+                    }
                 )
 
-                // 2. Live Player Scoreboard Strip
-                if (state.phase != TriviaPhase.MATCH_FINISHED) {
-                    TriviaScoreboardStrip(
-                        players = state.activePlayers,
-                        variant = state.config.variant,
-                        highlightPlayerId = actingPlayerId,
-                        answeredPlayerIds = answeredPlayerIds,
-                        showAnsweredBadges = isSimultaneous && state.phase == TriviaPhase.QUESTION_ACTIVE
-                    )
-                }
-
-                // 3. Phase Content (non-scrolling)
                 when (state.phase) {
                     TriviaPhase.CATEGORY_SELECTION -> {
-                        Spacer(modifier = Modifier.weight(0.4f))
+                        TriviaScoreboardStrip(
+                            players = state.activePlayers,
+                            variant = state.config.variant,
+                            highlightPlayerId = actingPlayerId,
+                            answeredPlayerIds = answeredPlayerIds,
+                            showAnsweredBadges = false,
+                            compact = isCompact
+                        )
+                        Spacer(modifier = Modifier.weight(0.35f))
                         TriviaCategoryPickerView(
                             pickerName = state.playersById[state.categoryPickerPlayerId]?.displayName.orEmpty(),
                             isMyTurnToPick = isMyTurnToPick,
                             categories = state.offeredCategories,
+                            horizontal = isLandscape,
+                            compact = isCompact,
                             onPickCategory = { cat ->
+                                haptics.lightTap()
                                 GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
                                 onPickCategory(cat)
                             }
                         )
-                        Spacer(modifier = Modifier.weight(0.6f))
+                        Spacer(modifier = Modifier.weight(0.65f))
                     }
 
                     TriviaPhase.MATCH_FINISHED -> {
-                        Spacer(modifier = Modifier.weight(0.3f))
-                        TriviaVictoryPodium(
-                            standings = state.standings,
-                            onRematch = onRematch,
-                            onExit = onExit
-                        )
-                        Spacer(modifier = Modifier.weight(0.7f))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TriviaVictoryPodium(
+                                standings = state.standings,
+                                compact = isCompact,
+                                landscape = isLandscape,
+                                onRematch = onRematch?.let { rematch ->
+                                    {
+                                        haptics.lightTap()
+                                        rematch()
+                                    }
+                                },
+                                onExit = {
+                                    haptics.lightTap()
+                                    onExit()
+                                }
+                            )
+                        }
                     }
 
                     TriviaPhase.QUESTION_ACTIVE,
                     TriviaPhase.ANSWER_REVEAL -> {
                         val question = state.currentQuestion
                         if (question != null) {
-                            // Urgent Timer Bar + numeric readout
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                PulsingUrgentTimerBar(
-                                    remainingSeconds = if (state.phase == TriviaPhase.ANSWER_REVEAL) 0 else remainingSeconds,
+                            if (isLandscape) {
+                                // چیدمان دو-ستونه بدون اسکرول استودیوی کوییز در حالت افقی
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(0.46f)
+                                            .fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        TriviaScoreboardStrip(
+                                            players = state.activePlayers,
+                                            variant = state.config.variant,
+                                            highlightPlayerId = actingPlayerId,
+                                            answeredPlayerIds = answeredPlayerIds,
+                                            showAnsweredBadges = isSimultaneous && state.phase == TriviaPhase.QUESTION_ACTIVE,
+                                            compact = true
+                                        )
+                                        TriviaTimerRow(
+                                            isReveal = state.phase == TriviaPhase.ANSWER_REVEAL,
+                                            remainingSeconds = remainingSeconds,
+                                            totalSeconds = effectiveTotalSeconds,
+                                            compact = true
+                                        )
+                                        TriviaQuestionCard(
+                                            question = question,
+                                            isFaceUp = cardFaceUp,
+                                            turnBannerFa = turnBannerFa,
+                                            compact = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(0.54f)
+                                            .fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                                    ) {
+                                        TriviaLifelineDock(
+                                            playerState = actingPlayer,
+                                            enabled = canAnswer,
+                                            compact = true,
+                                            onUseLifeline = { lifeline ->
+                                                haptics.lightTap()
+                                                GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+                                                onUseLifeline(lifeline)
+                                            }
+                                        )
+
+                                        if (state.phase == TriviaPhase.QUESTION_ACTIVE && myAnswer != null) {
+                                            TriviaWaitingPill(
+                                                answeredPlayerCount = answeredPlayerCount,
+                                                totalAlive = state.alivePlayerIds.size,
+                                                compact = true
+                                            )
+                                        }
+
+                                        TriviaAnswerGrid2x2(
+                                            question = question,
+                                            eliminatedOptions = myEliminatedOptions,
+                                            selectedOptionIndex = myAnswer?.optionIndex,
+                                            isRevealed = state.phase == TriviaPhase.ANSWER_REVEAL,
+                                            enabled = canAnswer,
+                                            compact = true,
+                                            onSelectOption = { idx ->
+                                                haptics.lightTap()
+                                                GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                                                onSubmitAnswer(state.currentQuestionIndex, idx, elapsedMs)
+                                            }
+                                        )
+
+                                        AnimatedVisibility(
+                                            visible = state.phase == TriviaPhase.ANSWER_REVEAL && state.lastReveal != null,
+                                            enter = revealEnter,
+                                            exit = revealExit
+                                        ) {
+                                            val reveal = state.lastReveal
+                                            if (reveal != null) {
+                                                val myRev = actingPlayerId?.let { reveal.answersByPlayer[it] }
+                                                val isLast = (state.currentQuestionIndex + 1) >= state.totalPlannedQuestions
+                                                TriviaFunFactBanner(
+                                                    funFact = reveal.funFact,
+                                                    isCorrect = myRev?.isCorrect,
+                                                    pointsDelta = myRev?.pointsAwarded,
+                                                    showNextButton = true,
+                                                    nextButtonLabel = if (isLast) "نتایج نهایی" else "سوال بعدی",
+                                                    compact = true,
+                                                    onNext = {
+                                                        haptics.lightTap()
+                                                        GameSfxSynthesizer.play(GameSfxCue.UI_SOFT_TAP)
+                                                        onAdvanceRound()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                // چیدمان عمودی: شبکه ۲×۲ روی صفحه‌های کوچک، ۴ ردیف کشیده روی گوشی‌های استاندارد
+                                TriviaScoreboardStrip(
+                                    players = state.activePlayers,
+                                    variant = state.config.variant,
+                                    highlightPlayerId = actingPlayerId,
+                                    answeredPlayerIds = answeredPlayerIds,
+                                    showAnsweredBadges = isSimultaneous && state.phase == TriviaPhase.QUESTION_ACTIVE,
+                                    compact = isCompactPortrait
+                                )
+
+                                TriviaTimerRow(
+                                    isReveal = state.phase == TriviaPhase.ANSWER_REVEAL,
+                                    remainingSeconds = remainingSeconds,
                                     totalSeconds = effectiveTotalSeconds,
-                                    barHeight = 11.dp,
+                                    compact = isCompactPortrait
+                                )
+
+                                TriviaQuestionCard(
+                                    question = question,
+                                    isFaceUp = cardFaceUp,
+                                    turnBannerFa = turnBannerFa,
+                                    compact = isCompactPortrait,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (remainingSeconds in 1..5 && state.phase == TriviaPhase.QUESTION_ACTIVE) {
-                                        Color(0xFFDC2626)
-                                    } else {
-                                        Color(0xFF0F172A).copy(alpha = 0.85f)
-                                    },
-                                    border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.65f))
-                                ) {
-                                    Text(
-                                        text = "${PersianDigits.format(if (state.phase == TriviaPhase.ANSWER_REVEAL) 0 else remainingSeconds)} ث",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        modifier = Modifier
-                                            .padding(horizontal = 9.dp, vertical = 3.dp)
-                                            .testTag("trivia_timer_seconds")
+
+                                TriviaLifelineDock(
+                                    playerState = actingPlayer,
+                                    enabled = canAnswer,
+                                    compact = isCompactPortrait,
+                                    onUseLifeline = { lifeline ->
+                                        haptics.lightTap()
+                                        GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+                                        onUseLifeline(lifeline)
+                                    }
+                                )
+
+                                if (state.phase == TriviaPhase.QUESTION_ACTIVE && myAnswer != null) {
+                                    TriviaWaitingPill(
+                                        answeredPlayerCount = answeredPlayerCount,
+                                        totalAlive = state.alivePlayerIds.size,
+                                        compact = isCompactPortrait
                                     )
                                 }
-                            }
 
-                            // 3D Flip Question Card
-                            TriviaQuestionCard(
-                                question = question,
-                                isFaceUp = cardFaceUp,
-                                turnBannerFa = if (!isSimultaneous) {
-                                    "نوبت ${actingPlayer?.displayName.orEmpty()}"
-                                } else {
-                                    null
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            // 3-Button Lifeline Dock
-                            TriviaLifelineDock(
-                                playerState = actingPlayer,
-                                enabled = canAnswer,
-                                onUseLifeline = { lifeline ->
-                                    GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
-                                    onUseLifeline(lifeline)
-                                }
-                            )
-
-                            // Waiting pill for simultaneous LAN/Solo after user answered
-                            if (state.phase == TriviaPhase.QUESTION_ACTIVE && myAnswer != null) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF1E3A8A).copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.6f))
-                                ) {
-                                    Text(
-                                        text = "پاسخ ثبت شد! در انتظار بقیه (${PersianDigits.format(answeredPlayerCount)} از ${PersianDigits.format(state.alivePlayerIds.size)})",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 6.dp)
-                                    )
-                                }
-                            }
-
-                            // 4 Chunky Colorful Arcade Answer Buttons (non-scrolling)
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                question.options.forEachIndexed { idx, optText ->
-                                    val isRevealed = state.phase == TriviaPhase.ANSWER_REVEAL
-                                    TriviaOptionButton(
-                                        optionIndex = idx,
-                                        text = optText,
-                                        isEliminated = idx in myEliminatedOptions,
-                                        isSelected = myAnswer?.optionIndex == idx,
-                                        isRevealed = isRevealed,
-                                        isCorrectOption = idx == question.correctIndex,
+                                if (isCompactPortrait) {
+                                    TriviaAnswerGrid2x2(
+                                        question = question,
+                                        eliminatedOptions = myEliminatedOptions,
+                                        selectedOptionIndex = myAnswer?.optionIndex,
+                                        isRevealed = state.phase == TriviaPhase.ANSWER_REVEAL,
                                         enabled = canAnswer,
-                                        onClick = {
+                                        compact = true,
+                                        onSelectOption = { idx ->
+                                            haptics.lightTap()
                                             GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
                                             onSubmitAnswer(state.currentQuestionIndex, idx, elapsedMs)
                                         }
                                     )
-                                }
-                            }
-
-                            // Animated Fun Fact Pill on Reveal
-                            AnimatedVisibility(
-                                visible = state.phase == TriviaPhase.ANSWER_REVEAL && state.lastReveal != null,
-                                enter = fadeIn() + slideInVertically { it / 2 },
-                                exit = fadeOut()
-                            ) {
-                                val reveal = state.lastReveal
-                                if (reveal != null) {
-                                    val myRev = actingPlayerId?.let { reveal.answersByPlayer[it] }
-                                    val isLast = (state.currentQuestionIndex + 1) >= state.totalPlannedQuestions
-                                    TriviaFunFactBanner(
-                                        funFact = reveal.funFact,
-                                        isCorrect = myRev?.isCorrect,
-                                        pointsDelta = myRev?.pointsAwarded,
-                                        showNextButton = true,
-                                        nextButtonLabel = if (isLast) "نتایج نهایی" else "سوال بعدی",
-                                        onNext = {
-                                            GameSfxSynthesizer.play(GameSfxCue.UI_SOFT_TAP)
-                                            onAdvanceRound()
+                                } else {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        question.options.forEachIndexed { idx, optText ->
+                                            TriviaOptionButton(
+                                                optionIndex = idx,
+                                                text = optText,
+                                                isEliminated = idx in myEliminatedOptions,
+                                                isSelected = myAnswer?.optionIndex == idx,
+                                                isRevealed = state.phase == TriviaPhase.ANSWER_REVEAL,
+                                                isCorrectOption = idx == question.correctIndex,
+                                                enabled = canAnswer,
+                                                compact = false,
+                                                onClick = {
+                                                    haptics.lightTap()
+                                                    GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                                                    onSubmitAnswer(state.currentQuestionIndex, idx, elapsedMs)
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
+                                }
+
+                                AnimatedVisibility(
+                                    visible = state.phase == TriviaPhase.ANSWER_REVEAL && state.lastReveal != null,
+                                    enter = revealEnter,
+                                    exit = revealExit
+                                ) {
+                                    val reveal = state.lastReveal
+                                    if (reveal != null) {
+                                        val myRev = actingPlayerId?.let { reveal.answersByPlayer[it] }
+                                        val isLast = (state.currentQuestionIndex + 1) >= state.totalPlannedQuestions
+                                        TriviaFunFactBanner(
+                                            funFact = reveal.funFact,
+                                            isCorrect = myRev?.isCorrect,
+                                            pointsDelta = myRev?.pointsAwarded,
+                                            showNextButton = true,
+                                            nextButtonLabel = if (isLast) "نتایج نهایی" else "سوال بعدی",
+                                            compact = isCompactPortrait,
+                                            onNext = {
+                                                haptics.lightTap()
+                                                GameSfxSynthesizer.play(GameSfxCue.UI_SOFT_TAP)
+                                                onAdvanceRound()
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -352,20 +499,134 @@ fun TriviaGameplayScreen(
                 }
             }
 
-            // Floating +Score / Wrong Delta Popup
             FloatingDeltaPopup(
                 text = popupText,
                 trigger = if (popupTrigger > 0) popupTrigger else null,
                 positive = popupPositive,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = 80.dp)
+                    .padding(bottom = 64.dp)
             )
 
-            // Victory Confetti Cannon
             ConfettiCannonOverlay(
-                active = state.phase == TriviaPhase.MATCH_FINISHED && !GamePacingConfig.instantForTests
+                active = state.phase == TriviaPhase.MATCH_FINISHED &&
+                    animationsEnabled &&
+                    !GamePacingConfig.instantForTests
             )
+        }
+    }
+}
+
+@Composable
+private fun TriviaTimerRow(
+    isReveal: Boolean,
+    remainingSeconds: Int,
+    totalSeconds: Int,
+    compact: Boolean
+) {
+    val shownSeconds = if (isReveal) 0 else remainingSeconds
+    val isUrgent = remainingSeconds in 1..5 && !isReveal
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+    ) {
+        PulsingUrgentTimerBar(
+            remainingSeconds = shownSeconds,
+            totalSeconds = totalSeconds,
+            barHeight = if (compact) 9.dp else 11.dp,
+            modifier = Modifier.weight(1f)
+        )
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = if (isUrgent) TriviaTablePalette.RubyAccent else TriviaTablePalette.ObsidianPlaque,
+            border = BorderStroke(
+                width = 1.2.dp,
+                color = if (isUrgent) TriviaTablePalette.RubyBright else TriviaTablePalette.BrassMid.copy(alpha = 0.72f)
+            )
+        ) {
+            Text(
+                text = "${tvBidiIsolate(PersianDigits.format(shownSeconds))} ث",
+                style = tvTightTextStyle(
+                    base = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 11.sp else 12.5.sp,
+                    lineHeight = if (compact) 14.sp else 16.sp,
+                    tabularNums = true
+                ),
+                fontWeight = FontWeight.Black,
+                color = TriviaTablePalette.IvoryCream,
+                modifier = Modifier
+                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 3.dp)
+                    .testTag("trivia_timer_seconds")
+            )
+        }
+    }
+}
+
+@Composable
+private fun TriviaWaitingPill(
+    answeredPlayerCount: Int,
+    totalAlive: Int,
+    compact: Boolean
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = TriviaTablePalette.StageCenter.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, TriviaTablePalette.BrassMid.copy(alpha = 0.60f))
+    ) {
+        Text(
+            text = "پاسخ ثبت شد! در انتظار بقیه (${tvBidiIsolate(PersianDigits.format(answeredPlayerCount))} از ${tvBidiIsolate(PersianDigits.format(totalAlive))})",
+            style = tvTightTextStyle(
+                base = MaterialTheme.typography.labelMedium,
+                fontSize = if (compact) 11.sp else 12.sp,
+                lineHeight = if (compact) 14.sp else 16.sp,
+                tabularNums = true
+            ),
+            fontWeight = FontWeight.Bold,
+            color = TriviaTablePalette.IvoryCream,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.padding(vertical = if (compact) 5.dp else 6.dp, horizontal = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun TriviaAnswerGrid2x2(
+    question: TriviaQuestion,
+    eliminatedOptions: Set<Int>,
+    selectedOptionIndex: Int?,
+    isRevealed: Boolean,
+    enabled: Boolean,
+    compact: Boolean,
+    onSelectOption: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+    ) {
+        question.options.chunked(2).forEachIndexed { rowIdx, pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
+            ) {
+                pair.forEachIndexed { colIdx, optText ->
+                    val optionIdx = rowIdx * 2 + colIdx
+                    TriviaOptionButton(
+                        optionIndex = optionIdx,
+                        text = optText,
+                        isEliminated = optionIdx in eliminatedOptions,
+                        isSelected = selectedOptionIndex == optionIdx,
+                        isRevealed = isRevealed,
+                        isCorrectOption = optionIdx == question.correctIndex,
+                        enabled = enabled,
+                        compact = compact,
+                        onClick = { onSelectOption(optionIdx) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }

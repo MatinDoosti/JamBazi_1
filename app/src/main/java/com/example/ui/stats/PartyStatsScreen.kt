@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,8 +31,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -63,10 +62,18 @@ import com.example.domain.model.PartyLeaderboardEntry
 import com.example.domain.model.PartyMatchRecord
 import com.example.domain.model.PerGameWinSummary
 import com.example.domain.repository.PartyStatsAggregator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellSiblingModalOverlay
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarBadge
+import com.example.ui.components.shellBidiIsolate
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellTightTextStyle
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.theme.SaffronGold
-import com.example.ui.theme.SaffronGoldContainer
-import com.example.ui.theme.SaffronGoldDarkContainer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,99 +93,173 @@ fun PartyStatsScreen(
     BackHandler(onBack = onNavigateBack)
     var showClearConfirm by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("party_stats_screen"),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                title = {
-                    Column {
-                        Text(
-                            text = "جام دورهمی و آمار",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.testTag("party_stats_title")
-                        )
-                        Text(
-                            text = "${PersianDigits.format(matches.size)} مسابقه ثبت‌شده",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
+    val haptics = rememberTabletopHaptics()
+
+    MaterialTheme(
+        colorScheme = shellSalonDarkColorScheme(),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
+    ) {
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.ROYAL_PARLOR,
+            modifier = modifier.fillMaxSize()
+        ) {
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("party_stats_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText,
+                            navigationIconContentColor = AppShellSalonPalette.IvoryText,
+                            actionIconContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    text = "جام دورهمی و آمار",
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                    ),
+                                    color = AppShellSalonPalette.IvoryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("party_stats_title")
+                                )
+                                Text(
+                                    text = shellBidiIsolate("${PersianDigits.format(matches.size)} مسابقه ثبت‌شده"),
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.labelSmall,
+                                        tabularNums = true
+                                    ),
+                                    color = AppShellSalonPalette.MutedCream
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, shellBrassBorderBrush(0.65f)),
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.lightTap()
+                                        onNavigateBack()
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("party_stats_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "بازگشت",
+                                        tint = AppShellSalonPalette.BrassBright
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            if (matches.isNotEmpty()) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppShellSalonPalette.CrimsonSealDeep.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.55f)),
+                                    modifier = Modifier.padding(end = 8.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            haptics.lightTap()
+                                            showClearConfirm = true
+                                        },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("party_stats_clear_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = "پاک کردن آمار محلی",
+                                            tint = AppShellSalonPalette.CrimsonAccent
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                PartyStatsBody(
+                    matches = matches,
+                    nowEpochMs = nowEpochMs,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
+
+            if (showClearConfirm) {
+                AppShellSiblingModalOverlay(
+                    onDismiss = { showClearConfirm = false },
+                    testTag = "party_stats_clear_dialog"
+                ) {
+                    Column(
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("party_stats_back_button")
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "بازگشت"
+                        Text(
+                            text = "پاک کردن آمار دورهمی",
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            ),
+                            color = AppShellSalonPalette.BrassBright
                         )
-                    }
-                },
-                actions = {
-                    if (matches.isNotEmpty()) {
-                        IconButton(
-                            onClick = { showClearConfirm = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("party_stats_clear_button")
+                        Text(
+                            text = "تمام امتیازات جدول برترین‌ها و تاریخچه مسابقات ذخیره‌شده روی این گوشی حذف می‌شود. ادامه می‌دهید؟",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppShellSalonPalette.IvoryText
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteOutline,
-                                contentDescription = "پاک کردن آمار محلی",
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            TextButton(
+                                onClick = {
+                                    haptics.lightTap()
+                                    showClearConfirm = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                            }
+                            Button(
+                                onClick = {
+                                    haptics.lightTap()
+                                    showClearConfirm = false
+                                    onClearStats()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AppShellSalonPalette.CrimsonSealTop,
+                                    contentColor = AppShellSalonPalette.IvoryText
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("confirm_clear_party_stats_button")
+                            ) {
+                                Text("پاک کردن")
+                            }
                         }
                     }
                 }
-            )
-        }
-    ) { innerPadding ->
-        PartyStatsBody(
-            matches = matches,
-            nowEpochMs = nowEpochMs,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        )
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            modifier = Modifier.testTag("party_stats_clear_dialog"),
-            title = { Text("پاک کردن آمار دورهمی") },
-            text = { Text("تمام امتیازات جدول برترین‌ها و تاریخچه مسابقات ذخیره‌شده روی این گوشی حذف می‌شود. ادامه می‌دهید؟") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showClearConfirm = false
-                        onClearStats()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier.testTag("confirm_clear_party_stats_button")
-                ) {
-                    Text("پاک کردن")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) {
-                    Text("انصراف")
-                }
             }
-        )
+        }
     }
 }
 
@@ -205,17 +286,22 @@ fun PartyStatsBody(
         "برترین‌های کل دورهمی‌ها"
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter
     ) {
+        val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
+        val isCompactPortrait = maxWidth < 360.dp
+        val horizontalPad = if (isCompactPortrait) 12.dp else 16.dp
+        val maxContentWidth = if (isLandscape) 940.dp else 720.dp
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
+                .widthIn(max = maxContentWidth)
                 .navigationBarsPadding()
                 .testTag("party_stats_list"),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (matches.isEmpty()) {
@@ -336,70 +422,89 @@ private fun LeaderboardRowCard(
             .testTag("leaderboard_row_${entry.playerId}"),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isFirst) SaffronGoldContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isFirst) Color(0xFF2D210E) else AppShellSalonPalette.WalnutCard
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Surface(
+            color = Color.Transparent,
+            shape = MaterialTheme.shapes.large,
+            border = if (isFirst) {
+                BorderStroke(1.2.dp, shellBrassBorderBrush(0.9f))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            }
         ) {
-            Surface(
-                shape = CircleShape,
-                color = when (rank) {
-                    1 -> SaffronGold
-                    2 -> Color(0xFF90A4AE)
-                    3 -> Color(0xFFA16B47)
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                },
-                modifier = Modifier.size(30.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = CircleShape,
+                    color = when (rank) {
+                        1 -> SaffronGold
+                        2 -> Color(0xFF90A4AE)
+                        3 -> Color(0xFFA16B47)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = PersianDigits.format(rank),
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                tabularNums = true
+                            ),
+                            color = if (rank == 1) AppShellSalonPalette.WalnutDeep else if (rank <= 3) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                PlayerAvatarBadge(
+                    avatarToken = entry.avatarToken,
+                    displayName = entry.displayNameFa,
+                    fallbackSeed = entry.playerId,
+                    size = 38.dp,
+                    isTurn = isFirst
+                )
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = PersianDigits.format(rank),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = entry.displayNameFa,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (rank <= 3) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isFirst) AppShellSalonPalette.BrassBright else AppShellSalonPalette.IvoryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = shellBidiIsolate("${PersianDigits.format(entry.matchesPlayed)} بازی • مجموع ${PersianDigits.format(entry.totalScore)} امتیاز"),
+                        style = shellTightTextStyle(
+                            MaterialTheme.typography.bodySmall,
+                            tabularNums = true
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            PlayerAvatarBadge(
-                avatarToken = entry.avatarToken,
-                displayName = entry.displayNameFa,
-                fallbackSeed = entry.playerId,
-                size = 38.dp,
-                isTurn = isFirst
-            )
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = entry.displayNameFa,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${PersianDigits.format(entry.matchesPlayed)} بازی • مجموع ${PersianDigits.format(entry.totalScore)} امتیاز",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Surface(
-                shape = CircleShape,
-                color = if (isFirst) SaffronGoldContainer else MaterialTheme.colorScheme.secondaryContainer
-            ) {
-                Text(
-                    text = "${PersianDigits.format(entry.wins)} برد",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isFirst) SaffronGoldDarkContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (isFirst) Color(0xFF3A2910) else MaterialTheme.colorScheme.secondaryContainer,
+                    border = if (isFirst) BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.75f)) else null
+                ) {
+                    Text(
+                        text = "${PersianDigits.format(entry.wins)} برد",
+                        style = shellTightTextStyle(
+                            MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            tabularNums = true
+                        ),
+                        color = if (isFirst) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
         }
     }
@@ -494,9 +599,9 @@ private fun MatchHistoryCard(match: PartyMatchRecord) {
             ) {
                 match.players.forEach { p ->
                     Surface(
-                        shape = CircleShape,
-                        color = if (p.isWinner) SaffronGoldContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (p.isWinner) BorderStroke(1.dp, SaffronGold) else null
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (p.isWinner) Color(0xFF3A2910) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (p.isWinner) BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.8f)) else null
                     ) {
                         Text(
                             text = if (p.isWinner) {
@@ -504,8 +609,11 @@ private fun MatchHistoryCard(match: PartyMatchRecord) {
                             } else {
                                 "${p.displayNameFa}: ${PersianDigits.format(p.totalScore)}"
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (p.isWinner) SaffronGoldDarkContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                tabularNums = true
+                            ),
+                            color = if (p.isWinner) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }

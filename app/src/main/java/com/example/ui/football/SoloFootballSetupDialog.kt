@@ -66,9 +66,9 @@ fun SoloFootballSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xF7072619),
-        titleContentColor = Color(0xFFECFDF5),
-        textContentColor = Color(0xFFD1FAE5),
+        containerColor = FootballTablePalette.WalnutCard,
+        titleContentColor = FootballTablePalette.IvoryCream,
+        textContentColor = FootballTablePalette.TextMutedWarm,
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier.testTag("solo_football_dialog"),
         icon = {
@@ -76,13 +76,13 @@ fun SoloFootballSetupDialog(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF10B981).copy(alpha = 0.24f)),
+                    .background(FootballTablePalette.BrassMid.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.SportsSoccer,
                     contentDescription = null,
-                    tint = Color(0xFF6EE7B7),
+                    tint = FootballTablePalette.BrassBright,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -92,7 +92,7 @@ fun SoloFootballSetupDialog(
                 text = "فوتبال انگشتی تک‌نفره",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFFECFDF5)
+                color = FootballTablePalette.BrassBright
             )
         },
         text = {
@@ -106,7 +106,7 @@ fun SoloFootballSetupDialog(
                     text = "گونه مسابقه",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    color = FootballTablePalette.BrassBright
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FootballVariant.entries.chunked(2).forEach { rowVariants ->
@@ -132,7 +132,7 @@ fun SoloFootballSetupDialog(
                     text = "آرایش تیم شما",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    color = FootballTablePalette.BrassBright
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -154,7 +154,7 @@ fun SoloFootballSetupDialog(
                     text = "رنگ مهره‌های شما",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    color = FootballTablePalette.BrassBright
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -169,11 +169,11 @@ fun SoloFootballSetupDialog(
                             color = Color(teamColor.primaryArgb).copy(alpha = if (isSelected) 0.95f else 0.45f),
                             border = BorderStroke(
                                 width = if (isSelected) 2.2.dp else 1.dp,
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.28f)
+                                color = if (isSelected) FootballTablePalette.BrassBright else Color.White.copy(alpha = 0.28f)
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("solo_football_color_${teamColor.wireCode.lowercase()}")
                         ) {
                             Row(
@@ -206,7 +206,7 @@ fun SoloFootballSetupDialog(
                     text = "سطح هوش مصنوعی",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    color = FootballTablePalette.BrassBright
                 )
                 BotDifficultyPillRow(
                     selected = difficulty,
@@ -231,7 +231,7 @@ fun SoloFootballSetupDialog(
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF10B981),
+                    containerColor = FootballTablePalette.EmeraldAccent,
                     contentColor = Color(0xFF042F1F)
                 ),
                 modifier = Modifier
@@ -248,7 +248,7 @@ fun SoloFootballSetupDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف", color = Color(0xFFA7F3D0))
+                Text("انصراف", color = FootballTablePalette.BrassBright)
             }
         }
     )
@@ -267,14 +267,14 @@ private fun FootballSetupChoiceChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = if (subtitle.isEmpty()) 44.dp else 54.dp)
+            .heightIn(min = if (subtitle.isEmpty()) 48.dp else 56.dp)
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) Color(0xFF0F5132) else Color(0xFF062016),
-        contentColor = if (selected) Color(0xFFECFDF5) else Color(0xFF9AC5B4),
+        color = if (selected) Color(0xFF103F29) else FootballTablePalette.WalnutCardInner,
+        contentColor = if (selected) FootballTablePalette.IvoryCream else FootballTablePalette.TextMutedWarm,
         border = BorderStroke(
-            width = if (selected) 1.6.dp else 1.dp,
-            color = if (selected) Color(0xFF34D399) else Color(0x336EE7B7)
+            width = if (selected) 1.8.dp else 1.dp,
+            color = if (selected) FootballTablePalette.BrassBright else FootballTablePalette.BrassMid.copy(alpha = 0.32f)
         )
     ) {
         Column(

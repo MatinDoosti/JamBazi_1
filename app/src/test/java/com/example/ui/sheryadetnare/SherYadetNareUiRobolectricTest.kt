@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.domain.model.BotDifficulty
 import com.example.domain.model.MatchPlayMode
@@ -325,5 +327,250 @@ class SherYadetNareUiRobolectricTest {
 
         assertEquals(SongSourceType.ONLINE_PREVIEW, launchedSource)
         assertTrue("Expected non-empty forwarded player names", launchedNames.size >= 2)
+    }
+
+    private fun driveChoiceMatchToFinish(controller: PassAndPlaySessionController) {
+        var guard = 0
+        while (controller.uiState.value?.snapshot?.activeSherYadetNareState?.phase != SherYadetNarePhase.MATCH_FINISHED && guard < 24) {
+            guard++
+            val st = requireNotNull(controller.uiState.value?.snapshot?.activeSherYadetNareState)
+            when (st.phase) {
+                SherYadetNarePhase.AWAITING_ANSWER ->
+                    controller.submitSherYadetNareChoice(requireNotNull(st.currentPrompt).correctOptionIndex)
+                SherYadetNarePhase.TURN_REVEAL ->
+                    controller.advanceSherYadetNareNextTurn()
+                SherYadetNarePhase.MATCH_FINISHED -> break
+            }
+        }
+        assertEquals(
+            SherYadetNarePhase.MATCH_FINISHED,
+            controller.uiState.value?.snapshot?.activeSherYadetNareState?.phase
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollSalon_rendersStageOptionsAndControls() {
+        val controller = PassAndPlaySessionController()
+        controller.startSherYadetNareMatch(
+            playerNames = listOf("آرش", "سارا"),
+            rulesConfig = SherYadetNareRulesConfig(
+                mode = SherYadetNareMode.MISSING_WORD_CHOICE,
+                roundsPerPlayer = 2,
+                turnDurationSec = 30
+            ),
+            seed = 4040L
+        )
+        var exitCount = 0
+
+        renderRtl {
+            val uiState by controller.uiState.collectAsState()
+            val st = uiState?.snapshot?.activeSherYadetNareState ?: return@renderRtl
+            SherYadetNareGameplayScreen(
+                state = st,
+                logicalNowMs = uiState!!.snapshot.currentMonotonicMs,
+                localPlayerId = uiState!!.playerIds.first(),
+                canActThisTurn = true,
+                onUseHint = controller::useSherYadetNareHint,
+                onSubmitChoice = controller::submitSherYadetNareChoice,
+                onJudgeRecite = controller::judgeSherYadetNareRecite,
+                onNextTurn = controller::advanceSherYadetNareNextTurn,
+                onPlayAgain = controller::rematch,
+                onExit = { exitCount++ }
+            )
+        }
+
+        // Zero-scroll visibility assertions across both zones in 844x390 landscape
+        composeRule.onNodeWithTag("sher_couplet_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("sher_timer_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("sher_use_hint_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("sher_exit_top_button").assertIsDisplayed()
+        for (i in 0..3) {
+            composeRule.onNodeWithTag("sher_option_$i").assertIsDisplayed().assertIsEnabled()
+        }
+
+        // Verify couplet stage and answer zone do not overlap horizontally
+        val coupletBounds = composeRule.onNodeWithTag("sher_couplet_card").getUnclippedBoundsInRoot()
+        val option0Bounds = composeRule.onNodeWithTag("sher_option_0").getUnclippedBoundsInRoot()
+        val horizontallySeparated =
+            coupletBounds.left >= option0Bounds.right - 2.dp ||
+                option0Bounds.left >= coupletBounds.right - 2.dp
+        assertTrue(
+            "Expected couplet ($coupletBounds) and option 0 ($option0Bounds) to sit side-by-side without overlap",
+            horizontallySeparated
+        )
+
+        // Verify exit IconButton touch target >= 48dp
+        val exitTouchBounds = composeRule.onNodeWithTag("sher_exit_top_button")
+            .fetchSemanticsNode()
+            .touchBoundsInRoot
+        val density = composeRule.density.density
+        assertTrue(
+            "Expected exit touch width >= 48dp, was ${exitTouchBounds.width / density}dp",
+            exitTouchBounds.width / density >= 47.5f
+        )
+        assertTrue(
+            "Expected exit touch height >= 48dp, was ${exitTouchBounds.height / density}dp",
+            exitTouchBounds.height / density >= 47.5f
+        )
+
+        // Verify exit callback works cleanly
+        composeRule.onNodeWithTag("sher_exit_top_button").performClick()
+        assertEquals(1, exitCount)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersStageAndOptionsWithoutClipping() {
+        val controller = PassAndPlaySessionController()
+        controller.startSherYadetNareMatch(
+            playerNames = listOf("مینا", "رضا"),
+            rulesConfig = SherYadetNareRulesConfig(
+                mode = SherYadetNareMode.MISSING_WORD_CHOICE,
+                roundsPerPlayer = 2,
+                turnDurationSec = 30
+            ),
+            seed = 5050L
+        )
+
+        renderRtl {
+            val uiState by controller.uiState.collectAsState()
+            val st = uiState?.snapshot?.activeSherYadetNareState ?: return@renderRtl
+            SherYadetNareGameplayScreen(
+                state = st,
+                logicalNowMs = uiState!!.snapshot.currentMonotonicMs,
+                localPlayerId = uiState!!.playerIds.first(),
+                canActThisTurn = true,
+                onUseHint = controller::useSherYadetNareHint,
+                onSubmitChoice = controller::submitSherYadetNareChoice,
+                onJudgeRecite = controller::judgeSherYadetNareRecite,
+                onNextTurn = controller::advanceSherYadetNareNextTurn,
+                onPlayAgain = controller::rematch,
+                onExit = {}
+            )
+        }
+
+        // Everything fits cleanly inside 320x470 compact portrait without scrolling or clipping
+        composeRule.onNodeWithTag("sher_couplet_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("sher_timer_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("sher_use_hint_button").assertIsDisplayed()
+        for (i in 0..3) {
+            val node = composeRule.onNodeWithTag("sher_option_$i")
+            node.assertIsDisplayed().assertIsEnabled()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue("Option $i left clipped: $bounds", bounds.left >= (-1).dp)
+            assertTrue("Option $i right clipped: $bounds", bounds.right <= 321.dp)
+            assertTrue("Option $i bottom clipped: $bounds", bounds.bottom <= 471.dp)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun victoryOverlay_landscape_rendersSideBySidePlayAgainAndExitCallbacks() {
+        val controller = PassAndPlaySessionController()
+        controller.startSherYadetNareMatch(
+            playerNames = listOf("آرش", "سارا"),
+            rulesConfig = SherYadetNareRulesConfig(
+                mode = SherYadetNareMode.MISSING_WORD_CHOICE,
+                roundsPerPlayer = 2,
+                turnDurationSec = 30
+            ),
+            seed = 6060L
+        )
+        driveChoiceMatchToFinish(controller)
+        var playAgainCount = 0
+        var exitCount = 0
+
+        renderRtl {
+            val uiState by controller.uiState.collectAsState()
+            val st = uiState?.snapshot?.activeSherYadetNareState ?: return@renderRtl
+            SherYadetNareGameplayScreen(
+                state = st,
+                logicalNowMs = uiState!!.snapshot.currentMonotonicMs,
+                localPlayerId = uiState!!.playerIds.first(),
+                canActThisTurn = true,
+                onUseHint = controller::useSherYadetNareHint,
+                onSubmitChoice = controller::submitSherYadetNareChoice,
+                onJudgeRecite = controller::judgeSherYadetNareRecite,
+                onNextTurn = controller::advanceSherYadetNareNextTurn,
+                onPlayAgain = { playAgainCount++ },
+                onExit = { exitCount++ }
+            )
+        }
+
+        composeRule.onNodeWithTag("sher_finished_section").assertIsDisplayed()
+        val playAgainNode = composeRule.onNodeWithTag("sher_play_again_button").assertIsDisplayed()
+        val exitNode = composeRule.onNodeWithTag("sher_exit_button").assertIsDisplayed()
+        composeRule.onNodeWithText("دست دوباره").assertIsDisplayed()
+        composeRule.onNodeWithText("خروج").assertIsDisplayed()
+
+        val playBounds = playAgainNode.getUnclippedBoundsInRoot()
+        val exitBounds = exitNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected play again button inside 390dp height: $playBounds", playBounds.bottom <= 391.dp)
+        assertTrue("Expected exit button inside 390dp height: $exitBounds", exitBounds.bottom <= 391.dp)
+        assertTrue(
+            "Expected side-by-side layout on same vertical band: play=$playBounds exit=$exitBounds",
+            kotlin.math.abs(playBounds.top.value - exitBounds.top.value) <= 12f
+        )
+
+        playAgainNode.performClick()
+        exitNode.performClick()
+        assertEquals(1, playAgainCount)
+        assertEquals(1, exitCount)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun victoryOverlay_compactPortrait_rendersSideBySidePlayAgainAndExitCallbacks() {
+        val controller = PassAndPlaySessionController()
+        controller.startSherYadetNareMatch(
+            playerNames = listOf("مینا", "رضا"),
+            rulesConfig = SherYadetNareRulesConfig(
+                mode = SherYadetNareMode.MISSING_WORD_CHOICE,
+                roundsPerPlayer = 2,
+                turnDurationSec = 30
+            ),
+            seed = 7070L
+        )
+        driveChoiceMatchToFinish(controller)
+        var playAgainCount = 0
+        var exitCount = 0
+
+        renderRtl {
+            val uiState by controller.uiState.collectAsState()
+            val st = uiState?.snapshot?.activeSherYadetNareState ?: return@renderRtl
+            SherYadetNareGameplayScreen(
+                state = st,
+                logicalNowMs = uiState!!.snapshot.currentMonotonicMs,
+                localPlayerId = uiState!!.playerIds.first(),
+                canActThisTurn = true,
+                onUseHint = controller::useSherYadetNareHint,
+                onSubmitChoice = controller::submitSherYadetNareChoice,
+                onJudgeRecite = controller::judgeSherYadetNareRecite,
+                onNextTurn = controller::advanceSherYadetNareNextTurn,
+                onPlayAgain = { playAgainCount++ },
+                onExit = { exitCount++ }
+            )
+        }
+
+        composeRule.onNodeWithTag("sher_finished_section").assertIsDisplayed()
+        val playAgainNode = composeRule.onNodeWithTag("sher_play_again_button").assertIsDisplayed()
+        val exitNode = composeRule.onNodeWithTag("sher_exit_button").assertIsDisplayed()
+        composeRule.onNodeWithText("دست دوباره").assertIsDisplayed()
+        composeRule.onNodeWithText("خروج").assertIsDisplayed()
+
+        val playBounds = playAgainNode.getUnclippedBoundsInRoot()
+        val exitBounds = exitNode.getUnclippedBoundsInRoot()
+        assertTrue("Play again clipped horizontally in 320dp width: $playBounds", playBounds.left >= (-1).dp && playBounds.right <= 321.dp)
+        assertTrue("Exit clipped horizontally in 320dp width: $exitBounds", exitBounds.left >= (-1).dp && exitBounds.right <= 321.dp)
+        assertTrue(
+            "Expected side-by-side buttons in compact portrait: play=$playBounds exit=$exitBounds",
+            kotlin.math.abs(playBounds.top.value - exitBounds.top.value) <= 12f
+        )
+
+        playAgainNode.performClick()
+        exitNode.performClick()
+        assertEquals(1, playAgainCount)
+        assertEquals(1, exitCount)
     }
 }

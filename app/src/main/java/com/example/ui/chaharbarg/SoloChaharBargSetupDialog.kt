@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface

@@ -1,9 +1,12 @@
 package com.example.ui
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -62,6 +65,7 @@ import com.example.transport.TransportConnectionId
 import com.example.transport.TransportKind
 import com.example.transport.TransportMode
 import com.example.transport.TransportSelectionResult
+import com.example.ui.codenames.CodenamesBoardScreen
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
 import com.example.ui.theme.AppThemeMode
@@ -447,6 +451,198 @@ class CodenamesUiRobolectricTest {
         composeRule.onNodeWithTag("cn_duet_info_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cn_duet_info_tip").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollDesk_rendersBoardAndEnforcesKeycardConfidentiality() {
+        var submittedClue: Pair<String, Int>? = null
+        var confirmedCard: Int? = null
+        val spymasterKeycard = CodenamesPrivateKeycard(
+            mode = CodenamesMode.CLASSIC_TEAMS,
+            viewerRole = CodenamesTeamRole.RED_SPYMASTER,
+            startingTeam = CodenamesTeam.RED,
+            colors = List(25) { i ->
+                when {
+                    i < 9 -> CodenamesCardColor.RED
+                    i < 17 -> CodenamesCardColor.BLUE
+                    i < 24 -> CodenamesCardColor.NEUTRAL
+                    else -> CodenamesCardColor.ASSASSIN
+                }
+            }
+        )
+        var snapshot by mutableStateOf(
+            buildMatchSnapshot(
+                phase = CodenamesPhase.SPYMASTER_CLUE,
+                localPlayerId = PlayerId("p1"),
+                localKeycard = spymasterKeycard
+            )
+        )
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    CodenamesBoardScreen(
+                        snapshot = snapshot,
+                        cnState = snapshot.activeCodenamesState!!,
+                        errorFa = null,
+                        onSubmitClue = { w, c -> submittedClue = w to c },
+                        onToggleSuggestion = {},
+                        onConfirmGuess = { confirmedCard = it },
+                        onEndGuessTurn = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+
+        // Spymaster view: 5x5 grid + clue input + keycard toggle visible in two-zone desk
+        composeRule.onNodeWithTag("codenames_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_card_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_card_24").assertIsDisplayed()
+        composeRule.onNodeWithTag("codenames_toggle_keycard_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_clue_word_input").performTextInput("دریا")
+        composeRule.onNodeWithTag("cn_submit_clue_button").performClick()
+        assertEquals("دریا" to 2, submittedClue)
+
+        // Operative view: MUST never leak keycard toggle, spymaster panel, or assassin label
+        snapshot = buildMatchSnapshot(
+            phase = CodenamesPhase.OPERATIVE_GUESS,
+            localPlayerId = PlayerId("p3"),
+            localKeycard = null
+        )
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("codenames_toggle_keycard_button").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("cn_spymaster_clue_panel").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("قاتل", substring = true).fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("cn_card_0").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("cn_confirm_guess_button").assertIsDisplayed().performClick()
+        assertEquals(0, confirmedCard)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersAll25TilesAndControlsWithoutClipping() {
+        val snapshot = buildMatchSnapshot(
+            phase = CodenamesPhase.OPERATIVE_GUESS,
+            localPlayerId = PlayerId("p3"),
+            localKeycard = null
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    CodenamesBoardScreen(
+                        snapshot = snapshot,
+                        cnState = snapshot.activeCodenamesState!!,
+                        errorFa = null,
+                        onSubmitClue = { _, _ -> },
+                        onToggleSuggestion = {},
+                        onConfirmGuess = {},
+                        onEndGuessTurn = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("cn_red_remaining_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_blue_remaining_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("codenames_active_clue_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_card_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_card_12").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_card_24").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryDebrief_displaysWinnerAndSideBySideActions() {
+        var playAgainClicks = 0
+        var leaveClicks = 0
+        val snapshot = buildMatchSnapshot(
+            phase = CodenamesPhase.MATCH_FINISHED,
+            localPlayerId = PlayerId("p3"),
+            localKeycard = null
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    CodenamesBoardScreen(
+                        snapshot = snapshot,
+                        cnState = snapshot.activeCodenamesState!!,
+                        errorFa = null,
+                        onSubmitClue = { _, _ -> },
+                        onToggleSuggestion = {},
+                        onConfirmGuess = {},
+                        onEndGuessTurn = {},
+                        onReturnToLobby = { playAgainClicks++ },
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = { leaveClicks++ }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("cn_match_finished_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_return_to_lobby_button").assertIsDisplayed().assertTextContains("دست دوباره", substring = true)
+        composeRule.onNodeWithTag("cn_results_exit_button").assertIsDisplayed().assertTextContains("خروج", substring = true)
+        composeRule.onNodeWithTag("codenames_grid").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("cn_return_to_lobby_button").performClick()
+        assertEquals(1, playAgainClicks)
+
+        composeRule.onNodeWithTag("cn_results_exit_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("cn_leave_confirm_button").performClick()
+        assertEquals(1, leaveClicks)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryDebrief_displaysWinnerAndCallbacks() {
+        var playAgainClicks = 0
+        var leaveClicks = 0
+        val snapshot = buildMatchSnapshot(
+            phase = CodenamesPhase.MATCH_FINISHED,
+            localPlayerId = PlayerId("p3"),
+            localKeycard = null
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    CodenamesBoardScreen(
+                        snapshot = snapshot,
+                        cnState = snapshot.activeCodenamesState!!,
+                        errorFa = null,
+                        onSubmitClue = { _, _ -> },
+                        onToggleSuggestion = {},
+                        onConfirmGuess = {},
+                        onEndGuessTurn = {},
+                        onReturnToLobby = { playAgainClicks++ },
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = { leaveClicks++ }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("cn_match_finished_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("cn_return_to_lobby_button").assertIsDisplayed().performClick()
+        assertEquals(1, playAgainClicks)
+
+        composeRule.onNodeWithTag("cn_results_exit_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("cn_leave_confirm_button").performClick()
+        assertEquals(1, leaveClicks)
     }
 
     private fun buildLobbySnapshot(

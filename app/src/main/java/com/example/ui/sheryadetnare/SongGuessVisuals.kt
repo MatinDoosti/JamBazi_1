@@ -66,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -88,7 +89,10 @@ import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
 import com.example.game.sheryadetnare.audio.SongStructureAnalysis
 import com.example.game.sheryadetnare.audio.SongTrackItem
+import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.Card3DFlip
+import com.example.ui.motion.GamePacingConfig
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -143,25 +147,42 @@ internal fun StageSpotlightBackdrop(
     isPlaying: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "stage_lights")
-    val sway by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 3200 else 6500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "spotlight_sway"
-    )
-    val shimmer by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "bokeh_shimmer"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animationSpeed = LocalGameAnimationSpeed.current
+    val sway: Float
+    val shimmer: Float
+    if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "stage_lights")
+        val animatedSway by transition.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(if (isPlaying) 3200 else 6500).coerceAtLeast(80),
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "spotlight_sway"
+        )
+        val animatedShimmer by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(5200).coerceAtLeast(80),
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bokeh_shimmer"
+        )
+        sway = animatedSway
+        shimmer = animatedShimmer
+    } else {
+        sway = 0f
+        shimmer = 0.6f
+    }
 
     Box(
         modifier = modifier
@@ -270,22 +291,33 @@ internal fun GameShowMarqueeHeader(
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "marquee")
-    val bulbPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 650 else 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "marquee_bulbs"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animationSpeed = LocalGameAnimationSpeed.current
+    val bulbPhase: Float
+    if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "marquee")
+        val animatedPhase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(if (isPlaying) 650 else 1400).coerceAtLeast(80),
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "marquee_bulbs"
+        )
+        bulbPhase = animatedPhase
+    } else {
+        bulbPhase = 0f
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = StageGlassCard.copy(alpha = 0.92f),
-        border = BorderStroke(2.dp, VinylGold.copy(alpha = 0.85f)),
+        color = SherSalonPalette.WalnutCard.copy(alpha = 0.94f),
+        border = BorderStroke(2.dp, synBrassBorderBrush()),
         shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -362,25 +394,42 @@ internal fun SpinningVinylDiscCard(
     isBuffering: Boolean = false,
     discSize: Dp = 176.dp
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "vinyl_spin")
-    val spinAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "vinyl_rotation"
-    )
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "vinyl_glow"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animationSpeed = LocalGameAnimationSpeed.current
+    val spinAngle: Float
+    val glowPulse: Float
+    if (animationsEnabled && isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "vinyl_spin")
+        val animatedSpin by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(4200).coerceAtLeast(80),
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "vinyl_rotation"
+        )
+        val animatedGlow by infiniteTransition.animateFloat(
+            initialValue = 0.88f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(900).coerceAtLeast(80),
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "vinyl_glow"
+        )
+        spinAngle = animatedSpin
+        glowPulse = animatedGlow
+    } else {
+        spinAngle = 0f
+        glowPulse = 0.96f
+    }
     val effectiveAngle = if (isPlaying) spinAngle else 0f
 
     val decodedBitmap = remember(track.id, track.artworkBytes) {
@@ -448,35 +497,45 @@ internal fun SpinningVinylDiscCard(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val maxR = size.minDimension / 2f
-                // Vinyl micro-grooves
-                for (rFraction in listOf(0.94f, 0.88f, 0.82f, 0.76f, 0.70f, 0.64f, 0.58f, 0.52f)) {
-                    drawCircle(
-                        color = Color.White.copy(alpha = if (rFraction == 0.76f || rFraction == 0.64f) 0.16f else 0.07f),
-                        radius = maxR * rFraction,
-                        center = center,
-                        style = Stroke(width = 1.5f)
-                    )
-                }
-                // Glossy diagonal specular sheen
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.22f),
-                            Color.Transparent,
-                            StageMagenta.copy(alpha = 0.14f),
-                            VinylTurquoise.copy(alpha = 0.14f),
-                            Color.Transparent
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val maxR = size.minDimension / 2f
+                        val grooveFractions = listOf(0.94f, 0.88f, 0.82f, 0.76f, 0.70f, 0.64f, 0.58f, 0.52f)
+                        val sheenBrush = Brush.sweepGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.22f),
+                                Color.Transparent,
+                                StageMagenta.copy(alpha = 0.14f),
+                                VinylTurquoise.copy(alpha = 0.14f),
+                                Color.Transparent
+                            ),
+                            center = center
                         )
-                    ),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = true
-                )
-            }
+                        val grooveStroke = Stroke(width = 1.5f)
+                        onDrawBehind {
+                            for (rFraction in grooveFractions) {
+                                drawCircle(
+                                    color = Color.White.copy(
+                                        alpha = if (rFraction == 0.76f || rFraction == 0.64f) 0.16f else 0.07f
+                                    ),
+                                    radius = maxR * rFraction,
+                                    center = center,
+                                    style = grooveStroke
+                                )
+                            }
+                            drawArc(
+                                brush = sheenBrush,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = true
+                            )
+                        }
+                    }
+            )
 
             // Center album art / vibrant game-show label
             Box(
@@ -575,50 +634,63 @@ internal fun NeonEqualizerVisualizer(
     modifier: Modifier = Modifier,
     barCount: Int = 20
 ) {
-    val transition = rememberInfiniteTransition(label = "neon_eq")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 820, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "neon_eq_phase"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animationSpeed = LocalGameAnimationSpeed.current
+    val phaseState = if (animationsEnabled && isPlaying) {
+        val transition = rememberInfiniteTransition(label = "neon_eq")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(820).coerceAtLeast(80),
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "neon_eq_phase"
+        )
+    } else {
+        null
+    }
 
-    Canvas(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(34.dp)
-    ) {
-        val step = size.width / barCount
-        val barWidth = (step * 0.56f).coerceAtLeast(3.dp.toPx())
-        val centerY = size.height / 2f
-        val barGradient = Brush.horizontalGradient(
-            colors = listOf(VinylTurquoise, StageViolet, StageMagenta, VinylGold)
-        )
+            .drawWithCache {
+                val barGradient = Brush.horizontalGradient(
+                    colors = listOf(VinylTurquoise, SherSalonPalette.BrassMid, StageMagenta, VinylGold)
+                )
+                onDrawBehind {
+                    val step = size.width / barCount
+                    val barWidth = (step * 0.56f).coerceAtLeast(3.dp.toPx())
+                    val centerY = size.height / 2f
+                    val phase = phaseState?.value ?: 0f
 
-        for (i in 0 until barCount) {
-            val peakIdx = ((i.toFloat() / barCount) * waveformPeaks.size.coerceAtLeast(1))
-                .toInt()
-                .coerceIn(0, (waveformPeaks.size - 1).coerceAtLeast(0))
-            val basePeak = waveformPeaks.getOrNull(peakIdx) ?: 0.45f
-            val hFrac = if (isPlaying) {
-                (0.28f + basePeak * 0.48f + 0.34f * abs(sin(phase * 1.4f + i * 0.75f))).coerceIn(0.18f, 1f)
-            } else {
-                (0.14f + 0.14f * abs(cos(i * 0.65f))).coerceIn(0.12f, 0.34f)
+                    for (i in 0 until barCount) {
+                        val peakIdx = ((i.toFloat() / barCount) * waveformPeaks.size.coerceAtLeast(1))
+                            .toInt()
+                            .coerceIn(0, (waveformPeaks.size - 1).coerceAtLeast(0))
+                        val basePeak = waveformPeaks.getOrNull(peakIdx) ?: 0.45f
+                        val hFrac = if (isPlaying) {
+                            (0.28f + basePeak * 0.48f + 0.34f * abs(sin(phase * 1.4f + i * 0.75f))).coerceIn(0.18f, 1f)
+                        } else {
+                            (0.14f + 0.14f * abs(cos(i * 0.65f))).coerceIn(0.12f, 0.34f)
+                        }
+                        val barH = size.height * hFrac
+                        val x = i * step + (step - barWidth) / 2f
+                        drawRoundRect(
+                            brush = barGradient,
+                            topLeft = Offset(x, centerY - barH / 2f),
+                            size = Size(barWidth, barH),
+                            cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                            alpha = if (isPlaying) 0.96f else 0.45f
+                        )
+                    }
+                }
             }
-            val barH = size.height * hFrac
-            val x = i * step + (step - barWidth) / 2f
-            drawRoundRect(
-                brush = barGradient,
-                topLeft = Offset(x, centerY - barH / 2f),
-                size = Size(barWidth, barH),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                alpha = if (isPlaying) 0.96f else 0.45f
-            )
-        }
-    }
+    )
 }
 
 /**
@@ -1005,13 +1077,13 @@ internal fun CollapsibleHostTrimDrawer(
         Surface(
             onClick = onToggle,
             shape = RoundedCornerShape(999.dp),
-            color = StageGlassCard.copy(alpha = 0.85f),
+            color = SherSalonPalette.WalnutCard.copy(alpha = 0.92f),
             border = BorderStroke(
                 1.dp,
-                if (expanded) VinylGold else Color.White.copy(alpha = 0.25f)
+                if (expanded) SherSalonPalette.BrassBright else SherSalonPalette.BrassMid.copy(alpha = 0.48f)
             ),
             modifier = Modifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
                 .testTag("song_host_trim_toggle")
         ) {
             Row(
@@ -1077,16 +1149,27 @@ internal fun InteractiveWaveformTrimBar(
     val cutoffFraction = (cutoffMs.toFloat() / safeDuration).coerceIn(0f, 1f)
     val progressFraction = (currentPositionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
 
-    val waveTransition = rememberInfiniteTransition(label = "eq_pulse")
-    val eqPhase by waveTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "eq_phase"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animationSpeed = LocalGameAnimationSpeed.current
+    val eqPhase: Float
+    if (animationsEnabled && isPlaying) {
+        val waveTransition = rememberInfiniteTransition(label = "eq_pulse")
+        val animatedEqPhase by waveTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = animationSpeed.scaleDurationMs(1100).coerceAtLeast(80),
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "eq_phase"
+        )
+        eqPhase = animatedEqPhase
+    } else {
+        eqPhase = 0f
+    }
 
     val peaks = remember(analysis.waveformPeaks) {
         if (analysis.waveformPeaks.size == SongStructureAnalysis.WAVEFORM_BAR_COUNT) {
@@ -1099,8 +1182,8 @@ internal fun InteractiveWaveformTrimBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = StageGlassCard.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, VinylGold.copy(alpha = 0.55f))
+        color = SherSalonPalette.WalnutCard.copy(alpha = 0.94f),
+        border = BorderStroke(1.25.dp, SherSalonPalette.BrassMid.copy(alpha = 0.72f))
     ) {
         Column(
             modifier = Modifier
@@ -1233,7 +1316,7 @@ internal fun InteractiveWaveformTrimBar(
                     border = BorderStroke(1.dp, VinylTurquoise.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("song_cutoff_nudge_minus")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1258,7 +1341,7 @@ internal fun InteractiveWaveformTrimBar(
                     border = BorderStroke(1.dp, VinylGold.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("song_cutoff_nudge_plus")
                 ) {
                     Box(contentAlignment = Alignment.Center) {

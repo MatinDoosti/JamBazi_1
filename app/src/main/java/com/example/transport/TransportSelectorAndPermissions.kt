@@ -38,6 +38,8 @@ class TransportPermissionChecker(
     private val sdkInt: Int = Build.VERSION.SDK_INT,
     private val isGranted: (String) -> Boolean
 ) {
+    // sdkInt is injected for JVM/Robolectric testing and guards every API 31/33 permission constant at runtime.
+    @android.annotation.SuppressLint("InlinedApi")
     fun requiredPermissionsFor(scope: PermissionRequirementScope): List<String> {
         return when (scope) {
             PermissionRequirementScope.TCP_LAN -> {

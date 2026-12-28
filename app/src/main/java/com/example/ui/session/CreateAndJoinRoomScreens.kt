@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -83,11 +85,15 @@ import com.example.transport.PeerEndpointAddress
 import com.example.transport.TransportMode
 import com.example.transport.relay.RelayEndpointConfig
 import com.example.transport.relay.RelayProtocolCodec
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarPickerCard
 import com.example.ui.components.RoomInviteQrPayload
+import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellTightTextStyle
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,63 +126,84 @@ fun CreateRoomScreen(
         }
     }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.ROYAL_PARLOR,
-        modifier = modifier.fillMaxSize()
+    val salonColorScheme = remember { shellSalonDarkColorScheme() }
+    val haptics = rememberTabletopHaptics()
+
+    MaterialTheme(
+        colorScheme = salonColorScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
     ) {
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("create_room_screen"),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = Color(0xFFFFEFC8),
-                    navigationIconContentColor = Color(0xFFFFF8E8)
-                ),
-                title = {
-                    Text(
-                        text = if (isOnlineMode) "ساخت اتاق آنلاین" else "ساخت اتاق آفلاین",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFFFFEFC8),
-                        modifier = Modifier.testTag("create_room_title")
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("create_room_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "بازگشت"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.LAN_LOBBY,
+            modifier = modifier.fillMaxSize()
         ) {
-            LazyColumn(
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("create_room_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+                    .testTag("create_room_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText,
+                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
+                            Text(
+                                text = if (isOnlineMode) "ساخت اتاق آنلاین" else "ساخت اتاق آفلاین",
+                                style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
+                                fontWeight = FontWeight.Black,
+                                color = AppShellSalonPalette.IvoryText,
+                                modifier = Modifier.testTag("create_room_title")
+                            )
+                        },
+                        navigationIcon = {
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                modifier = Modifier.padding(start = 6.dp)
+                            ) {
+                                IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("create_room_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "بازگشت",
+                                        tint = AppShellSalonPalette.IvoryText
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                    val compactPortrait = !isLandscape && maxWidth <= 340.dp
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = if (isLandscape) 940.dp else 720.dp)
+                            .navigationBarsPadding()
+                            .testTag("create_room_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (compactPortrait) 12.dp else 16.dp,
+                            vertical = if (isLandscape) 10.dp else 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+                    ) {
                 item(key = "connection_mode_selector") {
                     ConnectionModeSelectorCard(
                         isOnlineMode = isOnlineMode,
@@ -368,7 +395,10 @@ fun CreateRoomScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 FilledTonalIconButton(
-                                    onClick = { onMaxPlayersChange(uiState.selectedMaxPlayers - 1) },
+                                    onClick = {
+                                        haptics.lightTap()
+                                        onMaxPlayersChange(uiState.selectedMaxPlayers - 1)
+                                    },
                                     enabled = uiState.selectedMaxPlayers > RoomGovernanceConstants.MIN_ROOM_PLAYERS,
                                     modifier = Modifier
                                         .size(48.dp)
@@ -378,11 +408,14 @@ fun CreateRoomScreen(
                                 }
                                 Text(
                                     text = "${PersianDigits.format(uiState.selectedMaxPlayers)} نفر",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = shellTightTextStyle(MaterialTheme.typography.titleMedium, tabularNums = true),
                                     modifier = Modifier.testTag("max_players_value")
                                 )
                                 FilledTonalIconButton(
-                                    onClick = { onMaxPlayersChange(uiState.selectedMaxPlayers + 1) },
+                                    onClick = {
+                                        haptics.lightTap()
+                                        onMaxPlayersChange(uiState.selectedMaxPlayers + 1)
+                                    },
                                     enabled = uiState.selectedMaxPlayers < RoomGovernanceConstants.MAX_ROOM_PLAYERS,
                                     modifier = Modifier
                                         .size(48.dp)
@@ -473,6 +506,7 @@ fun CreateRoomScreen(
                 }
             }
         }
+    }
     }
     }
 }
@@ -576,63 +610,83 @@ fun JoinRoomScreen(
 
     val discoveredRooms = uiState.liveSnapshot?.discoveredRooms.orEmpty()
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.ROYAL_PARLOR,
-        modifier = modifier.fillMaxSize()
+    val salonColorScheme = remember { shellSalonDarkColorScheme() }
+
+    MaterialTheme(
+        colorScheme = salonColorScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
     ) {
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("join_room_screen"),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = Color(0xFFFFEFC8),
-                    navigationIconContentColor = Color(0xFFFFF8E8)
-                ),
-                title = {
-                    Text(
-                        text = if (isOnlineMode) "پیوستن به اتاق آنلاین" else "پیوستن به اتاق آفلاین",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFFFFEFC8),
-                        modifier = Modifier.testTag("join_room_title")
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("join_room_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "بازگشت"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.LAN_LOBBY,
+            modifier = modifier.fillMaxSize()
         ) {
-            LazyColumn(
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("join_room_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+                    .testTag("join_room_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText,
+                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
+                            Text(
+                                text = if (isOnlineMode) "پیوستن به اتاق آنلاین" else "پیوستن به اتاق آفلاین",
+                                style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
+                                fontWeight = FontWeight.Black,
+                                color = AppShellSalonPalette.IvoryText,
+                                modifier = Modifier.testTag("join_room_title")
+                            )
+                        },
+                        navigationIcon = {
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                modifier = Modifier.padding(start = 6.dp)
+                            ) {
+                                IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("join_room_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "بازگشت",
+                                        tint = AppShellSalonPalette.IvoryText
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                    val compactPortrait = !isLandscape && maxWidth <= 340.dp
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = if (isLandscape) 940.dp else 720.dp)
+                            .navigationBarsPadding()
+                            .testTag("join_room_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (compactPortrait) 12.dp else 16.dp,
+                            vertical = if (isLandscape) 10.dp else 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+                    ) {
                 item(key = "connection_mode_selector") {
                     ConnectionModeSelectorCard(
                         isOnlineMode = isOnlineMode,
@@ -956,6 +1010,7 @@ fun JoinRoomScreen(
         }
     }
     }
+    }
 }
 
 @Composable
@@ -1251,7 +1306,7 @@ fun ErrorMessageCard(
                 IconButton(
                     onClick = effectiveDismiss,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .testTag("${testTag}_dismiss")
                 ) {
                     Icon(

@@ -3,8 +3,8 @@ package com.example.game.sheryadetnare.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -238,7 +238,7 @@ class SongAudioPlaybackManager(
         isPrepared = false
 
         try {
-            mp.setDataSource(context, Uri.parse(sourceKey))
+            mp.setDataSource(context, sourceKey.toUri())
             mp.prepareAsync()
         } catch (_: Throwable) {
             if (gen == generation.get()) {

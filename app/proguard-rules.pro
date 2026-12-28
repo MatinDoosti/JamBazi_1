@@ -12,16 +12,12 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Preserve line numbers for debuggable crash traces while stripping original filenames
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
 # =====================================================================
-# JamBazi (جمع‌بازی) — Release R8 / ProGuard Rules (Phase 36B verified)
+# JamBazi (جمع‌بازی) — Release R8 / ProGuard Rules (Phase 96 hardened)
 # =====================================================================
 
 # Room entities, DAOs, and databases (keep schemas & reflective builders intact)
@@ -55,8 +51,14 @@
 }
 -keep class androidx.datastore.preferences.** { *; }
 
-# Public enum & wire-code models relying on values() / valueOf() (including RaftLogEntryType.valueOf)
+# Public enum & wire-code models relying on values() / valueOf() (including RaftLogEntryType.valueOf
+# and all 24 game plugins under com.example.game.**)
 -keepclassmembers enum com.example.core.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+    <fields>;
+}
+-keepclassmembers enum com.example.data.** {
     public static **[] values();
     public static ** valueOf(java.lang.String);
     <fields>;
@@ -96,30 +98,18 @@
     public static ** valueOf(java.lang.String);
     <fields>;
 }
+-keepclassmembers enum com.example.ui.theme.AppThemeMode {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+    <fields>;
+}
 
 # Preserve exact enum constant names for RaftLogEntryType (decoded via valueOf in RaftRpcBinaryCodec)
 -keepclassmembers enum com.example.raft.model.RaftLogEntryType {
     <fields>;
 }
 
-# =====================================================================
-# Phase 43–46 Hardening: SherYadetNare (#15), TajerShahr (#16) & JBRL Online Relay
-# =====================================================================
--keepclassmembers enum com.example.game.sheryadetnare.** {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-    <fields>;
-}
--keepclassmembers enum com.example.game.tajershahr.** {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-    <fields>;
-}
--keepclassmembers enum com.example.transport.relay.** {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-    <fields>;
-}
+# JBRL Online Relay & Transport endpoint contracts
 -keep interface com.example.transport.relay.RelayPacket
 -keep class * implements com.example.transport.relay.RelayPacket { *; }
 -keep enum com.example.transport.TransportKind { *; }

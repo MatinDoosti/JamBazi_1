@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Style
@@ -28,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
 import com.example.game.yogi.YogiCard
 import com.example.game.yogi.YogiCardColor
@@ -55,23 +57,28 @@ import com.example.ui.theme.YogiOrangeDeep
 import com.example.ui.theme.YogiOrangeVivid
 import com.example.ui.theme.YogiPhysicalBadgeGold
 import com.example.ui.theme.YogiPhysicalBadgeIndigo
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private object YogiDeckPalette {
-    val CardRimWhite = Color(0xFFFFFCF7)
-    val GreenTop = Color(0xFF28B56E)
-    val GreenBottom = Color(0xFF137A48)
-    val OrangeTop = Color(0xFFF58A29)
-    val OrangeBottom = Color(0xFFC45210)
+    val CardRimIvory = Color(0xFFFAF2DF)
+    val CardRimEdge = Color(0xFFD8C9AA)
+    val GreenTop = Color(0xFF23A466)
+    val GreenBottom = Color(0xFF0E643B)
+    val OrangeTop = Color(0xFFE97F22)
+    val OrangeBottom = Color(0xFFB5470B)
     val InkOnCard = Color(0xFF18201C)
-    val InkMuted = Color(0xFF3F4A44)
-    val BackDeep = Color(0xFF1F2B56)
-    val BackMid = Color(0xFF2F3F7A)
-    val BackGold = Color(0xFFF0C45A)
+    val InkMuted = Color(0xFF3E4A43)
+    val BackDeep = Color(0xFF1B2446)
+    val BackMid = Color(0xFF2A3B6E)
+    val BackGold = Color(0xFFF6CF6B)
 }
 
 /**
- * کارت حرکتی دست‌ساز بازی «یوگی» با لبه‌ی سفید ضخیم، بدنه‌ی رنگی براق روی `Canvas`،
- * بازتاب نور مورب و نشانگرهای گوشه‌ای (سبز: وضعیت ثابت، نارنجی: تماس و تعادل).
+ * کارت حرکتی دست‌ساز بازی «یوگی» با لبه‌ی کتان-عاجی برجسته، قاب برنجی دوبل،
+ * بدنه‌ی لاکی براق کش‌شده در `drawWithCache` و نشانگر هندسی سازگار با کوررنگی
+ * (سبز: مثلث وضعیت ثابت، نارنجی: لوزی تماس و تعادل).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,168 +88,188 @@ fun YogiIllustratedCard(
     compact: Boolean = false
 ) {
     val isGreen = card.color == YogiCardColor.GREEN
-    val outerCr = if (compact) 16.dp else 24.dp
-    val rimWidth = if (compact) 4.dp else 6.dp
+    val outerCr = if (compact) 15.dp else 22.dp
+    val rimWidth = if (compact) 3.5.dp else 5.5.dp
     val topColor = if (isGreen) YogiDeckPalette.GreenTop else YogiDeckPalette.OrangeTop
     val bottomColor = if (isGreen) YogiDeckPalette.GreenBottom else YogiDeckPalette.OrangeBottom
     val deepBorder = if (isGreen) YogiGreenDeep else YogiOrangeDeep
+    val brassTrim = YogiSalonPalette.BrassBright
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = if (compact) 3.dp else 7.dp, shape = RoundedCornerShape(outerCr))
+            .shadow(elevation = if (compact) 3.dp else 8.dp, shape = RoundedCornerShape(outerCr))
             .clip(RoundedCornerShape(outerCr))
-            .testTag("yogi_card_${card.id}")
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val crPx = outerCr.toPx()
-            val rimPx = rimWidth.toPx()
-
-            // قاب سفید ضخیم مانند کارت‌های فیزیکی بازی‌های رومیزی
-            drawRoundRect(
-                color = YogiDeckPalette.CardRimWhite,
-                cornerRadius = CornerRadius(crPx, crPx)
-            )
-
-            // پنل رنگی داخلی اشباع‌شده
-            val innerCr = (outerCr - rimWidth / 1.5f).coerceAtLeast(8.dp).toPx()
-            val innerPath = Path().apply {
-                addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        left = rimPx,
-                        top = rimPx,
-                        right = w - rimPx,
-                        bottom = h - rimPx,
-                        cornerRadius = CornerRadius(innerCr, innerCr)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val crPx = outerCr.toPx()
+                val rimPx = rimWidth.toPx()
+                val innerCr = (outerCr - rimWidth / 1.5f).coerceAtLeast(8.dp).toPx()
+                val inset = rimPx + 2.8.dp.toPx()
+                val innerPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = rimPx,
+                            top = rimPx,
+                            right = (w - rimPx).coerceAtLeast(rimPx + 1f),
+                            bottom = (h - rimPx).coerceAtLeast(rimPx + 1f),
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                        )
                     )
+                }
+                val bodyGrad = Brush.verticalGradient(
+                    colors = listOf(topColor, bottomColor),
+                    startY = rimPx,
+                    endY = (h - rimPx).coerceAtLeast(rimPx + 1f),
                 )
-            }
-            clipPath(innerPath) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(topColor, bottomColor),
-                        startY = rimPx,
-                        endY = h - rimPx
-                    )
-                )
-
-                // بازتاب نور مورب روی کارت
                 val sheen = Path().apply {
-                    moveTo(0f, h * 0.25f)
-                    lineTo(w * 0.65f, 0f)
-                    lineTo(w * 0.92f, 0f)
-                    lineTo(0f, h * 0.56f)
+                    moveTo(0f, h * 0.24f)
+                    lineTo(w * 0.62f, 0f)
+                    lineTo(w * 0.90f, 0f)
+                    lineTo(0f, h * 0.54f)
                     close()
                 }
-                drawPath(path = sheen, color = Color.White.copy(alpha = 0.14f))
-
-                // دایره‌های تزیینی کم‌رنگ گوشه‌ها
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.10f),
-                    radius = h * 0.42f,
-                    center = Offset(w * 0.92f, h * 0.95f)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.08f),
-                    radius = h * 0.24f,
-                    center = Offset(w * 0.08f, h * 0.12f)
-                )
-
-                // خط مرزی نازک سفید داخل لبه‌ی رنگی
-                val inset = rimPx + 3.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.40f),
-                    topLeft = Offset(inset, inset),
-                    size = Size(w - inset * 2f, h - inset * 2f),
-                    cornerRadius = CornerRadius(innerCr - 3.dp.toPx(), innerCr - 3.dp.toPx()),
-                    style = Stroke(width = 1.dp.toPx())
-                )
+                val rimStroke = Stroke(width = 1.1.dp.toPx())
+                val brassStroke = Stroke(width = 0.9.dp.toPx())
+                val cornerLen = if (compact) 8.dp.toPx() else 12.dp.toPx()
+                val cornerPad = inset + 4.dp.toPx()
+                val cornerColor = brassTrim.copy(alpha = 0.58f)
+                val tickStroke = Stroke(width = 1.1.dp.toPx())
+                onDrawBehind {
+                    // Outer embossed linen-ivory rim
+                    drawRoundRect(
+                        color = YogiDeckPalette.CardRimIvory,
+                        cornerRadius = CornerRadius(crPx, crPx),
+                    )
+                    // Lacquered category face
+                    clipPath(innerPath) {
+                        drawRect(brush = bodyGrad)
+                        drawPath(path = sheen, color = Color.White.copy(alpha = 0.13f))
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = h * 0.42f,
+                            center = Offset(w * 0.92f, h * 0.96f),
+                        )
+                        drawCircle(
+                            color = brassTrim.copy(alpha = 0.09f),
+                            radius = h * 0.22f,
+                            center = Offset(w * 0.08f, h * 0.12f),
+                        )
+                        // Subtle brass inner hairline
+                        drawRoundRect(
+                            color = brassTrim.copy(alpha = 0.48f),
+                            topLeft = Offset(inset, inset),
+                            size = Size(
+                                (w - inset * 2f).coerceAtLeast(1f),
+                                (h - inset * 2f).coerceAtLeast(1f),
+                            ),
+                            cornerRadius = CornerRadius(
+                                (innerCr - 2.5.dp.toPx()).coerceAtLeast(4f),
+                                (innerCr - 2.5.dp.toPx()).coerceAtLeast(4f),
+                            ),
+                            style = brassStroke,
+                        )
+                        if (!compact) {
+                            // Subtle corner registration ticks
+                            drawLine(cornerColor, Offset(cornerPad, cornerPad + cornerLen), Offset(cornerPad, cornerPad), tickStroke.width)
+                            drawLine(cornerColor, Offset(cornerPad, cornerPad), Offset(cornerPad + cornerLen, cornerPad), tickStroke.width)
+                            drawLine(cornerColor, Offset(w - cornerPad - cornerLen, cornerPad), Offset(w - cornerPad, cornerPad), tickStroke.width)
+                            drawLine(cornerColor, Offset(w - cornerPad, cornerPad), Offset(w - cornerPad, cornerPad + cornerLen), tickStroke.width)
+                        }
+                    }
+                    // Outer inlaid edge
+                    drawRoundRect(
+                        color = deepBorder.copy(alpha = 0.55f),
+                        cornerRadius = CornerRadius(crPx, crPx),
+                        style = rimStroke,
+                    )
+                    drawRoundRect(
+                        color = YogiDeckPalette.CardRimEdge.copy(alpha = 0.45f),
+                        topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                        size = Size((w - 2.dp.toPx()).coerceAtLeast(1f), (h - 2.dp.toPx()).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius((crPx - 1.dp.toPx()).coerceAtLeast(2f), (crPx - 1.dp.toPx()).coerceAtLeast(2f)),
+                        style = Stroke(width = 0.7.dp.toPx()),
+                    )
+                }
             }
-
-            // حاشیه‌ی بیرونی ظریف
-            drawRoundRect(
-                color = deepBorder.copy(alpha = 0.45f),
-                cornerRadius = CornerRadius(crPx, crPx),
-                style = Stroke(width = 1.dp.toPx())
-            )
-        }
-
+            .testTag("yogi_card_${card.id}")
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(rimWidth + if (compact) 4.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)
+                .padding(rimWidth + if (compact) 4.dp else 7.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
         ) {
-            // نوار بالای کارت با عنوان دسته و ناحیه بدن
+            // Header strip: color-blind geometric glyph + category title + body zone pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 2.dp),
+                    .padding(horizontal = if (compact) 3.dp else 5.dp, vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = YogiCardOnVivid.copy(alpha = 0.28f),
-                        modifier = Modifier.size(if (compact) 18.dp else 22.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = if (isGreen) "●" else "◆",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = YogiCardOnVivid
-                            )
-                        }
-                    }
+                    YogiCategoryGlyphBadge(
+                        color = card.color,
+                        badgeSize = if (compact) 19.dp else 23.dp,
+                        tint = YogiCardOnVivid,
+                        containerColor = deepBorder.copy(alpha = 0.52f),
+                        borderColor = brassTrim.copy(alpha = 0.78f),
+                        modifier = Modifier.testTag("yogi_card_emblem_${card.id}"),
+                    )
                     Text(
                         text = "${card.color.subtitleFa} • ${card.color.titleFa}",
-                        style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                        style = ygTightTextStyle(
+                            if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                            if (compact) 10.5.sp else 12.sp,
+                            if (compact) 14.sp else 16.sp,
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = YogiCardOnVivid,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = YogiCardOnVivid.copy(alpha = 0.24f),
-                    border = BorderStroke(0.8.dp, YogiCardOnVivid.copy(alpha = 0.45f))
+                    color = deepBorder.copy(alpha = 0.44f),
+                    border = BorderStroke(0.9.dp, brassTrim.copy(alpha = 0.55f)),
                 ) {
                     Text(
                         text = card.bodyZone.titleFa,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = ygTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 13.sp),
                         fontWeight = FontWeight.SemiBold,
-                        color = YogiCardOnVivid,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        color = YogiSalonPalette.IvoryCream,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
             }
 
             if (compact) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = YogiDeckPalette.CardRimWhite.copy(alpha = 0.96f),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(11.dp),
+                    color = YogiDeckPalette.CardRimIvory.copy(alpha = 0.98f),
+                    border = BorderStroke(0.8.dp, brassTrim.copy(alpha = 0.42f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(8.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isGreen) Color(0xFFE7F6EE) else Color(0xFFFFF1E4),
-                            border = BorderStroke(1.2.dp, deepBorder.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(54.dp)
+                            color = if (isGreen) YogiSalonPalette.ParchmentWellGreen else YogiSalonPalette.ParchmentWellOrange,
+                            border = BorderStroke(1.2.dp, deepBorder.copy(alpha = 0.38f)),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             YogiPoseIllustration(
                                 poseIconType = card.poseIconType,
@@ -250,18 +277,20 @@ fun YogiIllustratedCard(
                                 onLightWell = true,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(5.dp)
+                                    .padding(4.dp),
                             )
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
                                 text = card.titleFa,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = YogiDeckPalette.InkOnCard
+                                style = ygTightTextStyle(MaterialTheme.typography.titleSmall, 12.5.sp, 16.sp),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = YogiDeckPalette.InkOnCard,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (card.requiresPhysicalCard) {
                                 YogiPhysicalCardBadge(cardId = card.id)
@@ -271,23 +300,23 @@ fun YogiIllustratedCard(
                 }
             } else {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = YogiDeckPalette.CardRimWhite.copy(alpha = 0.97f),
-                    border = BorderStroke(1.dp, Color.White),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(17.dp),
+                    color = YogiDeckPalette.CardRimIvory.copy(alpha = 0.98f),
+                    border = BorderStroke(1.dp, brassTrim.copy(alpha = 0.50f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         if (card.requiresPhysicalCard || card.isCustom) {
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 if (card.requiresPhysicalCard) {
                                     YogiPhysicalCardBadge(cardId = card.id)
@@ -296,13 +325,13 @@ fun YogiIllustratedCard(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
                                     ) {
                                         Text(
                                             text = "کارت سفارشی",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = ygTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 13.sp),
                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         )
                                     }
                                 }
@@ -310,10 +339,10 @@ fun YogiIllustratedCard(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = if (isGreen) Color(0xFFE7F6EE) else Color(0xFFFFF1E4),
-                            border = BorderStroke(1.8.dp, deepBorder.copy(alpha = 0.42f)),
-                            modifier = Modifier.size(128.dp)
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isGreen) YogiSalonPalette.ParchmentWellGreen else YogiSalonPalette.ParchmentWellOrange,
+                            border = BorderStroke(1.8.dp, deepBorder.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(110.dp),
                         ) {
                             YogiPoseIllustration(
                                 poseIconType = card.poseIconType,
@@ -321,22 +350,22 @@ fun YogiIllustratedCard(
                                 onLightWell = true,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(10.dp)
+                                    .padding(8.dp),
                             )
                         }
 
                         Text(
                             text = card.titleFa,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = ygTightTextStyle(MaterialTheme.typography.titleMedium, 15.sp, 20.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = YogiDeckPalette.InkOnCard,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
                         )
                         Text(
                             text = card.instructionFa,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 12.sp, 17.sp),
                             color = YogiDeckPalette.InkMuted,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -346,7 +375,8 @@ fun YogiIllustratedCard(
 }
 
 /**
- * دسته‌کارت سه‌بعدی پشت‌رو رسم‌شده روی `Canvas` برای بخش کشیدن کارت در «یوگی».
+ * دسته‌کارت سه‌بعدی پشت‌رو با زه برنجی و مدالیون نیلوفر کش‌شده در `drawWithCache`
+ * برای بخش کشیدن کارت در «یوگی».
  */
 @Composable
 fun YogiDeckStackCard(
@@ -355,74 +385,115 @@ fun YogiDeckStackCard(
 ) {
     Box(
         modifier = modifier
-            .width(78.dp)
-            .height(98.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val layerOffsets = listOf(6.dp.toPx(), 3.dp.toPx(), 0f)
-            layerOffsets.forEachIndexed { idx, offset ->
-                val isTop = idx == layerOffsets.lastIndex
-                val rectW = w - 8.dp.toPx()
-                val rectH = h - 8.dp.toPx()
-                val left = offset
-                val top = (layerOffsets.size - 1 - idx) * 2.5.dp.toPx()
-                val cr = CornerRadius(12.dp.toPx(), 12.dp.toPx())
-                drawRoundRect(
-                    color = if (isTop) YogiDeckPalette.CardRimWhite else Color(0xFFDDE2EE),
-                    topLeft = Offset(left, top),
-                    size = Size(rectW, rectH),
-                    cornerRadius = cr
+            .width(76.dp)
+            .height(98.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val layerOffsets = listOf(6.dp.toPx(), 3.dp.toPx(), 0f)
+                val rectW = (w - 8.dp.toPx()).coerceAtLeast(10f)
+                val rectH = (h - 8.dp.toPx()).coerceAtLeast(10f)
+                val outerCr = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                val innerCr = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                val edgeStroke = Stroke(width = 1.dp.toPx())
+                val pad = 4.dp.toPx()
+                val backGrad = Brush.verticalGradient(
+                    colors = listOf(YogiDeckPalette.BackMid, YogiDeckPalette.BackDeep),
                 )
-                drawRoundRect(
-                    color = Color(0x40000000),
-                    topLeft = Offset(left, top),
-                    size = Size(rectW, rectH),
-                    cornerRadius = cr,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-                if (isTop) {
-                    val pad = 4.dp.toPx()
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(YogiDeckPalette.BackMid, YogiDeckPalette.BackDeep)
-                        ),
-                        topLeft = Offset(left + pad, top + pad),
-                        size = Size(rectW - pad * 2f, rectH - pad * 2f),
-                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-                    )
-                    val cx = left + rectW / 2f
-                    val cy = top + rectH / 2f
-                    drawCircle(
-                        color = YogiDeckPalette.BackGold.copy(alpha = 0.28f),
-                        radius = 20.dp.toPx(),
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.4.dp.toPx())
-                    )
-                    drawCircle(
-                        color = YogiDeckPalette.BackGold.copy(alpha = 0.16f),
-                        radius = 14.dp.toPx(),
-                        center = Offset(cx, cy)
-                    )
+                val cx = rectW / 2f
+                val cy = (layerOffsets.size - 1) * 0f + rectH / 2f
+                val petalPath = Path().apply {
+                    val r = 20.dp.toPx()
+                    val petals = 8
+                    for (i in 0 until petals) {
+                        val a = i * 2.0 * PI / petals
+                        val tx = cx + (cos(a) * r).toFloat()
+                        val ty = cy + (sin(a) * r).toFloat()
+                        val cr = r * 0.55f
+                        moveTo(cx, cy)
+                        quadraticTo(
+                            cx + (cos(a - 0.30) * cr).toFloat(),
+                            cy + (sin(a - 0.30) * cr).toFloat(),
+                            tx,
+                            ty,
+                        )
+                        quadraticTo(
+                            cx + (cos(a + 0.30) * cr).toFloat(),
+                            cy + (sin(a + 0.30) * cr).toFloat(),
+                            cx,
+                            cy,
+                        )
+                    }
                 }
-            }
-        }
+                val brassRimStroke = Stroke(width = 1.1.dp.toPx())
+                onDrawBehind {
+                    layerOffsets.forEachIndexed { idx, offset ->
+                        val isTop = idx == layerOffsets.lastIndex
+                        val left = offset
+                        val top = (layerOffsets.size - 1 - idx) * 2.5.dp.toPx()
+                        drawRoundRect(
+                            color = if (isTop) YogiDeckPalette.CardRimIvory else YogiDeckPalette.CardRimEdge,
+                            topLeft = Offset(left, top),
+                            size = Size(rectW, rectH),
+                            cornerRadius = outerCr,
+                        )
+                        drawRoundRect(
+                            color = Color(0x52000000),
+                            topLeft = Offset(left, top),
+                            size = Size(rectW, rectH),
+                            cornerRadius = outerCr,
+                            style = edgeStroke,
+                        )
+                        if (isTop) {
+                            drawRoundRect(
+                                brush = backGrad,
+                                topLeft = Offset(left + pad, top + pad),
+                                size = Size(
+                                    (rectW - pad * 2f).coerceAtLeast(1f),
+                                    (rectH - pad * 2f).coerceAtLeast(1f),
+                                ),
+                                cornerRadius = innerCr,
+                            )
+                            drawRoundRect(
+                                color = YogiDeckPalette.BackGold.copy(alpha = 0.52f),
+                                topLeft = Offset(left + pad + 2.dp.toPx(), top + pad + 2.dp.toPx()),
+                                size = Size(
+                                    (rectW - (pad + 2.dp.toPx()) * 2f).coerceAtLeast(1f),
+                                    (rectH - (pad + 2.dp.toPx()) * 2f).coerceAtLeast(1f),
+                                ),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                style = brassRimStroke,
+                            )
+                            drawPath(
+                                path = petalPath,
+                                color = YogiDeckPalette.BackGold.copy(alpha = 0.22f),
+                            )
+                            drawCircle(
+                                color = YogiDeckPalette.BackGold.copy(alpha = 0.34f),
+                                radius = 19.dp.toPx(),
+                                center = Offset(left + cx, top + cy),
+                                style = Stroke(width = 1.2.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(end = 6.dp, bottom = 4.dp)
+            modifier = Modifier.padding(end = 7.dp, bottom = 4.dp),
         ) {
             Text(
-                text = PersianDigits.format(remainingCount),
-                style = MaterialTheme.typography.titleMedium,
+                text = ygBidiIsolate(PersianDigits.format(remainingCount)),
+                style = ygTightTextStyle(MaterialTheme.typography.titleMedium, 17.sp, 20.sp, tabularNums = true),
                 fontWeight = FontWeight.Black,
-                color = YogiDeckPalette.BackGold
+                color = YogiDeckPalette.BackGold,
             )
             Text(
                 text = "کارت",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.9f)
+                style = ygTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 13.sp),
+                color = YogiSalonPalette.IvoryCream.copy(alpha = 0.92f),
             )
         }
     }
@@ -436,24 +507,25 @@ fun YogiPhysicalCardBadge(
     Surface(
         modifier = modifier.testTag("yogi_physical_badge_$cardId"),
         shape = RoundedCornerShape(999.dp),
-        color = YogiPhysicalBadgeIndigo
+        color = YogiPhysicalBadgeIndigo,
+        border = BorderStroke(0.9.dp, YogiPhysicalBadgeGold.copy(alpha = 0.62f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.Style,
                 contentDescription = null,
                 tint = YogiPhysicalBadgeGold,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp),
             )
             Text(
                 text = "نیاز به کارت واقعی \uD83C\uDCCF",
-                style = MaterialTheme.typography.labelSmall,
+                style = ygTightTextStyle(MaterialTheme.typography.labelSmall, 10.5.sp, 14.sp),
                 fontWeight = FontWeight.Bold,
-                color = YogiCardOnVivid
+                color = YogiCardOnVivid,
             )
         }
     }
@@ -492,7 +564,7 @@ fun YogiPoseIllustration(
             accent = accent,
             secondary = secondary,
             ink = ink,
-            onCardContrast = YogiCardOnVivid
+            onCardContrast = YogiCardOnVivid,
         )
     }
 }

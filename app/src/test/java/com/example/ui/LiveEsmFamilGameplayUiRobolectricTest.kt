@@ -4,16 +4,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.core.LocalPrivateDraftSnapshot
 import com.example.game.core.LocalPrivateDraftStage
@@ -371,6 +372,256 @@ class LiveEsmFamilGameplayUiRobolectricTest {
         composeRule.onNodeWithTag("review_category_tab_1").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("جوجه کباب", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeWritingDesk_rendersTwoZoneMedallionInputsStopButtonAndValidTouchTargets() {
+        val snap = buildMatchSnapshot(roundPhase = EsmFamilRoundPhase.WRITING, stopVotes = setOf(p2))
+        var stopPressed = false
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snap),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = { stopPressed = true },
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("esm_famil_writing_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("writing_tactical_panel").assertIsDisplayed()
+        composeRule.onNodeWithTag("target_letter_badge").assertIsDisplayed().assertTextContains("ب", substring = true)
+        composeRule.onNodeWithTag("writing_filled_count_chip").assertIsDisplayed()
+        composeRule.onNodeWithTag("draft_input_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("press_stop_button").assertIsDisplayed()
+
+        // Verify key controls fit inside 844×390dp landscape viewport
+        val stopBounds = composeRule.onNodeWithTag("press_stop_button").getUnclippedBoundsInRoot()
+        assertTrue("press_stop_button clipped vertically: $stopBounds", stopBounds.bottom <= 391.dp)
+        assertTrue("press_stop_button touch height < 48dp: $stopBounds", (stopBounds.bottom - stopBounds.top) >= 47.5.dp)
+
+        // Verify M3 IconButton touch targets >= 48.dp
+        assertMinTouchTarget48dp("esmfamil_rules_button")
+        assertMinTouchTarget48dp("in_game_menu_button")
+
+        // Verify sibling rules modal opens & closes cleanly
+        composeRule.onNodeWithTag("esmfamil_rules_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("esmfamil_rules_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("esmfamil_rules_close_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("press_stop_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(stopPressed)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitWriting_rendersSealTimerFieldsAndStopButtonWithoutClipping() {
+        val snap = buildMatchSnapshot(roundPhase = EsmFamilRoundPhase.WRITING, stopVotes = emptySet())
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snap),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("target_letter_badge").assertIsDisplayed().assertTextContains("ب", substring = true)
+        composeRule.onNodeWithTag("round_timer_chip").assertIsDisplayed()
+        composeRule.onNodeWithTag("draft_input_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("press_stop_button").assertIsDisplayed()
+
+        val stopBounds = composeRule.onNodeWithTag("press_stop_button").getUnclippedBoundsInRoot()
+        assertTrue("press_stop_button clipped in 320x470dp: $stopBounds", stopBounds.bottom <= 471.dp)
+        assertTrue("press_stop_button touch height < 48dp: $stopBounds", (stopBounds.bottom - stopBounds.top) >= 47.5.dp)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun reviewScoring_landscape_rendersColorBlindSafeScoreChipsAndApproveButton() {
+        var lastScoreCall: Triple<PlayerId, String, Int>? = null
+        var approved = false
+        val snap = buildMatchSnapshot(roundPhase = EsmFamilRoundPhase.REVIEW_AND_SCORING)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snap),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { pid, cat, score -> lastScoreCall = Triple(pid, cat, score) },
+                        onApproveScores = { approved = true },
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("esm_famil_review_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("review_category_tab_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("score_chip_p1_0_0").assertIsDisplayed()
+        composeRule.onNodeWithTag("score_chip_p1_0_5").assertIsDisplayed()
+        composeRule.onNodeWithTag("score_chip_p1_0_10").assertIsDisplayed()
+        composeRule.onNodeWithTag("score_chip_p1_0_20").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("approve_scores_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        val approveBounds = composeRule.onNodeWithTag("approve_scores_button").getUnclippedBoundsInRoot()
+        assertTrue("approve_scores_button clipped vertically: $approveBounds", approveBounds.bottom <= 391.dp)
+        assertEquals(Triple(p1, "اسم", 20), lastScoreCall)
+        assertTrue(approved)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun victoryScreen_landscape_rendersSideBySideRematchAndExitWithoutClipping() {
+        verifyVictoryActionsInViewport(maxHeightDp = 391f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun victoryScreen_compactPortrait_rendersSideBySideRematchAndExitWithoutClipping() {
+        verifyVictoryActionsInViewport(maxHeightDp = 471f)
+    }
+
+    private fun verifyVictoryActionsInViewport(maxHeightDp: Float) {
+        var rematchClicked = false
+        var leaveClicked = false
+        val finishedSnap = buildMatchSnapshot(roundPhase = EsmFamilRoundPhase.MATCH_FINISHED)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = finishedSnap),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = { rematchClicked = true },
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = { leaveClicked = true }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("match_winner_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("standing_total_p1").assertIsDisplayed().assertTextContains("۳۰", substring = true)
+        composeRule.onNodeWithTag("return_to_lobby_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("scoreboard_leave_button").assertIsDisplayed()
+
+        val rematchBounds = composeRule.onNodeWithTag("return_to_lobby_button").getUnclippedBoundsInRoot()
+        val leaveBounds = composeRule.onNodeWithTag("scoreboard_leave_button").getUnclippedBoundsInRoot()
+        assertTrue("return_to_lobby_button clipped: $rematchBounds", rematchBounds.bottom <= maxHeightDp.dp)
+        assertTrue("scoreboard_leave_button clipped: $leaveBounds", leaveBounds.bottom <= maxHeightDp.dp)
+        assertTrue("buttons not side-by-side: rematch=$rematchBounds leave=$leaveBounds", kotlin.math.abs(rematchBounds.top.value - leaveBounds.top.value) <= 2f)
+
+        composeRule.onNodeWithTag("return_to_lobby_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(rematchClicked)
+
+        composeRule.onNodeWithTag("scoreboard_leave_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(leaveClicked)
+    }
+
+    private fun assertMinTouchTarget48dp(tag: String) {
+        val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+        val touchBounds = node.touchBoundsInRoot
+        val density = composeRule.density.density
+        val widthDp = touchBounds.width / density
+        val heightDp = touchBounds.height / density
+        assertTrue("$tag touch width < 48dp: ${widthDp}dp", widthDp >= 47.5f)
+        assertTrue("$tag touch height < 48dp: ${heightDp}dp", heightDp >= 47.5f)
     }
 
     private fun buildMatchSnapshot(

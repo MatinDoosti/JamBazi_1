@@ -1,19 +1,26 @@
 package com.example.ui
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.AppRoot
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.resources.AndroidDrawableResourceValidator
@@ -32,7 +39,6 @@ import com.example.game.khafashi.KhafashiConstants
 import com.example.game.khafashi.KhafashiDifficulty
 import com.example.game.khafashi.KhafashiFinishReason
 import com.example.game.khafashi.KhafashiMatchState
-import com.example.game.khafashi.KhafashiMission
 import com.example.game.khafashi.KhafashiMissionCatalog
 import com.example.game.khafashi.KhafashiMistakeReason
 import com.example.game.khafashi.KhafashiPendingMistake
@@ -427,6 +433,296 @@ class KhafashiUiRobolectricTest {
             .performScrollToNode(hasTestTag("kh_return_to_lobby_button"))
         composeRule.onNodeWithTag("kh_return_to_lobby_button").performClick()
         assertTrue(returnedLobby)
+    }
+
+    @Test
+    fun countingConfidentiality_neverLeaksPreviousFaceDownMissionTitles() {
+        val p1 = PlayerId("p1")
+        val secretEarlierMission = KhafashiMissionCatalog.CATALOG_MISSIONS[0]
+        val latestVisibleMission = KhafashiMissionCatalog.CATALOG_MISSIONS[1]
+        val state = buildKhafashiMatchState(
+            phase = KhafashiPhase.COUNTING,
+            turnPlayer = p1,
+            step = 11,
+            activeRules = listOf(
+                KhafashiActiveRule(4, 13, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(13, 4, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(7, null, secretEarlierMission, 1, isInitialSwap = false, isLatestVisibleRule = false),
+                KhafashiActiveRule(15, null, latestVisibleMission, 2, isInitialSwap = false, isLatestVisibleRule = true)
+            )
+        ).copy(completedRunsCount = 2)
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = buildInMatchSnapshot(p1, state)),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("khafashi_gameplay_list")
+            .performScrollToNode(hasTestTag("kh_latest_rule_card"))
+        composeRule.onNodeWithText("عدد ۱۵ → ${latestVisibleMission.titleFa}", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("khafashi_gameplay_list")
+            .performScrollToNode(hasTestTag("kh_face_down_badge"))
+        composeRule.onNodeWithText("۲ قانون قبلی پنهان", substring = true).assertIsDisplayed()
+
+        // CRITICAL CONFIDENTIALITY: face-down earlier mission title must NOT exist anywhere in UI/semantics
+        val leakedNodes = composeRule.onAllNodesWithText(secretEarlierMission.titleFa, substring = true)
+            .fetchSemanticsNodes()
+        assertTrue("Face-down mission leaked during COUNTING: ${secretEarlierMission.titleFa}", leakedNodes.isEmpty())
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeCountingDesk_rendersTwoZoneArenaRulesAndActionsWithValidTouchTargets() {
+        val p1 = PlayerId("p1")
+        val latestMission = KhafashiMissionCatalog.CATALOG_MISSIONS[1]
+        val state = buildKhafashiMatchState(
+            phase = KhafashiPhase.COUNTING,
+            turnPlayer = p1,
+            step = 5,
+            activeRules = listOf(
+                KhafashiActiveRule(4, 13, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(13, 4, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(15, null, latestMission, 1, isInitialSwap = false, isLatestVisibleRule = true)
+            )
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = buildInMatchSnapshot(p1, state)),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kh_step_arena_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_latest_rule_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_step_done_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_report_mistake_button").assertIsDisplayed()
+
+        val doneBounds = composeRule.onNodeWithTag("kh_step_done_button").getUnclippedBoundsInRoot()
+        assertTrue("kh_step_done_button clipped in landscape: $doneBounds", doneBounds.bottom <= 391.dp)
+        assertTrue("kh_step_done_button height < 48dp: $doneBounds", (doneBounds.bottom - doneBounds.top) >= 47.5.dp)
+
+        assertMinTouchTarget48dp("khafashi_rules_button")
+        assertMinTouchTarget48dp("kh_menu_button")
+
+        composeRule.onNodeWithTag("khafashi_rules_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("khafashi_rules_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("khafashi_rules_close_button").performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitCounting_rendersMedallionAndPrimaryButtonsWithoutClipping() {
+        val p1 = PlayerId("p1")
+        val state = buildKhafashiMatchState(
+            phase = KhafashiPhase.COUNTING,
+            turnPlayer = p1,
+            step = 8,
+            activeRules = listOf(
+                KhafashiActiveRule(4, 13, null, 0, isInitialSwap = true, isLatestVisibleRule = true),
+                KhafashiActiveRule(13, 4, null, 0, isInitialSwap = true, isLatestVisibleRule = true)
+            )
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = buildInMatchSnapshot(p1, state)),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kh_current_step_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_step_done_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_report_mistake_button").assertIsDisplayed()
+
+        val doneBounds = composeRule.onNodeWithTag("kh_step_done_button").getUnclippedBoundsInRoot()
+        assertTrue("kh_step_done_button clipped in 320x470dp: $doneBounds", doneBounds.bottom <= 471.dp)
+        assertTrue("kh_step_done_button height < 48dp: $doneBounds", (doneBounds.bottom - doneBounds.top) >= 47.5.dp)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun victoryScreen_landscape_rendersSideBySideRematchAndExitWithoutClipping() {
+        verifyVictoryActionsInViewport(maxHeightDp = 391f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun victoryScreen_compactPortrait_rendersSideBySideRematchAndExitWithoutClipping() {
+        verifyVictoryActionsInViewport(maxHeightDp = 471f)
+    }
+
+    private fun verifyVictoryActionsInViewport(maxHeightDp: Float) {
+        var rematchClicked = false
+        var leaveConfirmed = false
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val mission1 = KhafashiMissionCatalog.CATALOG_MISSIONS[2]
+        val finishedState = buildKhafashiMatchState(
+            phase = KhafashiPhase.MATCH_FINISHED,
+            turnPlayer = null,
+            step = 1,
+            activeRules = listOf(
+                KhafashiActiveRule(4, 13, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(13, 4, null, 0, isInitialSwap = true, isLatestVisibleRule = false),
+                KhafashiActiveRule(9, null, mission1, 1, isInitialSwap = false, isLatestVisibleRule = true)
+            )
+        ).copy(
+            config = KhafashiConfig(scoringMode = KhafashiScoringMode.FRIENDLY, mistakeLimit = 3),
+            mistakesByPlayer = mapOf(p1 to 1, p2 to 3),
+            soleLoserPlayerId = p2,
+            finishReason = KhafashiFinishReason.MISTAKE_LIMIT_REACHED,
+            standings = listOf(
+                PlayerMatchStanding(p1, totalScore = 1, rank = 1),
+                PlayerMatchStanding(p2, totalScore = 3, rank = 2)
+            )
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalTabletopAnimationsEnabled provides false
+                ) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = buildInMatchSnapshot(p1, finishedState)),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = { rematchClicked = true },
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = { leaveConfirmed = true }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kh_winner_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_return_to_lobby_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_leave_button").assertIsDisplayed()
+
+        val rematchBounds = composeRule.onNodeWithTag("kh_return_to_lobby_button").getUnclippedBoundsInRoot()
+        val leaveBounds = composeRule.onNodeWithTag("kh_leave_button").getUnclippedBoundsInRoot()
+        assertTrue("kh_return_to_lobby_button clipped: $rematchBounds", rematchBounds.bottom <= maxHeightDp.dp)
+        assertTrue("kh_leave_button clipped: $leaveBounds", leaveBounds.bottom <= maxHeightDp.dp)
+        assertTrue("buttons not side-by-side: rematch=$rematchBounds leave=$leaveBounds", kotlin.math.abs(rematchBounds.top.value - leaveBounds.top.value) <= 2f)
+
+        composeRule.onNodeWithTag("kh_return_to_lobby_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(rematchClicked)
+
+        composeRule.onNodeWithTag("kh_leave_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("khafashi_leave_modal").assertIsDisplayed()
+        composeRule.onNodeWithTag("kh_confirm_leave_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(leaveConfirmed)
+    }
+
+    private fun assertMinTouchTarget48dp(tag: String) {
+        val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+        val touchBounds = node.touchBoundsInRoot
+        val density = composeRule.density.density
+        val widthDp = touchBounds.width / density
+        val heightDp = touchBounds.height / density
+        assertTrue("$tag touch width < 48dp: ${widthDp}dp", widthDp >= 47.5f)
+        assertTrue("$tag touch height < 48dp: ${heightDp}dp", heightDp >= 47.5f)
     }
 
     private fun buildLobbySnapshot(

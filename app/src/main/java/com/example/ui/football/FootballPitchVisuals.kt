@@ -141,16 +141,65 @@ internal fun DrawScope.drawFootballStadium(
     // 5. Metallic goal frames & circular bumper goalposts
     drawGoalposts(viewport, isIce)
 
-    // 6. Slingshot aiming guide line (drawn beneath caps/ball for razor clarity)
-    if (aimPreview != null) {
-        drawAimingSlingshotUnderlay(viewport, aimPreview)
-    }
-
-    // 7. Glossy 3D team caps
     val jerseyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
+
+    drawFootballDynamicLayer(
+        viewport = viewport,
+        world = world,
+        colorP1 = colorP1,
+        colorP2 = colorP2,
+        activeTeam = activeTeam,
+        highlightTurnRings = highlightTurnRings,
+        turnPulsePhase = turnPulsePhase,
+        aimPreview = aimPreview,
+        sparks = sparks,
+        nowNs = nowNs,
+        goalNetRippleSide = goalNetRippleSide,
+        goalNetRippleStrength = goalNetRippleStrength,
+        jerseyPaint = jerseyPaint,
+        drawGoalRippleOverlay = false
+    )
+}
+
+/**
+ * لایه پویای سبک‌وزن برای رندر روی `FootballPitchStaticLayer` (`drawWithCache`).
+ * هیچ شیء `Paint` در هر فریم ساخته نمی‌شود تا بازپخش ۶۰ فریم بر ثانیه کاملاً روان بماند.
+ */
+internal fun DrawScope.drawFootballDynamicLayer(
+    viewport: FootballPitchViewport,
+    world: FootballPhysicsWorld,
+    colorP1: FootballTeamColor,
+    colorP2: FootballTeamColor,
+    activeTeam: FootballTeam,
+    highlightTurnRings: Boolean,
+    turnPulsePhase: Float,
+    aimPreview: FootballAimPreview?,
+    sparks: List<ImpactSparkFx>,
+    nowNs: Long,
+    goalNetRippleSide: FootballTeam?,
+    goalNetRippleStrength: Float,
+    jerseyPaint: Paint,
+    drawGoalRippleOverlay: Boolean = true
+) {
+    // 1. Optional rippling woven goal net overlay during a goal celebration
+    if (drawGoalRippleOverlay && goalNetRippleSide != null && goalNetRippleStrength > 0.02f) {
+        drawRipplingGoalNetOverlay(
+            viewport = viewport,
+            isTop = goalNetRippleSide == FootballTeam.BOTTOM_ONE,
+            rippleStrength = goalNetRippleStrength,
+            nowNs = nowNs
+        )
+    }
+
+    // 2. Slingshot aiming guide line (drawn beneath caps/ball for razor clarity)
+    if (aimPreview != null) {
+        drawAimingSlingshotUnderlay(viewport, aimPreview)
+    }
+
+    // 3. Glossy 3D enameled team caps with color-blind geometric crest rings
     for (cap in world.caps) {
         val team = cap.team ?: continue
         val colorSpec = if (team == FootballTeam.BOTTOM_ONE) colorP1 else colorP2
@@ -160,6 +209,7 @@ internal fun DrawScope.drawFootballStadium(
             viewport = viewport,
             cap = cap,
             teamColor = colorSpec,
+            isBottomTeam = team == FootballTeam.BOTTOM_ONE,
             isActiveTurn = isActiveTeam,
             isDragged = isBeingDragged,
             turnPulse = turnPulsePhase,
@@ -167,15 +217,15 @@ internal fun DrawScope.drawFootballStadium(
         )
     }
 
-    // 8. Classic spinning soccer ball
+    // 4. Classic spinning soccer ball
     drawSoccerBall(viewport, world.ball)
 
-    // 9. Slingshot elastic handle arrow on top of cap
+    // 5. Slingshot elastic handle arrow on top of cap
     if (aimPreview != null) {
         drawAimingSlingshotOverlay(viewport, aimPreview)
     }
 
-    // 10. High-speed collision spark rings
+    // 6. High-speed collision spark rings
     for (spark in sparks) {
         val ageSec = (nowNs - spark.createdAtNs).coerceAtLeast(0L) / 1_000_000_000f
         val progress = (ageSec / 0.34f).coerceIn(0f, 1f)
@@ -189,7 +239,6 @@ internal fun DrawScope.drawFootballStadium(
             center = center,
             style = Stroke(width = viewport.len(6f * (1f - progress) + 1.5f))
         )
-        // 6 radial micro-sparks
         for (k in 0 until 6) {
             val angle = k * (PI.toFloat() / 3f) + spark.id * 0.4f
             val dist = viewport.len(12f + progress * (48f + spark.intensity * 26f))
@@ -203,6 +252,58 @@ internal fun DrawScope.drawFootballStadium(
                 cap = StrokeCap.Round
             )
         }
+    }
+}
+
+private fun DrawScope.drawRipplingGoalNetOverlay(
+    viewport: FootballPitchViewport,
+    isTop: Boolean,
+    rippleStrength: Float,
+    nowNs: Long
+) {
+    val gLeft = FootballConstants.GOAL_LEFT.toFloat()
+    val gRight = FootballConstants.GOAL_RIGHT.toFloat()
+    val y0 = if (isTop) -FootballConstants.GOAL_DEPTH.toFloat() else FootballConstants.PITCH_HEIGHT.toFloat()
+    val y1 = if (isTop) 0f else (FootballConstants.PITCH_HEIGHT + FootballConstants.GOAL_DEPTH).toFloat()
+
+    val timeSec = nowNs / 1_000_000_000f
+    val ripplePx = viewport.len(11f * rippleStrength)
+    val glowAlpha = (0.34f * rippleStrength).coerceIn(0f, 0.34f)
+    val tl = viewport.toScreen(gLeft, y0)
+    val br = viewport.toScreen(gRight, y1)
+    drawRect(
+        color = FootballTablePalette.BrassBright.copy(alpha = glowAlpha),
+        topLeft = tl,
+        size = Size(br.x - tl.x, br.y - tl.y)
+    )
+    val netColor = Color.White.copy(alpha = (0.55f + 0.35f * rippleStrength).coerceIn(0f, 0.9f))
+    val cols = 12
+    val rows = 4
+    for (c in 0..cols) {
+        val frac = c.toFloat() / cols
+        val lx = gLeft + frac * FootballConstants.GOAL_WIDTH
+        val wave = sin(frac * PI.toFloat() * 3f + timeSec * 24f) * ripplePx
+        val topPt = viewport.toScreen(lx, y0)
+        drawLine(
+            color = netColor,
+            start = Offset(topPt.x + wave * 0.4f, topPt.y),
+            end = viewport.toScreen(lx, y1),
+            strokeWidth = viewport.len(2.8f)
+        )
+    }
+    for (r in 0..rows) {
+        val frac = r.toFloat() / rows
+        val ly = y0 + frac * FootballConstants.GOAL_DEPTH
+        val wave = sin(frac * PI.toFloat() + timeSec * 26f) * ripplePx
+        val yShift = if (isTop) -wave else wave
+        val sPt = viewport.toScreen(gLeft, ly)
+        val ePt = viewport.toScreen(gRight, ly)
+        drawLine(
+            color = netColor,
+            start = Offset(sPt.x, sPt.y + yShift),
+            end = Offset(ePt.x, ePt.y + yShift),
+            strokeWidth = viewport.len(2.8f)
+        )
     }
 }
 
@@ -598,6 +699,7 @@ private fun DrawScope.drawGlossyTeamCap(
     viewport: FootballPitchViewport,
     cap: FootballBodyState,
     teamColor: FootballTeamColor,
+    isBottomTeam: Boolean,
     isActiveTurn: Boolean,
     isDragged: Boolean,
     turnPulse: Float,
@@ -609,12 +711,12 @@ private fun DrawScope.drawGlossyTeamCap(
     val highlight = Color(teamColor.highlightArgb)
     val deep = Color(teamColor.deepArgb)
 
-    // Gentle pulsing turn indicator ring around active player's caps
+    // Gentle pulsing golden turn ring around active player's selectable caps
     if (isActiveTurn || isDragged) {
         val ringExtra = if (isDragged) 14f else (7f + turnPulse * 8f)
-        val ringAlpha = if (isDragged) 0.92f else (0.35f + (1f - turnPulse) * 0.42f)
+        val ringAlpha = if (isDragged) 0.94f else (0.42f + (1f - turnPulse) * 0.44f)
         drawCircle(
-            color = if (isDragged) Color(0xFFFDE047).copy(alpha = ringAlpha) else highlight.copy(alpha = ringAlpha),
+            color = if (isDragged) FootballTablePalette.BrassBright.copy(alpha = ringAlpha) else Color(0xFFFDE047).copy(alpha = ringAlpha),
             radius = rad + viewport.len(ringExtra),
             center = center,
             style = Stroke(width = viewport.len(if (isDragged) 6.5f else 4.5f))
@@ -628,10 +730,10 @@ private fun DrawScope.drawGlossyTeamCap(
         center = Offset(center.x + viewport.len(4f), center.y + viewport.len(8f))
     )
 
-    // Outer bevelled rim (metallic/acrylic thickness)
+    // Outer bevelled metallic/enamel rim
     drawCircle(
         brush = Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.85f), deep),
+            colors = listOf(Color.White.copy(alpha = 0.88f), deep),
             startY = center.y - rad,
             endY = center.y + rad
         ),
@@ -639,7 +741,7 @@ private fun DrawScope.drawGlossyTeamCap(
         center = center
     )
 
-    // Inner glossy domed acrylic surface
+    // Inner glossy domed enamel surface
     val innerR = rad * 0.88f
     drawCircle(
         brush = Brush.radialGradient(
@@ -651,13 +753,34 @@ private fun DrawScope.drawGlossyTeamCap(
         center = center
     )
 
-    // Crisp white inner crest ring
-    drawCircle(
-        color = Color.White.copy(alpha = 0.92f),
-        radius = rad * 0.67f,
-        center = center,
-        style = Stroke(width = viewport.len(4.2f))
-    )
+    // Distinct geometric inner crest ring for color-blind team clarity:
+    // Bottom team (P1): solid ivory crest ring
+    // Top team (P2): crisp segmented/dashed ivory ring + outer hairline
+    if (isBottomTeam) {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.92f),
+            radius = rad * 0.67f,
+            center = center,
+            style = Stroke(width = viewport.len(4.4f))
+        )
+    } else {
+        drawCircle(
+            color = Color.White.copy(alpha = 0.42f),
+            radius = rad * 0.74f,
+            center = center,
+            style = Stroke(width = viewport.len(2.2f))
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.94f),
+            radius = rad * 0.65f,
+            center = center,
+            style = Stroke(
+                width = viewport.len(4.2f),
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(viewport.len(14f), viewport.len(9f)))
+            )
+        )
+    }
 
     // Glossy specular top-left arc shine
     drawArc(

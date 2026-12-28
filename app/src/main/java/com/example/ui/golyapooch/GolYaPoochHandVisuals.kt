@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -54,14 +52,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
+import com.example.domain.model.GameAnimationSpeed
 import com.example.game.golyapooch.GolYaPoochHandInfo
 import com.example.game.golyapooch.GolYaPoochTeam
+import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.ImpactBurstEffect
 import com.example.ui.motion.ImpactBurstStyle
@@ -70,17 +70,17 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 object GolYaPoochPalette {
-    val GoldBright = Color(0xFFFDE047)
-    val GoldRich = Color(0xFFF59E0B)
-    val GoldDeep = Color(0xFFB45309)
+    val GoldBright = Color(0xFFFDE68A)
+    val GoldRich = Color(0xFFD4A24C)
+    val GoldDeep = Color(0xFF8A5E1A)
     val Ruby = Color(0xFFE11D48)
     val RubyDark = Color(0xFF881337)
     val Turquoise = Color(0xFF14B8A6)
     val TurquoiseDark = Color(0xFF0F766E)
-    val ParlorDark = Color(0xFF2B0A14)
-    val ParlorRibbon = Color(0xFF3E101E)
-    val IvoryText = Color(0xFFFFFBEB)
-    val MutedCream = Color(0xFFE9D5C4)
+    val ParlorDark = Color(0xFF140B06)
+    val ParlorRibbon = Color(0xF01E130D)
+    val IvoryText = Color(0xFFFFF5DF)
+    val MutedCream = Color(0xFFD9C9B3)
     val SkinLight = Color(0xFFF7CAA5)
     val SkinMid = Color(0xFFE3A676)
     val SkinShadow = Color(0xFFC27F52)
@@ -88,9 +88,11 @@ object GolYaPoochPalette {
 }
 
 /**
- * دست انیمیشنی دست‌ساز (`Compose Canvas`) که از **مشت بسته** با سایه‌روشن گرم و آستین مخملی
- * به **کف دست باز** (مورف نرم ۴۲۰ میلی‌ثانیه) باز می‌شود؛ اگر حاوی «گُل» باشد یک گوی مروارید‌طلایی
- * درخشان نمایش می‌دهد و اگر «پوچ» باشد ابر غبار ملایم پخش می‌کند!
+ * دست انیمیشنی دست‌ساز (`Compose Canvas`) روی زیرلیوانی حکاکی‌شده ابسیدین و برنج:
+ * - از **مشت بسته** با سایه‌روشن گرم و آستین مخملی ایرانی به **کف دست باز** مورف می‌شود.
+ * - در صورت نمایش «گُل»، گوی مروارید‌طلایی درخشان با هاله نورانی و `ImpactBurstEffect` نمایان می‌گردد.
+ * - در صورت «پوچ»، حالت خاموش/بازشده با ابر غبار ملایم نمایش داده می‌شود.
+ * - احترام کامل به `LocalTabletopAnimationsEnabled`، `LocalGameAnimationSpeed` و `GamePacingConfig.instantForTests`.
  */
 @Composable
 fun SculptedGolYaPoochHandCard(
@@ -107,23 +109,35 @@ fun SculptedGolYaPoochHandCard(
     handSize: Dp,
     revealBurstTrigger: Any?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val noMotion = GamePacingConfig.instantForTests || !animationsEnabled
+
+    val openDurationMs = if (noMotion) {
+        0
+    } else {
+        when (animSpeed) {
+            GameAnimationSpeed.SLOW -> 560
+            GameAnimationSpeed.NORMAL -> 420
+            GameAnimationSpeed.FAST -> 260
+        }
+    }
+
     val targetOpen = if (isOpen) 1f else 0f
     val openProgress by animateFloatAsState(
         targetValue = targetOpen,
-        animationSpec = tween(
-            durationMillis = if (GamePacingConfig.instantForTests) 0 else 420,
-            easing = FastOutSlowInEasing
-        ),
+        animationSpec = tween(durationMillis = openDurationMs, easing = FastOutSlowInEasing),
         label = "hand_open_morph"
     )
 
     val dustProgress = remember { Animatable(1f) }
-    LaunchedEffect(isOpen, showsGol) {
-        if (isOpen && !showsGol && !GamePacingConfig.instantForTests) {
+    LaunchedEffect(isOpen, showsGol, noMotion) {
+        if (isOpen && !showsGol && !noMotion) {
             dustProgress.snapTo(0f)
-            dustProgress.animateTo(1f, tween(durationMillis = 720, easing = FastOutSlowInEasing))
+            dustProgress.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
         } else {
             dustProgress.snapTo(1f)
         }
@@ -134,43 +148,58 @@ fun SculptedGolYaPoochHandCard(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isShaking) 95 else 1500, easing = LinearEasing),
+            animation = tween(durationMillis = if (isShaking) 95 else 1600, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hand_sway"
     )
 
     val translationX = when {
-        GamePacingConfig.instantForTests -> 0f
+        noMotion -> 0f
         isShaking -> swayPhase * 10f
-        isAmbientSway -> swayPhase * if (hand.isLeftHand) 4.5f else -4.5f
+        isAmbientSway -> swayPhase * if (hand.isLeftHand) 4.0f else -4.0f
         else -> 0f
     }
     val translationY = when {
-        GamePacingConfig.instantForTests -> 0f
+        noMotion -> 0f
         isShaking -> -kotlin.math.abs(swayPhase) * 4f
-        isAmbientSway -> kotlin.math.abs(swayPhase) * -5f
+        isAmbientSway -> kotlin.math.abs(swayPhase) * -4.5f
         else -> 0f
     }
     val rotationDeg = when {
-        GamePacingConfig.instantForTests -> 0f
+        noMotion -> 0f
         isShaking -> swayPhase * 4.5f
-        isAmbientSway -> swayPhase * if (hand.isLeftHand) 2.2f else -2.2f
+        isAmbientSway -> swayPhase * if (hand.isLeftHand) 2.0f else -2.0f
         else -> 0f
     }
 
     val cuffPrimary = if (team == GolYaPoochTeam.TEAM_A) GolYaPoochPalette.RubyDark else GolYaPoochPalette.TurquoiseDark
     val cuffAccent = if (team == GolYaPoochTeam.TEAM_A) GolYaPoochPalette.Ruby else GolYaPoochPalette.Turquoise
-    val borderColor = when {
-        showsGol && isOpen -> GolYaPoochPalette.GoldBright
-        isSelected -> GolYaPoochPalette.GoldBright
-        showsSecretHiderMarker -> GolYaPoochPalette.GoldRich
-        isPoochTargetMode && isInteractive -> Color(0xFF93C5FD)
-        isOpen && hand.isEliminated -> Color(0x55FFFFFF)
-        else -> Color(0x44FDE68A)
+
+    val borderBrush = when {
+        showsGol && isOpen -> gypBrassBorderBrush()
+        isSelected -> Brush.linearGradient(listOf(GolYaPoochPalette.GoldBright, Color(0xFFF59E0B), GolYaPoochPalette.GoldBright))
+        showsSecretHiderMarker -> Brush.linearGradient(listOf(GolYaPoochPalette.GoldBright, GolYaPoochPalette.GoldRich))
+        isPoochTargetMode && isInteractive -> Brush.linearGradient(listOf(Color(0xFF93C5FD), Color(0xFF3B82F6)))
+        isOpen && hand.isEliminated -> Brush.linearGradient(listOf(Color(0x6694A3B8), Color(0x44475569)))
+        else -> Brush.linearGradient(
+            listOf(
+                GolYaPoochPalette.GoldBright.copy(alpha = 0.56f),
+                GolYaPoochPalette.GoldRich.copy(alpha = 0.34f),
+                GolYaPoochPalette.GoldDeep.copy(alpha = 0.48f)
+            )
+        )
     }
 
-    val cardBgAlpha = if (hand.isEliminated && !showsGol) 0.55f else 0.92f
+    val coasterCenterColor = when {
+        showsGol && isOpen -> Color(0xFF3A2910)
+        isOpen && !showsGol -> Color(0xCC1E242E)
+        isSelected -> Color(0xFF421A24)
+        team == GolYaPoochTeam.TEAM_A -> Color(0xFF34141D)
+        else -> Color(0xFF102A2E)
+    }
+    val coasterCorner = if (compact) 16.dp else 22.dp
+    val cardBgAlpha = if (hand.isEliminated && !showsGol) 0.58f else 0.96f
 
     Column(
         modifier = modifier
@@ -189,23 +218,23 @@ fun SculptedGolYaPoochHandCard(
                 .size(handSize)
                 .shadow(
                     elevation = if (isSelected || (showsGol && isOpen)) 14.dp else 6.dp,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(coasterCorner),
                     ambientColor = GolYaPoochPalette.GoldRich,
                     spotColor = if (showsGol && isOpen) GolYaPoochPalette.GoldBright else Color.Black
                 )
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(coasterCorner))
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF6B1A2D).copy(alpha = cardBgAlpha),
-                            GolYaPoochPalette.ParlorDark.copy(alpha = cardBgAlpha)
+                            coasterCenterColor.copy(alpha = cardBgAlpha),
+                            GolYaPoochTablePalette.ObsidianCoaster.copy(alpha = cardBgAlpha)
                         )
                     )
                 )
                 .border(
-                    width = if (isSelected || (showsGol && isOpen)) 2.5.dp else 1.5.dp,
-                    color = borderColor,
-                    shape = RoundedCornerShape(24.dp)
+                    width = if (isSelected || (showsGol && isOpen)) 2.4.dp else 1.4.dp,
+                    brush = borderBrush,
+                    shape = RoundedCornerShape(coasterCorner)
                 )
                 .clickable(enabled = isInteractive, onClick = onClick)
                 .semantics {
@@ -213,13 +242,29 @@ fun SculptedGolYaPoochHandCard(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // هاله طلایی پشت دست برنده یا منتخب
+            // قاب برنجی داخلی بسیار ظریف روی زیرلیوانی
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(if (compact) 3.dp else 4.dp)
+                    .border(
+                        width = 0.75.dp,
+                        color = if (isSelected || (showsGol && isOpen)) {
+                            GolYaPoochPalette.GoldBright.copy(alpha = 0.45f)
+                        } else {
+                            GolYaPoochPalette.GoldRich.copy(alpha = 0.18f)
+                        },
+                        shape = RoundedCornerShape((coasterCorner - 3.dp).coerceAtLeast(8.dp))
+                    )
+            )
+
+            // هاله طلایی پشت دست برنده یا منتخب یا دارای نشان مخفی پنهان‌کننده
             if (isSelected || showsSecretHiderMarker || (showsGol && isOpen)) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                GolYaPoochPalette.GoldBright.copy(alpha = if (showsGol && isOpen) 0.42f else 0.24f),
+                                GolYaPoochPalette.GoldBright.copy(alpha = if (showsGol && isOpen) 0.46f else 0.24f),
                                 Color.Transparent
                             ),
                             center = center,
@@ -235,7 +280,7 @@ fun SculptedGolYaPoochHandCard(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(6.dp)
+                    .padding(if (compact) 4.dp else 6.dp)
             ) {
                 scale(
                     scaleX = if (hand.isLeftHand) -1f else 1f,
@@ -254,7 +299,7 @@ fun SculptedGolYaPoochHandCard(
             }
 
             // انفجار نور طلایی روی «گُل» هنگام رو شدن
-            if (showsGol && isOpen && revealBurstTrigger != null) {
+            if (showsGol && isOpen && revealBurstTrigger != null && !noMotion) {
                 ImpactBurstEffect(
                     trigger = revealBurstTrigger,
                     style = ImpactBurstStyle.STARBURST,
@@ -262,64 +307,83 @@ fun SculptedGolYaPoochHandCard(
                 )
             }
 
-            // برچسب کوچک وضعیت روی دست باز یا دست دارای علامت مخفی پنهان‌کننده
+            // برچسب وضعیت روی دست باز یا دست دارای علامت مخفی پنهان‌کننده
             if (isOpen && showsGol) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = GolYaPoochPalette.GoldRich,
+                    color = GolYaPoochTablePalette.BrassMid,
                     border = BorderStroke(1.dp, GolYaPoochPalette.IvoryText),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp)
+                        .padding(top = if (compact) 4.dp else 6.dp)
                 ) {
                     Text(
                         text = "گُل!",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = gypTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 9.sp else 11.sp,
+                            lineHeight = if (compact) 11.sp else 13.sp
+                        ),
                         fontWeight = FontWeight.Black,
                         color = GolYaPoochPalette.ParlorDark,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = if (compact) 6.dp else 9.dp, vertical = 2.dp)
                     )
                 }
             } else if (isOpen && !showsGol) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xCC334155),
+                    color = Color(0xDD334155),
+                    border = BorderStroke(0.75.dp, Color(0x66CBD5E1)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp)
+                        .padding(top = if (compact) 4.dp else 6.dp)
                 ) {
                     Text(
                         text = "پوچ!",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = gypTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 9.sp else 10.5.sp,
+                            lineHeight = if (compact) 11.sp else 12.5.sp
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFE2E8F0),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 2.dp)
                     )
                 }
             } else if (showsSecretHiderMarker) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = GolYaPoochPalette.GoldBright,
+                    border = BorderStroke(0.8.dp, GolYaPoochTablePalette.WalnutDeep),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp)
+                        .padding(top = if (compact) 4.dp else 6.dp)
                 ) {
                     Text(
                         text = "گُل اینجاست",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = gypTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 8.sp else 9.5.sp,
+                            lineHeight = if (compact) 10.sp else 11.5.sp
+                        ),
                         fontWeight = FontWeight.ExtraBold,
                         color = GolYaPoochPalette.ParlorDark,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = if (compact) 5.dp else 7.dp, vertical = 2.dp),
+                        maxLines = 1
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(if (compact) 2.dp else 4.dp))
 
         Text(
             text = hand.sideLabelFa,
-            style = MaterialTheme.typography.labelMedium,
+            style = gypTightTextStyle(
+                MaterialTheme.typography.labelMedium,
+                fontSize = if (compact) 10.sp else 11.5.sp,
+                lineHeight = if (compact) 12.sp else 14.sp
+            ),
             fontWeight = FontWeight.Bold,
             color = if (isSelected || (showsGol && isOpen)) GolYaPoochPalette.GoldBright else GolYaPoochPalette.IvoryText,
             maxLines = 1,
@@ -364,15 +428,13 @@ private fun DrawScope.drawSculptedHand(
         color = GolYaPoochPalette.GoldRich,
         style = Stroke(width = w * 0.018f)
     )
-    // نوار طلایی تزئینی روی آستین
     drawLine(
-        color = GolYaPoochPalette.GoldBright.copy(alpha = 0.85f),
+        color = GolYaPoochPalette.GoldBright.copy(alpha = 0.88f),
         start = Offset(cx - w * 0.21f, h * 0.81f),
         end = Offset(cx + w * 0.21f, h * 0.81f),
         strokeWidth = w * 0.016f,
         cap = StrokeCap.Round
     )
-    // لوزی نگین‌دار وسط آستین
     val gemPath = Path().apply {
         moveTo(cx, h * 0.85f)
         lineTo(cx + w * 0.045f, h * 0.89f)
@@ -387,12 +449,11 @@ private fun DrawScope.drawSculptedHand(
     if (openProgress > 0.06f) {
         val fingerAlpha = ((openProgress - 0.05f) / 0.95f).coerceIn(0f, 1f)
         val spread = openProgress
-        // انگشت‌های سه‌بندی بازشونده (اشاره، وسط، حلقه، کوچک)
         val fingerSpecs = listOf(
-            Triple(-0.155f, 0.28f, 0.064f), // اشاره
-            Triple(-0.045f, 0.21f, 0.068f), // وسط
-            Triple(0.068f, 0.24f, 0.064f),  // حلقه
-            Triple(0.168f, 0.34f, 0.054f)   // کوچک
+            Triple(-0.155f, 0.28f, 0.064f),
+            Triple(-0.045f, 0.21f, 0.068f),
+            Triple(0.068f, 0.24f, 0.064f),
+            Triple(0.168f, 0.34f, 0.054f)
         )
         for ((dxFrac, tipYClosed, widthFrac) in fingerSpecs) {
             val baseX = cx + w * dxFrac
@@ -418,7 +479,6 @@ private fun DrawScope.drawSculptedHand(
                 )
             }
         }
-        // شست بازشده
         rotate(degrees = -42f * spread, pivot = Offset(cx - w * 0.18f, h * 0.66f)) {
             val thumbH = h * (0.11f + 0.14f * spread)
             drawRoundRect(
@@ -456,10 +516,9 @@ private fun DrawScope.drawSculptedHand(
         style = Stroke(width = w * 0.016f)
     )
 
-    // جزئیات مشت بسته (هنگام openProgress < 0.7)
+    // جزئیات مشت بسته (هنگام openProgress < 0.75)
     if (openProgress < 0.75f) {
         val fistAlpha = (1f - openProgress / 0.75f).coerceIn(0f, 1f)
-        // قوس بند انگشتان
         val knucklePath = Path().apply {
             moveTo(cx - w * 0.19f, palmTop + palmHeight * 0.32f)
             quadraticTo(cx - w * 0.12f, palmTop + palmHeight * 0.20f, cx - w * 0.06f, palmTop + palmHeight * 0.32f)
@@ -471,7 +530,6 @@ private fun DrawScope.drawSculptedHand(
             color = GolYaPoochPalette.SkinOutline.copy(alpha = 0.65f * fistAlpha),
             style = Stroke(width = w * 0.016f, cap = StrokeCap.Round)
         )
-        // خط انگشتان خم‌شده
         drawLine(
             color = GolYaPoochPalette.SkinOutline.copy(alpha = 0.55f * fistAlpha),
             start = Offset(cx - w * 0.18f, palmTop + palmHeight * 0.50f),
@@ -479,7 +537,6 @@ private fun DrawScope.drawSculptedHand(
             strokeWidth = w * 0.014f,
             cap = StrokeCap.Round
         )
-        // شست جمع‌شده جلوی مشت
         drawRoundRect(
             color = GolYaPoochPalette.SkinLight.copy(alpha = fistAlpha),
             topLeft = Offset(cx - w * 0.20f, palmTop + palmHeight * 0.56f),
@@ -494,11 +551,11 @@ private fun DrawScope.drawSculptedHand(
             style = Stroke(width = w * 0.013f)
         )
 
-        // اگر پنهان‌کننده به دست خودش نگاه می‌کند، درخشش کوچک مخفی نشان می‌دهد
+        // فقط برای پنهان‌کننده: درخشش ظریف مروارید مخفی روی مشت
         if (showSecretDot) {
             drawCircle(
-                color = GolYaPoochPalette.GoldBright.copy(alpha = 0.9f),
-                radius = w * 0.055f,
+                color = GolYaPoochPalette.GoldBright.copy(alpha = 0.92f),
+                radius = w * 0.056f,
                 center = Offset(cx, palmTop + palmHeight * 0.44f)
             )
             drawCircle(
@@ -509,7 +566,6 @@ private fun DrawScope.drawSculptedHand(
         }
     }
 
-    // خطوط نرم کف دست باز
     if (openProgress > 0.35f) {
         val palmLineAlpha = ((openProgress - 0.35f) / 0.65f).coerceIn(0f, 1f) * 0.36f
         val linePath = Path().apply {
@@ -523,27 +579,25 @@ private fun DrawScope.drawSculptedHand(
         )
     }
 
-    // ۴) گوی «گُل» درخشان مرواریدی‌طلایی وسط کف دست باز!
+    // ۴) گوی «گُل» درخشان مرواریدی‌طلایی وسط کف دست باز
     if (showsGol && openProgress > 0.32f) {
         val orbScale = ((openProgress - 0.32f) / 0.68f).coerceIn(0f, 1f)
         val orbCenter = Offset(cx, h * 0.62f)
-        val orbR = w * 0.105f * orbScale
+        val orbR = w * 0.112f * orbScale
 
-        // هاله بیرونی
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    GolYaPoochPalette.GoldBright.copy(alpha = 0.72f * orbScale),
-                    GolYaPoochPalette.GoldRich.copy(alpha = 0.25f * orbScale),
+                    GolYaPoochPalette.GoldBright.copy(alpha = 0.78f * orbScale),
+                    GolYaPoochPalette.GoldRich.copy(alpha = 0.28f * orbScale),
                     Color.Transparent
                 ),
                 center = orbCenter,
-                radius = orbR * 2.1f
+                radius = orbR * 2.25f
             ),
             center = orbCenter,
-            radius = orbR * 2.1f
+            radius = orbR * 2.25f
         )
-        // گوی اصلی
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -553,14 +607,13 @@ private fun DrawScope.drawSculptedHand(
                     GolYaPoochPalette.GoldDeep
                 ),
                 center = Offset(orbCenter.x - orbR * 0.30f, orbCenter.y - orbR * 0.30f),
-                radius = orbR * 1.45f
+                radius = orbR * 1.48f
             ),
             center = orbCenter,
             radius = orbR
         )
-        // درخشش سفید روی مروارید
         drawCircle(
-            color = Color.White.copy(alpha = 0.9f * orbScale),
+            color = Color.White.copy(alpha = 0.92f * orbScale),
             radius = orbR * 0.30f,
             center = Offset(orbCenter.x - orbR * 0.30f, orbCenter.y - orbR * 0.30f)
         )
@@ -585,36 +638,43 @@ private fun DrawScope.drawSculptedHand(
 }
 
 /**
- * نشانگر دایره‌ای پیشرفت امتیاز (تعداد نقطه‌های پرشده به نسبت امتیاز هدف).
+ * نشانگر دایره‌ای پیشرفت امتیاز (با ایزوله‌سازی بصری امتیاز شاه‌گُل در نقطه آخر).
  */
 @Composable
 fun ScorePipRow(
     score: Int,
     targetScore: Int,
     activeColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 1..targetScore) {
             val filled = i <= score
             val isShahGolPip = targetScore >= 7 && i == targetScore
+            val pipSize = when {
+                compact && isShahGolPip -> 8.5.dp
+                compact -> 7.dp
+                isShahGolPip -> 10.5.dp
+                else -> 8.5.dp
+            }
             Box(
                 modifier = Modifier
-                    .size(if (isShahGolPip) 11.dp else 9.dp)
+                    .size(pipSize)
                     .clip(CircleShape)
                     .background(
                         when {
                             filled -> activeColor
-                            isShahGolPip -> GolYaPoochPalette.GoldBright.copy(alpha = 0.20f)
+                            isShahGolPip -> GolYaPoochPalette.GoldBright.copy(alpha = 0.22f)
                             else -> Color.White.copy(alpha = 0.16f)
                         }
                     )
                     .border(
-                        width = if (isShahGolPip) 1.2.dp else 0.7.dp,
+                        width = if (isShahGolPip) 1.1.dp else 0.7.dp,
                         color = if (filled) GolYaPoochPalette.IvoryText else GolYaPoochPalette.GoldBright.copy(alpha = 0.45f),
                         shape = CircleShape
                     )
@@ -624,7 +684,7 @@ fun ScorePipRow(
 }
 
 /**
- * کارت امتیاز یک تیم یا بازیکن در نوار بالای صفحه «گل یا پوچ».
+ * پلاک امتیاز چوب گردو و برنج برای یک تیم یا بازیکن در «گل یا پوچ» با ایزوله‌سازی BiDi و ارقام هم‌عرض.
  */
 @Composable
 fun GolYaPoochScoreCard(
@@ -635,35 +695,46 @@ fun GolYaPoochScoreCard(
     isRuby: Boolean,
     takZarbAvailable: Boolean,
     isActiveRoleHighlight: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
-    val accent = if (isRuby) GolYaPoochPalette.Ruby else GolYaPoochPalette.Turquoise
+    val accent = if (isRuby) GolYaPoochTablePalette.RubyBright else GolYaPoochTablePalette.TurquoiseBright
+    val dotAccent = if (isRuby) GolYaPoochPalette.Ruby else GolYaPoochPalette.Turquoise
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = GolYaPoochPalette.ParlorRibbon.copy(alpha = 0.90f),
+        shape = RoundedCornerShape(if (compact) 12.dp else 14.dp),
+        color = GolYaPoochTablePalette.ObsidianPlaque.copy(alpha = 0.94f),
         border = BorderStroke(
-            width = if (isActiveRoleHighlight) 2.dp else 1.dp,
-            color = if (isActiveRoleHighlight) GolYaPoochPalette.GoldBright else accent.copy(alpha = 0.65f)
-        )
+            width = if (isActiveRoleHighlight) 1.8.dp else 1.dp,
+            color = if (isActiveRoleHighlight) GolYaPoochPalette.GoldBright else accent.copy(alpha = 0.48f)
+        ),
+        shadowElevation = if (isActiveRoleHighlight) 5.dp else 2.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(
+                horizontal = if (compact) 7.dp else 10.dp,
+                vertical = if (compact) 4.dp else 6.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(9.dp)
+                        .size(if (compact) 7.dp else 8.dp)
                         .clip(CircleShape)
-                        .background(accent)
+                        .background(dotAccent)
                 )
                 Text(
                     text = labelFa,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = gypTightTextStyle(
+                        MaterialTheme.typography.labelLarge,
+                        fontSize = if (compact) 10.5.sp else 12.sp,
+                        lineHeight = if (compact) 12.5.sp else 14.5.sp
+                    ),
                     fontWeight = FontWeight.ExtraBold,
                     color = GolYaPoochPalette.IvoryText,
                     maxLines = 1,
@@ -672,7 +743,7 @@ fun GolYaPoochScoreCard(
                 if (isHiding) {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
+                            .size(if (compact) 14.dp else 16.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -683,37 +754,52 @@ fun GolYaPoochScoreCard(
                     ) {
                         Text(
                             text = "گ",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = gypTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.sp else 9.sp,
+                                lineHeight = 10.sp
+                            ),
                             fontWeight = FontWeight.Black,
                             color = GolYaPoochPalette.ParlorDark
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(3.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
             ) {
                 Text(
-                    text = "${PersianDigits.format(score)}/${PersianDigits.format(targetScore)}",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = gypBidiIsolate("${PersianDigits.format(score)}/${PersianDigits.format(targetScore)}"),
+                    style = gypTightTextStyle(
+                        MaterialTheme.typography.titleMedium,
+                        fontSize = if (compact) 12.5.sp else 14.5.sp,
+                        lineHeight = if (compact) 14.5.sp else 17.sp,
+                        tabularNums = true
+                    ),
                     fontWeight = FontWeight.Black,
-                    color = GolYaPoochPalette.GoldBright
+                    color = GolYaPoochPalette.GoldBright,
+                    maxLines = 1
                 )
                 ScorePipRow(
                     score = score,
                     targetScore = targetScore,
-                    activeColor = accent
+                    activeColor = dotAccent,
+                    compact = compact
                 )
             }
             if (takZarbAvailable) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "⚡ تک‌ضرب ×۲ آماده",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    text = "⚡ تک‌ضرب ×${gypBidiIsolate(PersianDigits.format(2))}",
+                    style = gypTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 8.5.sp else 9.5.sp,
+                        lineHeight = 11.sp,
+                        tabularNums = true
+                    ),
                     fontWeight = FontWeight.Bold,
-                    color = GolYaPoochPalette.GoldBright
+                    color = GolYaPoochPalette.GoldBright,
+                    maxLines = 1
                 )
             }
         }

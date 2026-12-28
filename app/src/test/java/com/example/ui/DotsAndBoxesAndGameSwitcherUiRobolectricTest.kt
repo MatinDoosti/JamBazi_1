@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +22,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import com.example.AppRoot
+import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
+import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
+import com.example.ui.motion.GamePacingConfig
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.resources.AndroidDrawableResourceValidator
 import com.example.domain.model.AppPreferences
@@ -520,6 +524,240 @@ class DotsAndBoxesAndGameSwitcherUiRobolectricTest {
             .assertIsDisplayed()
             .performClick()
         assertTrue(addedLobbyBot)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollTwoZoneTabletop_rendersBoardHudScoresAndBonusChain() {
+        val state = buildSamplePlayingState(playerCount = 4, bonusTurn = true)
+        val snapshot = buildDotsMatchSnapshot(state)
+        GamePacingConfig.instantForTests = true
+        try {
+            composeRule.setContent {
+                JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        DotsAndBoxesGameplayScreen(
+                            snapshot = snapshot,
+                            dbState = state,
+                            onClaimEdge = {},
+                            onProposeEarlyTermination = {},
+                            onCastEarlyTerminationVote = {},
+                            onRequestLeaveRoom = {}
+                        )
+                    }
+                }
+            }
+
+            composeRule.onNodeWithTag("dots_and_boxes_gameplay_screen").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_board_canvas").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_boxes_progress_pill").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_menu_button").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_turn_banner").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_bonus_turn_badge").assertIsDisplayed()
+            state.turnOrder.forEach { pid ->
+                composeRule.onNodeWithTag("db_player_score_${pid.value}").assertIsDisplayed()
+            }
+
+            // Two-zone check: board and score strip sit side-by-side horizontally
+            val boardBounds = composeRule.onNodeWithTag("db_board_canvas").getUnclippedBoundsInRoot()
+            val scoreBounds = composeRule.onNodeWithTag("db_score_strip").getUnclippedBoundsInRoot()
+            assertTrue(boardBounds.left.value >= scoreBounds.right.value - 24f || scoreBounds.left.value >= boardBounds.right.value - 24f)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersBoardScoresHudAndStrictLtrCoordinatesWithoutClipping() {
+        val state = buildSamplePlayingState(playerCount = 3, bonusTurn = false)
+        val snapshot = buildDotsMatchSnapshot(state)
+        GamePacingConfig.instantForTests = true
+        try {
+            composeRule.setContent {
+                JamBaziTheme(themeMode = AppThemeMode.LIGHT) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        DotsAndBoxesGameplayScreen(
+                            snapshot = snapshot,
+                            dbState = state,
+                            onClaimEdge = {},
+                            onProposeEarlyTermination = {},
+                            onCastEarlyTerminationVote = {},
+                            onRequestLeaveRoom = {}
+                        )
+                    }
+                }
+            }
+
+            composeRule.onNodeWithTag("dots_and_boxes_gameplay_screen").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_board_canvas").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_boxes_progress_pill").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_menu_button").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_score_strip").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_turn_banner").assertIsDisplayed()
+
+            // Strict LTR geometry preserved on compact portrait under RTL root
+            val h00 = composeRule.onNodeWithTag("db_edge_h_0_0").getBoundsInRoot()
+            val h02 = composeRule.onNodeWithTag("db_edge_h_0_2").getBoundsInRoot()
+            assertTrue(h00.left < h02.left)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryScreen_displaysStandingsAndSideBySideRematchAndExit() {
+        val finished = buildSampleFinishedState(playerCount = 4)
+        val snapshot = buildDotsMatchSnapshot(finished)
+        var rematchTapped = false
+        var exitTapped = false
+        GamePacingConfig.instantForTests = true
+        try {
+            composeRule.setContent {
+                JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        DotsAndBoxesResultsScreen(
+                            snapshot = snapshot,
+                            dbState = finished,
+                            onReturnToLobby = { rematchTapped = true },
+                            onRequestLeaveRoom = { exitTapped = true }
+                        )
+                    }
+                }
+            }
+
+            composeRule.onNodeWithTag("db_results_screen").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_winner_card").assertIsDisplayed()
+            finished.standings.forEach { s ->
+                composeRule.onNodeWithTag("db_standing_${s.playerId.value}").assertIsDisplayed()
+            }
+            val rematchBounds = composeRule.onNodeWithTag("db_return_to_lobby_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val exitBounds = composeRule.onNodeWithTag("db_results_exit_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals(rematchBounds.top.value, exitBounds.top.value, 6f)
+
+            composeRule.onNodeWithTag("db_return_to_lobby_button").performClick()
+            composeRule.onNodeWithTag("db_results_exit_button").performClick()
+            assertTrue(rematchTapped)
+            assertTrue(exitTapped)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryScreen_displaysStandingsAndSideBySideActions() {
+        val finished = buildSampleFinishedState(playerCount = 4)
+        val snapshot = buildDotsMatchSnapshot(finished)
+        var rematchTapped = false
+        var exitTapped = false
+        GamePacingConfig.instantForTests = true
+        try {
+            composeRule.setContent {
+                JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        DotsAndBoxesResultsScreen(
+                            snapshot = snapshot,
+                            dbState = finished,
+                            onReturnToLobby = { rematchTapped = true },
+                            onRequestLeaveRoom = { exitTapped = true }
+                        )
+                    }
+                }
+            }
+
+            composeRule.onNodeWithTag("db_results_screen").assertIsDisplayed()
+            composeRule.onNodeWithTag("db_winner_card").assertIsDisplayed()
+            val rematchBounds = composeRule.onNodeWithTag("db_return_to_lobby_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val exitBounds = composeRule.onNodeWithTag("db_results_exit_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals(rematchBounds.top.value, exitBounds.top.value, 6f)
+
+            composeRule.onNodeWithTag("db_return_to_lobby_button").performClick()
+            composeRule.onNodeWithTag("db_results_exit_button").performClick()
+            assertTrue(rematchTapped)
+            assertTrue(exitTapped)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    fun leaveRoomMenu_opensSiblingModalAndConfirmsExit() {
+        val state = buildSamplePlayingState(playerCount = 2, bonusTurn = false)
+        val snapshot = buildDotsMatchSnapshot(state)
+        var leaveConfirmed = false
+        GamePacingConfig.instantForTests = true
+        try {
+            composeRule.setContent {
+                JamBaziTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        DotsAndBoxesGameplayScreen(
+                            snapshot = snapshot,
+                            dbState = state,
+                            onClaimEdge = {},
+                            onProposeEarlyTermination = {},
+                            onCastEarlyTerminationVote = {},
+                            onRequestLeaveRoom = { leaveConfirmed = true }
+                        )
+                    }
+                }
+            }
+
+            composeRule.onNodeWithTag("db_menu_button").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("db_leave_room_item").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("db_leave_confirm_button").assertIsDisplayed().performClick()
+            assertTrue(leaveConfirmed)
+        } finally {
+            GamePacingConfig.instantForTests = false
+        }
+    }
+
+    private fun buildSamplePlayingState(playerCount: Int, bonusTurn: Boolean): DotsAndBoxesMatchState {
+        val names = listOf("شما", "سارا", "علی", "نگار", "رضا", "مریم")
+        val config = DotsAndBoxesConfig(dotsRows = 4, dotsCols = 4)
+        val participants = (0 until playerCount).associate { idx ->
+            val pid = PlayerId("p${idx + 1}")
+            pid to GameParticipantSnapshot(pid, names[idx], (idx + 1).toLong(), ParticipantStatus.ACTIVE)
+        }
+        val order = participants.keys.toList()
+        val p1 = order.first()
+        val hEdges = List(4) { r -> List(3) { c -> if (bonusTurn && (r == 0 || r == 1) && c == 0) p1 else null } }
+        val vEdges = List(3) { r -> List(4) { c -> if (bonusTurn && r == 0 && (c == 0 || c == 1)) p1 else null } }
+        val boxes = List(3) { r -> List<PlayerId?>(3) { c -> if (bonusTurn && r == 0 && c == 0) p1 else null } }
+        return DotsAndBoxesMatchState(
+            config = config,
+            phase = DotsAndBoxesPhase.PLAYING,
+            participants = participants,
+            turnOrder = order,
+            currentTurnPlayerId = p1,
+            horizontalEdges = hEdges,
+            verticalEdges = vEdges,
+            boxOwners = boxes,
+            lastClaimedEdge = if (bonusTurn) BoardEdge(EdgeOrientation.VERTICAL, 0, 1) else null,
+            lastClaimedBy = if (bonusTurn) p1 else null,
+            lastCompletedBoxes = if (bonusTurn) listOf(BoardBox(0, 0)) else emptyList(),
+            lastMoveGrantedBonusTurn = bonusTurn,
+            moveCount = if (bonusTurn) 4 else 0,
+            scores = order.associateWith { if (bonusTurn && it == p1) 1 else 0 }
+        )
+    }
+
+    private fun buildSampleFinishedState(playerCount: Int): DotsAndBoxesMatchState {
+        val base = buildSamplePlayingState(playerCount = playerCount, bonusTurn = false)
+        val scores = base.turnOrder.mapIndexed { idx, pid -> pid to (playerCount - idx) * 2 }.toMap()
+        val standings = base.turnOrder.mapIndexed { idx, pid ->
+            PlayerMatchStanding(playerId = pid, totalScore = scores[pid] ?: 0, rank = idx + 1)
+        }
+        return base.copy(
+            phase = DotsAndBoxesPhase.MATCH_FINISHED,
+            currentTurnPlayerId = null,
+            scores = scores,
+            standings = standings,
+            finishReason = DotsAndBoxesFinishReason.ALL_BOXES_CLAIMED
+        )
     }
 
     private fun buildLobbySnapshot(

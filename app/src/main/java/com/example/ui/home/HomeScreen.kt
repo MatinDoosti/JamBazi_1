@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -119,10 +120,14 @@ import com.example.game.tajershahr.TajerShahrConstants
 import com.example.game.uno.UnoConstants
 import com.example.game.yogi.YogiConstants
 import com.example.ui.chaharbarg.SoloChaharBargSetupDialog
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.SafeGameArtworkImage
+import com.example.ui.components.shellBidiIsolate
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellTightTextStyle
 import com.example.ui.theme.GameCategoryRibbonBadge
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
 
@@ -236,15 +241,12 @@ fun HomeScreen(
             sortedAllGames.count { filter.matches(it) }
         }
     }
-    val gameRows = remember(sortedGames) {
-        sortedGames.chunked(2)
-    }
     val resolvedSoloClick: (() -> Unit)? = onOpenSoloAiPicker ?: if (onStartSoloChaharBarg != null) {
         { showSoloDialog = true }
     } else null
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.ROYAL_PARLOR,
+    AppShellTabletopSurface(
+        mood = AppShellSalonMood.ROYAL_PARLOR,
         modifier = modifier.fillMaxSize()
     ) {
         Scaffold(
@@ -255,13 +257,13 @@ fun HomeScreen(
                 CenterAlignedTopAppBar(
                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                         containerColor = Color.Transparent,
-                        titleContentColor = Color(0xFFFFF8E8)
+                        titleContentColor = AppShellSalonPalette.IvoryText
                     ),
                     title = {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color(0xD80D2229),
-                            border = BorderStroke(1.3.dp, SaffronGoldLight.copy(alpha = 0.78f)),
+                            color = AppShellSalonPalette.WalnutPanel,
+                            border = BorderStroke(1.3.dp, shellBrassBorderBrush(0.88f)),
                             shadowElevation = 6.dp
                         ) {
                             Row(
@@ -269,9 +271,9 @@ fun HomeScreen(
                                     .background(
                                         Brush.horizontalGradient(
                                             colors = listOf(
-                                                SaffronGold.copy(alpha = 0.16f),
+                                                AppShellSalonPalette.BrassMid.copy(alpha = 0.16f),
                                                 Color.Transparent,
-                                                SaffronGold.copy(alpha = 0.16f)
+                                                AppShellSalonPalette.BrassMid.copy(alpha = 0.16f)
                                             )
                                         )
                                     )
@@ -282,21 +284,21 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Casino,
                                     contentDescription = null,
-                                    tint = SaffronGoldLight,
+                                    tint = AppShellSalonPalette.BrassBright,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         text = stringResource(R.string.app_name),
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
                                         fontWeight = FontWeight.Black,
-                                        color = Color(0xFFFFEFC8),
+                                        color = AppShellSalonPalette.IvoryText,
                                         modifier = Modifier.testTag("home_title")
                                     )
                                     Text(
                                         text = stringResource(R.string.app_tagline),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFCDE0D8),
+                                        style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
+                                        color = AppShellSalonPalette.MutedCream,
                                         maxLines = 1
                                     )
                                 }
@@ -306,8 +308,8 @@ fun HomeScreen(
                     actions = {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xD00D2229),
-                            border = BorderStroke(1.dp, SaffronGoldLight.copy(alpha = 0.55f)),
+                            color = AppShellSalonPalette.WalnutPanel,
+                            border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.65f)),
                             modifier = Modifier.padding(end = 4.dp)
                         ) {
                             IconButton(
@@ -319,14 +321,14 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Filled.EmojiEvents,
                                     contentDescription = "جام دورهمی و آمار",
-                                    tint = SaffronGoldLight
+                                    tint = AppShellSalonPalette.BrassBright
                                 )
                             }
                         }
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xD00D2229),
-                            border = BorderStroke(1.dp, Color(0x55FFFFFF)),
+                            color = AppShellSalonPalette.WalnutPanel,
+                            border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.45f)),
                             modifier = Modifier.padding(end = 6.dp)
                         ) {
                             IconButton(
@@ -338,7 +340,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Settings,
                                     contentDescription = stringResource(R.string.home_settings_cd),
-                                    tint = Color(0xFFFFF8E8)
+                                    tint = AppShellSalonPalette.IvoryText
                                 )
                             }
                         }
@@ -346,107 +348,123 @@ fun HomeScreen(
                 )
             }
         ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("home_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                item(key = "hero_banner") {
-                    HeroBannerCard(
-                        onOpenPlayerProfile = onOpenPlayerProfile,
-                        onOpenPartyOrganizer = onOpenPartyOrganizer
-                    )
+                val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                val catalogColumns = when {
+                    isLandscape && maxWidth >= 740.dp -> 4
+                    isLandscape -> 3
+                    else -> 2
                 }
-
-                item(key = "room_actions") {
-                    RoomActionsGrid(
-                        onCreateRoomClick = onCreateRoomClick,
-                        onJoinRoomClick = onJoinRoomClick,
-                        onSoloClick = resolvedSoloClick,
-                        onPassAndPlayClick = onOpenPassAndPlayPicker
-                    )
+                val adaptiveGameRows = remember(sortedGames, catalogColumns) {
+                    sortedGames.chunked(catalogColumns)
                 }
+                val listMaxWidth = if (isLandscape) 1040.dp else 720.dp
 
-                if (onOpenTournament != null) {
-                    item(key = "tournament_entry") {
-                        TournamentEntryBannerTile(
-                            hasActiveTournament = hasActiveTournament,
-                            activeSubtitleFa = activeTournamentSubtitleFa,
-                            onClick = onOpenTournament
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = listMaxWidth)
+                        .navigationBarsPadding()
+                        .testTag("home_list"),
+                    contentPadding = PaddingValues(
+                        horizontal = if (maxWidth <= 340.dp) 12.dp else 16.dp,
+                        vertical = if (isLandscape) 8.dp else 10.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 12.dp)
+                ) {
+                    item(key = "hero_banner") {
+                        HeroBannerCard(
+                            isLandscape = isLandscape,
+                            onOpenPlayerProfile = onOpenPlayerProfile,
+                            onOpenPartyOrganizer = onOpenPartyOrganizer
                         )
                     }
-                }
 
-                item(key = "catalog_header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CatalogSectionHeader(gameCount = sortedGames.size)
-                        if (sortedAllGames.isNotEmpty()) {
-                            HomeCategoryFilterChipsRow(
-                                selected = selectedCategoryFilter,
-                                counts = categoryCounts,
-                                onSelected = { selectedCategoryFilter = it }
+                    item(key = "room_actions") {
+                        RoomActionsGrid(
+                            isLandscape = isLandscape,
+                            onCreateRoomClick = onCreateRoomClick,
+                            onJoinRoomClick = onJoinRoomClick,
+                            onSoloClick = resolvedSoloClick,
+                            onPassAndPlayClick = onOpenPassAndPlayPicker
+                        )
+                    }
+
+                    if (onOpenTournament != null) {
+                        item(key = "tournament_entry") {
+                            TournamentEntryBannerTile(
+                                hasActiveTournament = hasActiveTournament,
+                                activeSubtitleFa = activeTournamentSubtitleFa,
+                                onClick = onOpenTournament
                             )
                         }
                     }
-                }
 
-                if (sortedAllGames.isEmpty()) {
-                    item(key = "catalog_empty") {
-                        EmptyCatalogCard()
-                    }
-                } else if (sortedGames.isEmpty()) {
-                    item(key = "catalog_filter_empty") {
-                        EmptyFilteredCatalogCard(
-                            filterTitleFa = selectedCategoryFilter.titleFa,
-                            onResetFilter = { selectedCategoryFilter = HomeCatalogCategoryFilter.ALL }
-                        )
-                    }
-                } else {
-                    items(
-                        items = gameRows,
-                        key = { row -> "row_" + row.joinToString("_") { it.id } }
-                    ) { rowGames ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            rowGames.forEach { game ->
-                                GameCatalogGridCard(
-                                    game = game,
-                                    isPopular = game.id in HOME_TOP_POPULAR_IDS,
-                                    supportsSoloAi = game.id in HOME_SOLO_AI_IDS,
-                                    supportsPassAndPlay = game.id in HOME_PASS_AND_PLAY_IDS,
-                                    onClick = { onGameClick(game.id) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
+                    item(key = "catalog_header") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CatalogSectionHeader(gameCount = sortedGames.size)
+                            if (sortedAllGames.isNotEmpty()) {
+                                HomeCategoryFilterChipsRow(
+                                    selected = selectedCategoryFilter,
+                                    counts = categoryCounts,
+                                    onSelected = { selectedCategoryFilter = it }
                                 )
-                            }
-                            if (rowGames.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                }
 
-                item(key = "bottom_spacer") {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    if (sortedAllGames.isEmpty()) {
+                        item(key = "catalog_empty") {
+                            EmptyCatalogCard()
+                        }
+                    } else if (sortedGames.isEmpty()) {
+                        item(key = "catalog_filter_empty") {
+                            EmptyFilteredCatalogCard(
+                                filterTitleFa = selectedCategoryFilter.titleFa,
+                                onResetFilter = { selectedCategoryFilter = HomeCatalogCategoryFilter.ALL }
+                            )
+                        }
+                    } else {
+                        items(
+                            items = adaptiveGameRows,
+                            key = { row -> "row_" + row.joinToString("_") { it.id } }
+                        ) { rowGames ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                rowGames.forEach { game ->
+                                    GameCatalogGridCard(
+                                        game = game,
+                                        isPopular = game.id in HOME_TOP_POPULAR_IDS,
+                                        supportsSoloAi = game.id in HOME_SOLO_AI_IDS,
+                                        supportsPassAndPlay = game.id in HOME_PASS_AND_PLAY_IDS,
+                                        onClick = { onGameClick(game.id) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    )
+                                }
+                                repeat(catalogColumns - rowGames.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "bottom_spacer") {
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
                 }
             }
         }
-    }
     }
 
     if (showSoloDialog && onOpenSoloAiPicker == null && onStartSoloChaharBarg != null) {
@@ -463,21 +481,17 @@ fun HomeScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroBannerCard(
+    isLandscape: Boolean = false,
     onOpenPlayerProfile: () -> Unit = {},
     onOpenPartyOrganizer: (() -> Unit)? = null
 ) {
+    val heroMinHeight = if (isLandscape) 120.dp else 176.dp
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.4.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        SaffronGoldLight.copy(alpha = 0.8f),
-                        Color(0x661FA385),
-                        SaffronGold.copy(alpha = 0.7f)
-                    )
-                ),
+                brush = shellBrassBorderBrush(0.88f),
                 shape = RoundedCornerShape(24.dp)
             )
             .testTag("home_hero_card"),
@@ -487,7 +501,7 @@ private fun HeroBannerCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 176.dp)
+                .heightIn(min = heroMinHeight)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_hub_hero),
@@ -524,8 +538,8 @@ private fun HeroBannerCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 176.dp)
-                    .padding(16.dp),
+                    .heightIn(min = heroMinHeight)
+                    .padding(if (isLandscape) 14.dp else 16.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 FlowRow(
@@ -655,17 +669,99 @@ private fun HeroBannerCard(
 }
 
 /**
- * شبکه ۲×۲ اقدامات اصلی در صفحه خانه (RTL):
- * ردیف اول: راست = ساخت اتاق، چپ = پیوستن به اتاق
- * ردیف دوم: راست = بازی تک‌نفره، چپ = بازی روی یک گوشی
+ * شبکه اقدامات اصلی در صفحه خانه (RTL):
+ * در پرتره دقیقاً ۲×۲ (ردیف اول: راست = ساخت اتاق، چپ = پیوستن به اتاق؛ ردیف دوم: راست = تک‌نفره، چپ = تک‌گوشی)
+ * و در لنداسکیپ عریض یک ردیف ۴ستونه یکپارچه برای دید هم‌زمان بنر و کاتالوگ.
  */
 @Composable
 private fun RoomActionsGrid(
+    isLandscape: Boolean = false,
     onCreateRoomClick: () -> Unit,
     onJoinRoomClick: () -> Unit,
     onSoloClick: (() -> Unit)? = null,
     onPassAndPlayClick: (() -> Unit)? = null
 ) {
+    val tileMinHeight = if (isLandscape) 94.dp else 112.dp
+    if (isLandscape && (onSoloClick != null || onPassAndPlayClick != null)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            HomeActionTile(
+                title = "ساخت اتاق",
+                subtitle = "شبکه محلی (آنلاین به‌زودی)",
+                icon = Icons.Filled.AddCircle,
+                containerColor = Color(0xFF0E9F7D),
+                bottomLipColor = Color(0xFF065F46),
+                contentColor = Color.White,
+                iconBadgeColor = Color.White.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, Color(0x886EE7B7)),
+                testTag = "create_room_button",
+                onClick = onCreateRoomClick,
+                minHeight = tileMinHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            HomeActionTile(
+                title = "پیوستن به اتاق",
+                subtitle = "وای‌فای یا کد محلی",
+                icon = Icons.AutoMirrored.Filled.Login,
+                containerColor = Color(0xFF246BCE),
+                bottomLipColor = Color(0xFF153E7E),
+                contentColor = Color.White,
+                iconBadgeColor = Color.White.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, Color(0x8893C5FD)),
+                testTag = "join_room_button",
+                onClick = onJoinRoomClick,
+                minHeight = tileMinHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            if (onSoloClick != null) {
+                HomeActionTile(
+                    title = "بازی تک‌نفره",
+                    subtitle = "رقابت با هوش مصنوعی",
+                    icon = Icons.Filled.SmartToy,
+                    containerColor = Color(0xFFE08E1B),
+                    bottomLipColor = Color(0xFF8F5206),
+                    contentColor = Color(0xFFFFFDF7),
+                    iconBadgeColor = Color.White.copy(alpha = 0.24f),
+                    border = BorderStroke(1.dp, Color(0xAAFFE08A)),
+                    testTag = "solo_chahar_barg_button",
+                    onClick = onSoloClick,
+                    minHeight = tileMinHeight,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+            if (onPassAndPlayClick != null) {
+                HomeActionTile(
+                    title = "بازی روی یک گوشی",
+                    subtitle = "دورهمی بدون نیاز به اتصال",
+                    icon = Icons.Filled.PhoneAndroid,
+                    containerColor = Color(0xFF7C3AED),
+                    bottomLipColor = Color(0xFF4C1D95),
+                    contentColor = Color.White,
+                    iconBadgeColor = Color.White.copy(alpha = 0.22f),
+                    iconTint = Color.White,
+                    border = BorderStroke(1.dp, Color(0x99C4B5FD)),
+                    testTag = "home_pass_and_play_button",
+                    onClick = onPassAndPlayClick,
+                    minHeight = tileMinHeight,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+        }
+        return
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ردیف ۱: ساخت اتاق (شروع/راست) | پیوستن به اتاق (پایان/چپ)
         Row(
@@ -685,6 +781,7 @@ private fun RoomActionsGrid(
                 border = BorderStroke(1.dp, Color(0x886EE7B7)),
                 testTag = "create_room_button",
                 onClick = onCreateRoomClick,
+                minHeight = tileMinHeight,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -700,6 +797,7 @@ private fun RoomActionsGrid(
                 border = BorderStroke(1.dp, Color(0x8893C5FD)),
                 testTag = "join_room_button",
                 onClick = onJoinRoomClick,
+                minHeight = tileMinHeight,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -726,6 +824,7 @@ private fun RoomActionsGrid(
                         border = BorderStroke(1.dp, Color(0xAAFFE08A)),
                         testTag = "solo_chahar_barg_button",
                         onClick = onSoloClick,
+                        minHeight = tileMinHeight,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -746,6 +845,7 @@ private fun RoomActionsGrid(
                         border = BorderStroke(1.dp, Color(0x99C4B5FD)),
                         testTag = "home_pass_and_play_button",
                         onClick = onPassAndPlayClick,
+                        minHeight = tileMinHeight,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -771,7 +871,8 @@ private fun HomeActionTile(
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconTint: Color = contentColor
+    iconTint: Color = contentColor,
+    minHeight: androidx.compose.ui.unit.Dp = 112.dp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -793,7 +894,7 @@ private fun HomeActionTile(
 
     Box(
         modifier = modifier
-            .heightIn(min = 112.dp)
+            .heightIn(min = minHeight)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -1004,20 +1105,21 @@ private fun HomeCategoryFilterChipsRow(
             Surface(
                 onClick = { onSelected(filter) },
                 shape = chipShape,
-                color = if (isSelected) Color(0xFF1A4B49) else Color(0xB80E1E2B),
+                color = if (isSelected) Color(0xFF1A4B49) else AppShellSalonPalette.WalnutPanel,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = if (isSelected) {
-                            listOf(SaffronGoldLight, SaffronGold)
-                        } else {
-                            listOf(Color(0x4DFFFFFF), Color(0x22E6B95E))
-                        }
-                    )
+                    brush = if (isSelected) {
+                        shellBrassBorderBrush(0.95f)
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x4DFFFFFF), AppShellSalonPalette.BrassMid.copy(alpha = 0.24f))
+                        )
+                    }
                 ),
                 shadowElevation = if (isSelected) 5.dp else 2.dp,
                 modifier = Modifier
-                    .heightIn(min = 34.dp)
+                    .minimumInteractiveComponentSize()
+                    .heightIn(min = 36.dp)
                     .testTag("home_category_chip_${filter.wireCode}")
             ) {
                 Box {
@@ -1042,26 +1144,30 @@ private fun HomeCategoryFilterChipsRow(
                     ) {
                         Text(
                             text = filter.titleFa,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = shellTightTextStyle(MaterialTheme.typography.labelLarge),
                             fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
-                            color = if (isSelected) Color(0xFFFFF4D2) else Color(0xFFD5E3DE),
+                            color = if (isSelected) AppShellSalonPalette.IvoryText else AppShellSalonPalette.MutedCream,
                             maxLines = 1
                         )
                         Surface(
                             shape = CircleShape,
                             color = if (isSelected) {
-                                SaffronGold.copy(alpha = 0.28f)
+                                AppShellSalonPalette.BrassMid.copy(alpha = 0.28f)
                             } else {
                                 Color(0x28FFFFFF)
                             }
                         ) {
                             Text(
-                                text = PersianDigits.format(count),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                text = shellBidiIsolate(PersianDigits.format(count)),
+                                style = shellTightTextStyle(
+                                    MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    tabularNums = true
+                                ),
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSelected) SaffronGoldLight else Color(0xFFB5CBC5),
+                                color = if (isSelected) AppShellSalonPalette.BrassBright else Color(0xFFB5CBC5),
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -1100,15 +1206,20 @@ private fun EmptyFilteredCatalogCard(
             Surface(
                 onClick = onResetFilter,
                 shape = CircleShape,
-                color = SaffronGold,
-                contentColor = Color(0xFF1C1917)
+                color = AppShellSalonPalette.BrassMid,
+                contentColor = AppShellSalonPalette.WalnutDeep,
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(
-                    text = "نمایش همه بازی‌ها",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "نمایش همه بازی‌ها",
+                        style = shellTightTextStyle(MaterialTheme.typography.labelMedium),
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
         }
     }
@@ -1126,29 +1237,29 @@ private fun CatalogSectionHeader(gameCount: Int) {
         Column {
             Text(
                 text = stringResource(R.string.home_catalog_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                 fontWeight = FontWeight.Black,
-                color = Color(0xFFFFEFC8)
+                color = AppShellSalonPalette.IvoryText
             )
             Text(
                 text = "مرتب‌شده بر اساس محبوبیت دورهمی",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFCDE0D8)
+                style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
+                color = AppShellSalonPalette.MutedCream
             )
         }
         Surface(
             shape = CircleShape,
-            color = Color(0xD8143336),
-            contentColor = SaffronGoldLight,
-            border = BorderStroke(1.dp, SaffronGoldLight.copy(alpha = 0.55f))
+            color = AppShellSalonPalette.WalnutPanel,
+            contentColor = AppShellSalonPalette.BrassBright,
+            border = BorderStroke(1.dp, shellBrassBorderBrush(0.75f))
         ) {
             Text(
                 text = stringResource(
                     R.string.home_catalog_count_format,
                     PersianDigits.format(gameCount)
                 ),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = shellTightTextStyle(MaterialTheme.typography.labelMedium, tabularNums = true),
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("catalog_count_badge")
@@ -1261,13 +1372,13 @@ private fun GameCatalogGridCard(
             )
             .testTag("game_card_${game.id}")
     ) {
-        // 3D game-cartridge bottom lip
+        // 3D carved-walnut cartridge bottom lip
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = lipDepth)
                 .background(
-                    color = Color(0xFF0A121F),
+                    color = AppShellSalonPalette.WalnutDeep,
                     shape = tileShape
                 )
         )
@@ -1280,18 +1391,21 @@ private fun GameCatalogGridCard(
                 .clip(tileShape)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFF1A313E), Color(0xFF111E2E))
+                        colors = listOf(Color(0xFF1F2B2E), AppShellSalonPalette.WalnutCard)
                     )
                 )
                 .border(
-                    width = if (isPopular) 1.4.dp else 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = if (isPopular) {
-                            listOf(SaffronGoldLight.copy(alpha = 0.85f), SaffronGold.copy(alpha = 0.42f))
-                        } else {
-                            listOf(Color(0x55FFFFFF), Color(0x28E6B95E))
-                        }
-                    ),
+                    width = if (isPopular) 1.5.dp else 1.dp,
+                    brush = if (isPopular) {
+                        shellBrassBorderBrush(0.95f)
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                AppShellSalonPalette.BrassBright.copy(alpha = 0.34f),
+                                AppShellSalonPalette.BrassMid.copy(alpha = 0.18f)
+                            )
+                        )
+                    },
                     shape = tileShape
                 )
         ) {

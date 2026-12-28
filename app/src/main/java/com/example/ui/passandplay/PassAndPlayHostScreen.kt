@@ -9,9 +9,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Lock
@@ -37,12 +41,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,10 +63,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,9 +135,17 @@ import com.example.ui.chaharbarg.ChaharBargResultsScreen
 import com.example.ui.codenames.CodenamesBoardScreen
 import com.example.ui.codenames.CodenamesDealingPendingScreen
 import com.example.ui.codenames.CodenamesTeamSetupScreen
-import com.example.ui.components.GameAtmosphericBackdrop
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellSiblingModalOverlay
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.GameQuickGuideSheet
-import com.example.ui.components.GameTableAtmosphere
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellTightTextStyle
+import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.motion.GameSfxCue
+import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
 import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
 import com.example.ui.sheryadetnare.SherYadetNareGameplayScreen
@@ -170,8 +188,8 @@ import com.example.ui.yogi.YogiGameplayScreen
 import com.example.ui.yogi.YogiResultsScreen
 
 /**
- * Full-screen atmospheric privacy curtain shown between turns when a player
- * holds secret role/action information so onlookers cannot peek.
+ * پرده تمام‌صفحه حفظ حریم خصوصی در حالت «بازی روی یک گوشی» به‌سبک پاکت مُهروموم‌شده
+ * چوب گردو و برنج کهنه؛ از دیده‌شدن نقش‌ها و کارت‌های محرمانه جلوگیری می‌کند.
  */
 @Composable
 fun PassDeviceHandoffOverlay(
@@ -181,8 +199,23 @@ fun PassDeviceHandoffOverlay(
     onRequestExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    GameAtmosphericBackdrop(
-        atmosphere = GameTableAtmosphere.NOCTURNAL_MAFIA,
+    val haptics = rememberTabletopHaptics()
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val handleConfirm = {
+        haptics.lightTap()
+        if (animationsEnabled) {
+            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+        }
+        onConfirm()
+    }
+    val titleText = if (modeLabelFa == "پنهان کردن گُل") {
+        "گوشی را به $targetPlayerName بدهید تا گل را پنهان کند"
+    } else {
+        "گوشی را به $targetPlayerName بدهید"
+    }
+
+    AppShellTabletopSurface(
+        mood = AppShellSalonMood.SEALED_DOSSIER,
         modifier = modifier
             .fillMaxSize()
             .testTag("pnp_handoff_overlay")
@@ -191,119 +224,281 @@ fun PassDeviceHandoffOverlay(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing
         ) { innerPadding ->
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(24.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                IconButton(
-                    onClick = onRequestExit,
+                val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                val isCompactPortrait = !isLandscape && maxWidth <= 360.dp
+
+                // دکمه خروج امن همواره با لمس ≥48dp در گوشه بالا
+                Surface(
+                    shape = CircleShape,
+                    color = AppShellSalonPalette.WalnutPanel,
+                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(48.dp)
-                        .testTag("pnp_handoff_exit_button")
+                        .padding(top = if (isCompactPortrait) 2.dp else 4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = "خروج به خانه",
-                        tint = Color.White.copy(alpha = 0.85f)
-                    )
+                    IconButton(
+                        onClick = onRequestExit,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("pnp_handoff_exit_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "خروج به خانه",
+                            tint = AppShellSalonPalette.IvoryText.copy(alpha = 0.90f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
 
-                ElevatedCard(
+                // کارت پاکت محرمانه چوب گردو و زه برنجی دوبل
+                val cardShape = RoundedCornerShape(if (isCompactPortrait) 22.dp else 26.dp)
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 440.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp)
+                        .widthIn(max = if (isLandscape) 660.dp else 430.dp)
+                        .padding(top = if (isLandscape) 0.dp else 52.dp)
+                        .verticalScroll(rememberScrollState()),
+                    shape = cardShape,
+                    color = AppShellSalonPalette.WalnutOverlay,
+                    contentColor = AppShellSalonPalette.IvoryText,
+                    border = BorderStroke(1.5.dp, shellBrassBorderBrush(0.92f)),
+                    shadowElevation = 18.dp
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .drawWithCache {
+                                val seamInset = 9.dp.toPx()
+                                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f)
+                                val seamStroke = Stroke(width = 1.dp.toPx(), pathEffect = dashEffect)
+                                val topFlapBrush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        AppShellSalonPalette.BrassMid.copy(alpha = 0.14f),
+                                        Color.Transparent
+                                    )
+                                )
+                                onDrawBehind {
+                                    drawRect(brush = topFlapBrush, size = Size(size.width, size.height * 0.42f))
+                                    if (size.width > seamInset * 4 && size.height > seamInset * 4) {
+                                        drawRoundRect(
+                                            color = AppShellSalonPalette.BrassBright.copy(alpha = 0.24f),
+                                            topLeft = Offset(seamInset, seamInset),
+                                            size = Size(size.width - seamInset * 2f, size.height - seamInset * 2f),
+                                            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                                            style = seamStroke
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(
+                                horizontal = if (isCompactPortrait) 18.dp else 26.dp,
+                                vertical = if (isLandscape) 22.dp else if (isCompactPortrait) 20.dp else 28.dp
+                            )
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(68.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(34.dp)
+                        if (isLandscape) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(0.42f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    SealedWaxLockMedallion(sizeDp = 64)
+                                    SealedModeBadge(modeLabelFa = modeLabelFa)
+                                    Text(
+                                        text = "مطمئن شوید کسی به صفحه نگاه نمی‌کند",
+                                        style = shellTightTextStyle(
+                                            MaterialTheme.typography.bodySmall,
+                                            fontSize = 12.sp,
+                                            lineHeight = 18.sp
+                                        ),
+                                        color = AppShellSalonPalette.MutedCream,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(132.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    AppShellSalonPalette.BrassMid.copy(alpha = 0.55f),
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
+                                )
+
+                                Column(
+                                    modifier = Modifier.weight(0.58f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Text(
+                                        text = titleText,
+                                        style = shellTightTextStyle(
+                                            MaterialTheme.typography.headlineSmall,
+                                            fontSize = 21.sp,
+                                            lineHeight = 29.sp
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        color = AppShellSalonPalette.IvoryText,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("pnp_handoff_title")
+                                    )
+                                    SealedRevealBrassButton(
+                                        targetPlayerName = targetPlayerName,
+                                        onClick = handleConfirm
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(if (isCompactPortrait) 12.dp else 16.dp)
+                            ) {
+                                SealedWaxLockMedallion(sizeDp = if (isCompactPortrait) 58 else 70)
+                                SealedModeBadge(modeLabelFa = modeLabelFa)
+                                Text(
+                                    text = titleText,
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.headlineSmall,
+                                        fontSize = if (isCompactPortrait) 19.sp else 22.sp,
+                                        lineHeight = if (isCompactPortrait) 26.sp else 30.sp
+                                    ),
+                                    fontWeight = FontWeight.Black,
+                                    color = AppShellSalonPalette.IvoryText,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.testTag("pnp_handoff_title")
+                                )
+                                Text(
+                                    text = "مطمئن شوید کسی به صفحه نگاه نمی‌کند",
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.bodyMedium,
+                                        fontSize = if (isCompactPortrait) 12.sp else 13.5.sp,
+                                        lineHeight = if (isCompactPortrait) 18.sp else 20.sp
+                                    ),
+                                    color = AppShellSalonPalette.MutedCream,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(if (isCompactPortrait) 2.dp else 4.dp))
+                                SealedRevealBrassButton(
+                                    targetPlayerName = targetPlayerName,
+                                    onClick = handleConfirm
                                 )
                             }
-                        }
-
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = modeLabelFa,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                            )
-                        }
-
-                        Text(
-                            text = if (modeLabelFa == "پنهان کردن گُل") {
-                                "گوشی را به $targetPlayerName بدهید تا گل را پنهان کند"
-                            } else {
-                                "گوشی را به $targetPlayerName بدهید"
-                            },
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("pnp_handoff_title")
-                        )
-
-                        Text(
-                            text = "مطمئن شوید کسی به صفحه نگاه نمی‌کند",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Button(
-                            onClick = onConfirm,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 54.dp)
-                                .testTag("pnp_handoff_confirm_button"),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Visibility,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "من $targetPlayerName هستم — ادامه",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SealedWaxLockMedallion(sizeDp: Int) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .background(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        AppShellSalonPalette.CrimsonSealTop,
+                        AppShellSalonPalette.CrimsonSealDeep
+                    )
+                ),
+                shape = CircleShape
+            )
+            .border(
+                width = 2.dp,
+                brush = shellBrassBorderBrush(0.95f),
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Lock,
+            contentDescription = null,
+            tint = AppShellSalonPalette.BrassBright,
+            modifier = Modifier.size((sizeDp * 0.48f).dp)
+        )
+    }
+}
+
+@Composable
+private fun SealedModeBadge(modeLabelFa: String) {
+    Surface(
+        shape = CircleShape,
+        color = AppShellSalonPalette.WalnutInner,
+        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.65f))
+    ) {
+        Text(
+            text = modeLabelFa,
+            style = shellTightTextStyle(
+                MaterialTheme.typography.labelMedium,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp
+            ),
+            fontWeight = FontWeight.Bold,
+            color = AppShellSalonPalette.BrassBright,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+        )
+    }
+}
+
+@Composable
+private fun SealedRevealBrassButton(
+    targetPlayerName: String,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .testTag("pnp_handoff_confirm_button"),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = AppShellSalonPalette.BrassMid,
+            contentColor = AppShellSalonPalette.WalnutDeep
+        ),
+        border = BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.90f)),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Visibility,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "من $targetPlayerName هستم — ادامه",
+            style = shellTightTextStyle(
+                MaterialTheme.typography.titleSmall,
+                fontSize = 14.sp,
+                lineHeight = 19.sp
+            ),
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -752,59 +947,83 @@ fun PassAndPlayHostScreen(
     }
 
     if (showExitConfirm) {
-        AlertDialog(
-            onDismissRequest = { showExitConfirm = false },
-            modifier = Modifier.testTag("pnp_exit_dialog"),
-            title = {
+        AppShellSiblingModalOverlay(
+            onDismiss = { showExitConfirm = false },
+            testTag = "pnp_exit_dialog"
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    if (isTournamentLeg) "بازگشت به جدول جام؟" else "خروج از دورهمی تک‌گوشی؟"
+                    text = if (isTournamentLeg) "بازگشت به جدول جام؟" else "خروج از دورهمی تک‌گوشی؟",
+                    style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
+                    fontWeight = FontWeight.Black,
+                    color = AppShellSalonPalette.IvoryText
                 )
-            },
-            text = {
                 Text(
-                    if (isTournamentLeg && uiState.isMatchFinished) {
+                    text = if (isTournamentLeg && uiState.isMatchFinished) {
                         "برای ثبت نتیجه این مرحله در جدول «جام دورهمی»، بازگردید."
                     } else if (isTournamentLeg) {
                         "با خروج پیش از پایان بازی، این مرحله بدون تغییر در جدول جام باقی می‌ماند."
                     } else {
                         "با خروج، پیشرفت این دست ذخیره نمی‌شود و به صفحه خانه بازمی‌گردید."
-                    }
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showExitConfirm = false
-                        onExitToHome()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isTournamentLeg && uiState.isMatchFinished) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                        contentColor = if (isTournamentLeg && uiState.isMatchFinished) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onError
-                        }
-                    ),
+                    style = shellTightTextStyle(MaterialTheme.typography.bodyMedium, lineHeight = 20.sp),
+                    color = AppShellSalonPalette.MutedCream
+                )
+                Row(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("pnp_exit_confirm_button")
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(if (isTournamentLeg) "بازگشت به جدول جام" else "خروج به خانه")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showExitConfirm = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("ادامه بازی")
+                    TextButton(
+                        onClick = { showExitConfirm = false },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = AppShellSalonPalette.MutedCream
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("ادامه بازی", fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = {
+                            showExitConfirm = false
+                            onExitToHome()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isTournamentLeg && uiState.isMatchFinished) {
+                                AppShellSalonPalette.BrassMid
+                            } else {
+                                AppShellSalonPalette.CrimsonSealTop
+                            },
+                            contentColor = if (isTournamentLeg && uiState.isMatchFinished) {
+                                AppShellSalonPalette.WalnutDeep
+                            } else {
+                                AppShellSalonPalette.IvoryText
+                            }
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("pnp_exit_confirm_button")
+                    ) {
+                        Text(
+                            text = if (isTournamentLeg) "بازگشت به جدول جام" else "خروج به خانه",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 
     if (isQuickSettingsOpen) {
@@ -852,9 +1071,10 @@ private fun PassAndPlayTurnStrip(
     tournamentLegBadgeFa: String? = null
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 2.dp,
+        color = AppShellSalonPalette.WalnutPanel,
+        contentColor = AppShellSalonPalette.IvoryText,
+        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.35f)),
+        shadowElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("pnp_turn_strip")
@@ -878,12 +1098,13 @@ private fun PassAndPlayTurnStrip(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = AppShellSalonPalette.WalnutInner,
+                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f))
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PhoneAndroid,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = AppShellSalonPalette.BrassBright,
                             modifier = Modifier
                                 .padding(6.dp)
                                 .size(16.dp)
@@ -891,15 +1112,16 @@ private fun PassAndPlayTurnStrip(
                     }
                     Text(
                         text = gameTitleFa,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = shellTightTextStyle(MaterialTheme.typography.titleSmall),
+                        fontWeight = FontWeight.Black,
+                        color = AppShellSalonPalette.IvoryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f))
+                        color = AppShellSalonPalette.WalnutInner,
+                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.45f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -910,13 +1132,13 @@ private fun PassAndPlayTurnStrip(
                                 imageVector = Icons.Filled.Person,
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                tint = AppShellSalonPalette.BrassBright
                             )
                             Text(
                                 text = "$modeLabelFa: $activePlayerName",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = AppShellSalonPalette.BrassBright,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("pnp_active_player_chip")
@@ -934,7 +1156,7 @@ private fun PassAndPlayTurnStrip(
                         Icon(
                             imageVector = Icons.Filled.Tune,
                             contentDescription = "تنظیمات سریع بازی",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = AppShellSalonPalette.IvoryText.copy(alpha = 0.9f)
                         )
                     }
                     IconButton(
@@ -946,7 +1168,7 @@ private fun PassAndPlayTurnStrip(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = "خروج از بازی",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = AppShellSalonPalette.CrimsonAccent
                         )
                     }
                 }
@@ -961,13 +1183,27 @@ private fun PassAndPlayTurnStrip(
                 ) {
                     switchablePlayerIds.forEach { pid ->
                         val label = playerNames[pid] ?: pid.value
+                        val isSelected = pid == activePlayerId
                         FilterChip(
-                            selected = pid == activePlayerId,
+                            selected = isSelected,
                             onClick = { onSelectPlayer(pid) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = AppShellSalonPalette.WalnutInner,
+                                labelColor = AppShellSalonPalette.MutedCream,
+                                selectedContainerColor = AppShellSalonPalette.BrassMid,
+                                selectedLabelColor = AppShellSalonPalette.WalnutDeep
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = AppShellSalonPalette.BrassMid.copy(alpha = 0.35f),
+                                selectedBorderColor = AppShellSalonPalette.BrassBright
+                            ),
                             label = {
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
                                 )
                             },
@@ -982,15 +1218,15 @@ private fun PassAndPlayTurnStrip(
             if (!tournamentLegBadgeFa.isNullOrBlank()) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
+                    color = AppShellSalonPalette.WalnutInner,
+                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
                     modifier = Modifier.testTag("pnp_tournament_leg_badge")
                 ) {
                     Text(
                         text = tournamentLegBadgeFa,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = AppShellSalonPalette.BrassBright,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)

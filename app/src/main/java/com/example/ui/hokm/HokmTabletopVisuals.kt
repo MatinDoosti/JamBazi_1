@@ -61,7 +61,6 @@ import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGold
-import com.example.ui.theme.SaffronGoldLight
 
 /**
  * پالت میز ورق چوب گردو و مخمل زمردی «حکم»:

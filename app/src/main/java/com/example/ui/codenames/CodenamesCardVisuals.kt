@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,10 +67,11 @@ internal fun CodenamesDossierTileSurface(
     palette: CodenamesCardPalette,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    minHeight: Dp = 54.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    val selectedBorder = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(9.dp)
+    val selectedBorder = CodenamesTablePalette.BrassBright
 
     val hintColor: Color? = when (keycardHintColor) {
         CodenamesCardColor.RED -> palette.redFill
@@ -84,10 +85,10 @@ internal fun CodenamesDossierTileSurface(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = minHeight)
             .shadow(
                 elevation = when {
-                    isSelected -> 5.dp
+                    isSelected -> 6.dp
                     revealedEffective != null -> 1.dp
                     else -> 2.dp
                 },
@@ -318,9 +319,9 @@ internal fun CodenamesDossierTileSurface(
                             strokeWidth = 0.75.dp.toPx()
                         )
 
-                        // تب‌های رنگی گوشه برای نمای سرگروه (بدون پوشاندن کلمه‌ی وسط)
-                        if (hintColor != null) {
-                            val cornerSize = 13.dp.toPx()
+                        // تب‌های رنگی گوشه و نشان هندسی برای نمای سرگروه (مناسب افراد کوررنگ، بدون پوشاندن کلمه)
+                        if (hintColor != null && keycardHintColor != null) {
+                            val cornerSize = 11.dp.toPx()
                             val topRightTab = Path().apply {
                                 moveTo(w - cornerSize, 0f)
                                 lineTo(w, 0f)
@@ -337,14 +338,21 @@ internal fun CodenamesDossierTileSurface(
                             }
                             drawPath(bottomLeftTab, color = hintColor.copy(alpha = 0.88f))
 
-                            // شست‌واره‌ی بسیار ملایم کل کارت برای تمایز فوری
                             drawRect(color = hintColor.copy(alpha = 0.14f))
+
+                            // نشان هندسی کوچک در گوشه بالا-چپ
+                            drawKeycardGeometricEmblem(
+                                colorType = keycardHintColor,
+                                center = Offset(7.5.dp.toPx(), 7.5.dp.toPx()),
+                                radius = 3.4.dp.toPx(),
+                                tint = hintColor
+                            )
                         } else {
-                            // نقطه‌ی میخ/منگنه در گوشه‌ی پوشه
+                            // نقطه‌ی منگنه برنجی ظریف در گوشه پوشه مامور
                             drawCircle(
                                 color = CodenamesDossierColors.ParchmentBorder.copy(alpha = 0.5f),
-                                radius = 1.6.dp.toPx(),
-                                center = Offset(7.dp.toPx(), 7.dp.toPx())
+                                radius = 1.5.dp.toPx(),
+                                center = Offset(6.5.dp.toPx(), 6.5.dp.toPx())
                             )
                         }
                     }
@@ -382,9 +390,67 @@ internal fun CodenamesDossierTileSurface(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp),
+                .heightIn(min = minHeight),
             content = content
         )
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKeycardGeometricEmblem(
+    colorType: CodenamesCardColor,
+    center: Offset,
+    radius: Float,
+    tint: Color
+) {
+    when (colorType) {
+        CodenamesCardColor.RED -> {
+            // لوزی یاقوتی قرمز
+            val diamond = Path().apply {
+                moveTo(center.x, center.y - radius)
+                lineTo(center.x + radius, center.y)
+                lineTo(center.x, center.y + radius)
+                lineTo(center.x - radius, center.y)
+                close()
+            }
+            drawPath(diamond, color = tint)
+        }
+        CodenamesCardColor.BLUE -> {
+            // سپر یاقوت کبود آبی
+            val shield = Path().apply {
+                moveTo(center.x - radius * 0.85f, center.y - radius * 0.8f)
+                lineTo(center.x + radius * 0.85f, center.y - radius * 0.8f)
+                lineTo(center.x + radius * 0.85f, center.y + radius * 0.1f)
+                lineTo(center.x, center.y + radius)
+                lineTo(center.x - radius * 0.85f, center.y + radius * 0.1f)
+                close()
+            }
+            drawPath(shield, color = tint)
+        }
+        CodenamesCardColor.GREEN_AGENT -> {
+            drawTinyStarEmblem(center = center, outerR = radius * 1.05f, color = tint)
+        }
+        CodenamesCardColor.NEUTRAL -> {
+            // دایره خنثی شنی
+            drawCircle(color = tint, radius = radius * 0.82f, center = center, style = Stroke(width = 1.4.dp.toPx()))
+        }
+        CodenamesCardColor.ASSASSIN -> {
+            // ضربدر قاتل ابسیدین/قرمز
+            val r = radius * 0.85f
+            drawLine(
+                color = CodenamesDossierColors.AssassinBottom,
+                start = Offset(center.x - r, center.y - r),
+                end = Offset(center.x + r, center.y + r),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = CodenamesDossierColors.AssassinBottom,
+                start = Offset(center.x + r, center.y - r),
+                end = Offset(center.x - r, center.y + r),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 

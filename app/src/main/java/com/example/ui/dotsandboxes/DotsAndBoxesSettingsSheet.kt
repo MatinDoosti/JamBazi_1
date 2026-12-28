@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -98,9 +97,7 @@ fun DotsAndBoxesSettingsSheet(
                 navigationIcon = {
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("close_dots_and_boxes_settings_button")
+                        modifier = Modifier.testTag("close_dots_and_boxes_settings_button")
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = "بستن تنظیمات")
                     }
@@ -208,7 +205,7 @@ fun DotsAndBoxesSettingsSheet(
                                             )
                                             val edgeCount = 2 * preset.dotsPerSide * (preset.dotsPerSide - 1)
                                             Text(
-                                                text = "${PersianDigits.format(edgeCount)} خط قابل انتخاب",
+                                                text = "${dbBidiIsolate(PersianDigits.format(edgeCount))} خط قابل انتخاب",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -270,7 +267,7 @@ fun DotsAndBoxesSettingsSheet(
                                     val label = if (sec == 0) {
                                         "بدون تایمر"
                                     } else {
-                                        "${PersianDigits.format(sec)} ثانیه"
+                                        "${dbBidiIsolate(PersianDigits.format(sec))} ثانیه"
                                     }
                                     FilterChip(
                                         selected = currentSec == sec,

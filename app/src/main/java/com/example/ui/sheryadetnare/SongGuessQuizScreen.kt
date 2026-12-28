@@ -1,7 +1,7 @@
 package com.example.ui.sheryadetnare
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +59,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -84,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.core.util.PersianDigits
 import com.example.game.sheryadetnare.audio.LocalMusicScanner
@@ -101,9 +101,12 @@ import com.example.game.sheryadetnare.audio.SongQuizState
 import com.example.game.sheryadetnare.audio.SongSourceType
 import com.example.game.sheryadetnare.audio.SongStructureAnalyzer
 import com.example.game.sheryadetnare.audio.SongTrackItem
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.ConfettiCannonOverlay
 import com.example.ui.motion.FloatingDeltaPopup
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.motion.ImpactBurstEffect
@@ -136,6 +139,8 @@ fun SongGuessQuizScreen(
     val appContext = remember(context) { context.applicationContext }
     val analysisCache = remember(appContext) { SongAnalysisCache.getInstance(appContext) }
     val scope = rememberCoroutineScope()
+    val haptics = rememberTabletopHaptics()
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
 
     val sanitizedInitialRoster = remember(initialPlayerNames, initialHostPlayerName) {
         val cleaned = initialPlayerNames.map { it.trim() }.filter { it.isNotEmpty() }.take(10)
@@ -237,6 +242,7 @@ fun SongGuessQuizScreen(
                 quizState = activeController?.state
             }
         } else if (st.phase == SongQuizPhase.FINISHED) {
+            haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
         }
     }
@@ -290,7 +296,7 @@ fun SongGuessQuizScreen(
                             val analyzed = withContext(Dispatchers.Default) {
                                 SongStructureAnalyzer.analyzeUri(
                                     context = appContext,
-                                    uri = Uri.parse(enriched.audioUriOrUrl),
+                                    uri = enriched.audioUriOrUrl.toUri(),
                                     knownDurationMs = enriched.durationMs,
                                     lrc = enriched.parsedLrc
                                 )
@@ -407,7 +413,7 @@ fun SongGuessQuizScreen(
                             val analyzed = withContext(Dispatchers.Default) {
                                 SongStructureAnalyzer.analyzeUri(
                                     context = appContext,
-                                    uri = Uri.parse(enriched.audioUriOrUrl),
+                                    uri = enriched.audioUriOrUrl.toUri(),
                                     knownDurationMs = enriched.durationMs,
                                     lrc = enriched.parsedLrc
                                 )
@@ -566,7 +572,7 @@ fun SongGuessQuizScreen(
                     val updatedAnalysis = withContext(Dispatchers.Default) {
                         SongStructureAnalyzer.analyzeUri(
                             context = appContext,
-                            uri = Uri.parse(target.audioUriOrUrl),
+                            uri = target.audioUriOrUrl.toUri(),
                             knownDurationMs = target.durationMs,
                             lrc = parsed
                         )
@@ -765,7 +771,7 @@ fun SongGuessQuizScreen(
                                         border = BorderStroke(1.dp, VinylEmerald.copy(alpha = 0.55f)),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1131,21 +1137,29 @@ fun SongGuessQuizScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
-                                        onClick = { if (playerCount > 1) playerCount-- },
-                                        modifier = Modifier.size(44.dp)
+                                        onClick = {
+                                            if (playerCount > 1) {
+                                                haptics.lightTap()
+                                                playerCount--
+                                            }
+                                        }
                                     ) {
                                         Icon(Icons.Filled.Remove, contentDescription = "کم کردن بازیکن", tint = StageTextPrimary)
                                     }
                                     Text(
-                                        text = "${PersianDigits.format(playerCount)} نفر",
+                                        text = synBidiIsolate("${PersianDigits.format(playerCount)} نفر"),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = VinylGoldLight,
                                         modifier = Modifier.padding(horizontal = 6.dp)
                                     )
                                     IconButton(
-                                        onClick = { if (playerCount < 10) playerCount++ },
-                                        modifier = Modifier.size(44.dp)
+                                        onClick = {
+                                            if (playerCount < 10) {
+                                                haptics.lightTap()
+                                                playerCount++
+                                            }
+                                        }
                                     ) {
                                         Icon(Icons.Filled.Add, contentDescription = "افزودن بازیکن", tint = StageTextPrimary)
                                     }
@@ -1233,12 +1247,14 @@ fun SongGuessQuizScreen(
                                 isTrimDrawerExpanded = false
                             }
                         )
-                        ConfettiCannonOverlay(
-                            active = true,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .zIndex(5f)
-                        )
+                        if (animationsEnabled) {
+                            ConfettiCannonOverlay(
+                                active = true,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .zIndex(5f)
+                            )
+                        }
                     } else {
                         val round = currentQuiz.currentRound
                         val isRevealed = currentQuiz.phase == SongQuizPhase.REVEAL
@@ -1318,6 +1334,7 @@ fun SongGuessQuizScreen(
                                             isPlaying = playbackIsPlaying,
                                             isBuffering = isBufferingAudio,
                                             onPlayPause = {
+                                                haptics.lightTap()
                                                 if (playbackIsPlaying) {
                                                     playbackManager.pause()
                                                 } else if (isPlayingContinuation || isRevealed) {
@@ -1337,6 +1354,7 @@ fun SongGuessQuizScreen(
                                                 }
                                             },
                                             onReplayClip = {
+                                                haptics.lightTap()
                                                 isPlayingContinuation = false
                                                 val c = activeController
                                                 c?.replayClip()
@@ -1440,6 +1458,7 @@ fun SongGuessQuizScreen(
                                         val updated = activeController?.state
                                         quizState = updated
                                         playbackManager.pause()
+                                        haptics.accentPulse()
                                         GameSfxSynthesizer.play(
                                             if (ok) GameSfxCue.COIN_GAIN else GameSfxCue.COIN_PAY
                                         )
@@ -1482,6 +1501,7 @@ fun SongGuessQuizScreen(
                                         currentQuiz.players.forEachIndexed { idx, p ->
                                             Surface(
                                                 onClick = {
+                                                    haptics.accentPulse()
                                                     activeController?.judgeAwardPointTo(idx)
                                                     val updated = activeController?.state
                                                     quizState = updated
@@ -1492,7 +1512,7 @@ fun SongGuessQuizScreen(
                                                 color = VinylEmerald,
                                                 shadowElevation = 4.dp,
                                                 modifier = Modifier
-                                                    .heightIn(min = 46.dp)
+                                                    .heightIn(min = 48.dp)
                                                     .testTag("song_award_player_$idx")
                                             ) {
                                                 Box(
@@ -1510,13 +1530,14 @@ fun SongGuessQuizScreen(
                                         }
                                         Surface(
                                             onClick = {
+                                                haptics.lightTap()
                                                 activeController?.judgeSkipRound()
                                                 quizState = activeController?.state
                                             },
                                             shape = RoundedCornerShape(14.dp),
                                             color = StageGlassCardAlt,
                                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                                            modifier = Modifier.heightIn(min = 46.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
@@ -1604,6 +1625,7 @@ fun SongGuessQuizScreen(
                                 cutoffMs = round.cutoffMs,
                                 isPlaying = playbackIsPlaying,
                                 onNudgeCutoffMs = { delta ->
+                                    haptics.lightTap()
                                     activeController?.nudgeCutoffMs(delta)
                                     quizState = activeController?.state
                                 },
@@ -1713,7 +1735,7 @@ private fun StageSelectChip(
             width = 1.dp,
             color = if (selected) accentColor else Color.White.copy(alpha = 0.22f)
         ),
-        modifier = modifier.heightIn(min = 42.dp)
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -1737,122 +1759,177 @@ private fun SongQuizFinishedView(
     onPlayAgain: () -> Unit,
     onExit: () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(92.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(VinylGold.copy(alpha = 0.45f), StageMagenta.copy(alpha = 0.2f), Color.Transparent)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.EmojiEvents,
-                contentDescription = null,
-                tint = VinylGoldLight,
-                modifier = Modifier.size(54.dp)
-            )
-        }
-        Text(
-            text = "🎉 پایان مسابقه حدس آهنگ!",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = VinylGoldLight,
-            textAlign = TextAlign.Center
-        )
-        val winnersLabel = state.winners.joinToString("، ") { it.displayName }
         Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = VinylGold.copy(alpha = 0.2f),
-            border = BorderStroke(1.5.dp, VinylGold)
-        ) {
-            Text(
-                text = "👑 قهرمان: $winnersLabel",
-                style = MaterialTheme.typography.titleMedium,
-                color = VinylGoldLight,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-            )
-        }
-        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            shape = RoundedCornerShape(24.dp),
+            color = SherSalonPalette.WalnutCard,
+            border = BorderStroke(2.dp, synBrassBorderBrush()),
+            shadowElevation = 14.dp
         ) {
-            state.leaderboard.forEachIndexed { idx, p ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (idx == 0) StageGlassCardAlt else StageGlassCard.copy(alpha = 0.9f),
-                    border = BorderStroke(
-                        width = if (idx == 0) 2.dp else 1.dp,
-                        color = if (idx == 0) VinylGold else Color.White.copy(alpha = 0.2f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (idx == 0) {
-                                Icon(
-                                    imageVector = Icons.Filled.EmojiEvents,
-                                    contentDescription = null,
-                                    tint = VinylGold,
-                                    modifier = Modifier.size(20.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(78.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    SherSalonPalette.BrassBright.copy(alpha = 0.42f),
+                                    SherSalonPalette.BrassMid.copy(alpha = 0.16f),
+                                    Color.Transparent
                                 )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = null,
+                        tint = SherSalonPalette.BrassBright,
+                        modifier = Modifier.size(46.dp)
+                    )
+                }
+                Text(
+                    text = "پایان مسابقه حدس آهنگ!",
+                    style = synTightTextStyle(MaterialTheme.typography.headlineSmall, 22.sp, 28.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SherSalonPalette.BrassBright,
+                    textAlign = TextAlign.Center
+                )
+                val winnersLabel = state.winners.joinToString("، ") { it.displayName }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = SherSalonPalette.BrassMid.copy(alpha = 0.22f),
+                    border = BorderStroke(1.5.dp, SherSalonPalette.BrassBright)
+                ) {
+                    Text(
+                        text = "قهرمان: $winnersLabel",
+                        style = synTightTextStyle(MaterialTheme.typography.titleMedium, 15.sp, 20.sp),
+                        color = SherSalonPalette.IvoryCream,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    state.leaderboard.forEachIndexed { idx, p ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (idx == 0) {
+                                SherSalonPalette.VictoryMid
                             } else {
-                                Icon(
-                                    imageVector = Icons.Filled.MusicNote,
-                                    contentDescription = null,
-                                    tint = VinylTurquoise,
-                                    modifier = Modifier.size(18.dp)
+                                SherSalonPalette.WalnutCardInner
+                            },
+                            border = BorderStroke(
+                                width = if (idx == 0) 2.dp else 1.dp,
+                                color = if (idx == 0) {
+                                    SherSalonPalette.BrassBright
+                                } else {
+                                    SherSalonPalette.BrassMid.copy(alpha = 0.35f)
+                                }
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (idx == 0) {
+                                        Icon(
+                                            imageVector = Icons.Filled.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = SherSalonPalette.BrassBright,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.MusicNote,
+                                            contentDescription = null,
+                                            tint = VinylTurquoise,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "${synBidiIsolate(PersianDigits.format(idx + 1))}. ${p.displayName}",
+                                        style = synTightTextStyle(MaterialTheme.typography.titleSmall, 14.sp, 18.sp),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SherSalonPalette.IvoryCream
+                                    )
+                                }
+                                Text(
+                                    text = "${synBidiIsolate(PersianDigits.format(p.score))} امتیاز (${synBidiIsolate(PersianDigits.format(p.correctCount))} درست)",
+                                    style = synTightTextStyle(MaterialTheme.typography.labelLarge, 12.5.sp, 16.sp, tabularNums = true),
+                                    color = if (idx == 0) SherSalonPalette.BrassBright else VinylTurquoise,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BeveledGameButton(
+                        text = "دست دوباره",
+                        icon = Icons.Filled.Replay,
+                        topColor = SherSalonPalette.BrassBright,
+                        bottomLipColor = SherSalonPalette.BrassDeep,
+                        contentColor = SherSalonPalette.WalnutDeep,
+                        onClick = onPlayAgain,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("song_play_again_button")
+                    )
+                    Surface(
+                        onClick = onExit,
+                        shape = RoundedCornerShape(14.dp),
+                        color = SherSalonPalette.WalnutCardInner,
+                        border = BorderStroke(1.5.dp, SherSalonPalette.BrassMid.copy(alpha = 0.72f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("song_exit_button")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                        ) {
                             Text(
-                                text = "${PersianDigits.format(idx + 1)}. ${p.displayName}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = StageTextPrimary
+                                text = "خروج",
+                                style = synTightTextStyle(MaterialTheme.typography.labelLarge, 14.sp, 18.sp),
+                                color = SherSalonPalette.IvoryCream,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
-                        Text(
-                            text = "${PersianDigits.format(p.score)} امتیاز (${PersianDigits.format(p.correctCount)} درست)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (idx == 0) VinylGoldLight else VinylTurquoise,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        BeveledGameButton(
-            text = "بازی دوباره با همین آهنگ‌ها",
-            icon = Icons.Filled.Replay,
-            topColor = VinylGold,
-            bottomLipColor = VinylGoldDeep,
-            contentColor = StageVoid,
-            onClick = onPlayAgain,
-            modifier = Modifier.fillMaxWidth()
-        )
-        TextButton(onClick = onExit, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("بازگشت به انتخاب آهنگ", color = StageTextSecondary, fontWeight = FontWeight.Bold)
         }
     }
 }

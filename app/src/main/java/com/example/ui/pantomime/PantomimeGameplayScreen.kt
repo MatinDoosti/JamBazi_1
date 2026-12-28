@@ -4,20 +4,20 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,12 +25,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -40,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.core.util.PersianDigits
 import com.example.game.pantomime.PantomimeCategory
@@ -65,10 +69,11 @@ import com.example.game.pantomime.PantomimeConstants
 import com.example.game.pantomime.PantomimeDifficulty
 import com.example.game.pantomime.PantomimePhase
 import com.example.game.pantomime.PantomimeState
-import com.example.game.pantomime.PantomimeTeam
 import com.example.game.pantomime.PantomimeTurnOutcome
 import com.example.governance.PlayerId
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.Card3DFlip
 import com.example.ui.motion.ConfettiCannonOverlay
@@ -76,12 +81,10 @@ import com.example.ui.motion.FloatingDeltaPopup
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
 
 /**
- * صفحه جامع ۶ مرحله‌ای بازی «پانتومیم» با طراحی صحنه تئاتر، ضد-افشای واژه (Pass-and-Play و LAN)،
- * و سازگاری کامل با گوشی‌های ۳۶۰×۶۴۰ و جهت RTL.
+ * صفحه جامع ۶ مرحله‌ای بازی «پانتومیم» — نسخه صحنه تئاتر چوب گردو و مخمل زرشکی،
+ * ضد-افشای واژه (Pass-and-Play و LAN)، و سازگار با نمایشگرهای افقی ۸۴۴×۳۹۰ و فشرده ۳۲۰×۴۷۰ در جهت RTL.
  */
 @Composable
 fun PantomimeGameplayScreen(
@@ -103,91 +106,421 @@ fun PantomimeGameplayScreen(
     onExit: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberTabletopHaptics()
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animSpeed = LocalGameAnimationSpeed.current
+
     val isLocalActor = isSharedDevice || (state.activeActorPlayerId != null && state.activeActorPlayerId == localPlayerId)
     val actorName = state.activeActorPlayerId?.let { state.seats[it]?.displayName } ?: "اجراکننده"
-    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val remainingSec = state.remainingTurnSeconds(logicalNowMs)
     val isFinished = state.phase == PantomimePhase.MATCH_FINISHED
-    LaunchedEffect(isFinished) {
-        if (isFinished) {
-            GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+    var showRulesModal by remember { mutableStateOf(false) }
+
+    val mood = resolvePantomimeStageMood(
+        phase = state.phase,
+        remainingSeconds = remainingSec,
+        lastOutcome = state.lastTurnRecord?.outcome
+    )
+
+    // Haptics + SFX on major state transitions
+    LaunchedEffect(state.phase, state.turnNumber) {
+        when (state.phase) {
+            PantomimePhase.MATCH_FINISHED -> {
+                haptics.accentPulse()
+                GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+            }
+            PantomimePhase.TURN_SUMMARY -> {
+                haptics.accentPulse()
+            }
+            else -> Unit
         }
     }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.PARTY_STAGE,
-        modifier = modifier
+    // Low-time warning pulse at 10s mark
+    var warnedLowTimeTurn by remember { mutableStateOf(-1) }
+    LaunchedEffect(state.phase, state.turnNumber, remainingSec) {
+        if (state.phase == PantomimePhase.ACTING_LIVE &&
+            remainingSec != null &&
+            remainingSec <= 10 &&
+            remainingSec > 0 &&
+            warnedLowTimeTurn != state.turnNumber
+        ) {
+            warnedLowTimeTurn = state.turnNumber
+            haptics.accentPulse()
+        }
+    }
+
+    PantomimeStageTableShell(
+        mood = mood,
+        modifier = modifier.testTag("pantomime_gameplay_screen")
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            val isLandscape = maxWidth >= maxHeight
+            val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+            val useCompactChrome = isLandscape || isCompactPortrait
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (useCompactChrome) 4.dp else 8.dp)
+            ) {
+                if (state.phase != PantomimePhase.MATCH_FINISHED) {
+                    PantomimeTopHudBar(
+                        state = state,
+                        actorName = actorName,
+                        remainingSec = remainingSec,
+                        isCompact = useCompactChrome,
+                        onOpenRules = {
+                            haptics.lightTap()
+                            showRulesModal = true
+                        },
+                        onExit = {
+                            haptics.lightTap()
+                            onExit()
+                        }
+                    )
+                }
+
+                when (state.phase) {
+                    PantomimePhase.TEAM_SETUP -> PantomimeTeamSetupSection(
+                        state = state,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        onAssignTeam = { pid, teamId ->
+                            haptics.lightTap()
+                            onAssignTeam(pid, teamId)
+                        },
+                        onChangeTeamCount = { count ->
+                            haptics.lightTap()
+                            onChangeTeamCount(count)
+                        },
+                        onStartMatch = {
+                            haptics.accentPulse()
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                            onStartMatch()
+                        }
+                    )
+
+                    PantomimePhase.PICK_CATEGORY_AND_DIFFICULTY -> PantomimePickSection(
+                        state = state,
+                        actorName = actorName,
+                        isLocalActor = isLocalActor,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        onLightTap = { haptics.lightTap() },
+                        onSelectCategoryAndDifficulty = { cat, diff ->
+                            haptics.accentPulse()
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                            onSelectCategoryAndDifficulty(cat, diff)
+                        }
+                    )
+
+                    PantomimePhase.ACTOR_PREVIEW -> PantomimeActorPreviewSection(
+                        state = state,
+                        actorName = actorName,
+                        isLocalActor = isLocalActor,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        onSwapWord = {
+                            haptics.lightTap()
+                            onSwapWord()
+                        },
+                        onStartActingTimer = {
+                            haptics.accentPulse()
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                            onStartActingTimer()
+                        }
+                    )
+
+                    PantomimePhase.ACTING_LIVE -> PantomimeActingLiveSection(
+                        state = state,
+                        actorName = actorName,
+                        isSharedDevice = isSharedDevice,
+                        isLocalActor = isLocalActor,
+                        logicalNowMs = logicalNowMs,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        animationsEnabled = animationsEnabled,
+                        flipDurationMs = if (!animationsEnabled) 0 else animSpeed.scaleDurationMs(480),
+                        onPeekToggle = { haptics.lightTap() },
+                        onMarkGuessed = {
+                            haptics.accentPulse()
+                            GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
+                            onMarkGuessed()
+                        },
+                        onRecordFoul = {
+                            haptics.accentPulse()
+                            GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
+                            onRecordFoul()
+                        },
+                        onSkipTurn = {
+                            haptics.lightTap()
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                            onSkipTurn()
+                        }
+                    )
+
+                    PantomimePhase.TURN_SUMMARY -> PantomimeTurnSummarySection(
+                        state = state,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        animationsEnabled = animationsEnabled,
+                        onNextTurn = {
+                            haptics.lightTap()
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
+                            onNextTurn()
+                        }
+                    )
+
+                    PantomimePhase.MATCH_FINISHED -> PantomimeFinishedSection(
+                        state = state,
+                        isLandscape = isLandscape,
+                        isCompact = isCompactPortrait,
+                        onRematch = {
+                            haptics.lightTap()
+                            onRematch()
+                        },
+                        onExit = {
+                            haptics.lightTap()
+                            onExit()
+                        }
+                    )
+                }
+            }
+        }
+
+        if (showRulesModal) {
+            PantomimeRulesModal(
+                state = state,
+                onDismiss = {
+                    haptics.lightTap()
+                    showRulesModal = false
+                }
+            )
+        }
+
+        if (isFinished && animationsEnabled) {
+            ConfettiCannonOverlay(
+                active = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(20f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PantomimeTopHudBar(
+    state: PantomimeState,
+    actorName: String,
+    remainingSec: Int?,
+    isCompact: Boolean,
+    onOpenRules: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val activeTeam = state.activeTeam
+    val teamAccent = PantomimePalette.teamColor(activeTeam?.colorToken ?: "gold")
+    val roundLabel = if (state.phase == PantomimePhase.TEAM_SETUP) {
+        "چیدمان"
+    } else {
+        pmBidiIsolate("${PersianDigits.format(state.roundNumber.coerceAtMost(state.config.roundsPerTeam))} / ${PersianDigits.format(state.config.roundsPerTeam)}")
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = PantomimeStagePalette.WalnutCard,
+        border = BorderStroke(1.2.dp, pmBrassBorderBrush()),
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Unsized M3 IconButton (>= 48.dp touch target)
+            IconButton(
+                onClick = onExit,
+                modifier = Modifier.testTag("pantomime_exit_top_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = "خروج",
+                    tint = PantomimeStagePalette.BrassBright,
+                    modifier = Modifier.size(if (isCompact) 20.dp else 22.dp)
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = PantomimeStagePalette.CurtainCenter,
+                border = BorderStroke(1.dp, PantomimeStagePalette.BrassMid.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.TheaterComedy,
+                        contentDescription = null,
+                        tint = PantomimeStagePalette.BrassBright,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = roundLabel,
+                        style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 10.5.sp, 13.sp, tabularNums = true),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = PantomimeStagePalette.BrassBright
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (activeTeam != null && state.phase != PantomimePhase.TEAM_SETUP) {
+                    Text(
+                        text = pmTeamCrestGlyph(activeTeam.colorToken),
+                        style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 11.sp, 13.sp),
+                        color = teamAccent
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Text(
+                    text = if (state.phase == PantomimePhase.TEAM_SETUP) {
+                        "پانتومیم تیمی"
+                    } else {
+                        "${activeTeam?.nameFa.orEmpty()} • $actorName"
+                    },
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.labelMedium,
+                        if (isCompact) 11.sp else 12.5.sp,
+                        15.sp
+                    ),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PantomimeStagePalette.IvoryCream,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            if (remainingSec != null) {
+                val urgent = remainingSec <= 10
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (urgent) PantomimeStagePalette.RubyDeep else PantomimeStagePalette.ObsidianDeck,
+                    border = BorderStroke(
+                        1.dp,
+                        if (urgent) PantomimeStagePalette.RubyBright else PantomimeStagePalette.BrassBright.copy(alpha = 0.65f)
+                    )
+                ) {
+                    Text(
+                        text = pmBidiIsolate("${PersianDigits.format(remainingSec)}ث"),
+                        style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 10.5.sp, 13.sp, tabularNums = true),
+                        fontWeight = FontWeight.Black,
+                        color = if (urgent) PantomimeStagePalette.IvoryCream else PantomimeStagePalette.BrassBright,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // Unsized M3 IconButton (>= 48.dp touch target)
+            IconButton(
+                onClick = onOpenRules,
+                modifier = Modifier.testTag("pantomime_rules_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = "راهنمای قوانین پانتومیم",
+                    tint = PantomimeStagePalette.BrassBright,
+                    modifier = Modifier.size(if (isCompact) 20.dp else 22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PantomimeRulesModal(
+    state: PantomimeState,
+    onDismiss: () -> Unit,
+) {
+    PantomimeSiblingModalOverlay(
+        onDismiss = onDismiss,
+        maxWidth = 420.dp,
+        maxHeight = 320.dp
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 600.dp)
-                .align(Alignment.TopCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .testTag("pantomime_rules_modal"),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (state.phase != PantomimePhase.TEAM_SETUP && state.phase != PantomimePhase.MATCH_FINISHED) {
-                PantomimeScoreboardBar(
-                    teams = state.teams,
-                    activeTeamIndex = state.activeTeamIndex,
-                    roundNumber = state.roundNumber,
-                    totalRounds = state.config.roundsPerTeam
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "قوانین اجرای پانتومیم",
+                    style = pmTightTextStyle(MaterialTheme.typography.titleMedium, 16.sp, 20.sp),
+                    fontWeight = FontWeight.Black,
+                    color = PantomimeStagePalette.BrassBright
                 )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "بستن",
+                        tint = PantomimeStagePalette.IvoryCream
+                    )
+                }
             }
-
-            when (state.phase) {
-                PantomimePhase.TEAM_SETUP -> PantomimeTeamSetupSection(
-                    state = state,
-                    onAssignTeam = onAssignTeam,
-                    onChangeTeamCount = onChangeTeamCount,
-                    onStartMatch = onStartMatch
-                )
-
-                PantomimePhase.PICK_CATEGORY_AND_DIFFICULTY -> PantomimePickSection(
-                    state = state,
-                    actorName = actorName,
-                    isLocalActor = isLocalActor,
-                    onSelectCategoryAndDifficulty = onSelectCategoryAndDifficulty
-                )
-
-                PantomimePhase.ACTOR_PREVIEW -> PantomimeActorPreviewSection(
-                    state = state,
-                    actorName = actorName,
-                    isLocalActor = isLocalActor,
-                    onSwapWord = onSwapWord,
-                    onStartActingTimer = onStartActingTimer
-                )
-
-                PantomimePhase.ACTING_LIVE -> PantomimeActingLiveSection(
-                    state = state,
-                    actorName = actorName,
-                    isSharedDevice = isSharedDevice,
-                    isLocalActor = isLocalActor,
-                    logicalNowMs = logicalNowMs,
-                    onMarkGuessed = onMarkGuessed,
-                    onRecordFoul = onRecordFoul,
-                    onSkipTurn = onSkipTurn
-                )
-
-                PantomimePhase.TURN_SUMMARY -> PantomimeTurnSummarySection(
-                    state = state,
-                    onNextTurn = onNextTurn
-                )
-
-                PantomimePhase.MATCH_FINISHED -> PantomimeFinishedSection(
-                    state = state,
-                    onRematch = onRematch,
-                    onExit = onExit
-                )
+            Text(
+                text = "• اجراکننده فقط با زبان بدن و اشاره کلمه را نشان می‌دهد؛ صحبت کردن، لب‌زدن یا اشاره به حروف خطا است.",
+                style = pmTightTextStyle(MaterialTheme.typography.bodySmall, 12.5.sp, 18.sp),
+                color = PantomimeStagePalette.IvoryCream
+            )
+            Text(
+                text = "• سقف خطا در هر نوبت: ${pmBidiIsolate(PersianDigits.format(state.config.maxFoulsPerTurn))} خطا.",
+                style = pmTightTextStyle(MaterialTheme.typography.bodySmall, 12.5.sp, 18.sp, tabularNums = true),
+                color = PantomimeStagePalette.TextMutedWarm
+            )
+            Text(
+                text = "• تعویض کلمه قبل از شروع تایمر: ${if (state.config.allowOneWordSwap) "۱ فرصت در هر نوبت" else "غیرفعال"}.",
+                style = pmTightTextStyle(MaterialTheme.typography.bodySmall, 12.5.sp, 18.sp),
+                color = PantomimeStagePalette.TextMutedWarm
+            )
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PantomimeStagePalette.BrassBright,
+                    contentColor = PantomimeStagePalette.WalnutDeep
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Text("متوجه شدم", fontWeight = FontWeight.Black)
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
-        ConfettiCannonOverlay(
-            active = isFinished && animationsEnabled,
-            modifier = Modifier.zIndex(20f)
-        )
     }
 }
 
@@ -195,6 +528,8 @@ fun PantomimeGameplayScreen(
 @Composable
 private fun PantomimeTeamSetupSection(
     state: PantomimeState,
+    isLandscape: Boolean,
+    isCompact: Boolean,
     onAssignTeam: (PlayerId, String) -> Unit,
     onChangeTeamCount: (Int) -> Unit,
     onStartMatch: () -> Unit
@@ -203,129 +538,166 @@ private fun PantomimeTeamSetupSection(
     val allTeamsHaveTwo = state.teams.size >= PantomimeConstants.MIN_TEAMS &&
         state.teams.all { team -> team.memberPlayerIds.count { state.seats[it]?.isActive == true } >= 2 }
 
-    TheaterSpotlightCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "چیدمان تیم‌های پانتومیم",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
-                color = PantomimePalette.IvoryText
-            )
-            Text(
-                text = "هر تیم باید حداقل ۲ بازیکن داشته باشد. روی نام هر بازیکن بزنید تا به تیم بعدی منتقل شود.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = PantomimePalette.IvoryMuted
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    val setupHeader: @Composable () -> Unit = {
+        TheaterSpotlightCard(compact = isLandscape || isCompact) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 10.dp)) {
                 Text(
-                    text = "تعداد تیم:",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = PantomimePalette.StageGold
+                    text = "چیدمان تیم‌های پانتومیم",
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.headlineSmall,
+                        if (isLandscape || isCompact) 16.sp else 20.sp,
+                        if (isLandscape || isCompact) 20.sp else 25.sp
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = PantomimeStagePalette.IvoryCream
                 )
-                (PantomimeConstants.MIN_TEAMS..PantomimeConstants.MAX_TEAMS).forEach { count ->
-                    val supported = activePlayersCount >= count * 2
-                    FilterChip(
-                        selected = state.teams.size == count,
-                        onClick = { if (supported) onChangeTeamCount(count) },
-                        enabled = supported,
-                        label = {
-                            Text(
-                                text = "${PersianDigits.format(count)} تیم",
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PantomimePalette.StageGold,
-                            selectedLabelColor = PantomimePalette.VelvetDeep,
-                            labelColor = PantomimePalette.IvoryText
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("pantomime_team_count_$count")
+                Text(
+                    text = "هر تیم حداقل ۲ بازیکن دارد. روی نام هر بازیکن بزنید تا به تیم بعدی منتقل شود.",
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.bodySmall,
+                        if (isLandscape || isCompact) 11.sp else 12.5.sp,
+                        if (isLandscape || isCompact) 15.sp else 18.sp
+                    ),
+                    color = PantomimeStagePalette.TextMutedWarm
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "تعداد تیم:",
+                        style = pmTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
+                        color = PantomimeStagePalette.BrassBright
                     )
+                    (PantomimeConstants.MIN_TEAMS..PantomimeConstants.MAX_TEAMS).forEach { count ->
+                        val supported = activePlayersCount >= count * 2
+                        FilterChip(
+                            selected = state.teams.size == count,
+                            onClick = { if (supported) onChangeTeamCount(count) },
+                            enabled = supported,
+                            label = {
+                                Text(
+                                    text = "${pmBidiIsolate(PersianDigits.format(count))} تیم",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PantomimeStagePalette.BrassBright,
+                                selectedLabelColor = PantomimeStagePalette.WalnutDeep,
+                                labelColor = PantomimeStagePalette.IvoryCream
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("pantomime_team_count_$count")
+                        )
+                    }
                 }
             }
         }
     }
 
-    state.teams.forEachIndexed { idx, team ->
-        val accent = PantomimePalette.teamColor(team.colorToken)
-        val nextTeam = state.teams[(idx + 1) % state.teams.size]
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = PantomimePalette.VelvetCard,
-            border = BorderStroke(1.2.dp, accent.copy(alpha = 0.65f))
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
+    val startButton: @Composable () -> Unit = {
+        BeveledGameButton(
+            text = "شروع مسابقه پانتومیم",
+            onClick = onStartMatch,
+            enabled = allTeamsHaveTwo,
+            icon = Icons.Filled.PlayArrow,
+            topColor = PantomimeStagePalette.BrassBright,
+            bottomLipColor = PantomimeStagePalette.BrassDeep,
+            contentColor = PantomimeStagePalette.WalnutDeep,
+            cornerRadius = 16.dp,
+            lipDepth = 5.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("pantomime_start_match_button")
+        )
+    }
+
+    val teamCards: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 10.dp)) {
+            state.teams.forEachIndexed { idx, team ->
+                val accent = PantomimePalette.teamColor(team.colorToken)
+                val nextTeam = state.teams[(idx + 1) % state.teams.size]
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    shape = RoundedCornerShape(16.dp),
+                    color = PantomimeStagePalette.WalnutCard,
+                    border = BorderStroke(1.3.dp, accent.copy(alpha = 0.65f))
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .background(accent, CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = team.nameFa,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = PantomimePalette.IvoryText
-                        )
-                    }
-                    Text(
-                        text = "${PersianDigits.format(team.memberPlayerIds.size)} نفر",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (team.memberPlayerIds.size >= 2) {
-                            PantomimePalette.IvoryMuted
-                        } else {
-                            Color(0xFFFCA5A5)
-                        }
-                    )
-                }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    team.memberPlayerIds.forEach { pid ->
-                        val seat = state.seats[pid] ?: return@forEach
-                        Surface(
-                            onClick = { onAssignTeam(pid, nextTeam.teamId) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = accent.copy(alpha = 0.20f),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.50f)),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("pantomime_player_chip_${pid.value}")
+                    Column(
+                        modifier = Modifier.padding(if (isLandscape || isCompact) 8.dp else 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = seat.displayName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PantomimePalette.IvoryText
+                                    text = pmTeamCrestGlyph(team.colorToken),
+                                    style = pmTightTextStyle(MaterialTheme.typography.labelMedium, 12.sp, 14.sp),
+                                    color = accent
                                 )
-                                Icon(
-                                    imageVector = Icons.Filled.SwapHoriz,
-                                    contentDescription = "انتقال به تیم دیگر",
-                                    tint = PantomimePalette.IvoryMuted,
-                                    modifier = Modifier.size(16.dp)
+                                Text(
+                                    text = team.nameFa,
+                                    style = pmTightTextStyle(
+                                        MaterialTheme.typography.titleSmall,
+                                        if (isLandscape || isCompact) 13.sp else 15.sp,
+                                        18.sp
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = PantomimeStagePalette.IvoryCream
                                 )
+                            }
+                            Text(
+                                text = "${pmBidiIsolate(PersianDigits.format(team.memberPlayerIds.size))} نفر",
+                                style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 11.sp, 14.sp, tabularNums = true),
+                                color = if (team.memberPlayerIds.size >= 2) {
+                                    PantomimeStagePalette.TextMutedWarm
+                                } else {
+                                    PantomimeStagePalette.RubyBright
+                                }
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            team.memberPlayerIds.forEach { pid ->
+                                val seat = state.seats[pid] ?: return@forEach
+                                Surface(
+                                    onClick = { onAssignTeam(pid, nextTeam.teamId) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = accent.copy(alpha = 0.22f),
+                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("pantomime_player_chip_${pid.value}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(
+                                            text = seat.displayName,
+                                            style = pmTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = PantomimeStagePalette.IvoryCream
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Filled.SwapHoriz,
+                                            contentDescription = "انتقال به تیم دیگر",
+                                            tint = PantomimeStagePalette.TextMutedWarm,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -334,26 +706,29 @@ private fun PantomimeTeamSetupSection(
         }
     }
 
-    Button(
-        onClick = onStartMatch,
-        enabled = allTeamsHaveTwo,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PantomimePalette.StageGold,
-            contentColor = PantomimePalette.VelvetDeep
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .testTag("pantomime_start_match_button")
-    ) {
-        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "شروع مسابقه پانتومیم",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Black
-        )
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.weight(0.46f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                setupHeader()
+                startButton()
+            }
+            Column(modifier = Modifier.weight(0.54f)) {
+                teamCards()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)) {
+            setupHeader()
+            teamCards()
+            startButton()
+        }
     }
 }
 
@@ -363,6 +738,9 @@ private fun PantomimePickSection(
     state: PantomimeState,
     actorName: String,
     isLocalActor: Boolean,
+    isLandscape: Boolean,
+    isCompact: Boolean,
+    onLightTap: () -> Unit,
     onSelectCategoryAndDifficulty: (PantomimeCategory, PantomimeDifficulty) -> Unit
 ) {
     val enabledCategories = remember(state.config.enabledCategories) {
@@ -377,64 +755,82 @@ private fun PantomimePickSection(
     val activeTeam = state.activeTeam
     val teamAccent = PantomimePalette.teamColor(activeTeam?.colorToken ?: "gold")
 
-    TheaterSpotlightCard(highlightColor = teamAccent) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "نوبت ${activeTeam?.nameFa ?: "تیم فعال"} • اجراکننده: $actorName",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = PantomimePalette.IvoryText
-            )
-            Text(
-                text = if (isLocalActor) {
-                    "دسته‌بندی و سطح سختی واژه این نوبت را انتخاب کنید."
-                } else {
-                    "منتظر بمانید تا $actorName دسته و سطح سختی را انتخاب کند..."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = PantomimePalette.IvoryMuted
-            )
+    val stageBanner: @Composable () -> Unit = {
+        TheaterSpotlightCard(highlightColor = teamAccent, compact = isLandscape || isCompact) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 4.dp else 6.dp)) {
+                Text(
+                    text = "نوبت ${activeTeam?.nameFa ?: "تیم فعال"} • اجراکننده: $actorName",
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.titleMedium,
+                        if (isLandscape || isCompact) 13.5.sp else 16.sp,
+                        if (isLandscape || isCompact) 17.sp else 21.sp
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = PantomimeStagePalette.IvoryCream
+                )
+                Text(
+                    text = if (isLocalActor) {
+                        "دسته‌بندی و سطح امتیاز واژه این نوبت را انتخاب کنید."
+                    } else {
+                        "منتظر بمانید تا $actorName دسته و سطح سختی را انتخاب کند..."
+                    },
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.bodySmall,
+                        if (isLandscape || isCompact) 11.sp else 12.5.sp,
+                        if (isLandscape || isCompact) 14.sp else 17.sp
+                    ),
+                    color = PantomimeStagePalette.TextMutedWarm
+                )
+            }
         }
     }
 
-    if (isLocalActor) {
+    val categoryPanel: @Composable () -> Unit = {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = PantomimePalette.VelvetCard,
-            border = BorderStroke(1.dp, PantomimePalette.VelvetBorder)
+            shape = RoundedCornerShape(16.dp),
+            color = PantomimeStagePalette.WalnutCard,
+            border = BorderStroke(1.2.dp, PantomimePalette.VelvetBorder)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(if (isLandscape || isCompact) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 4.dp else 8.dp)
             ) {
                 Text(
                     text = "۱. انتخاب دسته‌بندی",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = pmTightTextStyle(MaterialTheme.typography.titleSmall, if (isCompact) 11.5.sp else 13.sp, 16.sp),
                     fontWeight = FontWeight.Bold,
-                    color = PantomimePalette.StageGold
+                    color = PantomimeStagePalette.BrassBright
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     enabledCategories.forEach { cat ->
                         val isSelected = selectedCategory == cat
                         FilterChip(
                             selected = isSelected,
-                            onClick = { selectedCategory = cat },
+                            onClick = {
+                                onLightTap()
+                                selectedCategory = cat
+                            },
                             label = {
                                 Text(
                                     text = cat.labelFa,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    style = pmTightTextStyle(
+                                        MaterialTheme.typography.labelMedium,
+                                        if (isCompact) 10.sp else 11.5.sp,
+                                        14.sp
+                                    ),
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = PantomimePalette.StageGold,
-                                selectedLabelColor = PantomimePalette.VelvetDeep,
-                                labelColor = PantomimePalette.IvoryText
+                                selectedContainerColor = PantomimeStagePalette.BrassBright,
+                                selectedLabelColor = PantomimeStagePalette.WalnutDeep,
+                                labelColor = PantomimeStagePalette.IvoryCream
                             ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -444,65 +840,84 @@ private fun PantomimePickSection(
                 }
             }
         }
+    }
 
+    val difficultyPanel: @Composable () -> Unit = {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = PantomimePalette.VelvetCard,
-            border = BorderStroke(1.dp, PantomimePalette.VelvetBorder)
+            shape = RoundedCornerShape(16.dp),
+            color = PantomimeStagePalette.WalnutCard,
+            border = BorderStroke(1.2.dp, PantomimePalette.VelvetBorder)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(if (isLandscape || isCompact) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 4.dp else 8.dp)
             ) {
                 Text(
                     text = "۲. انتخاب سختی و امتیاز",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = pmTightTextStyle(MaterialTheme.typography.titleSmall, if (isCompact) 11.5.sp else 13.sp, 16.sp),
                     fontWeight = FontWeight.Bold,
-                    color = PantomimePalette.StageGold
+                    color = PantomimeStagePalette.BrassBright
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PantomimeDifficulty.entries.forEach { diff ->
                         val isSelected = selectedDifficulty == diff
                         val accent = PantomimePalette.difficultyColor(diff)
                         val durationSec = state.config.durationSecFor(diff)
                         Surface(
-                            onClick = { selectedDifficulty = diff },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) accent.copy(alpha = 0.28f) else PantomimePalette.VelvetDeep.copy(alpha = 0.75f),
+                            onClick = {
+                                onLightTap()
+                                selectedDifficulty = diff
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) accent.copy(alpha = 0.28f) else PantomimeStagePalette.ObsidianDeck,
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) accent else Color.White.copy(alpha = 0.22f)
+                                color = if (isSelected) accent else PantomimeStagePalette.BrassMid.copy(alpha = 0.28f)
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 82.dp)
+                                .heightIn(min = if (isLandscape || isCompact) 58.dp else 72.dp)
                                 .testTag("pantomime_difficulty_${diff.wireCode}")
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = if (isCompact) 5.dp else 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                             ) {
                                 Text(
                                     text = diff.labelFa,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = pmTightTextStyle(
+                                        MaterialTheme.typography.titleSmall,
+                                        if (isCompact) 12.sp else 13.5.sp,
+                                        16.sp
+                                    ),
                                     fontWeight = FontWeight.Black,
-                                    color = PantomimePalette.IvoryText
+                                    color = PantomimeStagePalette.IvoryCream
                                 )
                                 Text(
-                                    text = "${PersianDigits.format(diff.points)}+ امتیاز",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "${pmBidiIsolate("+${PersianDigits.format(diff.points)}")} امتیاز",
+                                    style = pmTightTextStyle(
+                                        MaterialTheme.typography.labelLarge,
+                                        if (isCompact) 10.5.sp else 12.sp,
+                                        14.sp,
+                                        tabularNums = true
+                                    ),
                                     fontWeight = FontWeight.Bold,
                                     color = accent
                                 )
                                 Text(
-                                    text = "${PersianDigits.format(durationSec)} ثانیه",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PantomimePalette.IvoryMuted
+                                    text = "${pmBidiIsolate(PersianDigits.format(durationSec))}ث",
+                                    style = pmTightTextStyle(
+                                        MaterialTheme.typography.labelSmall,
+                                        10.sp,
+                                        12.sp,
+                                        tabularNums = true
+                                    ),
+                                    color = PantomimeStagePalette.TextMutedWarm
                                 )
                             }
                         }
@@ -510,24 +925,81 @@ private fun PantomimePickSection(
                 }
             }
         }
+    }
 
-        Button(
+    val confirmButton: @Composable () -> Unit = {
+        BeveledGameButton(
+            text = "دریافت واژه مخفی",
             onClick = { onSelectCategoryAndDifficulty(selectedCategory, selectedDifficulty) },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PantomimePalette.StageGold,
-                contentColor = PantomimePalette.VelvetDeep
-            ),
-            shape = RoundedCornerShape(16.dp),
+            icon = Icons.Filled.Visibility,
+            topColor = PantomimeStagePalette.BrassBright,
+            bottomLipColor = PantomimeStagePalette.BrassDeep,
+            contentColor = PantomimeStagePalette.WalnutDeep,
+            cornerRadius = 16.dp,
+            lipDepth = 5.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
+                .heightIn(min = 48.dp)
                 .testTag("pantomime_confirm_pick_button")
+        )
+    }
+
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Text(
-                text = "دریافت واژه مخفی",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black
+            Column(
+                modifier = Modifier.weight(0.50f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                stageBanner()
+                if (isLocalActor) {
+                    categoryPanel()
+                }
+            }
+            Column(
+                modifier = Modifier.weight(0.50f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PantomimeScoreboardBar(
+                    teams = state.teams,
+                    activeTeamIndex = state.activeTeamIndex,
+                    roundNumber = state.roundNumber,
+                    totalRounds = state.config.roundsPerTeam,
+                    compact = true,
+                    showRoundHeader = false
+                )
+                if (isLocalActor) {
+                    difficultyPanel()
+                    confirmButton()
+                } else {
+                    TheaterMaskedWordCard(
+                        subtitleFa = "$actorName در حال انتخاب موضوع و امتیاز است...",
+                        category = null,
+                        difficulty = selectedDifficulty,
+                        compact = true
+                    )
+                }
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 10.dp)) {
+            PantomimeScoreboardBar(
+                teams = state.teams,
+                activeTeamIndex = state.activeTeamIndex,
+                roundNumber = state.roundNumber,
+                totalRounds = state.config.roundsPerTeam,
+                compact = isCompact,
+                showRoundHeader = !isCompact
             )
+            stageBanner()
+            if (isLocalActor) {
+                categoryPanel()
+                difficultyPanel()
+                confirmButton()
+            }
         }
     }
 }
@@ -537,179 +1009,188 @@ private fun PantomimeActorPreviewSection(
     state: PantomimeState,
     actorName: String,
     isLocalActor: Boolean,
+    isLandscape: Boolean,
+    isCompact: Boolean,
     onSwapWord: () -> Unit,
     onStartActingTimer: () -> Unit
 ) {
-    val activeTeam = state.activeTeam
-    val teamAccent = PantomimePalette.teamColor(activeTeam?.colorToken ?: "gold")
     val word = state.currentWord
     val difficulty = state.selectedDifficulty ?: word?.difficulty ?: PantomimeDifficulty.MEDIUM
     val category = state.selectedCategory ?: word?.category
 
     if (!isLocalActor) {
-        // Anti-leak: non-actors NEVER render currentWord.textFa or hintTagFa anywhere!
-        TheaterSpotlightCard(highlightColor = teamAccent) {
-            Column(
+        // CRITICAL CONFIDENTIALITY: non-actors NEVER emit currentWord.textFa or hintTagFa anywhere!
+        val maskedCard: @Composable () -> Unit = {
+            TheaterMaskedWordCard(
+                subtitleFa = "واژه فقط برای $actorName نمایش داده می‌شود. پس از شروع تایمر آماده حدس‌زدن باشید!",
+                category = category,
+                difficulty = difficulty,
+                compact = isLandscape || isCompact
+            )
+        }
+        if (isLandscape) {
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "واژه مخفی است",
-                    tint = PantomimePalette.StageGold,
-                    modifier = Modifier.size(44.dp)
-                )
-                Text(
-                    text = "$actorName در حال آماده شدن است",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = PantomimePalette.IvoryText,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "واژه فقط برای اجراکننده نمایش داده می‌شود. پس از شروع تایمر آماده حدس‌زدن باشید!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PantomimePalette.IvoryMuted,
-                    textAlign = TextAlign.Center
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(modifier = Modifier.weight(0.55f)) { maskedCard() }
+                Column(
+                    modifier = Modifier.weight(0.45f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (category != null) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = category.labelFa,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = PantomimePalette.IvoryText,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
+                    PantomimeScoreboardBar(
+                        teams = state.teams,
+                        activeTeamIndex = state.activeTeamIndex,
+                        roundNumber = state.roundNumber,
+                        totalRounds = state.config.roundsPerTeam,
+                        compact = true,
+                        showRoundHeader = false
+                    )
+                    TheaterSpotlightCard(compact = true) {
+                        Text(
+                            text = "$actorName در حال آماده شدن است...",
+                            style = pmTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 18.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = PantomimeStagePalette.IvoryCream,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    PantomimeDifficultyBadge(difficulty = difficulty)
                 }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)) {
+                PantomimeScoreboardBar(
+                    teams = state.teams,
+                    activeTeamIndex = state.activeTeamIndex,
+                    roundNumber = state.roundNumber,
+                    totalRounds = state.config.roundsPerTeam,
+                    compact = isCompact,
+                    showRoundHeader = !isCompact
+                )
+                maskedCard()
             }
         }
         return
     }
 
     val canSwap = state.config.allowOneWordSwap && !state.usedSwapThisTurn
-    TheaterSpotlightCard(highlightColor = PantomimePalette.StageGold) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+    val cueCardStage: @Composable () -> Unit = {
+        TheaterSpotlightCard(
+            highlightColor = PantomimeStagePalette.BrassBright,
+            compact = isLandscape || isCompact
         ) {
-            Text(
-                text = "فقط برای شما — $actorName",
-                style = MaterialTheme.typography.labelLarge,
-                color = PantomimePalette.StageGold,
-                fontWeight = FontWeight.Bold
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (category != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White.copy(alpha = 0.14f)
-                    ) {
-                        Text(
-                            text = category.labelFa,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = PantomimePalette.IvoryText,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                PantomimeDifficultyBadge(difficulty = difficulty)
-            }
-
-            Surface(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFFFFF8E8),
-                border = BorderStroke(2.dp, PantomimePalette.StageGoldDeep)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Text(
+                    text = "فقط برای شما — $actorName",
+                    style = pmTightTextStyle(MaterialTheme.typography.labelLarge, if (isCompact) 11.sp else 12.5.sp, 15.sp),
+                    color = PantomimeStagePalette.BrassBright,
+                    fontWeight = FontWeight.Bold
+                )
+                TheaterCueCard(
+                    wordText = word?.textFa.orEmpty(),
+                    hintTag = word?.hintTagFa,
+                    category = category,
+                    difficulty = difficulty,
+                    compact = isLandscape || isCompact
+                )
+                Text(
+                    text = "زمان اجرا: ${pmBidiIsolate(PersianDigits.format(state.turnDurationSec))} ثانیه • سقف خطا: ${pmBidiIsolate(PersianDigits.format(state.config.maxFoulsPerTurn))}",
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.labelMedium,
+                        if (isCompact) 10.5.sp else 12.sp,
+                        15.sp,
+                        tabularNums = true
+                    ),
+                    color = PantomimeStagePalette.TextMutedWarm
+                )
+            }
+        }
+    }
+
+    val previewActions: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 8.dp)) {
+            if (canSwap) {
+                OutlinedButton(
+                    onClick = onSwapWord,
+                    border = BorderStroke(1.3.dp, PantomimeStagePalette.BrassBright),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("pantomime_swap_word_button")
                 ) {
-                    Text(
-                        text = word?.textFa.orEmpty(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black,
-                        color = PantomimePalette.VelvetDeep,
-                        textAlign = TextAlign.Center
+                    Icon(
+                        imageVector = Icons.Filled.SwapHoriz,
+                        contentDescription = null,
+                        tint = PantomimeStagePalette.BrassBright
                     )
-                    if (!word?.hintTagFa.isNullOrBlank()) {
-                        Text(
-                            text = "راهنمای اجرا: ${word.hintTagFa}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF6B3E16),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "تعویض واژه (۱ فرصت)",
+                        style = pmTightTextStyle(MaterialTheme.typography.labelLarge, 12.5.sp, 16.sp),
+                        color = PantomimeStagePalette.BrassBright,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-
-            Text(
-                text = "زمان اجرا: ${PersianDigits.format(state.turnDurationSec)} ثانیه • سقف خطا: ${PersianDigits.format(state.config.maxFoulsPerTurn)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = PantomimePalette.IvoryMuted
+            BeveledGameButton(
+                text = "شروع تایمر اجرا",
+                onClick = onStartActingTimer,
+                icon = Icons.Filled.PlayArrow,
+                topColor = PantomimeStagePalette.EmeraldAccent,
+                bottomLipColor = PantomimeStagePalette.EmeraldDeep,
+                contentColor = Color(0xFF042014),
+                cornerRadius = 16.dp,
+                lipDepth = 5.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("pantomime_start_timer_button")
             )
         }
     }
 
-    if (canSwap) {
-        OutlinedButton(
-            onClick = onSwapWord,
-            border = BorderStroke(1.2.dp, PantomimePalette.StageGold),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("pantomime_swap_word_button")
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.SwapHoriz,
-                contentDescription = null,
-                tint = PantomimePalette.StageGold
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "تعویض واژه (۱ فرصت)",
-                color = PantomimePalette.StageGold,
-                fontWeight = FontWeight.Bold
-            )
+            Box(modifier = Modifier.weight(0.52f)) { cueCardStage() }
+            Column(
+                modifier = Modifier.weight(0.48f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PantomimeScoreboardBar(
+                    teams = state.teams,
+                    activeTeamIndex = state.activeTeamIndex,
+                    roundNumber = state.roundNumber,
+                    totalRounds = state.config.roundsPerTeam,
+                    compact = true,
+                    showRoundHeader = false
+                )
+                previewActions()
+            }
         }
-    }
-
-    Button(
-        onClick = onStartActingTimer,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PantomimePalette.SuccessEmerald,
-            contentColor = Color(0xFF062511)
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .testTag("pantomime_start_timer_button")
-    ) {
-        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "شروع تایمر اجرا",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Black
-        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)) {
+            PantomimeScoreboardBar(
+                teams = state.teams,
+                activeTeamIndex = state.activeTeamIndex,
+                roundNumber = state.roundNumber,
+                totalRounds = state.config.roundsPerTeam,
+                compact = isCompact,
+                showRoundHeader = !isCompact
+            )
+            cueCardStage()
+            previewActions()
+        }
     }
 }
 
@@ -720,6 +1201,11 @@ private fun PantomimeActingLiveSection(
     isSharedDevice: Boolean,
     isLocalActor: Boolean,
     logicalNowMs: Long,
+    isLandscape: Boolean,
+    isCompact: Boolean,
+    animationsEnabled: Boolean,
+    flipDurationMs: Int,
+    onPeekToggle: () -> Unit,
     onMarkGuessed: () -> Unit,
     onRecordFoul: () -> Unit,
     onSkipTurn: () -> Unit
@@ -729,328 +1215,436 @@ private fun PantomimeActingLiveSection(
     val remainingSec = state.remainingTurnSeconds(logicalNowMs) ?: 0
     val word = state.currentWord
     val difficulty = state.selectedDifficulty ?: word?.difficulty ?: PantomimeDifficulty.MEDIUM
+    val category = state.selectedCategory ?: word?.category
     val activeTeam = state.activeTeam
     val teamAccent = PantomimePalette.teamColor(activeTeam?.colorToken ?: "gold")
-    val showWordText = if (isSharedDevice) isWordRevealedForActor else isLocalActor
+    val ringSize = when {
+        isLandscape -> 88.dp
+        isCompact -> 62.dp
+        else -> 108.dp
+    }
 
-    TheaterSpotlightCard(highlightColor = teamAccent) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
+    val stageCard: @Composable () -> Unit = {
+        TheaterSpotlightCard(highlightColor = teamAccent, compact = isLandscape || isCompact) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "اجرای $actorName",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = PantomimePalette.IvoryText
-                )
-                PantomimeDifficultyBadge(difficulty = difficulty)
-            }
-
-            PantomimeCountdownRing(
-                remainingSec = remainingSec,
-                totalSec = state.turnDurationSec
-            )
-
-            PantomimeFoulPipsRow(
-                foulsCount = state.foulsThisTurn,
-                maxFouls = state.config.maxFoulsPerTurn
-            )
-
-            if (isSharedDevice) {
-                val animationsEnabled = LocalTabletopAnimationsEnabled.current
-                val flipMs = if (GamePacingConfig.instantForTests || !animationsEnabled) 0 else 520
-                Card3DFlip(
-                    isFaceUp = isWordRevealedForActor,
-                    flipDurationMs = flipMs,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pantomime_peek_word_button"),
-                    backContent = {
-                        Surface(
-                            onClick = { isWordRevealedForActor = true },
-                            shape = RoundedCornerShape(18.dp),
-                            color = PantomimePalette.VelvetDeep.copy(alpha = 0.90f),
-                            border = BorderStroke(1.5.dp, PantomimePalette.StageGold.copy(alpha = 0.78f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 60.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Visibility,
-                                    contentDescription = "نمایش موقت واژه",
-                                    tint = PantomimePalette.StageGold
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "واژه پنهان است — برای یادآوری بزنید",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = PantomimePalette.StageGold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    },
-                    frontContent = {
-                        Surface(
-                            onClick = { isWordRevealedForActor = false },
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFFFFF8E8),
-                            border = BorderStroke(2.dp, PantomimePalette.StageGoldDeep),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 60.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.VisibilityOff,
-                                    contentDescription = "پنهان‌کردن واژه",
-                                    tint = PantomimePalette.VelvetDeep
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = word?.textFa.orEmpty(),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = PantomimePalette.VelvetDeep,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(
+                    when {
+                        isCompact -> 4.dp
+                        isLandscape -> 6.dp
+                        else -> 10.dp
                     }
                 )
-            } else if (isLocalActor) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFF8E8),
-                    border = BorderStroke(1.5.dp, PantomimePalette.StageGoldDeep)
-                ) {
-                    Text(
-                        text = word?.textFa.orEmpty(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = PantomimePalette.VelvetDeep,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                if (!isCompact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "اجرای $actorName",
+                            style = pmTightTextStyle(
+                                MaterialTheme.typography.titleMedium,
+                                if (isLandscape) 13.sp else 15.5.sp,
+                                18.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = PantomimeStagePalette.IvoryCream,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        PantomimeDifficultyBadge(difficulty = difficulty, compact = isLandscape)
+                    }
+                }
+
+                if (isLandscape || isCompact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PantomimeCountdownRing(
+                            remainingSec = remainingSec,
+                            totalSec = state.turnDurationSec,
+                            ringSize = ringSize
+                        )
+                        PantomimeFoulPipsRow(
+                            foulsCount = state.foulsThisTurn,
+                            maxFouls = state.config.maxFoulsPerTurn,
+                            compact = true
+                        )
+                    }
+                } else {
+                    PantomimeCountdownRing(
+                        remainingSec = remainingSec,
+                        totalSec = state.turnDurationSec,
+                        ringSize = ringSize
+                    )
+                    PantomimeFoulPipsRow(
+                        foulsCount = state.foulsThisTurn,
+                        maxFouls = state.config.maxFoulsPerTurn,
+                        compact = false
                     )
                 }
-            } else {
-                // LAN non-actor anti-leak: never emit word text
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = PantomimePalette.VelvetDeep.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-                ) {
-                    Text(
-                        text = "دسته: ${state.selectedCategory?.labelFa.orEmpty()} — سریع حدس بزنید!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PantomimePalette.IvoryMuted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+
+                if (isSharedDevice) {
+                    Card3DFlip(
+                        isFaceUp = isWordRevealedForActor,
+                        flipDurationMs = if (!animationsEnabled) 0 else flipDurationMs,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pantomime_peek_word_button"),
+                        backContent = {
+                            Surface(
+                                onClick = {
+                                    onPeekToggle()
+                                    isWordRevealedForActor = true
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = PantomimeStagePalette.ObsidianDeck,
+                                border = BorderStroke(1.5.dp, PantomimeStagePalette.BrassBright.copy(alpha = 0.80f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isCompact) 10.dp else 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Visibility,
+                                        contentDescription = "نمایش موقت واژه",
+                                        tint = PantomimeStagePalette.BrassBright,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "واژه پنهان است — برای یادآوری بزنید",
+                                        style = pmTightTextStyle(
+                                            MaterialTheme.typography.labelLarge,
+                                            if (isCompact) 11.sp else 12.5.sp,
+                                            15.sp
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        color = PantomimeStagePalette.BrassBright,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        },
+                        frontContent = {
+                            Surface(
+                                onClick = {
+                                    onPeekToggle()
+                                    isWordRevealedForActor = false
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = PantomimeStagePalette.ParchmentBg,
+                                border = BorderStroke(2.dp, pmBrassBorderBrush()),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isCompact) 10.dp else 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.VisibilityOff,
+                                        contentDescription = "پنهان‌کردن واژه",
+                                        tint = PantomimeStagePalette.InkOnParchment,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = word?.textFa.orEmpty(),
+                                        style = pmTightTextStyle(
+                                            MaterialTheme.typography.titleLarge,
+                                            if (isCompact) 16.sp else 20.sp,
+                                            if (isCompact) 20.sp else 24.sp
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        color = PantomimeStagePalette.InkOnParchment,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    )
+                } else if (isLocalActor) {
+                    TheaterCueCard(
+                        wordText = word?.textFa.orEmpty(),
+                        hintTag = word?.hintTagFa,
+                        category = category,
+                        difficulty = difficulty,
+                        compact = isLandscape || isCompact
+                    )
+                } else {
+                    // CRITICAL CONFIDENTIALITY: LAN non-actor NEVER emits word text or hint!
+                    TheaterMaskedWordCard(
+                        subtitleFa = "دسته: ${category?.labelFa.orEmpty()} — سریع حدس بزنید!",
+                        category = category,
+                        difficulty = difficulty,
+                        compact = true
                     )
                 }
             }
         }
     }
 
-    BeveledGameButton(
-        text = "حدس درست! (${PersianDigits.format(difficulty.points)}+ امتیاز)",
-        onClick = {
-            GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
-            onMarkGuessed()
-        },
-        icon = Icons.Filled.CheckCircle,
-        topColor = Color(0xFF10B981),
-        bottomLipColor = Color(0xFF047857),
-        contentColor = Color.White,
-        cornerRadius = 18.dp,
-        lipDepth = 6.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("pantomime_guessed_button")
-    )
+    val actionDock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 8.dp)) {
+            BeveledGameButton(
+                text = "حدس درست! (${pmBidiIsolate("+${PersianDigits.format(difficulty.points)}")} امتیاز)",
+                onClick = onMarkGuessed,
+                icon = Icons.Filled.CheckCircle,
+                topColor = PantomimeStagePalette.EmeraldAccent,
+                bottomLipColor = PantomimeStagePalette.EmeraldDeep,
+                contentColor = Color.White,
+                cornerRadius = 16.dp,
+                lipDepth = if (isCompact) 4.dp else 5.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("pantomime_guessed_button")
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BeveledGameButton(
+                    text = "خطا!",
+                    onClick = onRecordFoul,
+                    icon = Icons.Filled.Warning,
+                    topColor = Color(0xFFEF4444),
+                    bottomLipColor = PantomimeStagePalette.RubyDeep,
+                    contentColor = Color.White,
+                    cornerRadius = 14.dp,
+                    lipDepth = if (isCompact) 4.dp else 5.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("pantomime_foul_button")
+                )
+                BeveledGameButton(
+                    text = "پاس",
+                    onClick = onSkipTurn,
+                    icon = Icons.Filled.SkipNext,
+                    topColor = PantomimeStagePalette.SkipIndigo,
+                    bottomLipColor = PantomimeStagePalette.SkipIndigoDeep,
+                    contentColor = Color.White,
+                    cornerRadius = 14.dp,
+                    lipDepth = if (isCompact) 4.dp else 5.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("pantomime_skip_button")
+                )
+            }
+        }
+    }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        BeveledGameButton(
-            text = "خطا!",
-            onClick = {
-                GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
-                onRecordFoul()
-            },
-            icon = Icons.Filled.Warning,
-            topColor = Color(0xFFEF4444),
-            bottomLipColor = Color(0xFF991B1B),
-            contentColor = Color.White,
-            cornerRadius = 16.dp,
-            lipDepth = 5.dp,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pantomime_foul_button")
-        )
-        BeveledGameButton(
-            text = "پاس",
-            onClick = {
-                GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
-                onSkipTurn()
-            },
-            icon = Icons.Filled.SkipNext,
-            topColor = Color(0xFF6366F1),
-            bottomLipColor = Color(0xFF3730A3),
-            contentColor = Color.White,
-            cornerRadius = 16.dp,
-            lipDepth = 5.dp,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("pantomime_skip_button")
-        )
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(0.52f)) { stageCard() }
+            Column(
+                modifier = Modifier.weight(0.48f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PantomimeScoreboardBar(
+                    teams = state.teams,
+                    activeTeamIndex = state.activeTeamIndex,
+                    roundNumber = state.roundNumber,
+                    totalRounds = state.config.roundsPerTeam,
+                    compact = true,
+                    showRoundHeader = false
+                )
+                actionDock()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 10.dp)) {
+            PantomimeScoreboardBar(
+                teams = state.teams,
+                activeTeamIndex = state.activeTeamIndex,
+                roundNumber = state.roundNumber,
+                totalRounds = state.config.roundsPerTeam,
+                compact = isCompact,
+                showRoundHeader = !isCompact
+            )
+            stageCard()
+            actionDock()
+        }
     }
 }
 
 @Composable
 private fun PantomimeTurnSummarySection(
     state: PantomimeState,
+    isLandscape: Boolean,
+    isCompact: Boolean,
+    animationsEnabled: Boolean,
     onNextTurn: () -> Unit
 ) {
     val record = state.lastTurnRecord
     val outcomeColor = when (record?.outcome) {
-        PantomimeTurnOutcome.GUESSED_CORRECT -> PantomimePalette.SuccessEmerald
+        PantomimeTurnOutcome.GUESSED_CORRECT -> PantomimeStagePalette.EmeraldAccent
         PantomimeTurnOutcome.FAILED_FOULS,
         PantomimeTurnOutcome.TIME_EXPIRED -> PantomimePalette.DangerCrimson
-        else -> PantomimePalette.WarningAmber
+        else -> PantomimeStagePalette.AmberUrgent
     }
     val actorName = record?.actorPlayerId?.let { state.seats[it]?.displayName } ?: "اجراکننده"
     val teamName = state.teams.firstOrNull { it.teamId == record?.teamId }?.nameFa ?: "تیم"
+    val isLastTurn = state.completedTurnsCount >= state.totalPlannedTurns
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-    TheaterSpotlightCard(highlightColor = outcomeColor) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = record?.outcome?.labelFa ?: "پایان نوبت",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
-                color = outcomeColor
-            )
-            Text(
-                text = "$teamName • $actorName",
-                style = MaterialTheme.typography.titleMedium,
-                color = PantomimePalette.IvoryText
-            )
-            if (record != null) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFF8E8),
-                    modifier = Modifier.fillMaxWidth()
+    val summaryCard: @Composable () -> Unit = {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TheaterSpotlightCard(highlightColor = outcomeColor, compact = isLandscape || isCompact) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 6.dp else 10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = record.word.textFa,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            color = PantomimePalette.VelvetDeep,
-                            textAlign = TextAlign.Center
+                    Text(
+                        text = record?.outcome?.labelFa ?: "پایان نوبت",
+                        style = pmTightTextStyle(
+                            MaterialTheme.typography.headlineSmall,
+                            if (isLandscape || isCompact) 17.sp else 21.sp,
+                            24.sp
+                        ),
+                        fontWeight = FontWeight.Black,
+                        color = outcomeColor
+                    )
+                    Text(
+                        text = "$teamName • $actorName",
+                        style = pmTightTextStyle(
+                            MaterialTheme.typography.titleSmall,
+                            if (isLandscape || isCompact) 12.sp else 14.sp,
+                            17.sp
+                        ),
+                        color = PantomimeStagePalette.IvoryCream
+                    )
+                    if (record != null) {
+                        TheaterCueCard(
+                            wordText = record.word.textFa,
+                            hintTag = null,
+                            category = record.word.category,
+                            difficulty = record.word.difficulty,
+                            compact = isLandscape || isCompact
                         )
-                        Text(
-                            text = "${record.word.category.labelFa} • ${record.word.difficulty.labelFa}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF6B3E16)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            SummaryStatPill(
+                                label = "امتیاز نوبت",
+                                value = pmBidiIsolate(
+                                    if (record.pointsAwarded > 0) "+${PersianDigits.format(record.pointsAwarded)}"
+                                    else PersianDigits.format(record.pointsAwarded)
+                                ),
+                                accent = outcomeColor
+                            )
+                            SummaryStatPill(
+                                label = "خطاها",
+                                value = pmBidiIsolate(PersianDigits.format(record.foulsCount)),
+                                accent = if (record.foulsCount > 0) PantomimePalette.DangerCrimson else PantomimeStagePalette.TextMutedWarm
+                            )
+                            SummaryStatPill(
+                                label = "زمان مانده",
+                                value = pmBidiIsolate("${PersianDigits.format(record.remainingSeconds)}ث"),
+                                accent = PantomimeStagePalette.BrassBright
+                            )
+                        }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    SummaryStatPill(
-                        label = "امتیاز نوبت",
-                        value = if (record.pointsAwarded > 0) "+${PersianDigits.format(record.pointsAwarded)}" else PersianDigits.format(record.pointsAwarded),
-                        accent = outcomeColor
-                    )
-                    SummaryStatPill(
-                        label = "خطاها",
-                        value = PersianDigits.format(record.foulsCount),
-                        accent = if (record.foulsCount > 0) PantomimePalette.DangerCrimson else PantomimePalette.IvoryMuted
-                    )
-                    SummaryStatPill(
-                        label = "زمان مانده",
-                        value = "${PersianDigits.format(record.remainingSeconds)}ث",
-                        accent = PantomimePalette.StageGold
-                    )
-                }
             }
-        }
-        }
-        val animEnabled = LocalTabletopAnimationsEnabled.current
-        if (record != null && record.pointsAwarded != 0 && animEnabled && !GamePacingConfig.instantForTests) {
-            FloatingDeltaPopup(
-                text = if (record.pointsAwarded > 0) {
-                    "+${PersianDigits.format(record.pointsAwarded)} امتیاز!"
-                } else {
-                    "${PersianDigits.format(record.pointsAwarded)} امتیاز"
-                },
-                trigger = "pm_pts_${state.turnNumber}_${record.pointsAwarded}",
-                positive = record.pointsAwarded > 0,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .zIndex(10f)
-            )
+            if (record != null && record.pointsAwarded != 0 && animationsEnabled) {
+                FloatingDeltaPopup(
+                    text = if (record.pointsAwarded > 0) {
+                        "+${PersianDigits.format(record.pointsAwarded)} امتیاز!"
+                    } else {
+                        "${PersianDigits.format(record.pointsAwarded)} امتیاز"
+                    },
+                    trigger = "pm_pts_${state.turnNumber}_${record.pointsAwarded}",
+                    positive = record.pointsAwarded > 0,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(10f)
+                )
+            }
         }
     }
 
-    Button(
-        onClick = onNextTurn,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PantomimePalette.StageGold,
-            contentColor = PantomimePalette.VelvetDeep
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .testTag("pantomime_next_turn_button")
-    ) {
-        Icon(imageVector = Icons.Filled.SkipNext, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        val isLastTurn = state.completedTurnsCount >= state.totalPlannedTurns
-        Text(
+    val nextButton: @Composable () -> Unit = {
+        BeveledGameButton(
             text = if (isLastTurn) "مشاهده نتایج نهایی" else "نوبت بعدی",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Black
+            onClick = onNextTurn,
+            icon = Icons.Filled.SkipNext,
+            topColor = PantomimeStagePalette.BrassBright,
+            bottomLipColor = PantomimeStagePalette.BrassDeep,
+            contentColor = PantomimeStagePalette.WalnutDeep,
+            cornerRadius = 16.dp,
+            lipDepth = 5.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("pantomime_next_turn_button")
         )
+    }
+
+    if (isLandscape) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(0.55f)) { summaryCard() }
+            Column(
+                modifier = Modifier.weight(0.45f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PantomimeScoreboardBar(
+                    teams = state.teams,
+                    activeTeamIndex = state.activeTeamIndex,
+                    roundNumber = state.roundNumber,
+                    totalRounds = state.config.roundsPerTeam,
+                    compact = true,
+                    showRoundHeader = false
+                )
+                nextButton()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)) {
+            PantomimeScoreboardBar(
+                teams = state.teams,
+                activeTeamIndex = state.activeTeamIndex,
+                roundNumber = state.roundNumber,
+                totalRounds = state.config.roundsPerTeam,
+                compact = isCompact,
+                showRoundHeader = !isCompact
+            )
+            summaryCard()
+            nextButton()
+        }
     }
 }
 
 @Composable
 private fun PantomimeFinishedSection(
     state: PantomimeState,
+    isLandscape: Boolean,
+    isCompact: Boolean,
     onRematch: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -1061,112 +1655,148 @@ private fun PantomimeFinishedSection(
         .mapNotNull { state.seats[it]?.displayName }
         .joinToString("، ")
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("pantomime_finished_section"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TheaterSpotlightCard(highlightColor = PantomimePalette.StageGold) {
+    val heroCard: @Composable () -> Unit = {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = PantomimeStagePalette.WalnutCard,
+            border = BorderStroke(2.dp, pmBrassBorderBrush()),
+            shadowElevation = 10.dp
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isLandscape || isCompact) 10.dp else 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 5.dp else 8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = "جام قهرمانی",
-                    tint = PantomimePalette.StageGold,
-                    modifier = Modifier.size(52.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(if (isLandscape || isCompact) 48.dp else 64.dp)
+                        .background(PantomimeStagePalette.BrassMid.copy(alpha = 0.18f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = "جام قهرمانی",
+                        tint = PantomimeStagePalette.BrassBright,
+                        modifier = Modifier.size(if (isLandscape || isCompact) 30.dp else 40.dp)
+                    )
+                }
                 Text(
                     text = if (state.isTie) "تساوی هیجان‌انگیز!" else "برنده: $winnerNames",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = pmTightTextStyle(
+                        MaterialTheme.typography.headlineSmall,
+                        if (isLandscape || isCompact) 16.sp else 21.sp,
+                        if (isLandscape || isCompact) 21.sp else 26.sp
+                    ),
                     fontWeight = FontWeight.Black,
-                    color = PantomimePalette.StageGold,
+                    color = PantomimeStagePalette.BrassBright,
                     textAlign = TextAlign.Center
                 )
                 if (mvpNames.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = PantomimePalette.StageGold.copy(alpha = 0.20f),
-                        border = BorderStroke(1.dp, PantomimePalette.StageGold.copy(alpha = 0.7f))
+                        color = PantomimeStagePalette.BrassMid.copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, PantomimeStagePalette.BrassBright.copy(alpha = 0.72f))
                     ) {
                         Text(
-                            text = "بهترین اجراکننده (MVP): $mvpNames",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = "بهترین اجراکننده: $mvpNames",
+                            style = pmTightTextStyle(
+                                MaterialTheme.typography.labelLarge,
+                                if (isCompact) 10.5.sp else 12.sp,
+                                15.sp
+                            ),
                             fontWeight = FontWeight.Bold,
-                            color = PantomimePalette.IvoryText,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            color = PantomimeStagePalette.IvoryCream,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
         }
+    }
 
-        // Team standings podium
+    val standingsCard: @Composable () -> Unit = {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = PantomimePalette.VelvetCard,
-            border = BorderStroke(1.dp, PantomimePalette.VelvetBorder)
+            shape = RoundedCornerShape(18.dp),
+            color = PantomimeStagePalette.WalnutCard,
+            border = BorderStroke(1.2.dp, PantomimePalette.VelvetBorder)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(if (isLandscape || isCompact) 10.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 5.dp else 7.dp)
             ) {
                 Text(
                     text = "رده‌بندی نهایی تیم‌ها",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = pmTightTextStyle(MaterialTheme.typography.titleSmall, if (isCompact) 12.sp else 13.5.sp, 16.sp),
                     fontWeight = FontWeight.Bold,
-                    color = PantomimePalette.StageGold
+                    color = PantomimeStagePalette.BrassBright
                 )
                 state.teamStandings.forEach { standing ->
-                    val teamColor = PantomimePalette.teamColor(
-                        state.teams.firstOrNull { it.teamId == standing.teamId }?.colorToken ?: "gold"
-                    )
+                    val token = state.teams.firstOrNull { it.teamId == standing.teamId }?.colorToken ?: "gold"
+                    val teamColor = PantomimePalette.teamColor(token)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(teamColor.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .background(teamColor.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = if (isLandscape || isCompact) 6.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = pmTeamCrestGlyph(token),
+                                style = pmTightTextStyle(MaterialTheme.typography.labelMedium, 11.sp, 13.sp),
+                                color = teamColor
+                            )
+                            Text(
+                                text = "${pmBidiIsolate("#${PersianDigits.format(standing.rank)}")}  ${standing.nameFa}",
+                                style = pmTightTextStyle(MaterialTheme.typography.titleSmall, if (isCompact) 12.sp else 13.5.sp, 16.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = PantomimeStagePalette.IvoryCream
+                            )
+                        }
                         Text(
-                            text = "#${PersianDigits.format(standing.rank)}  ${standing.nameFa}",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "${pmBidiIsolate(PersianDigits.format(standing.score))} امتیاز • ${pmBidiIsolate(PersianDigits.format(standing.correctGuesses))} درست",
+                            style = pmTightTextStyle(
+                                MaterialTheme.typography.labelMedium,
+                                if (isCompact) 10.5.sp else 12.sp,
+                                15.sp,
+                                tabularNums = true
+                            ),
                             fontWeight = FontWeight.Bold,
-                            color = PantomimePalette.IvoryText
-                        )
-                        Text(
-                            text = "${PersianDigits.format(standing.score)} امتیاز • ${PersianDigits.format(standing.correctGuesses)} درست",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = PantomimePalette.StageGold
+                            color = PantomimeStagePalette.BrassBright
                         )
                     }
                 }
             }
         }
+    }
 
-        // Turn history log
+    val historyCard: @Composable () -> Unit = {
         if (state.turnHistory.isNotEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = PantomimePalette.VelvetCard,
+                shape = RoundedCornerShape(18.dp),
+                color = PantomimeStagePalette.WalnutCard,
                 border = BorderStroke(1.dp, PantomimePalette.VelvetBorder)
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
                         text = "گزارش نوبت‌ها",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = pmTightTextStyle(MaterialTheme.typography.titleSmall, 12.5.sp, 16.sp),
                         fontWeight = FontWeight.Bold,
-                        color = PantomimePalette.StageGold
+                        color = PantomimeStagePalette.BrassBright
                     )
                     state.turnHistory.forEachIndexed { idx, rec ->
                         if (idx > 0) {
@@ -1176,73 +1806,120 @@ private fun PantomimeFinishedSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 3.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = rec.word.textFa,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = pmTightTextStyle(MaterialTheme.typography.bodySmall, 12.sp, 15.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = PantomimePalette.IvoryText
+                                    color = PantomimeStagePalette.IvoryCream,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "$actor • ${rec.outcome.labelFa}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PantomimePalette.IvoryMuted
+                                    style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 10.sp, 13.sp),
+                                    color = PantomimeStagePalette.TextMutedWarm
                                 )
                             }
                             Text(
-                                text = if (rec.pointsAwarded > 0) "+${PersianDigits.format(rec.pointsAwarded)}" else PersianDigits.format(rec.pointsAwarded),
-                                style = MaterialTheme.typography.titleSmall,
+                                text = pmBidiIsolate(
+                                    if (rec.pointsAwarded > 0) "+${PersianDigits.format(rec.pointsAwarded)}"
+                                    else PersianDigits.format(rec.pointsAwarded)
+                                ),
+                                style = pmTightTextStyle(MaterialTheme.typography.titleSmall, 13.sp, 16.sp, tabularNums = true),
                                 fontWeight = FontWeight.Black,
-                                color = if (rec.pointsAwarded > 0) PantomimePalette.SuccessEmerald else PantomimePalette.IvoryMuted
+                                color = if (rec.pointsAwarded > 0) PantomimeStagePalette.EmeraldAccent else PantomimeStagePalette.TextMutedWarm
                             )
                         }
                     }
                 }
             }
         }
+    }
 
+    val actionButtons: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
+            BeveledGameButton(
+                text = "دست دوباره",
                 onClick = onRematch,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PantomimePalette.StageGold,
-                    contentColor = PantomimePalette.VelvetDeep
-                ),
-                shape = RoundedCornerShape(16.dp),
+                icon = Icons.Filled.Refresh,
+                topColor = PantomimeStagePalette.BrassBright,
+                bottomLipColor = PantomimeStagePalette.BrassDeep,
+                contentColor = PantomimeStagePalette.WalnutDeep,
+                cornerRadius = 14.dp,
+                lipDepth = 4.dp,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("pantomime_rematch_button")
-            ) {
-                Icon(imageVector = Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("بازی مجدد", fontWeight = FontWeight.Black)
-            }
+            )
             OutlinedButton(
                 onClick = onExit,
-                border = BorderStroke(1.2.dp, PantomimePalette.IvoryMuted.copy(alpha = 0.6f)),
-                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.4.dp, PantomimeStagePalette.BrassMid.copy(alpha = 0.78f)),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("pantomime_exit_button")
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = null,
-                    tint = PantomimePalette.IvoryText,
+                    tint = PantomimeStagePalette.IvoryCream,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("خروج", color = PantomimePalette.IvoryText, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "خروج",
+                    style = pmTightTextStyle(MaterialTheme.typography.labelLarge, 13.sp, 16.sp),
+                    color = PantomimeStagePalette.IvoryCream,
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pantomime_finished_section"),
+        verticalArrangement = Arrangement.spacedBy(if (isLandscape || isCompact) 8.dp else 10.dp)
+    ) {
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(0.46f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    heroCard()
+                    actionButtons()
+                }
+                Column(
+                    modifier = Modifier.weight(0.54f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    standingsCard()
+                    historyCard()
+                }
+            }
+        } else {
+            heroCard()
+            standingsCard()
+            actionButtons()
+            historyCard()
         }
     }
 }
@@ -1256,14 +1933,14 @@ private fun SummaryStatPill(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = pmTightTextStyle(MaterialTheme.typography.titleMedium, 15.sp, 18.sp, tabularNums = true),
             fontWeight = FontWeight.Black,
             color = accent
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = PantomimePalette.IvoryMuted
+            style = pmTightTextStyle(MaterialTheme.typography.labelSmall, 10.5.sp, 13.sp),
+            color = PantomimeStagePalette.TextMutedWarm
         )
     }
 }

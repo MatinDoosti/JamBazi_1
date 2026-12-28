@@ -1,7 +1,6 @@
 package com.example.ui.codenames
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -10,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -27,8 +27,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -37,36 +41,29 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,13 +80,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.core.util.PersianDigits
 import com.example.game.codenames.CodenamesCardColor
 import com.example.game.codenames.CodenamesCardState
 import com.example.game.codenames.CodenamesConstants
-import com.example.game.codenames.CodenamesDuetSide
+import com.example.game.codenames.CodenamesMatchFinishReason
 import com.example.game.codenames.CodenamesMatchState
 import com.example.game.codenames.CodenamesMode
 import com.example.game.codenames.CodenamesPhase
@@ -100,23 +99,18 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.components.CompactGamePhaseTimerPill
-import com.example.ui.components.GameMomentBanner
 import com.example.ui.components.LocalTabletopAnimationsEnabled
-import com.example.ui.components.MatchVictoryHeader
 import com.example.ui.components.playableCardLift
 import com.example.ui.components.rememberSyncedCountdownRemainingMs
 import com.example.ui.components.rememberTabletopImpactShakePx
+import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.Card3DFlip
 import com.example.ui.motion.ConfettiCannonOverlay
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
-import com.example.ui.theme.GameSurfaceTheme
-import com.example.ui.theme.GameTableBackground
-import com.example.R
-import com.example.ui.theme.SaffronGold
 import com.example.ui.session.ErrorMessageCard
-import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.CodenamesAssassinDarkFill
 import com.example.ui.theme.CodenamesAssassinDarkOnFill
 import com.example.ui.theme.CodenamesAssassinDarkTint
@@ -231,65 +225,79 @@ fun CodenamesDealingPendingScreen(
     var showLeaveDialog by remember { mutableStateOf(false) }
     BackHandler { showLeaveDialog = true }
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.WOOD_BOARD,
-        backdropDrawableRes = R.drawable.bg_game_codenames,
-        backdropScrimAlpha = 0.28f,
-        modifier = modifier
+    CodenamesTableShell(
+        mood = CodenamesTableMood.BLUE_TURN,
+        modifier = modifier.testTag("codenames_dealing_pending_screen")
     ) {
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("codenames_dealing_pending_screen"),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing
-    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(18.dp),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = CodenamesTablePalette.WalnutCard,
+                border = BorderStroke(1.5.dp, cnBrassBorderBrush()),
+                shadowElevation = 10.dp
             ) {
-                CircularProgressIndicator()
-                Text(
-                    text = "در حال آماده‌سازی نقشه بازی...",
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "بازیکنان حاضر: ${PersianDigits.format(cnState.participants.size)} نفر • واژه‌های کارت: ${PersianDigits.format(CodenamesConstants.BOARD_SIZE)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                OutlinedButton(
-                    onClick = { showLeaveDialog = true },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("خروج از اتاق")
+                    CircularProgressIndicator(
+                        color = CodenamesTablePalette.BrassBright,
+                        trackColor = CodenamesTablePalette.ObsidianPlaque
+                    )
+                    Text(
+                        text = "در حال چیدن کارت‌های عملیات...",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CodenamesTablePalette.IvoryCream,
+                        textAlign = TextAlign.Center
+                    )
+                    val pCount = cnBidiIsolate(PersianDigits.format(cnState.participants.size))
+                    val cCount = cnBidiIsolate(PersianDigits.format(CodenamesConstants.BOARD_SIZE))
+                    Text(
+                        text = "بازیکنان حاضر: $pCount نفر • کارت‌ها: $cCount",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CodenamesTablePalette.TextMutedWarm,
+                        textAlign = TextAlign.Center
+                    )
+                    OutlinedButton(
+                        onClick = { showLeaveDialog = true },
+                        border = BorderStroke(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = CodenamesTablePalette.IvoryCream
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("خروج از اتاق")
+                    }
                 }
             }
         }
-    }
 
-    if (showLeaveDialog) {
-        CodenamesLeaveConfirmDialog(
-            onConfirm = {
-                showLeaveDialog = false
-                onRequestLeaveRoom()
-            },
-            onDismiss = { showLeaveDialog = false }
-        )
-    }
+        if (showLeaveDialog) {
+            CodenamesLeaveConfirmDialog(
+                onConfirm = {
+                    showLeaveDialog = false
+                    onRequestLeaveRoom()
+                },
+                onDismiss = { showLeaveDialog = false }
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CodenamesBoardScreen(
     snapshot: LiveSessionUiSnapshot,
@@ -314,10 +322,10 @@ fun CodenamesBoardScreen(
     var clueWordInput by remember { mutableStateOf("") }
     var selectedClueCount by remember { mutableIntStateOf(2) }
     var showClueHistory by remember { mutableStateOf(false) }
+    val haptics = rememberTabletopHaptics()
 
     BackHandler { showLeaveDialog = true }
 
-    // پاک کردن انتخاب موقت هر زمان کارت کشف یا نوبت عوض شد
     LaunchedEffect(cnState.turnCounter, cnState.pendingRevealCardIndex, cnState.phase) {
         if (cnState.phase != CodenamesPhase.OPERATIVE_GUESS || cnState.pendingRevealCardIndex != null) {
             selectedCardIndex = null
@@ -333,15 +341,23 @@ fun CodenamesBoardScreen(
     val canLocalGuess = cnState.isActiveGuesserForCurrentTurn(snapshot.localPlayerId) &&
         cnState.pendingRevealCardIndex == null
     val localRole = cnState.roleAssignments[snapshot.localPlayerId]
-    val showKeycardColors = localKeycard != null && !hideKeycardOverlay && cnState.phase != CodenamesPhase.MATCH_FINISHED
+    val isMatchFinished = cnState.phase == CodenamesPhase.MATCH_FINISHED
+    // CRITICAL CONFIDENTIALITY: keycard colors ONLY when localKeycard != null (Spymaster) and not hidden
+    val showKeycardColors = localKeycard != null && !hideKeycardOverlay && !isMatchFinished
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val assassinRevealed = cnState.cards.any {
         it.revealedColor == CodenamesCardColor.ASSASSIN || it.isDuetAssassinRevealed
     }
+    val assassinTriggeredEnd = isMatchFinished && (
+        assassinRevealed ||
+            cnState.finishReason == CodenamesMatchFinishReason.CLASSIC_ASSASSIN_HIT ||
+            cnState.finishReason == CodenamesMatchFinishReason.DUET_ASSASSIN_HIT
+        )
+
     val assassinShakePx = rememberTabletopImpactShakePx(
         triggerKey = if (assassinRevealed) "cn_assassin_${cnState.matchId}" else null,
-        amplitudePx = 18f,
-        enabled = animationsEnabled
+        amplitudePx = 16f,
+        enabled = animationsEnabled && !GamePacingConfig.instantForTests
     )
     val assassinVignetteAlpha = remember(cnState.matchId) { Animatable(0f) }
     var seenInitialAssassin by remember(cnState.matchId) { mutableStateOf(false) }
@@ -350,480 +366,551 @@ fun CodenamesBoardScreen(
             seenInitialAssassin = true
             return@LaunchedEffect
         }
-        if (assassinRevealed && animationsEnabled) {
+        if (assassinRevealed && animationsEnabled && !GamePacingConfig.instantForTests) {
+            haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
-            assassinVignetteAlpha.snapTo(0.42f)
+            assassinVignetteAlpha.snapTo(0.38f)
             assassinVignetteAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 780, easing = FastOutSlowInEasing)
             )
         } else {
             assassinVignetteAlpha.snapTo(0f)
         }
     }
 
-    val isMatchFinished = cnState.phase == CodenamesPhase.MATCH_FINISHED
     LaunchedEffect(isMatchFinished) {
         if (isMatchFinished) {
+            haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
         }
     }
-    val targetSpotlightColor = when {
-        isMatchFinished -> SaffronGold
-        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.RED -> palette.redAccent
-        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.BLUE -> palette.blueAccent
-        cnState.config.mode == CodenamesMode.DUET_COOP -> palette.greenAccent
-        else -> palette.blueAccent
-    }
-    val animatedSpotlightColor by animateColorAsState(
-        targetValue = targetSpotlightColor,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-        label = "cn_team_spotlight"
+
+    val tableMood = resolveCodenamesTableMood(
+        mode = cnState.config.mode,
+        currentTeam = cnState.currentTeam,
+        isMatchFinished = isMatchFinished,
+        winningTeam = cnState.winningTeam,
+        duetVictory = cnState.duetVictory,
+        assassinTriggered = assassinTriggeredEnd
     )
 
-    GameTableBackground(
-        theme = GameSurfaceTheme.WOOD_BOARD,
-        backdropDrawableRes = R.drawable.bg_game_codenames,
-        backdropScrimAlpha = 0.28f,
-        modifier = modifier
+    val baseRemainingMs = snapshot.syncedTimerRemainingMsByKey[SyncedTimerKeys.CODENAMES_TURN]
+        ?: cnState.turnTimeRemainingMs(snapshot.currentMonotonicMs)
+    val liveRemainingMs = rememberSyncedCountdownRemainingMs(
+        phaseInstanceKey = "cn:${cnState.matchId}:${cnState.turnCounter}:${cnState.phase}:${cnState.turnPhaseStartedAtLogicalMs}",
+        baseRemainingMs = baseRemainingMs,
+        isActive = baseRemainingMs != null && !isMatchFinished
+    )
+
+    CodenamesTableShell(
+        mood = tableMood,
+        modifier = modifier.testTag("codenames_board_screen")
     ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                androidx.compose.ui.graphics.Brush.radialGradient(
-                    colors = listOf(
-                        (if (isMatchFinished) SaffronGold else animatedSpotlightColor).copy(alpha = if (isMatchFinished) 0.24f else 0.16f),
-                        Color.Transparent
-                    ),
-                    radius = 950f
-                )
-            )
-    )
-    ConfettiCannonOverlay(
-        active = isMatchFinished && animationsEnabled && !GamePacingConfig.instantForTests,
-        modifier = Modifier.zIndex(20f)
-    )
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("codenames_board_screen"),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)
-                ),
-                title = {
-                    Column {
-                        Text(
-                            text = "کدنیمز",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        val roleTitle = localRole?.titleFa ?: "تماشاگر"
-                        Text(
-                            text = "نقش شما: $roleTitle",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    LocalSessionChatAction.current?.invoke()
-                    if (cnState.config.mode == CodenamesMode.DUET_COOP) {
-                        IconButton(
-                            onClick = { showDuetInfoTip = !showDuetInfoTip },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("cn_duet_info_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = "راهنمای حالت دوئت",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    if (localKeycard != null && cnState.phase != CodenamesPhase.MATCH_FINISHED) {
-                        IconButton(
-                            onClick = { hideKeycardOverlay = !hideKeycardOverlay },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("codenames_toggle_keycard_button")
-                        ) {
-                            Icon(
-                                imageVector = if (hideKeycardOverlay) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                contentDescription = if (hideKeycardOverlay) "نمایش نقشه کلید" else "مخفی کردن نقشه کلید",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    if (cnState.phase != CodenamesPhase.MATCH_FINISHED) {
-                        IconButton(
-                            onClick = onProposeEarlyTermination,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("cn_early_term_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Flag,
-                                contentDescription = "پیشنهاد پایان زودهنگام"
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { showLeaveDialog = true },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("cn_leave_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "خروج از اتاق",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Box(
+        ConfettiCannonOverlay(
+            active = isMatchFinished && !assassinTriggeredEnd && animationsEnabled && !GamePacingConfig.instantForTests,
+            modifier = Modifier.zIndex(20f)
+        )
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .graphicsLayer { translationX = assassinShakePx },
-            contentAlignment = Alignment.TopCenter
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+                .graphicsLayer { translationX = assassinShakePx }
         ) {
-            LazyColumn(
+            val isLandscape = maxWidth >= maxHeight
+            val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
+            val compact = isLandscape || isCompactPortrait
+
+            val tileMinHeight = when {
+                isLandscape -> 42.dp
+                isCompactPortrait -> 36.dp
+                else -> 54.dp
+            }
+            val gridSpacing = when {
+                isLandscape -> 4.dp
+                isCompactPortrait -> 3.dp
+                else -> 5.dp
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 760.dp)
-                    .navigationBarsPadding()
-                    .testTag("codenames_board_list"),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .widthIn(max = if (isLandscape) 1080.dp else 720.dp)
+                    .align(Alignment.TopCenter),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
             ) {
+                CodenamesCompactHudBar(
+                    roleTitleFa = localRole?.titleFa ?: "تماشاگر",
+                    compact = compact,
+                    showDuetInfoButton = cnState.config.mode == CodenamesMode.DUET_COOP,
+                    onToggleDuetInfo = {
+                        haptics.lightTap()
+                        showDuetInfoTip = !showDuetInfoTip
+                    },
+                    showKeycardToggle = localKeycard != null && !isMatchFinished,
+                    hideKeycardOverlay = hideKeycardOverlay,
+                    onToggleKeycard = {
+                        haptics.lightTap()
+                        hideKeycardOverlay = !hideKeycardOverlay
+                    },
+                    showEarlyTermButton = !isMatchFinished,
+                    onProposeEarlyTermination = onProposeEarlyTermination,
+                    onRequestLeave = { showLeaveDialog = true },
+                    scoreContent = {
+                        if (isLandscape) {
+                            CodenamesInlineScorePlaques(
+                                cnState = cnState,
+                                liveRemainingMs = liveRemainingMs,
+                                compact = true,
+                                palette = palette
+                            )
+                        }
+                    }
+                )
+
                 snapshot.roomState.activeVote?.takeIf { it.isOpen }?.let { vote ->
-                    item(key = "early_vote") {
-                        CodenamesEarlyTerminationBanner(
-                            vote = vote,
-                            localPlayerId = snapshot.localPlayerId,
-                            onVote = onCastEarlyTerminationVote
-                        )
-                    }
-                }
-
-                // ۱. نوار امتیاز / وضعیت مأموران + تایمر
-                item(key = "scoreboard_bar") {
-                    CodenamesScoreboardBar(
-                        cnState = cnState,
-                        nowLogicalMs = snapshot.currentMonotonicMs,
-                        syncedTurnRemainingMs = snapshot.syncedTimerRemainingMsByKey[SyncedTimerKeys.CODENAMES_TURN],
-                        palette = palette
-                    )
-                }
-
-                if (cnState.config.mode == CodenamesMode.DUET_COOP && showDuetInfoTip && cnState.phase != CodenamesPhase.MATCH_FINISHED) {
-                    item(key = "duet_info_tip") {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("cn_duet_info_tip")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                    Text(
-                                        text = "حالت دوئت: نقشه هر طرف متفاوت است (۹ سبز و ۳ قاتل)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { showDuetInfoTip = false },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("cn_duet_info_dismiss_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "بستن راهنما",
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ۲. بنر وضعیت نوبت و سرنخ فعال
-                item(key = "turn_banner") {
-                    CodenamesTurnAndClueBanner(
-                        cnState = cnState,
+                    CodenamesEarlyTerminationBanner(
+                        vote = vote,
                         localPlayerId = snapshot.localPlayerId,
-                        localKeycard = localKeycard,
-                        hideKeycardOverlay = hideKeycardOverlay,
-                        palette = palette
+                        onVote = onCastEarlyTerminationVote
                     )
                 }
 
-                if (!errorFa.isNullOrBlank()) {
-                    item(key = "err_banner") {
-                        ErrorMessageCard(message = errorFa, testTag = "cn_board_error_banner")
-                    }
-                }
-
-                // ۳. شبکه ۵×۵ کارت‌های فارسی
-                item(key = "board_grid") {
-                    CodenamesFiveByFiveGrid(
-                        cnState = cnState,
-                        localKeycard = if (showKeycardColors) localKeycard else null,
-                        selectedCardIndex = selectedCardIndex,
-                        canInteractWithBoard = canLocalGuess,
-                        palette = palette,
-                        onCardTapped = { idx ->
-                            selectedCardIndex = if (selectedCardIndex == idx) null else idx
-                        }
+                if (cnState.config.mode == CodenamesMode.DUET_COOP && showDuetInfoTip && !isMatchFinished) {
+                    CodenamesDuetTipStrip(
+                        onDismiss = { showDuetInfoTip = false }
                     )
                 }
 
-                // ۴. پنل سرنخ‌دادن سرگروه (فقط برای سرگروه نوبت فعلی)
-                if (canLocalSubmitClue) {
-                    item(key = "spymaster_clue_panel") {
-                        SpymasterClueInputCard(
-                            clueWord = clueWordInput,
-                            selectedCount = selectedClueCount,
-                            onClueWordChanged = { clueWordInput = it.take(24) },
-                            onSelectCount = { selectedClueCount = it },
-                            onSubmit = { onSubmitClue(clueWordInput, selectedClueCount) }
-                        )
-                    }
-                }
-
-                // ۵. پنل عمل هم‌تیمی‌ها برای پیشنهاد یا تأیید نهایی کارت + پایان نوبت
-                if (canLocalGuess) {
-                    item(key = "operative_actions") {
-                        val selectedCard = selectedCardIndex?.let { cnState.cards.getOrNull(it) }
-                        OperativeActionBar(
-                            selectedCard = selectedCard,
-                            guessesRemaining = cnState.guessesRemaining,
-                            guessesMadeThisTurn = cnState.guessesMadeThisTurn,
-                            localPlayerId = snapshot.localPlayerId,
-                            onToggleSuggestion = {
-                                selectedCard?.let { onToggleSuggestion(it.index) }
-                            },
-                            onConfirmGuess = {
-                                selectedCard?.let {
-                                    GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
-                                    onConfirmGuess(it.index)
-                                    selectedCardIndex = null
+                if (isLandscape) {
+                    // میز عملیات دو-بخشی در افقی (Zero-Scroll Operations Desk)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(0.62f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CodenamesFiveByFiveGrid(
+                                cnState = cnState,
+                                localKeycard = if (showKeycardColors) localKeycard else null,
+                                selectedCardIndex = selectedCardIndex,
+                                canInteractWithBoard = canLocalGuess,
+                                palette = palette,
+                                tileMinHeight = tileMinHeight,
+                                spacing = gridSpacing,
+                                compact = true,
+                                onCardTapped = { idx ->
+                                    haptics.lightTap()
+                                    selectedCardIndex = if (selectedCardIndex == idx) null else idx
                                 }
-                            },
-                            onEndGuessTurn = onEndGuessTurn
-                        )
-                    }
-                }
-
-                // ۶. کارت پایان بازی و جدول رده‌بندی
-                if (cnState.phase == CodenamesPhase.MATCH_FINISHED) {
-                    item(key = "match_finished") {
-                        CodenamesMatchFinishedCard(
-                            cnState = cnState,
-                            palette = palette
-                        )
-                    }
-                    item(key = "match_finished_return_cta") {
-                        Button(
-                            onClick = onReturnToLobby,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 50.dp)
-                                .testTag("cn_return_to_lobby_button")
-                        ) {
-                            Icon(Icons.Filled.Home, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("بازگشت به لابی اتاق")
+                            )
                         }
-                    }
-                }
 
-                // ۷. تاریخچه سرنخ‌ها (بازشو)
-                if (cnState.clueHistory.isNotEmpty()) {
-                    item(key = "clue_history") {
-                        OutlinedCard(
-                            onClick = { showClueHistory = !showClueHistory },
+                        Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("cn_clue_history_toggle"),
-                            shape = MaterialTheme.shapes.medium
+                                .weight(0.38f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.History,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = "تاریخچه سرنخ‌ها (${PersianDigits.format(cnState.clueHistory.size)})",
-                                            style = MaterialTheme.typography.titleSmall
-                                        )
+                            if (isMatchFinished) {
+                                CodenamesMatchFinishedCard(
+                                    cnState = cnState,
+                                    palette = palette,
+                                    compact = true
+                                )
+                                CodenamesResultsActionRow(
+                                    onPlayAgain = {
+                                        haptics.accentPulse()
+                                        onReturnToLobby()
+                                    },
+                                    onExit = { showLeaveDialog = true },
+                                    compact = true
+                                )
+                            } else {
+                                CodenamesTurnAndClueBanner(
+                                    cnState = cnState,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    localKeycard = localKeycard,
+                                    hideKeycardOverlay = hideKeycardOverlay,
+                                    palette = palette,
+                                    compact = true
+                                )
+                            }
+
+                            if (!errorFa.isNullOrBlank()) {
+                                ErrorMessageCard(message = errorFa, testTag = "cn_board_error_banner")
+                            }
+
+                            if (canLocalSubmitClue) {
+                                SpymasterClueInputCard(
+                                    clueWord = clueWordInput,
+                                    selectedCount = selectedClueCount,
+                                    compact = true,
+                                    onClueWordChanged = { clueWordInput = it.take(24) },
+                                    onSelectCount = {
+                                        haptics.lightTap()
+                                        selectedClueCount = it
+                                    },
+                                    onSubmit = {
+                                        haptics.accentPulse()
+                                        onSubmitClue(clueWordInput, selectedClueCount)
                                     }
-                                    Icon(
-                                        imageVector = if (showClueHistory) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                        contentDescription = null
-                                    )
-                                }
-                                if (showClueHistory) {
-                                    Column(
-                                        modifier = Modifier.testTag("cn_clue_history_list"),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        cnState.clueHistory.asReversed().forEach { entry ->
-                                            val sideLabel = when {
-                                                entry.team != null -> entry.team.titleFa
-                                                entry.duetSide != null -> entry.duetSide.titleFa
-                                                else -> ""
-                                            }
-                                            Text(
-                                                text = "نوبت ${PersianDigits.format(entry.turnNumber)} ($sideLabel): «${entry.wordFa}» — ${entry.displayCountFa}",
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
+                                )
+                            }
+
+                            if (canLocalGuess) {
+                                val selectedCard = selectedCardIndex?.let { cnState.cards.getOrNull(it) }
+                                OperativeActionBar(
+                                    selectedCard = selectedCard,
+                                    guessesRemaining = cnState.guessesRemaining,
+                                    guessesMadeThisTurn = cnState.guessesMadeThisTurn,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    compact = true,
+                                    onToggleSuggestion = {
+                                        haptics.lightTap()
+                                        selectedCard?.let { onToggleSuggestion(it.index) }
+                                    },
+                                    onConfirmGuess = {
+                                        selectedCard?.let {
+                                            haptics.accentPulse()
+                                            GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+                                            onConfirmGuess(it.index)
+                                            selectedCardIndex = null
                                         }
+                                    },
+                                    onEndGuessTurn = {
+                                        haptics.accentPulse()
+                                        onEndGuessTurn()
                                     }
-                                }
+                                )
+                            }
+
+                            if (cnState.clueHistory.isNotEmpty()) {
+                                CodenamesClueHistoryCard(
+                                    cnState = cnState,
+                                    expanded = showClueHistory,
+                                    onToggle = {
+                                        haptics.lightTap()
+                                        showClueHistory = !showClueHistory
+                                    },
+                                    compact = true
+                                )
                             }
                         }
                     }
-                }
+                } else {
+                    // پرتره و پرتره فشرده (حفظ testTag("codenames_board_list") برای سازگاری تست‌ها)
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .testTag("codenames_board_list"),
+                        contentPadding = PaddingValues(bottom = if (compact) 4.dp else 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
+                    ) {
+                        if (isMatchFinished) {
+                            // در پایان بازی، کارت پیروزی و دکمه‌های «دست دوباره / خروج» بالای صفحه و بدون نیاز به اسکرول قرار می‌گیرند
+                            item(key = "match_finished") {
+                                CodenamesMatchFinishedCard(
+                                    cnState = cnState,
+                                    palette = palette,
+                                    compact = compact
+                                )
+                            }
+                            item(key = "match_finished_return_cta") {
+                                CodenamesResultsActionRow(
+                                    onPlayAgain = {
+                                        haptics.accentPulse()
+                                        onReturnToLobby()
+                                    },
+                                    onExit = { showLeaveDialog = true },
+                                    compact = compact
+                                )
+                            }
+                        }
 
-                item(key = "bottom_pad") {
-                    Spacer(modifier = Modifier.height(14.dp))
+                        item(key = "scoreboard_bar") {
+                            CodenamesScoreboardBar(
+                                cnState = cnState,
+                                liveRemainingMs = liveRemainingMs,
+                                palette = palette,
+                                compact = compact
+                            )
+                        }
+
+                        if (!isMatchFinished) {
+                            item(key = "turn_banner") {
+                                CodenamesTurnAndClueBanner(
+                                    cnState = cnState,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    localKeycard = localKeycard,
+                                    hideKeycardOverlay = hideKeycardOverlay,
+                                    palette = palette,
+                                    compact = compact
+                                )
+                            }
+                        }
+
+                        if (!errorFa.isNullOrBlank()) {
+                            item(key = "err_banner") {
+                                ErrorMessageCard(message = errorFa, testTag = "cn_board_error_banner")
+                            }
+                        }
+
+                        item(key = "board_grid") {
+                            CodenamesFiveByFiveGrid(
+                                cnState = cnState,
+                                localKeycard = if (showKeycardColors) localKeycard else null,
+                                selectedCardIndex = selectedCardIndex,
+                                canInteractWithBoard = canLocalGuess,
+                                palette = palette,
+                                tileMinHeight = tileMinHeight,
+                                spacing = gridSpacing,
+                                compact = compact,
+                                onCardTapped = { idx ->
+                                    haptics.lightTap()
+                                    selectedCardIndex = if (selectedCardIndex == idx) null else idx
+                                }
+                            )
+                        }
+
+                        if (canLocalSubmitClue) {
+                            item(key = "spymaster_clue_panel") {
+                                SpymasterClueInputCard(
+                                    clueWord = clueWordInput,
+                                    selectedCount = selectedClueCount,
+                                    compact = compact,
+                                    onClueWordChanged = { clueWordInput = it.take(24) },
+                                    onSelectCount = {
+                                        haptics.lightTap()
+                                        selectedClueCount = it
+                                    },
+                                    onSubmit = {
+                                        haptics.accentPulse()
+                                        onSubmitClue(clueWordInput, selectedClueCount)
+                                    }
+                                )
+                            }
+                        }
+
+                        if (canLocalGuess) {
+                            item(key = "operative_actions") {
+                                val selectedCard = selectedCardIndex?.let { cnState.cards.getOrNull(it) }
+                                OperativeActionBar(
+                                    selectedCard = selectedCard,
+                                    guessesRemaining = cnState.guessesRemaining,
+                                    guessesMadeThisTurn = cnState.guessesMadeThisTurn,
+                                    localPlayerId = snapshot.localPlayerId,
+                                    compact = compact,
+                                    onToggleSuggestion = {
+                                        haptics.lightTap()
+                                        selectedCard?.let { onToggleSuggestion(it.index) }
+                                    },
+                                    onConfirmGuess = {
+                                        selectedCard?.let {
+                                            haptics.accentPulse()
+                                            GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+                                            onConfirmGuess(it.index)
+                                            selectedCardIndex = null
+                                        }
+                                    },
+                                    onEndGuessTurn = {
+                                        haptics.accentPulse()
+                                        onEndGuessTurn()
+                                    }
+                                )
+                            }
+                        }
+
+                        if (cnState.clueHistory.isNotEmpty()) {
+                            item(key = "clue_history") {
+                                CodenamesClueHistoryCard(
+                                    cnState = cnState,
+                                    expanded = showClueHistory,
+                                    onToggle = {
+                                        haptics.lightTap()
+                                        showClueHistory = !showClueHistory
+                                    },
+                                    compact = compact
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
 
-    if (assassinVignetteAlpha.value > 0.01f) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.error.copy(alpha = assassinVignetteAlpha.value))
-        )
-    }
+        if (assassinVignetteAlpha.value > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CodenamesTablePalette.RubyAccent.copy(alpha = assassinVignetteAlpha.value))
+            )
+        }
 
-    if (showLeaveDialog) {
-        CodenamesLeaveConfirmDialog(
-            onConfirm = {
-                showLeaveDialog = false
-                onRequestLeaveRoom()
-            },
-            onDismiss = { showLeaveDialog = false }
-        )
+        if (showLeaveDialog) {
+            CodenamesLeaveConfirmDialog(
+                onConfirm = {
+                    showLeaveDialog = false
+                    onRequestLeaveRoom()
+                },
+                onDismiss = { showLeaveDialog = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun CodenamesInlineScorePlaques(
+    cnState: CodenamesMatchState,
+    liveRemainingMs: Long?,
+    compact: Boolean,
+    palette: CodenamesCardPalette
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.testTag("codenames_scoreboard_bar")
+    ) {
+        if (cnState.config.mode == CodenamesMode.CLASSIC_TEAMS) {
+            CodenamesAgentCountPlaque(
+                prefixFa = "قرمز",
+                countText = PersianDigits.format(cnState.redRemaining),
+                fillColor = palette.redFill,
+                borderColor = CodenamesTablePalette.RubyBright.copy(alpha = 0.45f),
+                contentColor = palette.redOnFill,
+                isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.RED,
+                compact = compact,
+                testTag = "cn_red_remaining_badge"
+            )
+            CodenamesAgentCountPlaque(
+                prefixFa = "آبی",
+                countText = PersianDigits.format(cnState.blueRemaining),
+                fillColor = palette.blueFill,
+                borderColor = CodenamesTablePalette.SapphireBright.copy(alpha = 0.45f),
+                contentColor = palette.blueOnFill,
+                isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.BLUE,
+                compact = compact,
+                testTag = "cn_blue_remaining_badge"
+            )
+        } else {
+            CodenamesAgentCountPlaque(
+                prefixFa = "سبز",
+                countText = "${PersianDigits.format(cnState.duetAgentsFound)}/${PersianDigits.format(CodenamesConstants.DUET_TOTAL_GREEN_AGENTS)}",
+                fillColor = palette.greenFill,
+                borderColor = CodenamesTablePalette.EmeraldBright.copy(alpha = 0.45f),
+                contentColor = palette.greenOnFill,
+                isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED,
+                compact = compact,
+                testTag = "cn_duet_progress_badge"
+            )
+            CodenamesAgentCountPlaque(
+                prefixFa = "ژتون",
+                countText = PersianDigits.format(cnState.duetTokensRemaining),
+                fillColor = CodenamesTablePalette.ObsidianPlaque,
+                borderColor = CodenamesTablePalette.BrassMid.copy(alpha = 0.55f),
+                contentColor = CodenamesTablePalette.BrassBright,
+                isActiveTurn = false,
+                compact = compact,
+                testTag = "cn_duet_tokens_badge"
+            )
+        }
+        if (liveRemainingMs != null && cnState.phase != CodenamesPhase.MATCH_FINISHED) {
+            CompactGamePhaseTimerPill(
+                remainingMs = liveRemainingMs,
+                urgentThresholdSec = 10,
+                unitSuffix = "ث",
+                testTag = "codenames_timer_chip"
+            )
+        }
     }
 }
 
 @Composable
 private fun CodenamesScoreboardBar(
     cnState: CodenamesMatchState,
-    nowLogicalMs: Long,
-    syncedTurnRemainingMs: Long?,
-    palette: CodenamesCardPalette
+    liveRemainingMs: Long?,
+    palette: CodenamesCardPalette,
+    compact: Boolean
 ) {
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("codenames_scoreboard_bar"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(12.dp),
+        color = CodenamesTablePalette.WalnutCard.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.46f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = if (compact) 8.dp else 11.dp, vertical = if (compact) 4.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             if (cnState.config.mode == CodenamesMode.CLASSIC_TEAMS) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScorePill(
-                        label = "قرمز: ${PersianDigits.format(cnState.redRemaining)}",
-                        container = palette.redFill,
-                        content = palette.redOnFill,
-                        tag = "cn_red_remaining_badge"
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CodenamesAgentCountPlaque(
+                        prefixFa = "قرمز",
+                        countText = PersianDigits.format(cnState.redRemaining),
+                        fillColor = palette.redFill,
+                        borderColor = CodenamesTablePalette.RubyBright.copy(alpha = 0.45f),
+                        contentColor = palette.redOnFill,
+                        isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.RED,
+                        compact = compact,
+                        testTag = "cn_red_remaining_badge"
                     )
-                    ScorePill(
-                        label = "آبی: ${PersianDigits.format(cnState.blueRemaining)}",
-                        container = palette.blueFill,
-                        content = palette.blueOnFill,
-                        tag = "cn_blue_remaining_badge"
+                    CodenamesAgentCountPlaque(
+                        prefixFa = "آبی",
+                        countText = PersianDigits.format(cnState.blueRemaining),
+                        fillColor = palette.blueFill,
+                        borderColor = CodenamesTablePalette.SapphireBright.copy(alpha = 0.45f),
+                        contentColor = palette.blueOnFill,
+                        isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.BLUE,
+                        compact = compact,
+                        testTag = "cn_blue_remaining_badge"
                     )
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScorePill(
-                        label = "مأمور سبز: ${PersianDigits.format(cnState.duetAgentsFound)}/${PersianDigits.format(CodenamesConstants.DUET_TOTAL_GREEN_AGENTS)}",
-                        container = palette.greenFill,
-                        content = palette.greenOnFill,
-                        tag = "cn_duet_progress_badge"
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CodenamesAgentCountPlaque(
+                        prefixFa = "مأمور سبز",
+                        countText = "${PersianDigits.format(cnState.duetAgentsFound)}/${PersianDigits.format(CodenamesConstants.DUET_TOTAL_GREEN_AGENTS)}",
+                        fillColor = palette.greenFill,
+                        borderColor = CodenamesTablePalette.EmeraldBright.copy(alpha = 0.45f),
+                        contentColor = palette.greenOnFill,
+                        isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED,
+                        compact = compact,
+                        testTag = "cn_duet_progress_badge"
                     )
-                    ScorePill(
-                        label = "ژتون: ${PersianDigits.format(cnState.duetTokensRemaining)}",
-                        container = MaterialTheme.colorScheme.secondaryContainer,
-                        content = MaterialTheme.colorScheme.onSecondaryContainer,
-                        tag = "cn_duet_tokens_badge"
+                    CodenamesAgentCountPlaque(
+                        prefixFa = "ژتون",
+                        countText = PersianDigits.format(cnState.duetTokensRemaining),
+                        fillColor = CodenamesTablePalette.ObsidianPlaque,
+                        borderColor = CodenamesTablePalette.BrassMid.copy(alpha = 0.55f),
+                        contentColor = CodenamesTablePalette.BrassBright,
+                        isActiveTurn = false,
+                        compact = compact,
+                        testTag = "cn_duet_tokens_badge"
                     )
                 }
             }
 
-            val baseRemainingMs = syncedTurnRemainingMs ?: cnState.turnTimeRemainingMs(nowLogicalMs)
-            val liveRemainingMs = rememberSyncedCountdownRemainingMs(
-                phaseInstanceKey = "cn:${cnState.matchId}:${cnState.turnCounter}:${cnState.phase}:${cnState.turnPhaseStartedAtLogicalMs}",
-                baseRemainingMs = baseRemainingMs,
-                isActive = baseRemainingMs != null && cnState.phase != CodenamesPhase.MATCH_FINISHED
-            )
             if (liveRemainingMs != null && cnState.phase != CodenamesPhase.MATCH_FINISHED) {
                 CompactGamePhaseTimerPill(
                     remainingMs = liveRemainingMs,
-                    urgentThresholdSec = 3,
-                    unitSuffix = " ثانیه",
+                    urgentThresholdSec = 10,
+                    unitSuffix = "ث",
                     testTag = "codenames_timer_chip"
                 )
             }
@@ -832,23 +919,59 @@ private fun CodenamesScoreboardBar(
 }
 
 @Composable
-private fun ScorePill(
-    label: String,
-    container: Color,
-    content: Color,
-    tag: String
+private fun CodenamesDuetTipStrip(
+    onDismiss: () -> Unit
 ) {
     Surface(
-        shape = CircleShape,
-        color = container,
-        modifier = Modifier.testTag(tag)
+        shape = RoundedCornerShape(10.dp),
+        color = CodenamesTablePalette.ObsidianDossier,
+        border = BorderStroke(1.dp, CodenamesTablePalette.EmeraldBright.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cn_duet_info_tip")
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = CodenamesTablePalette.EmeraldBright
+                )
+                Text(
+                    text = "دوئت: نقشه هر طرف متفاوت است (۹ سبز و ۳ قاتل)",
+                    style = cnTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp
+                    ),
+                    color = CodenamesTablePalette.IvoryCream,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("cn_duet_info_dismiss_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "بستن راهنما",
+                    modifier = Modifier.size(16.dp),
+                    tint = CodenamesTablePalette.TextMutedWarm
+                )
+            }
+        }
     }
 }
 
@@ -858,13 +981,14 @@ private fun CodenamesTurnAndClueBanner(
     localPlayerId: PlayerId,
     localKeycard: CodenamesPrivateKeycard?,
     hideKeycardOverlay: Boolean,
-    palette: CodenamesCardPalette
+    palette: CodenamesCardPalette,
+    compact: Boolean
 ) {
-    val activeTeamColor = when {
-        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.RED -> palette.redTint
-        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.BLUE -> palette.blueTint
-        cnState.config.mode == CodenamesMode.DUET_COOP -> palette.greenTint
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val activeAccent = when {
+        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.RED -> CodenamesTablePalette.RubyBright
+        cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.BLUE -> CodenamesTablePalette.SapphireBright
+        cnState.config.mode == CodenamesMode.DUET_COOP -> CodenamesTablePalette.EmeraldBright
+        else -> CodenamesTablePalette.BrassBright
     }
 
     val turnText = when (cnState.phase) {
@@ -879,7 +1003,7 @@ private fun CodenamesTurnAndClueBanner(
             } else {
                 val sideLabel = cnState.duetClueGiverSide?.titleFa ?: ""
                 if (cnState.isActiveSpymasterForCurrentTurn(localPlayerId)) {
-                    "نوبت شما ($sideLabel): برای همکار خود سرنخ بفرستید"
+                    "نوبت شما ($sideLabel): سرنخ بفرستید"
                 } else {
                     "در انتظار سرنخ از $sideLabel..."
                 }
@@ -891,26 +1015,26 @@ private fun CodenamesTurnAndClueBanner(
             } else if (cnState.config.mode == CodenamesMode.CLASSIC_TEAMS) {
                 val teamLabel = cnState.currentTeam?.titleFa ?: ""
                 val remText = if (cnState.guessesRemaining == CodenamesConstants.GUESSES_UNLIMITED) {
-                    "حدس نامحدود"
+                    "نامحدود"
                 } else {
-                    "باقی‌مانده: ${PersianDigits.format(cnState.guessesRemaining)} حدس"
+                    "${cnBidiIsolate(PersianDigits.format(cnState.guessesRemaining))} حدس"
                 }
                 if (cnState.isActiveGuesserForCurrentTurn(localPlayerId)) {
                     "نوبت حدس $teamLabel ($remText)"
                 } else {
-                    "بازیکنان $teamLabel در حال حدس زدن هستند ($remText)"
+                    "حدس تیم $teamLabel ($remText)"
                 }
             } else {
                 val guesserSide = cnState.duetClueGiverSide?.opposite()?.titleFa ?: ""
                 val remText = if (cnState.guessesRemaining == CodenamesConstants.GUESSES_UNLIMITED) {
-                    "حدس نامحدود"
+                    "نامحدود"
                 } else {
-                    "باقی‌مانده: ${PersianDigits.format(cnState.guessesRemaining)} حدس"
+                    "${cnBidiIsolate(PersianDigits.format(cnState.guessesRemaining))} حدس"
                 }
                 if (cnState.isActiveGuesserForCurrentTurn(localPlayerId)) {
                     "نوبت حدس شما ($guesserSide • $remText)"
                 } else {
-                    "$guesserSide در حال حدس زدن است ($remText)"
+                    "$guesserSide در حال حدس ($remText)"
                 }
             }
         }
@@ -918,64 +1042,124 @@ private fun CodenamesTurnAndClueBanner(
         else -> "آماده‌سازی بازی..."
     }
 
-    OutlinedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("codenames_turn_banner"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.outlinedCardColors(containerColor = activeTeamColor)
+        shape = RoundedCornerShape(12.dp),
+        color = CodenamesTablePalette.ObsidianDossier,
+        border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.55f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = if (compact) 5.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = turnText,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = cnTightTextStyle(
+                    MaterialTheme.typography.titleSmall,
+                    fontSize = if (compact) 11.5.sp else 13.sp,
+                    lineHeight = if (compact) 14.5.sp else 17.sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = CodenamesTablePalette.IvoryCream,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             val clue = cnState.currentClue
             if (clue != null && cnState.phase == CodenamesPhase.OPERATIVE_GUESS) {
-                val clueAccent = when {
-                    cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.RED -> palette.redAccent
-                    cnState.config.mode == CodenamesMode.CLASSIC_TEAMS && cnState.currentTeam == CodenamesTeam.BLUE -> palette.blueAccent
-                    cnState.config.mode == CodenamesMode.DUET_COOP -> palette.greenAccent
-                    else -> MaterialTheme.colorScheme.primary
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = CodenamesTablePalette.WalnutCardInner,
+                    border = BorderStroke(1.2.dp, activeAccent.copy(alpha = 0.72f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("codenames_active_clue_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 9.dp, vertical = if (compact) 4.dp else 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.TouchApp,
+                                contentDescription = null,
+                                tint = activeAccent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "سرنخ فعال: ${clue.wordFa}",
+                                style = cnTightTextStyle(
+                                    MaterialTheme.typography.labelLarge,
+                                    fontSize = if (compact) 11.5.sp else 13.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CodenamesTablePalette.BrassBright,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = activeAccent.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = cnBidiIsolate(clue.displayCountFa),
+                                style = cnTightTextStyle(
+                                    MaterialTheme.typography.labelMedium,
+                                    fontSize = if (compact) 11.sp else 12.sp,
+                                    lineHeight = 14.sp,
+                                    tabularNums = true
+                                ),
+                                fontWeight = FontWeight.Black,
+                                color = activeAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
-                GameMomentBanner(
-                    titleFa = "سرنخ فعال: ${clue.wordFa}",
-                    subtitleFa = "تعداد کارت: ${clue.displayCountFa}",
-                    icon = Icons.Filled.TouchApp,
-                    accentColor = clueAccent,
-                    modifier = Modifier.testTag("codenames_active_clue_banner")
-                )
             }
 
             if (localKeycard != null && hideKeycardOverlay && cnState.phase != CodenamesPhase.MATCH_FINISHED) {
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = CodenamesTablePalette.WalnutCardInner,
+                    border = BorderStroke(0.9.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("codenames_keycard_hidden_banner")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Lock,
                             contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.size(14.dp),
+                            tint = CodenamesTablePalette.BrassBright
                         )
                         Text(
                             text = "نقشه کلید موقتاً مخفی است (ضد نگاه).",
-                            style = MaterialTheme.typography.labelSmall
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp
+                            ),
+                            color = CodenamesTablePalette.TextMutedWarm
                         )
                     }
                 }
@@ -991,18 +1175,23 @@ private fun CodenamesFiveByFiveGrid(
     selectedCardIndex: Int?,
     canInteractWithBoard: Boolean,
     palette: CodenamesCardPalette,
+    tileMinHeight: Dp,
+    spacing: Dp,
+    compact: Boolean,
     onCardTapped: (Int) -> Unit
 ) {
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
-    val boardDealProgress = remember(cnState.matchId) { Animatable(if (animationsEnabled) 0f else 1f) }
+    val boardDealProgress = remember(cnState.matchId) {
+        Animatable(if (animationsEnabled && !GamePacingConfig.instantForTests) 0f else 1f)
+    }
     LaunchedEffect(cnState.matchId, animationsEnabled) {
-        if (!animationsEnabled) {
+        if (!animationsEnabled || GamePacingConfig.instantForTests) {
             boardDealProgress.snapTo(1f)
         } else {
             boardDealProgress.snapTo(0f)
             boardDealProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -1011,12 +1200,12 @@ private fun CodenamesFiveByFiveGrid(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("codenames_grid"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing)
     ) {
         for (row in 0 until CodenamesConstants.GRID_DIMENSION) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing)
             ) {
                 for (col in 0 until CodenamesConstants.GRID_DIMENSION) {
                     val idx = row * CodenamesConstants.GRID_DIMENSION + col
@@ -1025,10 +1214,10 @@ private fun CodenamesFiveByFiveGrid(
                         val keycardHintColor = localKeycard?.colors?.getOrNull(idx)
                         val guessable = canInteractWithBoard &&
                             card.isGuessableFor(cnState.config.mode, cnState.duetClueGiverSide)
-                        val staggerFraction = if (!animationsEnabled) {
+                        val staggerFraction = if (!animationsEnabled || GamePacingConfig.instantForTests) {
                             1f
                         } else {
-                            ((boardDealProgress.value - idx * 0.018f) / 0.38f).coerceIn(0f, 1f)
+                            ((boardDealProgress.value - idx * 0.016f) / 0.36f).coerceIn(0f, 1f)
                         }
                         CodenamesBoardCard(
                             card = card,
@@ -1038,21 +1227,23 @@ private fun CodenamesFiveByFiveGrid(
                             isPendingReveal = cnState.pendingRevealCardIndex == idx,
                             canTap = guessable,
                             palette = palette,
+                            minHeight = tileMinHeight,
+                            compact = compact,
                             onTap = { onCardTapped(idx) },
                             modifier = Modifier
                                 .weight(1f)
                                 .playableCardLift(
                                     isPlayable = guessable,
                                     isSelected = selectedCardIndex == idx,
-                                    playableLift = 2.dp,
-                                    selectedLift = 5.dp
+                                    playableLift = 1.5.dp,
+                                    selectedLift = 4.dp
                                 )
                                 .graphicsLayer {
-                                    val s = 0.88f + 0.12f * staggerFraction
+                                    val s = 0.9f + 0.1f * staggerFraction
                                     scaleX = s
                                     scaleY = s
-                                    translationY = (1f - staggerFraction) * 14f
-                                    alpha = 0.3f + 0.7f * staggerFraction
+                                    translationY = (1f - staggerFraction) * 10f
+                                    alpha = 0.35f + 0.65f * staggerFraction
                                 }
                         )
                     }
@@ -1071,6 +1262,8 @@ private fun CodenamesBoardCard(
     isPendingReveal: Boolean,
     canTap: Boolean,
     palette: CodenamesCardPalette,
+    minHeight: Dp,
+    compact: Boolean,
     onTap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1093,7 +1286,7 @@ private fun CodenamesBoardCard(
     }
 
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
-    val effectiveFlipMs = if (GamePacingConfig.instantForTests || !animationsEnabled) 0 else 550
+    val effectiveFlipMs = if (GamePacingConfig.instantForTests || !animationsEnabled) 0 else 480
 
     val tileContent: @Composable () -> Unit = {
         CodenamesDossierTileSurface(
@@ -1103,23 +1296,28 @@ private fun CodenamesBoardCard(
             isSelected = isSelected,
             canTap = canTap,
             palette = palette,
+            minHeight = minHeight,
             onTap = onTap
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .heightIn(min = minHeight)
+                    .padding(horizontal = if (compact) 2.dp else 4.dp, vertical = if (compact) 3.dp else 5.dp)
             ) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     Text(
                         text = card.wordFa,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected || revealedEffective != null) FontWeight.Bold else FontWeight.SemiBold,
+                        style = cnTightTextStyle(
+                            MaterialTheme.typography.labelLarge,
+                            fontSize = if (compact) 10.sp else 12.sp,
+                            lineHeight = if (compact) 12.sp else 14.5.sp
+                        ),
+                        fontWeight = if (isSelected || revealedEffective != null) FontWeight.ExtraBold else FontWeight.Bold,
                         color = textColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1128,21 +1326,20 @@ private fun CodenamesBoardCard(
                     if (isPendingReveal) {
                         Text(
                             text = "...",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = cnTightTextStyle(MaterialTheme.typography.labelSmall, 9.sp, 10.sp),
                             color = textColor.copy(alpha = 0.85f)
                         )
-                    } else if (revealedEffective == CodenamesCardColor.ASSASSIN) {
+                    } else if (revealedEffective == CodenamesCardColor.ASSASSIN ||
+                        (keycardHintColor == CodenamesCardColor.ASSASSIN && revealedEffective == null)
+                    ) {
                         Text(
                             text = "☠ قاتل",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.sp else 9.5.sp,
+                                lineHeight = 10.sp
+                            ),
                             fontWeight = FontWeight.Black,
-                            color = CodenamesDossierColors.AssassinCrimson
-                        )
-                    } else if (keycardHintColor == CodenamesCardColor.ASSASSIN && revealedEffective == null) {
-                        Text(
-                            text = "☠ قاتل",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
                             color = CodenamesDossierColors.AssassinCrimson
                         )
                     }
@@ -1151,48 +1348,54 @@ private fun CodenamesBoardCard(
                 if (card.suggestedByPlayerIds.isNotEmpty() && revealedEffective == null) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = CodenamesTablePalette.BrassMid,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .testTag("cn_card_suggest_badge_${card.index}")
                     ) {
                         Text(
-                            text = PersianDigits.format(card.suggestedByPlayerIds.size),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiary,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            text = cnBidiIsolate(PersianDigits.format(card.suggestedByPlayerIds.size)),
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                tabularNums = true
+                            ),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CodenamesTablePalette.WalnutDeep,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
                     }
                 }
 
-            // در حالت دوئت، نشانگر کوچک شهروند بررسی‌شده برای سمت الف یا ب
-            if (mode == CodenamesMode.DUET_COOP &&
-                revealedEffective == null &&
-                (card.revealedSideAColor == CodenamesCardColor.NEUTRAL || card.revealedSideBColor == CodenamesCardColor.NEUTRAL)
-            ) {
-                Row(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                if (mode == CodenamesMode.DUET_COOP &&
+                    revealedEffective == null &&
+                    (card.revealedSideAColor == CodenamesCardColor.NEUTRAL || card.revealedSideBColor == CodenamesCardColor.NEUTRAL)
                 ) {
-                    if (card.revealedSideAColor == CodenamesCardColor.NEUTRAL) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .background(palette.neutralFill, CircleShape)
-                        )
-                    }
-                    if (card.revealedSideBColor == CodenamesCardColor.NEUTRAL) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .background(palette.blueAccent, CircleShape)
-                        )
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (card.revealedSideAColor == CodenamesCardColor.NEUTRAL) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(palette.neutralFill, CircleShape)
+                            )
+                        }
+                        if (card.revealedSideBColor == CodenamesCardColor.NEUTRAL) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(palette.blueAccent, CircleShape)
+                            )
+                        }
                     }
                 }
             }
         }
     }
-    }
+
     Card3DFlip(
         isFaceUp = revealedEffective != null,
         flipDurationMs = effectiveFlipMs,
@@ -1207,53 +1410,74 @@ private fun CodenamesBoardCard(
 private fun SpymasterClueInputCard(
     clueWord: String,
     selectedCount: Int,
+    compact: Boolean,
     onClueWordChanged: (String) -> Unit,
     onSelectCount: (Int) -> Unit,
     onSubmit: () -> Unit
 ) {
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cn_spymaster_clue_panel"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(14.dp),
+        color = CodenamesTablePalette.WalnutCard,
+        border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.6f)),
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(if (compact) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
         ) {
             Text(
                 text = "ارسال سرنخ سرگروه (تک‌کلمه‌ای)",
-                style = MaterialTheme.typography.titleSmall
+                style = cnTightTextStyle(
+                    MaterialTheme.typography.titleSmall,
+                    fontSize = if (compact) 11.5.sp else 13.sp,
+                    lineHeight = 15.sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = CodenamesTablePalette.BrassBright
             )
             OutlinedTextField(
                 value = clueWord,
                 onValueChange = onClueWordChanged,
                 label = { Text("واژه سرنخ (بدون فاصله)") },
                 singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CodenamesTablePalette.BrassBright,
+                    unfocusedBorderColor = CodenamesTablePalette.BrassMid.copy(alpha = 0.5f),
+                    focusedTextColor = CodenamesTablePalette.IvoryCream,
+                    unfocusedTextColor = CodenamesTablePalette.IvoryCream,
+                    focusedLabelColor = CodenamesTablePalette.BrassBright,
+                    unfocusedLabelColor = CodenamesTablePalette.TextMutedWarm
+                ),
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Rtl),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("cn_clue_word_input")
             )
-            Text(
-                text = "تعداد کارت‌های مرتبط (تیم شما تا تعداد + ۱ فرصت حدس خواهد داشت):",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 (0..9).forEach { n ->
                     FilterChip(
                         selected = selectedCount == n,
                         onClick = { onSelectCount(n) },
-                        label = { Text(PersianDigits.format(n)) },
+                        label = {
+                            Text(
+                                text = cnBidiIsolate(PersianDigits.format(n)),
+                                style = cnTightTextStyle(MaterialTheme.typography.labelMedium, 11.sp, 13.sp, tabularNums = true)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CodenamesTablePalette.BrassMid,
+                            selectedLabelColor = CodenamesTablePalette.WalnutDeep,
+                            containerColor = CodenamesTablePalette.ObsidianPlaque,
+                            labelColor = CodenamesTablePalette.IvoryCream
+                        ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("cn_clue_count_chip_$n")
@@ -1262,24 +1486,33 @@ private fun SpymasterClueInputCard(
                 FilterChip(
                     selected = selectedCount == CodenamesConstants.CLUE_COUNT_UNLIMITED,
                     onClick = { onSelectCount(CodenamesConstants.CLUE_COUNT_UNLIMITED) },
-                    label = { Text("∞ نامحدود") },
+                    label = { Text("∞") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CodenamesTablePalette.BrassMid,
+                        selectedLabelColor = CodenamesTablePalette.WalnutDeep,
+                        containerColor = CodenamesTablePalette.ObsidianPlaque,
+                        labelColor = CodenamesTablePalette.IvoryCream
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("cn_clue_count_chip_unlimited")
                 )
             }
-            Button(
+            BeveledGameButton(
+                text = "ارسال سرنخ",
                 onClick = onSubmit,
                 enabled = clueWord.trim().isNotEmpty(),
+                icon = Icons.AutoMirrored.Filled.Send,
+                topColor = CodenamesTablePalette.EmeraldAccent,
+                bottomLipColor = Color(0xFF0A4E33),
+                contentColor = Color.White,
+                cornerRadius = 12.dp,
+                lipDepth = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("cn_submit_clue_button")
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("ارسال سرنخ")
-            }
+            )
         }
     }
 }
@@ -1290,65 +1523,92 @@ private fun OperativeActionBar(
     guessesRemaining: Int,
     guessesMadeThisTurn: Int,
     localPlayerId: PlayerId,
+    compact: Boolean,
     onToggleSuggestion: () -> Unit,
     onConfirmGuess: () -> Unit,
     onEndGuessTurn: () -> Unit
 ) {
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cn_operative_action_bar"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(14.dp),
+        color = CodenamesTablePalette.WalnutCard,
+        border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.56f)),
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(if (compact) 7.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
         ) {
             if (selectedCard != null) {
                 val alreadySuggestedByMe = localPlayerId in selectedCard.suggestedByPlayerIds
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilledTonalButton(
                         onClick = onToggleSuggestion,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = CodenamesTablePalette.ObsidianDossier,
+                            contentColor = CodenamesTablePalette.BrassBright
+                        ),
+                        border = BorderStroke(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.55f)),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("cn_toggle_suggest_button")
                     ) {
-                        Icon(Icons.Filled.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (alreadySuggestedByMe) "برداشتن پیشنهاد" else "پیشنهاد «${selectedCard.wordFa}»")
+                        Text(
+                            text = if (alreadySuggestedByMe) "برداشتن" else "پیشنهاد «${selectedCard.wordFa}»",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Button(
+                    BeveledGameButton(
+                        text = "تأیید: ${selectedCard.wordFa}",
                         onClick = onConfirmGuess,
+                        icon = Icons.Filled.Check,
+                        topColor = CodenamesTablePalette.EmeraldAccent,
+                        bottomLipColor = Color(0xFF0A4E33),
+                        contentColor = Color.White,
+                        cornerRadius = 12.dp,
+                        lipDepth = 4.dp,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("cn_confirm_guess_button")
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("تأیید انتخاب: ${selectedCard.wordFa}")
-                    }
+                    )
                 }
             } else {
                 Text(
-                    text = "برای پیشنهاد یا انتخاب نهایی، روی یکی از کارت‌های روی صفحه بزنید.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "برای پیشنهاد یا حدس نهایی، روی یکی از کارت‌ها بزنید.",
+                    style = cnTightTextStyle(
+                        MaterialTheme.typography.bodySmall,
+                        fontSize = if (compact) 10.5.sp else 12.sp,
+                        lineHeight = 14.sp
+                    ),
+                    color = CodenamesTablePalette.TextMutedWarm
                 )
             }
 
             OutlinedButton(
                 onClick = onEndGuessTurn,
                 enabled = guessesMadeThisTurn >= 1,
+                border = BorderStroke(
+                    1.dp,
+                    if (guessesMadeThisTurn >= 1) CodenamesTablePalette.BrassBright.copy(alpha = 0.72f)
+                    else CodenamesTablePalette.TextMutedWarm.copy(alpha = 0.25f)
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = CodenamesTablePalette.IvoryCream,
+                    disabledContentColor = CodenamesTablePalette.TextMutedWarm.copy(alpha = 0.55f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -1359,9 +1619,9 @@ private fun OperativeActionBar(
                 } else if (guessesRemaining == CodenamesConstants.GUESSES_UNLIMITED) {
                     "پایان نوبت حدس"
                 } else {
-                    "پایان نوبت حدس (${PersianDigits.format(guessesRemaining)} حدس باقی)"
+                    "پایان نوبت (${cnBidiIsolate(PersianDigits.format(guessesRemaining))} حدس باقی)"
                 }
-                Text(remLabel)
+                Text(text = remLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1370,8 +1630,12 @@ private fun OperativeActionBar(
 @Composable
 private fun CodenamesMatchFinishedCard(
     cnState: CodenamesMatchState,
-    palette: CodenamesCardPalette
+    palette: CodenamesCardPalette,
+    compact: Boolean
 ) {
+    val assassinLoss = cnState.finishReason == CodenamesMatchFinishReason.CLASSIC_ASSASSIN_HIT ||
+        cnState.finishReason == CodenamesMatchFinishReason.DUET_ASSASSIN_HIT
+
     val winnerText = when (cnState.config.mode) {
         CodenamesMode.CLASSIC_TEAMS -> when (cnState.winningTeam) {
             CodenamesTeam.RED -> "پیروزی تیم قرمز!"
@@ -1385,40 +1649,81 @@ private fun CodenamesMatchFinishedCard(
         }
     }
 
-    ElevatedCard(
+    val winnerAccent = when {
+        assassinLoss -> CodenamesTablePalette.RubyBright
+        cnState.winningTeam == CodenamesTeam.RED -> CodenamesTablePalette.RubyBright
+        cnState.winningTeam == CodenamesTeam.BLUE -> CodenamesTablePalette.SapphireBright
+        cnState.duetVictory == true -> CodenamesTablePalette.EmeraldBright
+        else -> CodenamesTablePalette.BrassBright
+    }
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cn_match_finished_card"),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        )
+        shape = RoundedCornerShape(16.dp),
+        color = CodenamesTablePalette.WalnutCard,
+        border = BorderStroke(1.6.dp, cnBrassBorderBrush()),
+        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 7.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
         ) {
-            val winnerAccent = when (cnState.winningTeam) {
-                CodenamesTeam.RED -> palette.redAccent
-                CodenamesTeam.BLUE -> palette.blueAccent
-                null -> if (cnState.duetVictory == true) palette.greenAccent else SaffronGold
-            }
-            MatchVictoryHeader(
-                titleFa = winnerText,
-                subtitleFa = cnState.finishReason?.titleFa ?: "پایان بازی کدنیمز",
-                accentColor = winnerAccent,
-                icon = Icons.Filled.EmojiEvents,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.testTag("cn_match_winner_banner")
-            )
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = winnerAccent.copy(alpha = 0.2f),
+                    border = BorderStroke(1.2.dp, winnerAccent.copy(alpha = 0.7f)),
+                    modifier = Modifier.size(if (compact) 28.dp else 34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (assassinLoss) Icons.Filled.Warning else Icons.Filled.EmojiEvents,
+                            contentDescription = null,
+                            tint = winnerAccent,
+                            modifier = Modifier.size(if (compact) 16.dp else 19.dp)
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = winnerText,
+                        style = cnTightTextStyle(
+                            MaterialTheme.typography.titleMedium,
+                            fontSize = if (compact) 13.5.sp else 16.sp,
+                            lineHeight = if (compact) 16.5.sp else 20.sp
+                        ),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = winnerAccent
+                    )
+                    Text(
+                        text = cnState.finishReason?.titleFa ?: "پایان بازی کدنیمز",
+                        style = cnTightTextStyle(
+                            MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 10.sp else 11.5.sp,
+                            lineHeight = 13.5.sp
+                        ),
+                        color = CodenamesTablePalette.TextMutedWarm,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
-            cnState.standings.forEach { st ->
+            cnState.standings.take(4).forEach { st ->
                 val name = cnState.participants[st.playerId]?.displayName ?: st.playerId.value
                 val roleTitle = cnState.roleAssignments[st.playerId]?.titleFa ?: ""
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(8.dp),
+                    color = CodenamesTablePalette.ObsidianPlaque,
+                    border = BorderStroke(0.8.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.3f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("cn_standing_${st.playerId.value}")
@@ -1426,18 +1731,161 @@ private fun CodenamesMatchFinishedCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 9.dp, vertical = if (compact) 4.dp else 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "رتبه ${PersianDigits.format(st.rank)}: $name ($roleTitle)",
-                            style = MaterialTheme.typography.bodyMedium
+                            text = "${cnBidiIsolate(PersianDigits.format(st.rank))}. $name ($roleTitle)",
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.labelMedium,
+                                fontSize = if (compact) 10.5.sp else 12.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = CodenamesTablePalette.IvoryCream,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${PersianDigits.format(st.totalScore)} امتیاز",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "${cnBidiIsolate(PersianDigits.format(st.totalScore))} امتیاز",
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.labelMedium,
+                                fontSize = if (compact) 10.5.sp else 11.5.sp,
+                                lineHeight = 14.sp,
+                                tabularNums = true
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = CodenamesTablePalette.BrassBright
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodenamesResultsActionRow(
+    onPlayAgain: () -> Unit,
+    onExit: () -> Unit,
+    compact: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BeveledGameButton(
+            text = "دست دوباره",
+            onClick = onPlayAgain,
+            icon = Icons.Filled.Replay,
+            topColor = CodenamesTablePalette.EmeraldAccent,
+            bottomLipColor = Color(0xFF0A4E33),
+            contentColor = Color.White,
+            cornerRadius = 12.dp,
+            lipDepth = 4.dp,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .testTag("cn_return_to_lobby_button")
+        )
+        OutlinedButton(
+            onClick = onExit,
+            border = BorderStroke(1.2.dp, CodenamesTablePalette.RubyBright.copy(alpha = 0.72f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = CodenamesTablePalette.ObsidianDossier,
+                contentColor = CodenamesTablePalette.RubyBright
+            ),
+            contentPadding = PaddingValues(horizontal = if (compact) 10.dp else 14.dp, vertical = 6.dp),
+            modifier = Modifier
+                .weight(0.45f)
+                .heightIn(min = 48.dp)
+                .testTag("cn_results_exit_button")
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(text = "خروج", maxLines = 1, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun CodenamesClueHistoryCard(
+    cnState: CodenamesMatchState,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    compact: Boolean
+) {
+    Surface(
+        onClick = onToggle,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cn_clue_history_toggle"),
+        shape = RoundedCornerShape(12.dp),
+        color = CodenamesTablePalette.ObsidianDossier,
+        border = BorderStroke(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.4f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(if (compact) 8.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.History,
+                        contentDescription = null,
+                        tint = CodenamesTablePalette.BrassBright,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "تاریخچه سرنخ‌ها (${cnBidiIsolate(PersianDigits.format(cnState.clueHistory.size))})",
+                        style = cnTightTextStyle(
+                            MaterialTheme.typography.titleSmall,
+                            fontSize = if (compact) 11.5.sp else 12.5.sp,
+                            lineHeight = 15.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = CodenamesTablePalette.IvoryCream
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = CodenamesTablePalette.BrassBright
+                )
+            }
+            if (expanded) {
+                Column(
+                    modifier = Modifier.testTag("cn_clue_history_list"),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    cnState.clueHistory.asReversed().forEach { entry ->
+                        val sideLabel = when {
+                            entry.team != null -> entry.team.titleFa
+                            entry.duetSide != null -> entry.duetSide.titleFa
+                            else -> ""
+                        }
+                        Text(
+                            text = "نوبت ${cnBidiIsolate(PersianDigits.format(entry.turnNumber))} ($sideLabel): «${entry.wordFa}» — ${cnBidiIsolate(entry.displayCountFa)}",
+                            style = cnTightTextStyle(
+                                MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = CodenamesTablePalette.TextMutedWarm
                         )
                     }
                 }
@@ -1453,29 +1901,30 @@ internal fun CodenamesEarlyTerminationBanner(
     onVote: (Boolean) -> Unit
 ) {
     val myVote = vote.votes[localPlayerId]
-    OutlinedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cn_early_term_banner"),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
-        )
+        shape = RoundedCornerShape(12.dp),
+        color = CodenamesTablePalette.WalnutCard,
+        border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassBright.copy(alpha = 0.65f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = "رأی‌گیری پایان زودهنگام بازی فعال است",
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
+                color = CodenamesTablePalette.BrassBright
             )
             if (myVote == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { onVote(true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = CodenamesTablePalette.RubyAccent),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -1486,6 +1935,8 @@ internal fun CodenamesEarlyTerminationBanner(
                     }
                     OutlinedButton(
                         onClick = { onVote(false) },
+                        border = BorderStroke(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CodenamesTablePalette.IvoryCream),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -1498,7 +1949,8 @@ internal fun CodenamesEarlyTerminationBanner(
             } else {
                 Text(
                     text = if (myVote) "رأی شما ثبت شد: موافق پایان" else "رأی شما ثبت شد: ادامه بازی",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CodenamesTablePalette.TextMutedWarm
                 )
             }
         }
@@ -1512,13 +1964,21 @@ internal fun CodenamesLeaveConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("خروج امن از اتاق") },
+        containerColor = CodenamesTablePalette.WalnutCard,
+        titleContentColor = CodenamesTablePalette.IvoryCream,
+        textContentColor = CodenamesTablePalette.TextMutedWarm,
+        title = { Text("خروج امن از اتاق", fontWeight = FontWeight.Bold) },
         text = { Text("آیا مطمئن هستید که می‌خواهید از بازی کدنیمز و اتاق خارج شوید؟") },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.heightIn(min = 48.dp)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CodenamesTablePalette.RubyAccent,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("cn_leave_confirm_button")
             ) {
                 Text("خروج")
             }
@@ -1528,7 +1988,7 @@ internal fun CodenamesLeaveConfirmDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف")
+                Text("انصراف", color = CodenamesTablePalette.BrassBright)
             }
         }
     )

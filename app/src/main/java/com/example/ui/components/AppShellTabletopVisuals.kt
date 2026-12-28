@@ -1,0 +1,383 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.example.domain.model.TableThemeOverride
+import com.example.ui.theme.GameSurfaceTheme
+import com.example.ui.theme.GameTableBackground
+
+/**
+ * حالات اتمسفر میز فیزیکی برای پوسته‌های ناوبری جمع‌بازی (خانه، لابی و پرده تحویل گوشی).
+ */
+internal enum class AppShellSalonMood {
+    ROYAL_PARLOR,
+    LAN_LOBBY,
+    SEALED_DOSSIER,
+}
+
+/**
+ * پالت هماهنگ چوب گردوی کنده‌کاری‌شده، زه برنجی دوبل و مخمل سالن‌های جمع‌بازی.
+ */
+internal object AppShellSalonPalette {
+    val WalnutDeep = Color(0xFF140D09)
+    val WalnutPanel = Color(0xEE1E1510)
+    val WalnutCard = Color(0xF01B1410)
+    val WalnutInner = Color(0xEC130E0B)
+    val WalnutOverlay = Color(0xF51A130F)
+
+    val BrassBright = Color(0xFFFDE68A)
+    val BrassMid = Color(0xFFD4A24C)
+    val BrassDeep = Color(0xFF7A5319)
+
+    val IvoryText = Color(0xFFFFF8EB)
+    val MutedCream = Color(0xFFD7CEBC)
+    val EmeraldGlow = Color(0xFF10B981)
+    val SapphireGlow = Color(0xFF38BDF8)
+    val CrimsonSealTop = Color(0xFFB91C1C)
+    val CrimsonSealDeep = Color(0xFF6B1014)
+    val CrimsonAccent = Color(0xFFF87171)
+
+    // Royal Parlor (Home Screen)
+    val ParlorCenter = Color(0xFF183D38)
+    val ParlorMid = Color(0xFF0E2524)
+    val ParlorEdge = Color(0xFF071314)
+    val ParlorGlow = Color(0x3CFDE68A)
+
+    // LAN Room Lobby
+    val LobbyCenter = Color(0xFF173540)
+    val LobbyMid = Color(0xFF0E212B)
+    val LobbyEdge = Color(0xFF061117)
+    val LobbyGlow = Color(0x3438BDF8)
+
+    // Sealed Dossier (Pass-and-Play Privacy Handoff Curtain)
+    val DossierCenter = Color(0xFF1E1C36)
+    val DossierMid = Color(0xFF111022)
+    val DossierEdge = Color(0xFF080710)
+    val DossierGlow = Color(0x3AD4A24C)
+}
+
+/**
+ * ایزوله‌سازی عددی/کدی LTR درون متن فارسی RTL برای جلوگیری از به‌هم‌ریختگی ترتیب کاراکترها.
+ */
+internal fun shellBidiIsolate(text: String): String = "\u2066$text\u2069"
+
+/**
+ * تایپوگرافی فشرده و تراز فارسی بدون padding اضافه فونت، همراه با گزینه اعداد هم‌عرض.
+ */
+internal fun shellTightTextStyle(
+    base: TextStyle,
+    fontSize: TextUnit = base.fontSize,
+    lineHeight: TextUnit = base.lineHeight,
+    tabularNums: Boolean = false
+): TextStyle = base.copy(
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    fontFeatureSettings = if (tabularNums) "tnum" else base.fontFeatureSettings,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both
+    )
+)
+
+/**
+ * گرادیانت برنجی کهنه برای کادر کارت‌ها و پانل‌های پوسته‌های ناوبری.
+ */
+internal fun shellBrassBorderBrush(alpha: Float = 0.85f): Brush = Brush.linearGradient(
+    colors = listOf(
+        AppShellSalonPalette.BrassBright.copy(alpha = alpha),
+        AppShellSalonPalette.BrassMid.copy(alpha = alpha * 0.78f),
+        AppShellSalonPalette.BrassDeep.copy(alpha = alpha * 0.82f),
+        AppShellSalonPalette.BrassMid.copy(alpha = alpha * 0.90f),
+    )
+)
+
+/**
+ * پالت تاریک کنتراست‌بالای چوب گردو و برنج کهنه برای خوانایی کامل تمام کارت‌ها، فیلدها،
+ * کلیدها و دکمه‌های Material 3 روی پس‌زمینه میز فیزیکی.
+ */
+internal fun shellSalonDarkColorScheme(): androidx.compose.material3.ColorScheme =
+    androidx.compose.material3.darkColorScheme(
+        primary = AppShellSalonPalette.BrassBright,
+        onPrimary = AppShellSalonPalette.WalnutDeep,
+        primaryContainer = Color(0xFF283A3B),
+        onPrimaryContainer = AppShellSalonPalette.BrassBright,
+        secondary = Color(0xFF6EE7B7),
+        onSecondary = Color(0xFF062C1E),
+        secondaryContainer = Color(0xFF163A30),
+        onSecondaryContainer = Color(0xFFA7F3D0),
+        tertiary = Color(0xFF7DD3FC),
+        onTertiary = Color(0xFF082230),
+        tertiaryContainer = Color(0xFF173140),
+        onTertiaryContainer = Color(0xFFBAE6FD),
+        background = AppShellSalonPalette.WalnutDeep,
+        onBackground = AppShellSalonPalette.IvoryText,
+        surface = AppShellSalonPalette.WalnutPanel,
+        onSurface = AppShellSalonPalette.IvoryText,
+        surfaceVariant = Color(0xFF282019),
+        onSurfaceVariant = AppShellSalonPalette.MutedCream,
+        outline = AppShellSalonPalette.BrassMid.copy(alpha = 0.55f),
+        outlineVariant = AppShellSalonPalette.BrassMid.copy(alpha = 0.28f),
+        error = AppShellSalonPalette.CrimsonAccent,
+        onError = Color(0xFF2B0608),
+        errorContainer = Color(0xFF4B1418),
+        onErrorContainer = Color(0xFFFECACA),
+    )
+
+/**
+ * پس‌زمینه میز فیزیکی چوب گردو، زه برنجی دوبل، پرچ گوشه و مخمل عمقی.
+ * اگر کاربر تم میز سراسری را روی مقداری غیر از AUTO گذاشته باشد، به [GameTableBackground] واگذار می‌شود.
+ */
+@Composable
+internal fun AppShellTabletopSurface(
+    mood: AppShellSalonMood,
+    modifier: Modifier = Modifier,
+    respectTableThemeOverride: Boolean = true,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
+    if (respectTableThemeOverride && overridePref != TableThemeOverride.AUTO) {
+        GameTableBackground(
+            theme = when (mood) {
+                AppShellSalonMood.ROYAL_PARLOR -> GameSurfaceTheme.ROYAL_PARLOR
+                AppShellSalonMood.LAN_LOBBY -> GameSurfaceTheme.PERSIAN_TERMEH_NAVY
+                AppShellSalonMood.SEALED_DOSSIER -> GameSurfaceTheme.NOIR_NIGHT
+            },
+            modifier = modifier.fillMaxSize(),
+            respectTableThemeOverride = true,
+            showInnerTrim = true,
+            content = content
+        )
+        return
+    }
+
+    val (center, mid, edge, glow) = when (mood) {
+        AppShellSalonMood.ROYAL_PARLOR -> QuadColors(
+            AppShellSalonPalette.ParlorCenter,
+            AppShellSalonPalette.ParlorMid,
+            AppShellSalonPalette.ParlorEdge,
+            AppShellSalonPalette.ParlorGlow
+        )
+        AppShellSalonMood.LAN_LOBBY -> QuadColors(
+            AppShellSalonPalette.LobbyCenter,
+            AppShellSalonPalette.LobbyMid,
+            AppShellSalonPalette.LobbyEdge,
+            AppShellSalonPalette.LobbyGlow
+        )
+        AppShellSalonMood.SEALED_DOSSIER -> QuadColors(
+            AppShellSalonPalette.DossierCenter,
+            AppShellSalonPalette.DossierMid,
+            AppShellSalonPalette.DossierEdge,
+            AppShellSalonPalette.DossierGlow
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppShellSalonPalette.WalnutDeep)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val outerInset = 5.dp.toPx()
+                    val innerInset = 11.dp.toPx()
+                    val outerRadius = 18.dp.toPx()
+                    val innerRadius = 13.dp.toPx()
+                    val rivetOffset = 20.dp.toPx()
+                    val rivetRadius = 2.6.dp.toPx()
+                    val filigreeLen = 18.dp.toPx()
+
+                    val feltBrush = Brush.radialGradient(
+                        colors = listOf(center, mid, edge),
+                        center = Offset(w * 0.5f, h * 0.38f),
+                        radius = maxOf(w, h) * 0.85f
+                    )
+                    val warmHaloBrush = Brush.radialGradient(
+                        colors = listOf(glow, Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.30f),
+                        radius = minOf(w, h) * 0.68f
+                    )
+                    val outerBrassBrush = Brush.linearGradient(
+                        colors = listOf(
+                            AppShellSalonPalette.BrassBright.copy(alpha = 0.70f),
+                            AppShellSalonPalette.BrassMid.copy(alpha = 0.42f),
+                            AppShellSalonPalette.BrassDeep.copy(alpha = 0.52f),
+                            AppShellSalonPalette.BrassMid.copy(alpha = 0.58f),
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(w, h)
+                    )
+                    val innerBrassColor = AppShellSalonPalette.BrassBright.copy(alpha = 0.22f)
+                    val dashedSeal = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                    val outerStroke = Stroke(width = 1.6.dp.toPx())
+                    val innerStroke = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = if (mood == AppShellSalonMood.SEALED_DOSSIER) dashedSeal else null
+                    )
+                    val vignetteBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.28f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.36f)
+                        )
+                    )
+                    val cornerPath = Path().apply {
+                        // Subtle geometric L-ticks inside corners
+                        val inset = 15.dp.toPx()
+                        // Top-left
+                        moveTo(inset, inset + filigreeLen)
+                        lineTo(inset, inset)
+                        lineTo(inset + filigreeLen, inset)
+                        // Top-right
+                        moveTo(w - inset - filigreeLen, inset)
+                        lineTo(w - inset, inset)
+                        lineTo(w - inset, inset + filigreeLen)
+                        // Bottom-left
+                        moveTo(inset, h - inset - filigreeLen)
+                        lineTo(inset, h - inset)
+                        lineTo(inset + filigreeLen, h - inset)
+                        // Bottom-right
+                        moveTo(w - inset - filigreeLen, h - inset)
+                        lineTo(w - inset, h - inset)
+                        lineTo(w - inset, h - inset - filigreeLen)
+                    }
+                    val rivets = listOf(
+                        Offset(rivetOffset, rivetOffset),
+                        Offset(w - rivetOffset, rivetOffset),
+                        Offset(rivetOffset, h - rivetOffset),
+                        Offset(w - rivetOffset, h - rivetOffset),
+                    )
+
+                    onDrawBehind {
+                        drawRect(brush = feltBrush)
+                        drawRect(brush = warmHaloBrush)
+                        drawRect(brush = vignetteBrush)
+                        if (w > innerInset * 3 && h > innerInset * 3) {
+                            drawRoundRect(
+                                brush = outerBrassBrush,
+                                topLeft = Offset(outerInset, outerInset),
+                                size = Size(w - outerInset * 2f, h - outerInset * 2f),
+                                cornerRadius = CornerRadius(outerRadius, outerRadius),
+                                style = outerStroke
+                            )
+                            drawRoundRect(
+                                color = innerBrassColor,
+                                topLeft = Offset(innerInset, innerInset),
+                                size = Size(w - innerInset * 2f, h - innerInset * 2f),
+                                cornerRadius = CornerRadius(innerRadius, innerRadius),
+                                style = innerStroke
+                            )
+                            drawPath(
+                                path = cornerPath,
+                                color = AppShellSalonPalette.BrassBright.copy(alpha = 0.28f),
+                                style = Stroke(width = 1.1.dp.toPx())
+                            )
+                            rivets.forEach { centerOffset ->
+                                drawCircle(
+                                    color = AppShellSalonPalette.BrassDeep,
+                                    radius = rivetRadius + 1.dp.toPx(),
+                                    center = centerOffset
+                                )
+                                drawCircle(
+                                    color = AppShellSalonPalette.BrassBright.copy(alpha = 0.78f),
+                                    radius = rivetRadius,
+                                    center = centerOffset
+                                )
+                            }
+                        }
+                    }
+                }
+        )
+
+        content()
+    }
+}
+
+private data class QuadColors(
+    val center: Color,
+    val mid: Color,
+    val edge: Color,
+    val glow: Color
+)
+
+/**
+ * لایه مودال هم‌سطح (Sibling-Scrim Overlay) برای پنجره‌های تأیید در پوسته‌های ناوبری
+ * بدون ادغام درخت معنایی پس‌زمینه و بدون نیاز به AlertDialog سیستم.
+ */
+@Composable
+internal fun AppShellSiblingModalOverlay(
+    onDismiss: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    maxCardWidth: Dp = 420.dp,
+    scrimAlpha: Float = 0.72f,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .zIndex(40f)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = scrimAlpha))
+                .pointerInput(onDismiss) {
+                    detectTapGestures(onTap = { onDismiss() })
+                }
+        )
+        Surface(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .fillMaxWidth()
+                .widthIn(max = maxCardWidth)
+                .verticalScroll(rememberScrollState())
+                .testTag(testTag),
+            shape = RoundedCornerShape(24.dp),
+            color = AppShellSalonPalette.WalnutOverlay,
+            contentColor = AppShellSalonPalette.IvoryText,
+            border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.85f)),
+            shadowElevation = 18.dp
+        ) {
+            Box(content = content)
+        }
+    }
+}

@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -48,11 +47,15 @@ fun SoloGolYaPoochSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = GolYaPoochTablePalette.WalnutCard,
+        titleContentColor = GolYaPoochTablePalette.BrassBright,
+        textContentColor = GolYaPoochTablePalette.IvoryCream,
         title = {
             Text(
                 text = "شروع تک‌نفره «گل یا پوچ»",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Black,
+                color = GolYaPoochTablePalette.BrassBright
             )
         },
         text = {
@@ -71,25 +74,26 @@ fun SoloGolYaPoochSetupDialog(
                             .testTag("solo_golyapooch_variant_${variant.wireCode}"),
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            GolYaPoochTablePalette.HidingCenter
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            GolYaPoochTablePalette.ObsidianPlaque
                         },
                         border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                            width = if (isSelected) 1.8.dp else 1.dp,
+                            color = if (isSelected) GolYaPoochTablePalette.BrassBright else GolYaPoochTablePalette.BrassMid.copy(alpha = 0.35f)
                         )
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             Text(
                                 text = variant.titleFa,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) GolYaPoochTablePalette.BrassBright else GolYaPoochTablePalette.IvoryCream
                             )
                             Text(
                                 text = variant.subtitleFa,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GolYaPoochTablePalette.TextMutedWarm
                             )
                         }
                     }
@@ -113,19 +117,20 @@ fun SoloGolYaPoochSetupDialog(
                                     .clickable { selectedTeamSize = size },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    GolYaPoochTablePalette.BrassMid
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    GolYaPoochTablePalette.ObsidianPlaque
                                 },
                                 border = BorderStroke(
                                     width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent
+                                    color = if (selected) GolYaPoochTablePalette.IvoryCream else GolYaPoochTablePalette.BrassMid.copy(alpha = 0.35f)
                                 )
                             ) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
+                                    color = if (selected) GolYaPoochTablePalette.WalnutDeep else GolYaPoochTablePalette.IvoryCream,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -159,16 +164,20 @@ fun SoloGolYaPoochSetupDialog(
                                 .testTag("solo_golyapooch_diff_${diff.name.lowercase()}"),
                             shape = RoundedCornerShape(12.dp),
                             color = if (selected) {
-                                Color(0xFFF59E0B)
+                                GolYaPoochTablePalette.BrassMid
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            }
+                                GolYaPoochTablePalette.ObsidianPlaque
+                            },
+                            border = BorderStroke(
+                                width = if (selected) 1.4.dp else 0.9.dp,
+                                color = if (selected) GolYaPoochTablePalette.IvoryCream else GolYaPoochTablePalette.BrassMid.copy(alpha = 0.3f)
+                            )
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) Color(0xFF2B0A14) else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) GolYaPoochTablePalette.WalnutDeep else GolYaPoochTablePalette.IvoryCream,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -199,7 +208,7 @@ fun SoloGolYaPoochSetupDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("انصراف")
+                Text("انصراف", color = GolYaPoochTablePalette.BrassBright)
             }
         }
     )

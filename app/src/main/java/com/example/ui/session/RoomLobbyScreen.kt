@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,7 +54,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,9 +84,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,10 +155,17 @@ import com.example.session.LiveSessionPhase
 import com.example.session.LiveSessionUiSnapshot
 import com.example.transport.TransportKind
 import com.example.transport.relay.RelayProtocolCodec
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellSiblingModalOverlay
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.GameQuickGuideSheet
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.RoomInviteQrDialog
 import com.example.ui.components.RoomInviteQrPayload
+import com.example.ui.components.shellBidiIsolate
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellTightTextStyle
 import com.example.ui.session.LocalSessionChatAction
 import kotlinx.coroutines.launch
 
@@ -296,109 +305,182 @@ fun RoomLobbyScreen(
             RoomGovernanceMode.PLAYER_HOST -> isLocalHumanHost
         }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("room_lobby_screen"),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                title = {
-                    Column {
-                        Text(
-                            text = "لابی اتاق ${snapshot.roomId?.value ?: ""}",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.testTag("lobby_room_title")
-                        )
-                        val modeLabel = if (room.mode == RoomGovernanceMode.HOSTLESS_READY_LOCK) {
-                            "بدون میزبان انسانی • قفل آمادگی"
-                        } else {
-                            "با میزبان بازیکنی"
-                        }
-                        Text(
-                            text = modeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    LocalSessionChatAction.current?.invoke()
-                    if (onOpenPartyStats != null) {
-                        IconButton(
-                            onClick = onOpenPartyStats,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("lobby_party_stats_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.EmojiEvents,
-                                contentDescription = "جام دورهمی و آمار",
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { showLeaveConfirm = true },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("leave_room_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "خروج امن از اتاق",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+    val lobbyColorScheme = remember {
+        androidx.compose.material3.darkColorScheme(
+            primary = AppShellSalonPalette.BrassBright,
+            onPrimary = AppShellSalonPalette.WalnutDeep,
+            primaryContainer = Color(0xFF283A3B),
+            onPrimaryContainer = AppShellSalonPalette.BrassBright,
+            secondary = Color(0xFF6EE7B7),
+            onSecondary = Color(0xFF062C1E),
+            secondaryContainer = Color(0xFF163A30),
+            onSecondaryContainer = Color(0xFFA7F3D0),
+            tertiary = Color(0xFF7DD3FC),
+            onTertiary = Color(0xFF082230),
+            tertiaryContainer = Color(0xFF173140),
+            onTertiaryContainer = Color(0xFFBAE6FD),
+            background = AppShellSalonPalette.WalnutDeep,
+            onBackground = AppShellSalonPalette.IvoryText,
+            surface = AppShellSalonPalette.WalnutPanel,
+            onSurface = AppShellSalonPalette.IvoryText,
+            surfaceVariant = Color(0xFF282019),
+            onSurfaceVariant = AppShellSalonPalette.MutedCream,
+            outline = AppShellSalonPalette.BrassMid.copy(alpha = 0.55f),
+            outlineVariant = AppShellSalonPalette.BrassMid.copy(alpha = 0.28f),
+            error = AppShellSalonPalette.CrimsonAccent,
+            onError = Color(0xFF2B0608),
+            errorContainer = Color(0xFF4B1418),
+            onErrorContainer = Color(0xFFFECACA),
+        )
+    }
+
+    MaterialTheme(
+        colorScheme = lobbyColorScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
+    ) {
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.LAN_LOBBY,
+            modifier = modifier.fillMaxSize()
         ) {
-            val filteredLobbyGames = remember(availableGames, lobbyCategoryFilter) {
-                when (lobbyCategoryFilter) {
-                    "card" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.CARD }
-                    "strategy" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.STRATEGY }
-                    "party" -> availableGames.filter {
-                        it.category == com.example.core.gameapi.GameCategory.HIDDEN_ROLE ||
-                            it.category == com.example.core.gameapi.GameCategory.WORD ||
-                            it.category == com.example.core.gameapi.GameCategory.PARTY_ACTION
-                    }
-                    else -> availableGames
-                }
-            }
-            // ۲ ستون در گوشی‌های جمع‌وجور تا هیچ نام بازی بریده نشود؛ ۳ ستون در صفحات عریض
-            val lobbyGamesPerRow = if (maxWidth >= 520.dp) 3 else 2
-            val lobbyGameRows = remember(filteredLobbyGames, lobbyGamesPerRow) {
-                filteredLobbyGames.chunked(lobbyGamesPerRow)
-            }
-            LazyColumn(
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("lobby_list"),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+                    .testTag("room_lobby_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    text = "لابی اتاق ${snapshot.roomId?.value ?: ""}",
+                                    style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
+                                    fontWeight = FontWeight.Black,
+                                    color = AppShellSalonPalette.IvoryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("lobby_room_title")
+                                )
+                                val modeLabel = if (room.mode == RoomGovernanceMode.HOSTLESS_READY_LOCK) {
+                                    "بدون میزبان انسانی • قفل آمادگی"
+                                } else {
+                                    "با میزبان بازیکنی"
+                                }
+                                Text(
+                                    text = modeLabel,
+                                    style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
+                                    color = AppShellSalonPalette.MutedCream,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        actions = {
+                            LocalSessionChatAction.current?.invoke()
+                            if (onOpenPartyStats != null) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppShellSalonPalette.WalnutPanel,
+                                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                    modifier = Modifier.padding(end = 4.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = onOpenPartyStats,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("lobby_party_stats_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.EmojiEvents,
+                                            contentDescription = "جام دورهمی و آمار",
+                                            tint = AppShellSalonPalette.BrassBright
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.5f)),
+                                modifier = Modifier.padding(end = 6.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { showLeaveConfirm = true },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("leave_room_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = "خروج امن از اتاق",
+                                        tint = AppShellSalonPalette.CrimsonAccent
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val isLandscape = maxWidth >= maxHeight && maxWidth >= 560.dp
+                    val filteredLobbyGames = remember(availableGames, lobbyCategoryFilter) {
+                        when (lobbyCategoryFilter) {
+                            "card" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.CARD }
+                            "strategy" -> availableGames.filter { it.category == com.example.core.gameapi.GameCategory.STRATEGY }
+                            "party" -> availableGames.filter {
+                                it.category == com.example.core.gameapi.GameCategory.HIDDEN_ROLE ||
+                                    it.category == com.example.core.gameapi.GameCategory.WORD ||
+                                    it.category == com.example.core.gameapi.GameCategory.PARTY_ACTION
+                            }
+                            else -> availableGames
+                        }
+                    }
+                    // ۲ ستون در گوشی‌های جمع‌وجور؛ ۳ ستون در صفحات متوسط؛ ۴ ستون در لنداسکیپ عریض
+                    val lobbyGamesPerRow = when {
+                        isLandscape && maxWidth >= 740.dp -> 4
+                        maxWidth >= 520.dp -> 3
+                        else -> 2
+                    }
+                    val lobbyGameRows = remember(filteredLobbyGames, lobbyGamesPerRow) {
+                        filteredLobbyGames.chunked(lobbyGamesPerRow)
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = if (isLandscape) 980.dp else 720.dp)
+                            .navigationBarsPadding()
+                            .testTag("lobby_list"),
+                        contentPadding = PaddingValues(
+                            horizontal = if (maxWidth <= 340.dp) 12.dp else 16.dp,
+                            vertical = if (isLandscape) 10.dp else 14.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 14.dp)
+                    ) {
                 // کارت هدر و کد پیوستن اتاق
                 item(key = "header_card") {
                     val headerPrimaryTint = MaterialTheme.colorScheme.primaryContainer
                     val headerSecondaryTint = MaterialTheme.colorScheme.secondaryContainer
                     ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = 1.3.dp,
+                                brush = shellBrassBorderBrush(0.75f),
+                                shape = MaterialTheme.shapes.extraLarge
+                            ),
                         shape = MaterialTheme.shapes.extraLarge,
-                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
+                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
                         colors = CardDefaults.elevatedCardColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         )
@@ -704,11 +786,13 @@ fun RoomLobbyScreen(
                                                 label = {
                                                     Text(
                                                         text = label,
-                                                        style = MaterialTheme.typography.labelSmall,
+                                                        style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
                                                         maxLines = 1
                                                     )
                                                 },
-                                                modifier = Modifier.testTag("lobby_category_chip_$key")
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("lobby_category_chip_$key")
                                             )
                                         }
                                     }
@@ -1427,8 +1511,8 @@ fun RoomLobbyScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "${PersianDigits.format(participants.size)} از ${PersianDigits.format(maxPlayers)} صندلی",
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "${shellBidiIsolate(PersianDigits.format(participants.size))} از ${shellBidiIsolate(PersianDigits.format(maxPlayers))} صندلی",
+                                style = shellTightTextStyle(MaterialTheme.typography.labelLarge, tabularNums = true),
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.testTag("lobby_player_count")
                             )
@@ -1607,52 +1691,80 @@ fun RoomLobbyScreen(
                 }
             }
         }
-    }
-
-    if (showLeaveConfirm) {
-        val handoffNote = when {
-            snapshot.isSoloAiSession ->
-                "آیا می‌خواهید بازی تک‌نفره را ببندید و به صفحه اصلی برگردید؟"
-            isLocalHumanHost && isLocalRaftLeader ->
-                "شما هم میزبان اتاق و هم هماهنگ‌کننده فنی هستید. با خروج امن، میزبانی و هماهنگ‌سازی به‌صورت خودکار و بدون قطع بازی به بازیکن بعدی تحویل داده می‌شود."
-            isLocalHumanHost ->
-                "شما میزبان اتاق هستید. با خروج امن، میزبانی به‌صورت قطعی به بازیکن بعدی منتقل می‌شود."
-            isLocalRaftLeader ->
-                "گوشی شما هماهنگ‌کننده فنی نشست است. با خروج امن، هماهنگ‌سازی ابتدا به دستگاه دیگری تحویل داده شده و سپس اتصال بسته می‌شود."
-            else ->
-                "آیا می‌خواهید به‌صورت امن از اتاق خارج شوید؟"
         }
-        AlertDialog(
-            onDismissRequest = { showLeaveConfirm = false },
-            modifier = Modifier.testTag("leave_confirm_dialog"),
-            title = { Text("خروج امن از اتاق") },
-            text = { Text(handoffNote) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLeaveConfirm = false
-                        onRequestLeaveRoom()
-                    },
+        }
+
+        if (showLeaveConfirm) {
+            val handoffNote = when {
+                snapshot.isSoloAiSession ->
+                    "آیا می‌خواهید بازی تک‌نفره را ببندید و به صفحه اصلی برگردید؟"
+                isLocalHumanHost && isLocalRaftLeader ->
+                    "شما هم میزبان اتاق و هم هماهنگ‌کننده فنی هستید. با خروج امن، میزبانی و هماهنگ‌سازی به‌صورت خودکار و بدون قطع بازی به بازیکن بعدی تحویل داده می‌شود."
+                isLocalHumanHost ->
+                    "شما میزبان اتاق هستید. با خروج امن، میزبانی به‌صورت قطعی به بازیکن بعدی منتقل می‌شود."
+                isLocalRaftLeader ->
+                    "گوشی شما هماهنگ‌کننده فنی نشست است. با خروج امن، هماهنگ‌سازی ابتدا به دستگاه دیگری تحویل داده شده و سپس اتصال بسته می‌شود."
+                else ->
+                    "آیا می‌خواهید به‌صورت امن از اتاق خارج شوید؟"
+            }
+            AppShellSiblingModalOverlay(
+                onDismiss = { showLeaveConfirm = false },
+                testTag = "leave_confirm_dialog"
+            ) {
+                Column(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("confirm_leave_room_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "خروج امن از اتاق",
+                        style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Black,
+                        color = AppShellSalonPalette.IvoryText
                     )
-                ) {
-                    Text("خروج امن")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showLeaveConfirm = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("انصراف")
+                    Text(
+                        text = handoffNote,
+                        style = shellTightTextStyle(MaterialTheme.typography.bodyMedium, lineHeight = 20.sp),
+                        color = AppShellSalonPalette.MutedCream
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TextButton(
+                            onClick = { showLeaveConfirm = false },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = AppShellSalonPalette.MutedCream
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("انصراف", fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = {
+                                showLeaveConfirm = false
+                                onRequestLeaveRoom()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("confirm_leave_room_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppShellSalonPalette.CrimsonSealTop,
+                                contentColor = AppShellSalonPalette.IvoryText
+                            )
+                        ) {
+                            Text("خروج امن", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     if (showQrDialog) {

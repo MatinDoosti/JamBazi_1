@@ -59,7 +59,6 @@ import com.example.game.codenames.CodenamesMode
 import com.example.game.codenames.CodenamesTeamRole
 import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
-import com.example.ui.components.GameBackdropScaffold
 import com.example.ui.session.ErrorMessageCard
 import com.example.ui.session.LocalSessionChatAction
 
@@ -89,8 +88,8 @@ fun CodenamesTeamSetupScreen(
     val canStartDeal = cnState.canLockTeamsToStart()
     val palette = codenamesCardPalette()
 
-    GameBackdropScaffold(
-        gameId = "codenames",
+    CodenamesTableShell(
+        mood = CodenamesTableMood.BLUE_TURN,
         modifier = modifier
     ) {
     Scaffold(
@@ -121,9 +120,7 @@ fun CodenamesTeamSetupScreen(
                     LocalSessionChatAction.current?.invoke()
                     IconButton(
                         onClick = onProposeEarlyTermination,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("cn_early_term_button")
+                        modifier = Modifier.testTag("cn_early_term_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Flag,
@@ -132,9 +129,7 @@ fun CodenamesTeamSetupScreen(
                     }
                     IconButton(
                         onClick = { showLeaveDialog = true },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("cn_leave_button")
+                        modifier = Modifier.testTag("cn_leave_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,

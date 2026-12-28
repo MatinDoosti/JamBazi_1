@@ -3,7 +3,7 @@
 **جمع‌بازی** یک اپلیکیشن تمام‌فارسی (RTL) برای بازی‌های دورهمی و گروهی روی اندروید است. بدون نیاز به حساب کاربری، دوستان می‌توانند به‌صورت **۱۰۰٪ آفلاین** از طریق **Wi-Fi محلی، هات‌اسپات موبایل** یا **بلوتوث RFCOMM**، یا به‌صورت **اتاق آنلاین اینترنتی (کد ۶رقمی)** از طریق سرور رله بدون دانش (`JBRL` با رمزنگاری سرتاسری `HPKE / AEAD JBS1`) اتاق بسازند (۲ تا ۱۲ بازیکن)، یا در **۱۷ بازی دارای هوش مصنوعی** به‌صورت تک‌نفره با ربات آفلاین رقابت کنند.
 
 > شناسه نهایی بسته انتشار: `com.jambazi.app` (`versionCode = 6`, `versionName = "1.5.0"`, `minSdk = 24`, `targetSdk = 36`, R8 + Resource Shrinking فعال).  
-> برای راهنمای امضای انتشار، ساخت APK/AAB بهینه‌شده با R8 و چک‌لیست آزمون میدانی به [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) مراجعه کنید.
+> برای راهنمای امضای انتشار، ساخت APK/AAB بهینه‌شده با R8 و چک‌لیست آزمون میدانی به [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) و تاریخچه تغییرات به [CHANGELOG.md](CHANGELOG.md) مراجعه کنید.
 
 ---
 
@@ -97,23 +97,25 @@
 
 ---
 
-## وضعیت آزمون‌ها، ساخت و CI
+## وضعیت آزمون‌ها، ساخت و انتشار (v1.5.0 — فازهای ۷۱ تا ۹۷)
 
-- مجموعه آزمون فعلی مخزن: **۱۴۵ فایل `.kt` تست واحد/Robolectric** (**۶۵۱** متد `@Test`؛ اجرای کامل **۶۵۱/۶۵۱ موفق** در **۱۴۴ suite XML**، ۰ خطا، ۰ ناموفق، ۰ ردشده) + **۱ فایل `androidTest`** (**۱** متد `@Test`).
-- کامپایل Release (`:app:compileReleaseKotlin`): **۰ خطا، ۰ هشدار**؛ Lint دیباگ (`:app:lintDebug`): **۰ خطا، ۷۷ هشدار غیربحرانی** (بدون هیچ هشدار جدید در فاز ۴۳)؛ `lintVitalRelease`: **موفق (۰ خطا)**؛ خروجی `app-debug.apk`: **۵۱٬۴۷۶٬۴۶۲ بایت**؛ اجرای اختیاری R8 (`-Pjambazi.enableMinify=true`): **موفق** (تک‌DEX `classes.dex` = **۸٬۷۰۲٬۷۹۲ بایت**، `mapping.prt` = **۹٬۵۹۱٬۹۹۸ بایت**، بدون `missing_rules.txt`).
-- پایپ‌لاین GitHub Actions (`.github/workflows/android-ci.yml`) شامل کش artifacts روبوالکتریک (`~/.m2/repository/org/robolectric` و `~/.robolectric`)، محافظ تلاش مجدد برای خطای موقت `HTTP 429`، و مرحله بررسی بدون امضای `:app:assembleRelease :app:lintVitalRelease` است.
-- در فاز ۶۸ (`v1.5.0`, `applicationId = "com.jambazi.app"`):
-  - `app-debug.apk`: **۳۳٬۰۵۶٬۲۲۲ بایت (۳۱.۵۲ MB)**
-  - `app-release.apk` (بهینه‌شده با R8 و Resource Shrinking): **۱۰٬۳۴۶٬۰۷۸ بایت (۹.۸۷ MB)**
+- **کاتالوگ و طراحی یکپارچه:** هر **۲۴ بازی** ثبت‌شده به همراه تمام صفحات پوسته اصلی و فرعی (خانه، لابی LAN، پرده تحویل گوشی Pass-and-Play، تنظیمات، ساخت/ورود به اتاق، پروفایل، آمار دورهمی و دیالوگ راه‌اندازی تک‌نفره) به استاندارد **میز فیزیکی ایرانی** (چوب گردو، زه برنجی دوبل، لایه‌های `drawWithCache`، اعداد هم‌عرض فارسی با ایزوله BiDi، اهداف لمسی `>= 48.dp` و تطبیق کامل `844×390dp` افقی و `320×470dp` عمودی فشرده) و آیکون تک‌رنگ تطبیق‌پذیر اندروید ۱۳+ (`ic_launcher_monochrome.xml`) ارتقا یافته‌اند.
+- **مجموعه آزمون مخزن:** **۹۶۳/۹۶۳ موفق** در **۱۹۱ suite XML** (`failures=0, errors=0, skipped=0`) با پوشش کامل تست‌های دو-ویوپورت و بررسی امنیت/حریم خصوصی.
+- **کیفیت کد و Lint:** کامپایل Kotlin بدون هشدار (**۰ خطا، ۰ هشدار**)؛ Android Lint دیباگ: **۰ خطا**، رفع کامل ۲۴ هشدار قابل اقدام (`InlinedApi`، `UnusedResources`، `UseKtx`) و رفع هشدارهای `MonochromeLauncherIcon` (۶۳ هشدار غیربحرانی باقی‌مانده صرفاً مربوط به ارتقای نسخه وابستگی‌ها و دارایی‌های برداری/آیکون).
+- **سخت‌سازی R8 و خروجی APK (`applicationId = "com.jambazi.app"`):**
+  - `app-debug.apk`: **۳۴ MB**
+  - `app-release-unsigned.apk` (بهینه‌شده با R8 و Resource Shrinking): **۱۱ MB** (~۶۸٪ کاهش حجم)
 
-برای ساخت نسخه دیباگ در محیط محلی (در صورت نبود `debug.keystore` در ریشه پروژه، ابتدا کلید دیباگ بسازید):
+دستورات راستی‌آزمایی و ساخت محلی (در صورت نبود `debug.keystore` در ریشه پروژه، ابتدا کلید دیباگ بسازید):
 
 ```bash
 keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain
+./gradlew :app:testDebugUnitTest --console=plain
+./gradlew :app:lintDebug :app:assembleDebug --console=plain
+./gradlew :app:assembleRelease --console=plain
 ```
 
-خروجی APK دیباگ در مسیر زیر قرار می‌گیرد:
-`app/build/outputs/apk/debug/app-debug.apk`
+خروجی APK دیباگ: `app/build/outputs/apk/debug/app-debug.apk`  
+خروجی APK انتشار بدون امضا (R8): `app/build/outputs/apk/release/app-release-unsigned.apk`
 
-جزئیات وضعیت فعلی، شکاف‌های شناخته‌شده و موارد پیش از انتشار عمومی در [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) ثبت شده است.
+جزئیات تاریخچه تغییرات در [`CHANGELOG.md`](CHANGELOG.md) و چک‌لیست انتشار در [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) ثبت شده است.

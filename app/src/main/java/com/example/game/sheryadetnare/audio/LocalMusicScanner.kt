@@ -7,6 +7,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.Locale
@@ -221,14 +223,14 @@ object LocalMusicScanner {
     fun enrichTrackMetadata(context: Context, track: SongTrackItem): SongTrackItem {
         if (track.sourceType != SongSourceType.LOCAL_DEVICE) return track
         val uri = try {
-            Uri.parse(track.audioUriOrUrl)
+            track.audioUriOrUrl.toUri()
         } catch (_: Throwable) {
             return track
         }
 
         val parsedLrc = track.parsedLrc ?: track.lrcUriString?.let { lrcStr ->
             try {
-                readLrcText(context, Uri.parse(lrcStr))?.let { LrcLyricsParser.parse(it) }
+                readLrcText(context, lrcStr.toUri())?.let { LrcLyricsParser.parse(it) }
             } catch (_: Throwable) {
                 null
             }
@@ -339,11 +341,9 @@ object LocalMusicScanner {
                 MAX_ARTWORK_DIM_PX.toFloat() / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
             )
             val scaled = if (scale < 0.99f) {
-                Bitmap.createScaledBitmap(
-                    bmp,
-                    (bmp.width * scale).toInt().coerceAtLeast(1),
-                    (bmp.height * scale).toInt().coerceAtLeast(1),
-                    true
+                bmp.scale(
+                    width = (bmp.width * scale).toInt().coerceAtLeast(1),
+                    height = (bmp.height * scale).toInt().coerceAtLeast(1)
                 )
             } else {
                 bmp

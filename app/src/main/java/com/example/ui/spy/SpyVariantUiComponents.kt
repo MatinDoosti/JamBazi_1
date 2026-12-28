@@ -1,5 +1,6 @@
 package com.example.ui.spy
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,23 +10,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,10 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.spy.SpyEliminatedRecord
 import com.example.game.spy.SpyMatchState
@@ -47,8 +50,7 @@ import com.example.game.spy.SpyRoundRevealedOutcome
 import com.example.game.spy.SpySecretRole
 import com.example.game.spy.SpyVariantMode
 import com.example.governance.PlayerId
-import com.example.ui.components.GameMomentBanner
-import com.example.ui.theme.SaffronGold
+import com.example.ui.motion.BeveledGameButton
 
 @Composable
 internal fun SpyEliminatedPlayersBanner(
@@ -59,46 +61,91 @@ internal fun SpyEliminatedPlayersBanner(
     if (eliminatedHistory.isEmpty() && localPlayerId !in (spyState.currentRound?.eliminatedPlayerIds ?: emptySet())) {
         return
     }
-    OutlinedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("spy_eliminated_players_banner"),
-        shape = MaterialTheme.shapes.large
+        shape = RoundedCornerShape(14.dp),
+        color = SpyNoirPalette.ObsidianDossier,
+        border = BorderStroke(1.2.dp, SpyNoirPalette.CrimsonBright.copy(alpha = 0.65f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            GameMomentBanner(
-                titleFa = "بازیکنان حذف‌شده در این راند",
-                subtitleFa = if (eliminatedHistory.any { it.viaSheriffShot }) "شلیک کلانتر در این راند ثبت شده است" else null,
-                icon = Icons.Filled.PersonOff,
-                accentColor = MaterialTheme.colorScheme.error
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PersonOff,
+                    contentDescription = null,
+                    tint = SpyNoirPalette.CrimsonBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(
+                        text = "بازیکنان حذف‌شده در این راند",
+                        style = spyTightTextStyle(
+                            MaterialTheme.typography.titleSmall,
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = SpyNoirPalette.CrimsonBright
+                    )
+                    if (eliminatedHistory.any { it.viaSheriffShot }) {
+                        Text(
+                            text = "شلیک کلانتر در این راند ثبت شده است",
+                            style = spyTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = 10.5.sp,
+                                lineHeight = 13.sp
+                            ),
+                            color = SpyNoirPalette.TextMutedWarm
+                        )
+                    }
+                }
+            }
             eliminatedHistory.forEach { rec ->
                 val name = spyState.participants[rec.playerId]?.displayName ?: rec.playerId.value
                 val cause = if (rec.viaSheriffShot) "با تیر کلانتر" else "با رأی‌گیری"
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    shape = RoundedCornerShape(10.dp),
+                    color = SpyNoirPalette.ObsidianPlaque,
+                    border = BorderStroke(0.9.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "$name ($cause)",
-                            style = MaterialTheme.typography.bodySmall
+                            style = spyTightTextStyle(
+                                MaterialTheme.typography.bodySmall,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            ),
+                            color = SpyNoirPalette.IvoryCream,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "نقش افشاشده: ${rec.eliminatedRole.titleFa}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "نقش: ${rec.eliminatedRole.titleFa}",
+                            style = spyTightTextStyle(
+                                MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = SpyNoirPalette.BrassBright
                         )
                     }
                 }
@@ -106,8 +153,12 @@ internal fun SpyEliminatedPlayersBanner(
             if (localPlayerId in (spyState.currentRound?.eliminatedPlayerIds ?: emptySet())) {
                 Text(
                     text = "شما در این راند حذف شده‌اید؛ تا پایان راند نظاره‌گر ادامه بحث خواهید بود.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    style = spyTightTextStyle(
+                        MaterialTheme.typography.labelMedium,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    ),
+                    color = SpyNoirPalette.CrimsonBright,
                     modifier = Modifier.testTag("spy_local_eliminated_notice")
                 )
             }
@@ -121,16 +172,18 @@ internal fun SpyWordModeGuidanceCard(
     hasInformant: Boolean,
     hasUndercover: Boolean
 ) {
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("spy_word_mode_rules_card"),
-        shape = MaterialTheme.shapes.large
+        shape = RoundedCornerShape(16.dp),
+        color = SpyNoirPalette.ObsidianDossier,
+        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.52f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -140,11 +193,18 @@ internal fun SpyWordModeGuidanceCard(
                 Icon(
                     imageVector = Icons.Filled.Info,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = SpyNoirPalette.BrassBright,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "راهنمای حالت ${variantMode.titleFa}",
-                    style = MaterialTheme.typography.titleMedium
+                    style = spyTightTextStyle(
+                        MaterialTheme.typography.titleSmall,
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = SpyNoirPalette.BrassBright
                 )
             }
             Text(
@@ -164,7 +224,7 @@ internal fun SpyWordModeGuidanceCard(
                     else -> variantMode.shortSummaryFa
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = SpyNoirPalette.TextMutedWarm
             )
         }
     }
@@ -181,31 +241,35 @@ internal fun SpySheriffShootPickerDialog(
     if (pendingTarget == null) {
         AlertDialog(
             onDismissRequest = onDismiss,
+            containerColor = SpyNoirPalette.WalnutCard,
+            titleContentColor = SpyNoirPalette.CrimsonBright,
+            textContentColor = SpyNoirPalette.TextMutedWarm,
             modifier = Modifier.testTag("spy_sheriff_shoot_dialog"),
-            title = { Text("شلیک مستقیم کلانتر") },
+            title = { Text("شلیک مستقیم کلانتر", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = "یک بار در کل راند می‌توانید مستقیماً شلیک کنید. اگر هدف جاسوس باشد حذف می‌شود، ولی اگر به شهروند یا جوکر شلیک کنید تیم جاسوس فوراً می‌برد!",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = SpyNoirPalette.TextMutedWarm
                     )
                     candidates.forEach { candidate ->
-                        OutlinedButton(
-                            onClick = { pendingTarget = candidate },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("spy_sheriff_target_${candidate.playerId.value}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Gavel,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(candidate.displayName)
-                        }
+                        SpySuspectDossierCard(
+                            displayName = candidate.displayName,
+                            subtitle = null,
+                            trailingBadge = "شلیک",
+                            enabled = true,
+                            isHighlighted = true,
+                            compact = true,
+                            testTag = "spy_sheriff_target_${candidate.playerId.value}",
+                            onClick = { pendingTarget = candidate }
+                        )
                     }
                 }
             },
@@ -215,7 +279,7 @@ internal fun SpySheriffShootPickerDialog(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("انصراف")
+                    Text("انصراف", color = SpyNoirPalette.BrassBright)
                 }
             }
         )
@@ -223,8 +287,11 @@ internal fun SpySheriffShootPickerDialog(
         val target = pendingTarget!!
         AlertDialog(
             onDismissRequest = { pendingTarget = null },
+            containerColor = SpyNoirPalette.WalnutCard,
+            titleContentColor = SpyNoirPalette.CrimsonBright,
+            textContentColor = SpyNoirPalette.IvoryCream,
             modifier = Modifier.testTag("spy_sheriff_confirm_dialog"),
-            title = { Text("تأیید نهایی شلیک") },
+            title = { Text("تأیید نهایی شلیک", fontWeight = FontWeight.Bold) },
             text = {
                 Text("آیا مطمئن هستید می‌خواهید به «${target.displayName}» شلیک کنید؟ این تیر برگشت‌پذیر نیست.")
             },
@@ -232,8 +299,8 @@ internal fun SpySheriffShootPickerDialog(
                 Button(
                     onClick = { onConfirmShoot(target.playerId) },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
+                        containerColor = SpyNoirPalette.CrimsonAccent,
+                        contentColor = Color.White
                     ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -247,7 +314,7 @@ internal fun SpySheriffShootPickerDialog(
                     onClick = { pendingTarget = null },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("بازگشت")
+                    Text("بازگشت", color = SpyNoirPalette.BrassBright)
                 }
             }
         )
@@ -261,26 +328,43 @@ internal fun MrWhiteWordGuessCard(
     var guessInput by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
 
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("spy_mr_white_guess_screen"),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
-        )
+        shape = RoundedCornerShape(18.dp),
+        color = SpyNoirPalette.WalnutCard,
+        border = BorderStroke(1.6.dp, spyBrassBorderBrush()),
+        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            GameMomentBanner(
-                titleFa = "شانس طلایی مستر وایت!",
-                subtitleFa = "شما با رأی‌گیری شناسایی شدید، اما اگر کلمه مخفی شهروندان را درست بنویسید، فوراً برنده راند می‌شوید! (اختلاف حروف ی/ي و ک/ك یا فاصله به‌صورت خودکار یکسان می‌شود)",
-                icon = Icons.Filled.Psychology,
-                accentColor = SaffronGold
+            SpyTopSecretStamp(textFa = "فرصت آخر مستر وایت", accent = SpyNoirPalette.BrassBright)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Psychology,
+                    contentDescription = null,
+                    tint = SpyNoirPalette.BrassBright,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = "شانس طلایی مستر وایت!",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = SpyNoirPalette.IvoryCream
+                )
+            }
+            Text(
+                text = "اگر کلمه مخفی شهروندان را درست بنویسید، فوراً برنده راند می‌شوید! (اختلاف ی/ي و ک/ك یا فاصله یکسان‌سازی می‌شود)",
+                style = MaterialTheme.typography.bodySmall,
+                color = SpyNoirPalette.TextMutedWarm
             )
             OutlinedTextField(
                 value = guessInput,
@@ -290,6 +374,14 @@ internal fun MrWhiteWordGuessCard(
                 },
                 label = { Text("کلمه مخفی شهروندان چیست؟") },
                 singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = SpyNoirPalette.BrassBright,
+                    unfocusedBorderColor = SpyNoirPalette.BrassMid.copy(alpha = 0.55f),
+                    focusedTextColor = SpyNoirPalette.IvoryCream,
+                    unfocusedTextColor = SpyNoirPalette.IvoryCream,
+                    focusedLabelColor = SpyNoirPalette.BrassBright,
+                    unfocusedLabelColor = SpyNoirPalette.TextMutedWarm
+                ),
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Rtl),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -299,10 +391,11 @@ internal fun MrWhiteWordGuessCard(
                 Text(
                     text = validationError!!,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = SpyNoirPalette.CrimsonBright
                 )
             }
-            Button(
+            BeveledGameButton(
+                text = "ثبت حدس کلمه مستر وایت",
                 onClick = {
                     val trimmed = guessInput.trim()
                     if (trimmed.isEmpty()) {
@@ -311,13 +404,16 @@ internal fun MrWhiteWordGuessCard(
                         onSubmitWordGuess(trimmed)
                     }
                 },
+                topColor = SpyNoirPalette.BrassMid,
+                bottomLipColor = SpyNoirPalette.BrassDeep,
+                contentColor = SpyNoirPalette.WalnutDeep,
+                cornerRadius = 14.dp,
+                lipDepth = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("spy_mr_white_guess_submit_button")
-            ) {
-                Text("ثبت حدس کلمه مستر وایت")
-            }
+            )
         }
     }
 }
@@ -328,23 +424,31 @@ internal fun SpyRevealRolesBreakdownCard(
     outcome: SpyRoundRevealedOutcome
 ) {
     val payload = outcome.revealPayload
-    OutlinedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("spy_reveal_roles_breakdown"),
-        shape = MaterialTheme.shapes.large
+        shape = RoundedCornerShape(16.dp),
+        color = SpyNoirPalette.ObsidianDossier,
+        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.48f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text(
                 text = "افشای کامل نقش‌های راند (${payload.variantMode.titleFa})",
-                style = MaterialTheme.typography.titleSmall
+                style = spyTightTextStyle(
+                    MaterialTheme.typography.titleSmall,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = SpyNoirPalette.BrassBright
             )
-            HorizontalDivider()
+            HorizontalDivider(color = SpyNoirPalette.BrassMid.copy(alpha = 0.25f))
             val roundPlayerIds = spyState.currentRound?.sealedRoleCardsByPlayer?.keys
                 ?: payload.trueRoleByPlayerId.keys
             roundPlayerIds.sortedBy { spyState.participants[it]?.joinOrder ?: 99 }.forEach { pid ->
@@ -364,25 +468,49 @@ internal fun SpyRevealRolesBreakdownCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = name,
+                        style = spyTightTextStyle(
+                            MaterialTheme.typography.bodyMedium,
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = SpyNoirPalette.IvoryCream,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Surface(
-                        shape = MaterialTheme.shapes.small,
+                        shape = RoundedCornerShape(8.dp),
                         color = if (trueRole.isSpyTeam) {
-                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                            Color(0xFF47151E)
                         } else {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                        }
+                            Color(0xFF123B30)
+                        },
+                        border = BorderStroke(
+                            width = 0.9.dp,
+                            color = if (trueRole.isSpyTeam) {
+                                SpyNoirPalette.CrimsonBright.copy(alpha = 0.65f)
+                            } else {
+                                SpyNoirPalette.EmeraldBright.copy(alpha = 0.6f)
+                            }
+                        )
                     ) {
                         Text(
                             text = roleDisplay,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
+                            style = spyTightTextStyle(
+                                MaterialTheme.typography.labelMedium,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            fontWeight = FontWeight.Bold,
                             color = if (trueRole.isSpyTeam) {
-                                MaterialTheme.colorScheme.onErrorContainer
+                                SpyNoirPalette.CrimsonBright
                             } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
+                                SpyNoirPalette.EmeraldBright
                             },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }

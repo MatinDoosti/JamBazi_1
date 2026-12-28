@@ -1,9 +1,12 @@
 package com.example.ui
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -61,6 +64,8 @@ import com.example.transport.TransportMode
 import com.example.transport.TransportSelectionResult
 import com.example.ui.session.LiveSessionScreen
 import com.example.ui.session.SessionScreenUiState
+import com.example.ui.spy.SpyDiscussionScreen
+import com.example.ui.spy.SpyRoundRevealAndResultsScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.JamBaziTheme
 import kotlinx.coroutines.flow.Flow
@@ -326,6 +331,197 @@ class SpyUiRobolectricTest {
         assertTrue(composeRule.onAllNodesWithText("HPKE", substring = true).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("SHA-256", substring = true).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("spy_scoreboard_card").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeZeroScrollDesk_rendersZonesAndRolePeekConfidentiality() {
+        var snapshot by mutableStateOf(
+            buildSpyMatchSnapshot(
+                phase = SpyRoundPhase.DISCUSSION,
+                localCard = SpyPrivateRoleCard(
+                    roundIndex = 1,
+                    isSpy = true,
+                    locationId = null,
+                    locationNameFa = null,
+                    locationCategoryFa = null,
+                    roleNameFa = null,
+                    hintCategoryFa = "درمانی",
+                    fellowSpyNamesFa = listOf("رضا")
+                )
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    SpyDiscussionScreen(
+                        snapshot = snapshot,
+                        spyState = snapshot.activeSpyState!!,
+                        onStartAccusationVote = {},
+                        onSubmitVoluntarySpyGuess = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+
+        // Spy two-zone desk visible without scrolling
+        composeRule.onNodeWithTag("spy_discussion_timer").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_starting_asker_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_start_accusation_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_voluntary_guess_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_location_chip_hospital").assertIsDisplayed()
+
+        // Peek as Spy: MUST never reveal secret location
+        composeRule.onNodeWithTag("spy_discussion_peek_role_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("spy_card_spy_title").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("spy_card_citizen_location").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("spy_discussion_hide_peek_button").performClick()
+        composeRule.waitForIdle()
+
+        // Switch to Citizen: sees location on peek and NO voluntary guess button
+        snapshot = buildSpyMatchSnapshot(
+            phase = SpyRoundPhase.DISCUSSION,
+            localCard = SpyPrivateRoleCard(
+                roundIndex = 1,
+                isSpy = false,
+                locationId = "hospital",
+                locationNameFa = "بیمارستان",
+                locationCategoryFa = "درمانی",
+                roleNameFa = "جراح"
+            )
+        )
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("spy_voluntary_guess_button").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("spy_discussion_peek_role_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("spy_card_citizen_location").assertIsDisplayed().assertTextContains("بیمارستان", substring = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitViewport_rendersPrimaryInvestigationControlsWithoutClipping() {
+        val snapshot = buildSpyMatchSnapshot(
+            phase = SpyRoundPhase.DISCUSSION,
+            localCard = SpyPrivateRoleCard(
+                roundIndex = 1,
+                isSpy = false,
+                locationId = "hospital",
+                locationNameFa = "بیمارستان",
+                locationCategoryFa = "درمانی",
+                roleNameFa = "پزشک"
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    SpyDiscussionScreen(
+                        snapshot = snapshot,
+                        spyState = snapshot.activeSpyState!!,
+                        onStartAccusationVote = {},
+                        onSubmitVoluntarySpyGuess = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("spy_discussion_timer").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_discussion_peek_role_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_start_accusation_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_location_chip_hospital").assertIsDisplayed().performClick()
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscapeVictoryDebrief_displaysLocationAndSideBySideActions() {
+        var playAgainClicks = 0
+        var leaveClicks = 0
+        val snapshot = buildSpyMatchSnapshot(
+            phase = SpyRoundPhase.MATCH_FINISHED,
+            localCard = SpyPrivateRoleCard(
+                roundIndex = 1,
+                isSpy = false,
+                locationId = "hospital",
+                locationNameFa = "بیمارستان",
+                locationCategoryFa = "درمانی",
+                roleNameFa = "جراح"
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    SpyRoundRevealAndResultsScreen(
+                        snapshot = snapshot,
+                        spyState = snapshot.activeSpyState!!,
+                        onNextRound = {},
+                        onReturnToLobby = { playAgainClicks++ },
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = { leaveClicks++ }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("spy_match_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_reveal_true_location").assertIsDisplayed().assertTextContains("بیمارستان", substring = true)
+        composeRule.onNodeWithTag("spy_return_to_lobby_button").assertIsDisplayed().assertTextContains("دست دوباره", substring = true)
+        composeRule.onNodeWithTag("spy_results_exit_button").assertIsDisplayed().assertTextContains("خروج", substring = true)
+
+        composeRule.onNodeWithTag("spy_return_to_lobby_button").performClick()
+        assertEquals(1, playAgainClicks)
+
+        composeRule.onNodeWithTag("spy_results_exit_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("خروج امن", useUnmergedTree = false).performClick()
+        assertEquals(1, leaveClicks)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortraitVictoryDebrief_displaysLocationAndCallbacks() {
+        var playAgainClicks = 0
+        var leaveClicks = 0
+        val snapshot = buildSpyMatchSnapshot(
+            phase = SpyRoundPhase.MATCH_FINISHED,
+            localCard = SpyPrivateRoleCard(
+                roundIndex = 1,
+                isSpy = false,
+                locationId = "hospital",
+                locationNameFa = "بیمارستان",
+                locationCategoryFa = "درمانی",
+                roleNameFa = "جراح"
+            )
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    SpyRoundRevealAndResultsScreen(
+                        snapshot = snapshot,
+                        spyState = snapshot.activeSpyState!!,
+                        onNextRound = {},
+                        onReturnToLobby = { playAgainClicks++ },
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = { leaveClicks++ }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("spy_match_results_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("spy_reveal_true_location").assertIsDisplayed().assertTextContains("بیمارستان", substring = true)
+        composeRule.onNodeWithTag("spy_return_to_lobby_button").assertIsDisplayed().performClick()
+        assertEquals(1, playAgainClicks)
+
+        composeRule.onNodeWithTag("spy_results_exit_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("خروج امن", useUnmergedTree = false).performClick()
+        assertEquals(1, leaveClicks)
     }
 
     private fun buildLobbySnapshot(

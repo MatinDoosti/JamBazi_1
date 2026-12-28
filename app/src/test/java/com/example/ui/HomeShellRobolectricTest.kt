@@ -394,4 +394,72 @@ class HomeShellRobolectricTest {
         composeRule.onNodeWithTag("pass_and_play_setup_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("pass_and_play_count_value").assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun homeScreen_landscape844x390_rendersSingleRowActionGridAndMinimumTouchTargets() {
+        val registry = DefaultGameRegistry.create()
+        val viewModel = HomeViewModel(registry)
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AppRoot(gameRegistry = registry, homeViewModel = viewModel)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        val statsBounds = composeRule.onNodeWithTag("home_party_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val settingsBounds = composeRule.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("party stats width >= 48dp", statsBounds.right - statsBounds.left >= 47.dp)
+        assertTrue("party stats height >= 48dp", statsBounds.bottom - statsBounds.top >= 47.dp)
+        assertTrue("settings width >= 48dp", settingsBounds.right - settingsBounds.left >= 47.dp)
+        assertTrue("settings height >= 48dp", settingsBounds.bottom - settingsBounds.top >= 47.dp)
+
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("create_room_button"))
+        val createBounds = composeRule.onNodeWithTag("create_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val joinBounds = composeRule.onNodeWithTag("join_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val soloBounds = composeRule.onNodeWithTag("solo_chahar_barg_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val passPlayBounds = composeRule.onNodeWithTag("home_pass_and_play_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+
+        // Landscape wide row: all 4 action tiles sit horizontally side by side
+        assertTrue("Expected solo on same row as create in landscape", soloBounds.top < createBounds.bottom)
+        assertTrue("Expected pass&play on same row as join in landscape", passPlayBounds.top < joinBounds.bottom)
+        listOf(createBounds, joinBounds, soloBounds, passPlayBounds).forEach { b ->
+            assertTrue("Action tile height >= 48dp: $b", b.bottom - b.top >= 48.dp)
+            assertTrue("Action tile width >= 48dp: $b", b.right - b.left >= 48.dp)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun homeScreen_compactPortrait320x470_keepsAllPrimaryControlsReachableAndAccessible() {
+        val registry = DefaultGameRegistry.create()
+        val viewModel = HomeViewModel(registry)
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AppRoot(gameRegistry = registry, homeViewModel = viewModel)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        val settingsBounds = composeRule.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val statsBounds = composeRule.onNodeWithTag("home_party_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("settings touch target >= 48dp", settingsBounds.bottom - settingsBounds.top >= 47.dp)
+        assertTrue("stats touch target >= 48dp", statsBounds.bottom - statsBounds.top >= 47.dp)
+
+        listOf(
+            "create_room_button",
+            "join_room_button",
+            "solo_chahar_barg_button",
+            "home_pass_and_play_button"
+        ).forEach { tag ->
+            composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag(tag))
+            val b = composeRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag height >= 48dp: $b", b.bottom - b.top >= 48.dp)
+            assertTrue("$tag fits within 320dp width: $b", b.left >= (-1).dp && b.right <= 321.dp)
+        }
+    }
 }

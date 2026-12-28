@@ -66,19 +66,23 @@ fun SoloSherYadetNareSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = SherSalonPalette.WalnutCard,
+        titleContentColor = SherSalonPalette.IvoryCream,
+        textContentColor = SherSalonPalette.TextMutedWarm,
         modifier = Modifier.testTag("solo_sher_dialog"),
         icon = {
             Icon(
                 imageVector = Icons.Filled.SmartToy,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = SherSalonPalette.BrassBright
             )
         },
         title = {
             Text(
                 text = "بازی تک‌نفره شعر یادت نره با ربات",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Black,
+                color = SherSalonPalette.BrassBright
             )
         },
         text = {
@@ -92,7 +96,8 @@ fun SoloSherYadetNareSetupDialog(
                     Text(
                         text = "یا حالت‌های حدس آهنگ را امتحان کنید",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = SherSalonPalette.TurquoiseAccent,
+                        fontWeight = FontWeight.Bold
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (onOpenAudioLocal != null) {
@@ -125,7 +130,8 @@ fun SoloSherYadetNareSetupDialog(
                 Text(
                     text = "تعداد بازیکنان",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = SherSalonPalette.BrassBright,
+                    fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -134,7 +140,7 @@ fun SoloSherYadetNareSetupDialog(
                     listOf(1, 2, 3).forEach { bots ->
                         val totalPlayers = bots + 1
                         SherSetupChipSurface(
-                            label = "${PersianDigits.format(totalPlayers)} نفره",
+                            label = "${synBidiIsolate(PersianDigits.format(totalPlayers))} نفره",
                             selected = botCount == bots,
                             onClick = { botCount = bots },
                             testTag = "solo_sher_${totalPlayers}p_chip",
@@ -146,7 +152,8 @@ fun SoloSherYadetNareSetupDialog(
                 Text(
                     text = "تعداد دور هر بازیکن",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = SherSalonPalette.BrassBright,
+                    fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -154,7 +161,7 @@ fun SoloSherYadetNareSetupDialog(
                 ) {
                     (SherYadetNareConstants.MIN_ROUNDS_PER_PLAYER..SherYadetNareConstants.MAX_ROUNDS_PER_PLAYER).forEach { rounds ->
                         SherSetupChipSurface(
-                            label = "${PersianDigits.format(rounds)} دور",
+                            label = "${synBidiIsolate(PersianDigits.format(rounds))} دور",
                             selected = roundsPerPlayer == rounds,
                             onClick = { roundsPerPlayer = rounds },
                             testTag = "solo_sher_rounds_${rounds}_chip",
@@ -166,7 +173,8 @@ fun SoloSherYadetNareSetupDialog(
                 Text(
                     text = "سطح هوش مصنوعی",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = SherSalonPalette.BrassBright,
+                    fontWeight = FontWeight.Bold
                 )
                 BotDifficultyPillRow(
                     selected = difficulty,
@@ -177,7 +185,8 @@ fun SoloSherYadetNareSetupDialog(
                 Text(
                     text = "مجموعه‌های شعر",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = SherSalonPalette.BrassBright,
+                    fontWeight = FontWeight.Bold
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,13 +224,17 @@ fun SoloSherYadetNareSetupDialog(
                         difficulty
                     )
                 },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = SherSalonPalette.EmeraldAccent,
+                    contentColor = SherSalonPalette.WalnutDeep
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("solo_sher_start_button")
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("شروع فوری بازی")
+                Text("شروع فوری بازی", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
@@ -229,7 +242,7 @@ fun SoloSherYadetNareSetupDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف")
+                Text("انصراف", color = SherSalonPalette.BrassBright, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -251,19 +264,19 @@ private fun SherSetupChipSurface(
             .testTag(testTag),
         shape = MaterialTheme.shapes.small,
         color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            SherSalonPalette.PlumCenter
         } else {
-            MaterialTheme.colorScheme.surface
+            SherSalonPalette.WalnutCardInner
         },
         contentColor = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            SherSalonPalette.IvoryCream
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            SherSalonPalette.TextMutedWarm
         },
         border = if (selected) {
-            BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
+            BorderStroke(1.5.dp, SherSalonPalette.BrassBright)
         } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            BorderStroke(1.dp, SherSalonPalette.BrassMid.copy(alpha = 0.32f))
         }
     ) {
         Box(

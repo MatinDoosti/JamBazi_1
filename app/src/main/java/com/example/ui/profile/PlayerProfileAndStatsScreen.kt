@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -91,11 +91,18 @@ import com.example.domain.model.PlayerMatchRecord
 import com.example.domain.model.PlayerProfileStats
 import com.example.domain.model.PlayerStatsArchive
 import com.example.domain.model.PlayerStatsEngine
+import com.example.ui.components.AppShellSalonMood
+import com.example.ui.components.AppShellSalonPalette
+import com.example.ui.components.AppShellSiblingModalOverlay
+import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.PlayerAvatarPickerCard
+import com.example.ui.components.shellBidiIsolate
+import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellTightTextStyle
+import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.theme.SaffronGold
-import com.example.ui.theme.SaffronGoldContainer
-import com.example.ui.theme.SaffronGoldDarkContainer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -144,212 +151,287 @@ fun PlayerProfileAndStatsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     val hasAnyData = stats.totalMatches > 0 || archive.records.isNotEmpty()
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("player_profile_screen"),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                title = {
-                    Column {
-                        Text(
-                            text = "پروفایل و دستاوردها",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.testTag("profile_screen_title")
-                        )
-                        Text(
-                            text = "${PersianDigits.format(unlockedCount)} از ${PersianDigits.format(achievements.size)} دستاورد باز شده",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
+    val haptics = rememberTabletopHaptics()
+
+    MaterialTheme(
+        colorScheme = shellSalonDarkColorScheme(),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes
+    ) {
+        AppShellTabletopSurface(
+            mood = AppShellSalonMood.ROYAL_PARLOR,
+            modifier = modifier.fillMaxSize()
+        ) {
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("player_profile_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                topBar = {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = AppShellSalonPalette.IvoryText,
+                            navigationIconContentColor = AppShellSalonPalette.IvoryText,
+                            actionIconContentColor = AppShellSalonPalette.IvoryText
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    text = "پروفایل و دستاوردها",
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                    ),
+                                    color = AppShellSalonPalette.IvoryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("profile_screen_title")
+                                )
+                                Text(
+                                    text = "${PersianDigits.format(unlockedCount)} از ${PersianDigits.format(achievements.size)} دستاورد باز شده",
+                                    style = shellTightTextStyle(
+                                        MaterialTheme.typography.labelSmall,
+                                        tabularNums = true
+                                    ),
+                                    color = AppShellSalonPalette.MutedCream
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            Surface(
+                                shape = CircleShape,
+                                color = AppShellSalonPalette.WalnutPanel,
+                                border = BorderStroke(1.dp, shellBrassBorderBrush(0.65f)),
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.lightTap()
+                                        onNavigateBack()
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("profile_stats_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "بازگشت",
+                                        tint = AppShellSalonPalette.BrassBright
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            if (hasAnyData) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AppShellSalonPalette.CrimsonSealDeep.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.55f)),
+                                    modifier = Modifier.padding(end = 8.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            haptics.lightTap()
+                                            showClearConfirm = true
+                                        },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("profile_clear_stats_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = "پاک کردن آمار و تاریخچه",
+                                            tint = AppShellSalonPalette.CrimsonAccent
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
+                    val isCompactPortrait = maxWidth < 360.dp
+                    val horizontalPad = if (isCompactPortrait) 12.dp else 16.dp
+                    val maxContentWidth = if (isLandscape) 940.dp else 720.dp
+
+                    LazyColumn(
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("profile_stats_back_button")
+                            .fillMaxSize()
+                            .widthIn(max = maxContentWidth)
+                            .navigationBarsPadding()
+                            .testTag("profile_stats_list"),
+                        contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "بازگشت"
-                        )
-                    }
-                },
-                actions = {
-                    if (hasAnyData) {
-                        IconButton(
-                            onClick = { showClearConfirm = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("profile_clear_stats_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteOutline,
-                                contentDescription = "پاک کردن آمار و تاریخچه",
-                                tint = MaterialTheme.colorScheme.error
+                        item(key = "hero_profile") {
+                            ProfileHeroCard(
+                                displayName = effectiveName,
+                                avatarToken = effectiveToken,
+                                rankTitleFa = rankTitleFa,
+                                unlockedCount = unlockedCount,
+                                totalAchievements = achievements.size,
+                                onEditClick = {
+                                    haptics.lightTap()
+                                    showEditDialog = true
+                                }
                             )
+                        }
+
+                        item(key = "kpi_grid") {
+                            OverviewKpiGrid(
+                                stats = stats,
+                                gameTitleResolver = gameTitleResolver
+                            )
+                        }
+
+                        item(key = "achievements_section") {
+                            ProfileSectionHeader(
+                                icon = Icons.Filled.WorkspacePremium,
+                                title = "دستاوردهای جمع‌بازی",
+                                badgeText = shellBidiIsolate("${PersianDigits.format(unlockedCount)} / ${PersianDigits.format(achievements.size)}"),
+                                modifier = Modifier.testTag("profile_achievements_section")
+                            )
+                        }
+
+                        items(
+                            items = achievements,
+                            key = { "ach_${it.id.name}" }
+                        ) { progress ->
+                            AchievementProgressCard(progress = progress)
+                        }
+
+                        if (perGameSorted.isNotEmpty()) {
+                            item(key = "per_game_header") {
+                                ProfileSectionHeader(
+                                    icon = Icons.Filled.SportsEsports,
+                                    title = "عملکرد به تفکیک بازی",
+                                    badgeText = "${PersianDigits.format(perGameSorted.size)} بازی"
+                                )
+                            }
+                            items(
+                                items = perGameSorted,
+                                key = { "pg_${it.gameId}" }
+                            ) { stat ->
+                                PerGameBreakdownRow(
+                                    stat = stat,
+                                    gameTitleFa = gameTitleResolver(stat.gameId)
+                                )
+                            }
+                        }
+
+                        item(key = "recent_history_section") {
+                            ProfileSectionHeader(
+                                icon = Icons.Filled.History,
+                                title = "تاریخچه مسابقات اخیر",
+                                badgeText = if (archive.records.isNotEmpty()) {
+                                    "${PersianDigits.format(archive.records.size)} دست"
+                                } else null,
+                                modifier = Modifier.testTag("profile_recent_history_section")
+                            )
+                        }
+
+                        if (archive.records.isEmpty()) {
+                            item(key = "empty_history") {
+                                ProfileEmptyHistoryCard()
+                            }
+                        } else {
+                            items(
+                                items = archive.records.take(30),
+                                key = { "hist_${it.matchId}" }
+                            ) { record ->
+                                UnifiedMatchHistoryRow(
+                                    record = record,
+                                    gameTitleFa = gameTitleResolver(record.gameId)
+                                )
+                            }
+                        }
+
+                        item(key = "bottom_spacer") {
+                            Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
                 }
+            }
+
+            if (showClearConfirm) {
+                AppShellSiblingModalOverlay(
+                    onDismiss = { showClearConfirm = false },
+                    testTag = "profile_clear_stats_dialog"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "پاک کردن آمار و تاریخچه",
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            ),
+                            color = AppShellSalonPalette.BrassBright
+                        )
+                        Text(
+                            text = "تمام آمار، نوار پیروزی، دستاوردها و تاریخچه مسابقات ذخیره‌شده روی این گوشی پاک می‌شود. نام و آواتار شما حفظ خواهد شد.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppShellSalonPalette.IvoryText
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    haptics.lightTap()
+                                    showClearConfirm = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                            }
+                            Button(
+                                onClick = {
+                                    haptics.lightTap()
+                                    showClearConfirm = false
+                                    onClearStats()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AppShellSalonPalette.CrimsonSealTop,
+                                    contentColor = AppShellSalonPalette.IvoryText
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("confirm_clear_profile_stats_button")
+                            ) {
+                                Text("پاک کردن آمار")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showEditDialog) {
+            EditLocalProfileDialog(
+                initialName = effectiveName,
+                initialAvatarToken = effectiveToken,
+                onSave = { newName, newToken ->
+                    haptics.lightTap()
+                    showEditDialog = false
+                    onUpdateProfile(newName, newToken)
+                },
+                onDismiss = { showEditDialog = false }
             )
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 720.dp)
-                    .navigationBarsPadding()
-                    .testTag("profile_stats_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item(key = "hero_profile") {
-                    ProfileHeroCard(
-                        displayName = effectiveName,
-                        avatarToken = effectiveToken,
-                        rankTitleFa = rankTitleFa,
-                        unlockedCount = unlockedCount,
-                        totalAchievements = achievements.size,
-                        onEditClick = { showEditDialog = true }
-                    )
-                }
-
-                item(key = "kpi_grid") {
-                    OverviewKpiGrid(
-                        stats = stats,
-                        gameTitleResolver = gameTitleResolver
-                    )
-                }
-
-                item(key = "achievements_section") {
-                    ProfileSectionHeader(
-                        icon = Icons.Filled.WorkspacePremium,
-                        title = "دستاوردهای جمع‌بازی",
-                        badgeText = "${PersianDigits.format(unlockedCount)} / ${PersianDigits.format(achievements.size)}",
-                        modifier = Modifier.testTag("profile_achievements_section")
-                    )
-                }
-
-                items(
-                    items = achievements,
-                    key = { "ach_${it.id.name}" }
-                ) { progress ->
-                    AchievementProgressCard(progress = progress)
-                }
-
-                if (perGameSorted.isNotEmpty()) {
-                    item(key = "per_game_header") {
-                        ProfileSectionHeader(
-                            icon = Icons.Filled.SportsEsports,
-                            title = "عملکرد به تفکیک بازی",
-                            badgeText = "${PersianDigits.format(perGameSorted.size)} بازی"
-                        )
-                    }
-                    items(
-                        items = perGameSorted,
-                        key = { "pg_${it.gameId}" }
-                    ) { stat ->
-                        PerGameBreakdownRow(
-                            stat = stat,
-                            gameTitleFa = gameTitleResolver(stat.gameId)
-                        )
-                    }
-                }
-
-                item(key = "recent_history_section") {
-                    ProfileSectionHeader(
-                        icon = Icons.Filled.History,
-                        title = "تاریخچه مسابقات اخیر",
-                        badgeText = if (archive.records.isNotEmpty()) {
-                            "${PersianDigits.format(archive.records.size)} دست"
-                        } else null,
-                        modifier = Modifier.testTag("profile_recent_history_section")
-                    )
-                }
-
-                if (archive.records.isEmpty()) {
-                    item(key = "empty_history") {
-                        ProfileEmptyHistoryCard()
-                    }
-                } else {
-                    items(
-                        items = archive.records.take(30),
-                        key = { "hist_${it.matchId}" }
-                    ) { record ->
-                        UnifiedMatchHistoryRow(
-                            record = record,
-                            gameTitleFa = gameTitleResolver(record.gameId)
-                        )
-                    }
-                }
-
-                item(key = "bottom_spacer") {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-        }
-    }
-
-    if (showEditDialog) {
-        EditLocalProfileDialog(
-            initialName = effectiveName,
-            initialAvatarToken = effectiveToken,
-            onSave = { newName, newToken ->
-                showEditDialog = false
-                onUpdateProfile(newName, newToken)
-            },
-            onDismiss = { showEditDialog = false }
-        )
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            modifier = Modifier.testTag("profile_clear_stats_dialog"),
-            title = { Text("پاک کردن آمار و تاریخچه") },
-            text = {
-                Text("تمام آمار، نوار پیروزی، دستاوردها و تاریخچه مسابقات ذخیره‌شده روی این گوشی پاک می‌شود. نام و آواتار شما حفظ خواهد شد.")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showClearConfirm = false
-                        onClearStats()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("confirm_clear_profile_stats_button")
-                ) {
-                    Text("پاک کردن آمار")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showClearConfirm = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("انصراف")
-                }
-            }
-        )
     }
 }
 
@@ -362,12 +444,14 @@ private fun ProfileHeroCard(
     totalAchievements: Int,
     onEditClick: () -> Unit
 ) {
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("profile_hero_card"),
         shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
+        color = Color.Transparent,
+        border = BorderStroke(1.3.dp, shellBrassBorderBrush(0.75f)),
+        shadowElevation = 6.dp
     ) {
         Box(
             modifier = Modifier
@@ -375,8 +459,8 @@ private fun ProfileHeroCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                            AppShellSalonPalette.ParlorCenter.copy(alpha = 0.94f),
+                            AppShellSalonPalette.WalnutCard
                         )
                     )
                 )
@@ -401,19 +485,28 @@ private fun ProfileHeroCard(
                     ) {
                         Text(
                             text = displayName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            ),
+                            color = AppShellSalonPalette.IvoryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("profile_display_name")
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (unlockedCount >= 4) SaffronGoldContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                            color = if (unlockedCount >= 4) {
+                                Color(0xFF3A2910)
+                            } else {
+                                AppShellSalonPalette.WalnutInner
+                            },
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (unlockedCount >= 4) SaffronGold else MaterialTheme.colorScheme.outlineVariant
+                                color = if (unlockedCount >= 4) {
+                                    AppShellSalonPalette.BrassBright.copy(alpha = 0.85f)
+                                } else {
+                                    AppShellSalonPalette.BrassMid.copy(alpha = 0.45f)
+                                }
                             )
                         ) {
                             Row(
@@ -424,34 +517,42 @@ private fun ProfileHeroCard(
                                 Icon(
                                     imageVector = Icons.Filled.MilitaryTech,
                                     contentDescription = null,
-                                    tint = if (unlockedCount >= 4) SaffronGoldDarkContainer else MaterialTheme.colorScheme.primary,
+                                    tint = AppShellSalonPalette.BrassBright,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = rankTitleFa,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (unlockedCount >= 4) SaffronGoldDarkContainer else MaterialTheme.colorScheme.onSurface,
+                                    color = if (unlockedCount >= 4) {
+                                        AppShellSalonPalette.BrassBright
+                                    } else {
+                                        AppShellSalonPalette.IvoryText
+                                    },
                                     modifier = Modifier.testTag("profile_rank_badge")
                                 )
                             }
                         }
                     }
 
-                    IconButton(
-                        onClick = onEditClick,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-                            .testTag("profile_edit_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = AppShellSalonPalette.WalnutInner,
+                        border = BorderStroke(1.dp, shellBrassBorderBrush(0.6f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "ویرایش نام و آواتار",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        IconButton(
+                            onClick = onEditClick,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("profile_edit_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "ویرایش نام و آواتار",
+                                tint = AppShellSalonPalette.BrassBright,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
 
@@ -464,13 +565,15 @@ private fun ProfileHeroCard(
                         Text(
                             text = "پیشرفت دستاوردها",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            color = AppShellSalonPalette.MutedCream
                         )
                         Text(
                             text = "${PersianDigits.format(unlockedCount)} از ${PersianDigits.format(totalAchievements)} دستاورد",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                tabularNums = true
+                            ),
+                            color = AppShellSalonPalette.BrassBright,
                             modifier = Modifier.testTag("profile_achievement_counter")
                         )
                     }
@@ -484,7 +587,7 @@ private fun ProfileHeroCard(
                             .height(8.dp)
                             .clip(CircleShape),
                         color = SaffronGold,
-                        trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        trackColor = AppShellSalonPalette.WalnutInner,
                         strokeCap = StrokeCap.Round
                     )
                 }
@@ -610,8 +713,10 @@ private fun KpiStatTile(
             }
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = shellTightTextStyle(
+                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    tabularNums = true
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -638,17 +743,21 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = if (unlocked) {
-                SaffronGoldContainer.copy(alpha = 0.52f)
+                Color(0xFF2D210E)
             } else {
-                MaterialTheme.colorScheme.surface
+                AppShellSalonPalette.WalnutCard
             }
         ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (unlocked) 2.dp else 1.dp)
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (unlocked) 3.dp else 1.dp)
     ) {
         Surface(
             color = Color.Transparent,
             shape = RoundedCornerShape(18.dp),
-            border = if (unlocked) BorderStroke(1.2.dp, SaffronGold) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            border = if (unlocked) {
+                BorderStroke(1.2.dp, shellBrassBorderBrush(0.9f))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            }
         ) {
             Row(
                 modifier = Modifier
@@ -669,7 +778,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (unlocked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (unlocked) AppShellSalonPalette.WalnutDeep else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -687,7 +796,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                             text = progress.id.titleFa,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (unlocked) SaffronGoldDarkContainer else MaterialTheme.colorScheme.onSurface,
+                            color = if (unlocked) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -696,7 +805,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = "باز شده",
-                                tint = SaffronGoldDarkContainer,
+                                tint = AppShellSalonPalette.BrassBright,
                                 modifier = Modifier.size(18.dp)
                             )
                         } else {
@@ -713,7 +822,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                         text = progress.id.descriptionFa,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (unlocked) {
-                            SaffronGoldDarkContainer.copy(alpha = 0.85f)
+                            AppShellSalonPalette.IvoryText.copy(alpha = 0.85f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -733,18 +842,16 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                                 .height(6.dp)
                                 .clip(CircleShape),
                             color = if (unlocked) SaffronGold else MaterialTheme.colorScheme.primary,
-                            trackColor = if (unlocked) {
-                                Color.White.copy(alpha = 0.65f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
+                            trackColor = AppShellSalonPalette.WalnutInner,
                             strokeCap = StrokeCap.Round
                         )
                         Text(
-                            text = "${PersianDigits.format(progress.current)}/${PersianDigits.format(progress.target)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (unlocked) SaffronGoldDarkContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            text = shellBidiIsolate("${PersianDigits.format(progress.current)}/${PersianDigits.format(progress.target)}"),
+                            style = shellTightTextStyle(
+                                MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                tabularNums = true
+                            ),
+                            color = if (unlocked) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -878,17 +985,17 @@ private fun UnifiedMatchHistoryRow(
                 val isSharedGroup = record.isSharedGroupMatch
                 val isPersonalWin = record.isPersonalWin
                 val badgeBg = when {
-                    isPersonalWin -> SaffronGoldContainer
+                    isPersonalWin -> Color(0xFF3A2910)
                     isSharedGroup -> MaterialTheme.colorScheme.primaryContainer
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 }
                 val badgeBorder = when {
-                    isPersonalWin -> BorderStroke(1.dp, SaffronGold)
-                    isSharedGroup -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                    isPersonalWin -> BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.85f))
+                    isSharedGroup -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                     else -> null
                 }
                 val badgeFg = when {
-                    isPersonalWin -> SaffronGoldDarkContainer
+                    isPersonalWin -> AppShellSalonPalette.BrassBright
                     isSharedGroup -> MaterialTheme.colorScheme.onPrimaryContainer
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
@@ -1069,16 +1176,17 @@ private fun EditLocalProfileDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        ElevatedCard(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 24.dp)
                 .widthIn(max = 460.dp)
                 .testTag("profile_edit_dialog"),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+            color = AppShellSalonPalette.WalnutOverlay,
+            contentColor = AppShellSalonPalette.IvoryText,
+            border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.88f)),
+            shadowElevation = 18.dp
         ) {
             Column(
                 modifier = Modifier
@@ -1088,8 +1196,10 @@ private fun EditLocalProfileDialog(
             ) {
                 Text(
                     text = "ویرایش پروفایل بازیکن",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = shellTightTextStyle(
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    ),
+                    color = AppShellSalonPalette.BrassBright
                 )
                 LazyColumn(
                     modifier = Modifier

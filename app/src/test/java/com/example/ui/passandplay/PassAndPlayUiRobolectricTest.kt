@@ -2,10 +2,14 @@ package com.example.ui.passandplay
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import com.example.AppRoot
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -292,5 +296,75 @@ class PassAndPlayUiRobolectricTest {
         composeRule.onNodeWithTag("game_detail_pass_and_play_button")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp-xxhdpi")
+    fun handoffOverlay_landscape844x390_keepsConfidentialityAndMinimumTouchTargets() {
+        var confirmed = false
+        var exited = false
+        composeRule.setContent {
+            JamBaziTheme {
+                PassDeviceHandoffOverlay(
+                    targetPlayerName = "سارا",
+                    modeLabelFa = "مشاهده نقش مخفی",
+                    onConfirm = { confirmed = true },
+                    onRequestExit = { exited = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("pnp_handoff_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("pnp_handoff_title")
+            .assertIsDisplayed()
+            .assertTextContains("سارا", substring = true)
+
+        // Ensure no secret role leaks into the semantics tree
+        composeRule.onNodeWithText("پدرخوانده", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("مافیا", substring = true).assertDoesNotExist()
+
+        val exitBounds = composeRule.onNodeWithTag("pnp_handoff_exit_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val confirmBounds = composeRule.onNodeWithTag("pnp_handoff_confirm_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("exit width >= 48dp", exitBounds.right - exitBounds.left >= 47.dp)
+        assertTrue("exit height >= 48dp", exitBounds.bottom - exitBounds.top >= 47.dp)
+        assertTrue("confirm height >= 48dp", confirmBounds.bottom - confirmBounds.top >= 48.dp)
+        assertTrue("confirm fits vertically in 390dp: $confirmBounds", confirmBounds.bottom <= 390.dp)
+
+        composeRule.onNodeWithTag("pnp_handoff_confirm_button").performClick()
+        assertTrue("confirm callback must fire", confirmed)
+        composeRule.onNodeWithTag("pnp_handoff_exit_button").performClick()
+        assertTrue("exit callback must fire", exited)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp-mdpi")
+    fun handoffOverlay_compactPortrait320x470_fitsWithoutClippingAndUnlocksOnConfirm() {
+        var confirmed = false
+        composeRule.setContent {
+            JamBaziTheme {
+                PassDeviceHandoffOverlay(
+                    targetPlayerName = "رضا",
+                    modeLabelFa = "پنهان کردن گُل",
+                    onConfirm = { confirmed = true },
+                    onRequestExit = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("pnp_handoff_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("pnp_handoff_title")
+            .assertIsDisplayed()
+            .assertTextContains("گوشی را به رضا بدهید تا گل را پنهان کند")
+
+        val exitBounds = composeRule.onNodeWithTag("pnp_handoff_exit_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val confirmBounds = composeRule.onNodeWithTag("pnp_handoff_confirm_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("exit height >= 48dp", exitBounds.bottom - exitBounds.top >= 47.dp)
+        assertTrue("confirm height >= 48dp", confirmBounds.bottom - confirmBounds.top >= 48.dp)
+        assertTrue("confirm fits within 320dp width: $confirmBounds", confirmBounds.left >= (-1).dp && confirmBounds.right <= 321.dp)
+
+        composeRule.onNodeWithTag("pnp_handoff_confirm_button").performClick()
+        assertTrue("confirm callback must fire", confirmed)
     }
 }

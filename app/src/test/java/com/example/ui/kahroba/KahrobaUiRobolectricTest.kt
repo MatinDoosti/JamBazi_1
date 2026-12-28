@@ -254,4 +254,226 @@ class KahrobaUiRobolectricTest {
         composeRule.onNodeWithTag("kahroba_confirm_tokens_btn").assertIsDisplayed().performClick()
         assertEquals(55, boughtReservedId)
     }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun landscape844x390_displaysBoardWithoutClippingAndTopBarMeetsMinTouchTargets() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val ps = listOf(
+            GameParticipantSnapshot(p1, "آرش", 1L, ParticipantStatus.ACTIVE),
+            GameParticipantSnapshot(p2, "سارا", 2L, ParticipantStatus.ACTIVE)
+        )
+        val state = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(5, 6, 7, 8))
+        var guideOpened = false
+        var settingsOpened = false
+        var exitClicked = false
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = state,
+                    viewerPlayerId = p1,
+                    isHotseatMultiPlayer = false,
+                    soundEffectsEnabled = true,
+                    onToggleSound = {},
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = {},
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = { guideOpened = true },
+                    onOpenQuickSettings = { settingsOpened = true },
+                    onRematch = {},
+                    onExit = { exitClicked = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kahroba_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_card_t1_s0").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_deck_tier_3").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_local_player_tray").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_bank_diamond").assertIsDisplayed()
+
+        val density = composeRule.density.density
+        listOf("kahroba_exit_btn", "kahroba_sound_btn", "kahroba_guide_btn", "kahroba_settings_btn").forEach { tag ->
+            val node = composeRule.onNodeWithTag(tag)
+            node.assertIsDisplayed()
+            val bounds = node.fetchSemanticsNode().touchBoundsInRoot
+            val widthDp = (bounds.right - bounds.left) / density
+            val heightDp = (bounds.bottom - bounds.top) / density
+            assertTrue("Expected $tag width >= 48dp, got $widthDp", widthDp >= 47.5f)
+            assertTrue("Expected $tag height >= 48dp, got $heightDp", heightDp >= 47.5f)
+        }
+
+        composeRule.onNodeWithTag("kahroba_guide_btn").performClick()
+        assertTrue(guideOpened)
+        composeRule.onNodeWithTag("kahroba_settings_btn").performClick()
+        assertTrue(settingsOpened)
+        composeRule.onNodeWithTag("kahroba_exit_btn").performClick()
+        assertTrue(exitClicked)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortrait320x470_rendersBoardMarketAndTrayWithoutCrash() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val ps = listOf(
+            GameParticipantSnapshot(p1, "آرش", 1L, ParticipantStatus.ACTIVE),
+            GameParticipantSnapshot(p2, "سارا", 2L, ParticipantStatus.ACTIVE)
+        )
+        val state = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(7, 8, 9, 10))
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = state,
+                    viewerPlayerId = p1,
+                    isHotseatMultiPlayer = false,
+                    soundEffectsEnabled = false,
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = {},
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = {},
+                    onExit = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kahroba_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_local_player_tray").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_card_t1_s0").assertIsDisplayed()
+        composeRule.onNodeWithTag("kahroba_bank_diamond").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w844dp-h390dp-xxhdpi")
+    fun victoryDialog_landscape844x390_triggersSideBySideRematchAndExitCallbacks() {
+        val finishedState = buildFinishedState()
+        var rematchClicked = false
+        var exitClicked = false
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = finishedState,
+                    viewerPlayerId = PlayerId("p1"),
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = {},
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = { rematchClicked = true },
+                    onExit = { exitClicked = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kahroba_victory_dialog").assertIsDisplayed()
+        val rematchNode = composeRule.onNodeWithTag("kahroba_victory_rematch_btn").assertIsDisplayed()
+        val exitNode = composeRule.onNodeWithTag("kahroba_victory_exit_btn").assertIsDisplayed()
+
+        val density = composeRule.density.density
+        listOf(rematchNode, exitNode).forEach { node ->
+            val bounds = node.fetchSemanticsNode().touchBoundsInRoot
+            val heightDp = (bounds.bottom - bounds.top) / density
+            assertTrue("Expected Victory action height >= 48dp, got $heightDp", heightDp >= 47.5f)
+        }
+
+        rematchNode.performClick()
+        assertTrue(rematchClicked)
+        exitNode.performClick()
+        assertTrue(exitClicked)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h470dp-mdpi")
+    fun victoryDialog_compactPortrait320x470_showsAllRowsAndRematchExitCallbacks() {
+        val finishedState = buildFinishedState()
+        var rematchClicked = false
+        var exitClicked = false
+
+        composeRule.setContent {
+            MaterialTheme {
+                KahrobaGameplayScreen(
+                    state = finishedState,
+                    viewerPlayerId = PlayerId("p1"),
+                    onTakeDifferentGems = {},
+                    onTakeTwoSameGem = {},
+                    onReserveBoardCard = { _, _ -> },
+                    onReserveDeckTop = {},
+                    onPurchaseBoardCard = { _, _ -> },
+                    onPurchaseReservedCard = {},
+                    onDiscardTokens = {},
+                    onSelectNoble = {},
+                    onOpenGuide = {},
+                    onOpenQuickSettings = {},
+                    onRematch = { rematchClicked = true },
+                    onExit = { exitClicked = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kahroba_victory_dialog").assertIsDisplayed()
+        for (i in 1..4) {
+            composeRule.onNodeWithTag("kahroba_victory_row_p$i").assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("kahroba_victory_rematch_btn").assertIsDisplayed().performClick()
+        assertTrue(rematchClicked)
+        composeRule.onNodeWithTag("kahroba_victory_exit_btn").assertIsDisplayed().performClick()
+        assertTrue(exitClicked)
+    }
+
+    private fun buildFinishedState() = run {
+        val ps = (1..4).map { idx ->
+            GameParticipantSnapshot(PlayerId("p$idx"), "بازیکن $idx", idx.toLong(), ParticipantStatus.ACTIVE)
+        }
+        val base = KahrobaRulesEngine.createInitialState(participants = ps, matchSeed = byteArrayOf(2, 4, 6, 8))
+        val penaltyCard = KahrobaCard(90, 3, KahrobaGem.ONYX, 3, mapOf(KahrobaGem.DIAMOND to 6), KahrobaArtMotif.ROYAL_PALACE)
+        val players = listOf(
+            base.players[0].copy(
+                purchasedCards = listOf(KahrobaCard(1, 3, KahrobaGem.RUBY, 5, emptyMap(), KahrobaArtMotif.ROYAL_PALACE)),
+                reservedCards = listOf(KahrobaReservedCard(penaltyCard, isBlindReserved = false))
+            ),
+            base.players[1].copy(
+                purchasedCards = listOf(KahrobaCard(2, 3, KahrobaGem.SAPPHIRE, 4, emptyMap(), KahrobaArtMotif.ROYAL_PALACE))
+            ),
+            base.players[2].copy(
+                purchasedCards = listOf(KahrobaCard(3, 2, KahrobaGem.EMERALD, 3, emptyMap(), KahrobaArtMotif.MERCHANT_SHIP))
+            ),
+            base.players[3].copy(
+                purchasedCards = listOf(KahrobaCard(4, 1, KahrobaGem.DIAMOND, 1, emptyMap(), KahrobaArtMotif.MINE_LANTERN))
+            )
+        )
+        val standings = KahrobaRulesEngine.buildStandings(players, usesCities = false)
+        base.copy(
+            phase = KahrobaPhase.MATCH_FINISHED,
+            players = players,
+            standings = standings,
+            winnerPlayerId = standings.first().playerId
+        )
+    }
 }

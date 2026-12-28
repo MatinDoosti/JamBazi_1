@@ -8,10 +8,6 @@
     <!-- صفحه اصلی -->
     <string name="home_hero_title">دور هم جمع شوید، بدون نیاز به اینترنت بازی کنید</string>
     <string name="home_hero_subtitle">اتاق بسازید یا به دوستان خود بپیوندید؛ همه‌چیز در شبکه محلی شما اجرا می‌شود.</string>
-    <string name="home_action_create_room">ساخت اتاق</string>
-    <string name="home_action_create_room_subtitle">ایجاد اتاق جدید (بدون میزبان انسانی یا با میزبان بازیکن)</string>
-    <string name="home_action_join_room">پیوستن به اتاق</string>
-    <string name="home_action_join_room_subtitle">یافتن اتاق دوستان در نزدیکی یا با کد اتاق</string>
     <string name="home_catalog_title">فهرست بازی‌ها</string>
     <string name="home_catalog_count_format">%1$s بازی آماده</string>
     <string name="home_catalog_empty_title">هنوز هیچ بازی فعالی اضافه نشده است</string>
