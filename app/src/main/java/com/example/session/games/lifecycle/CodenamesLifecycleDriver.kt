@@ -37,6 +37,7 @@ import com.example.security.SecurityRandom
  */
 internal class CodenamesLifecycleDriver {
     private val proposedDealActionIds = HashSet<ActionId>()
+    private val proposedDealActiveSets = HashMap<ActionId, Set<PlayerId>>()
     private val dealerSecretBundles = LinkedHashMap<String, CodenamesDealerSecretBundle>()
     private val usedWordsNorm = HashSet<String>()
     private var cachedLocalKeycardKey: String? = null
@@ -81,6 +82,11 @@ internal class CodenamesLifecycleDriver {
             val activeIds = state.activePlayerIds
             val allKeysVerified = activeIds.isNotEmpty() && activeIds.all { it in verifiedHpkePublicKeys }
             val dealActionId = ActionId("cn-deal-${state.matchId}")
+            val previousActiveSet = proposedDealActiveSets[dealActionId]
+            if (previousActiveSet != null && previousActiveSet != activeIds) {
+                proposedDealActionIds.remove(dealActionId)
+                proposedDealActiveSets.remove(dealActionId)
+            }
             if (allKeysVerified &&
                 dealActionId !in proposedDealActionIds &&
                 !isActionPendingOrApplied(dealActionId)
@@ -101,6 +107,7 @@ internal class CodenamesLifecycleDriver {
                     )
                     if (res is ProposalResult.Accepted || res is ProposalResult.DuplicateActionId) {
                         proposedDealActionIds += dealActionId
+                        proposedDealActiveSets[dealActionId] = activeIds.toSet()
                         dealerSecretBundles[state.matchId] = generated.secretBundle
                     }
                 }.onFailure { err ->
@@ -222,12 +229,16 @@ internal class CodenamesLifecycleDriver {
     }
 
     fun clearSecrets() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         dealerSecretBundles.clear()
         cachedLocalKeycard = null
         cachedLocalKeycardKey = null
     }
 
     fun reset() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         cachedLocalKeycard = null
         cachedLocalKeycardKey = null
     }

@@ -86,7 +86,7 @@ class SpyStateMachine(
         if (state.isMatchFinished) return null
 
         val activeIds = state.activePlayerIds
-        if (activeIds.size < SpyConstants.MIN_PLAYERS && state.phase != SpyRoundPhase.ROUND_REVEAL) {
+        if (activeIds.size < config.resolvedVariantMode.minPlayers && state.phase != SpyRoundPhase.ROUND_REVEAL) {
             val standings = computeCompetitionStandings(state.cumulativeScores)
             state = state.copy(
                 phase = SpyRoundPhase.MATCH_FINISHED,
@@ -738,11 +738,18 @@ class SpyStateMachine(
         if (cmd.roundIndex != round.roundIndex) {
             return GameTransitionOutcome.Rejected("ROUND_INDEX_MISMATCH")
         }
-        val validFromIndictment = round.awaitingIndictmentResolution &&
-            round.indictedPlayerId == cmd.eliminatedPlayerId
-        val validFromMrWhiteMiss = round.pendingMrWhiteGuessMode &&
-            round.caughtSpyPlayerId == cmd.eliminatedPlayerId &&
-            (round.pendingMrWhiteGuess != null || round.spyGuessTimedOut)
+        if (round.revealedOutcome != null) {
+            return GameTransitionOutcome.Rejected("ROUND_ALREADY_REVEALED")
+        }
+        val validFromIndictment =
+            (state.phase == SpyRoundPhase.VOTING || state.phase == SpyRoundPhase.FINAL_VOTING) &&
+                round.awaitingIndictmentResolution &&
+                round.indictedPlayerId == cmd.eliminatedPlayerId
+        val validFromMrWhiteMiss =
+            state.phase == SpyRoundPhase.SPY_GUESS &&
+                round.pendingMrWhiteGuessMode &&
+                round.caughtSpyPlayerId == cmd.eliminatedPlayerId &&
+                (round.pendingMrWhiteGuess != null || round.spyGuessTimedOut)
         if (!validFromIndictment && !validFromMrWhiteMiss) {
             return GameTransitionOutcome.Rejected("NOT_AWAITING_MULTI_ELIMINATION")
         }
@@ -833,19 +840,51 @@ class SpyStateMachine(
         if (!round.sheriffEliminatedSpyIds.all { it in spySet && it != cmd.revealPayload.jokerPlayerId }) {
             return GameTransitionOutcome.Rejected("SHERIFF_ELIMINATED_SPY_MISMATCH")
         }
+        if (cmd.revealPayload.variantMode == SpyVariantMode.MR_WHITE) {
+            val mrGuess = round.pendingMrWhiteGuess
+            val isRealMrWhiteGuess = mrGuess != null && mrGuess.guesserPlayerId == cmd.revealPayload.mrWhitePlayerId
+            val mrGuessCorrect = isRealMrWhiteGuess && PersianWordNormalizer.normalize(mrGuess.guessedWordFa).let { norm ->
+                val expectedNorm = PersianWordNormalizer.normalize(
+                    cmd.revealPayload.citizenWordFa ?: cmd.revealPayload.locationNameFa
+                )
+                norm.isNotEmpty() && norm == expectedNorm
+            }
+            if ((isRealMrWhiteGuess && !mrGuessCorrect) ||
+                (mrGuess == null && round.spyGuessTimedOut && round.pendingMrWhiteGuessMode)
+            ) {
+                val caught = mrGuess?.guesserPlayerId ?: round.caughtSpyPlayerId
+                val remainingAfter = if (caught != null) {
+                    round.remainingActivePlayerIds(state.activePlayerIds) - caught
+                } else {
+                    round.remainingActivePlayerIds(state.activePlayerIds)
+                }
+                val remNonCitizens = spySet.count { it in remainingAfter }
+                val remCitizens = remainingAfter.count { it !in spySet }
+                if (remNonCitizens > 0 && remNonCitizens < remCitizens) {
+                    return GameTransitionOutcome.Rejected("MULTI_ELIMINATION_REQUIRED_SPIES_REMAIN")
+                }
+            }
+        }
 
         val (winnerSide, reason) = determineRoundOutcome(round, cmd.revealPayload, spySet)
-        val spyTeamSet: Set<PlayerId> = buildSet {
+        val nonCitizenSet: Set<PlayerId> = buildSet {
             addAll(spySet)
             cmd.revealPayload.jokerPlayerId?.let { add(it) }
             cmd.revealPayload.mrWhitePlayerId?.let { add(it) }
+        }
+        val spyWinScorers: Set<PlayerId> = buildSet {
+            addAll(spySet)
+            cmd.revealPayload.mrWhitePlayerId?.let { add(it) }
+            if (reason == SpyRoundResolutionReason.SPIES_WIN_JOKER_EXECUTED) {
+                cmd.revealPayload.jokerPlayerId?.let { add(it) }
+            }
         }
         val roundParticipants = round.sealedRoleCardsByPlayer.keys
         val scoreDeltas = LinkedHashMap<PlayerId, Int>()
         val winningAccuser: PlayerId? = if (
             winnerSide == SpyRoundWinnerSide.CITIZENS &&
             round.winningAccuserCandidate != null &&
-            round.winningAccuserCandidate !in spyTeamSet &&
+            round.winningAccuserCandidate !in nonCitizenSet &&
             round.winningAccuserCandidate in roundParticipants &&
             round.indictedPlayerId in spySet
         ) {
@@ -857,7 +896,7 @@ class SpyStateMachine(
         for (pid in roundParticipants.sortedBy { it.value }) {
             val delta = when (winnerSide) {
                 SpyRoundWinnerSide.CITIZENS -> {
-                    if (pid !in spyTeamSet) {
+                    if (pid !in nonCitizenSet) {
                         SpyConstants.POINTS_CITIZEN_WIN +
                             if (pid == winningAccuser) SpyConstants.POINTS_WINNING_ACCUSER_BONUS else 0
                     } else {
@@ -865,7 +904,7 @@ class SpyStateMachine(
                     }
                 }
                 SpyRoundWinnerSide.SPIES -> {
-                    if (pid in spyTeamSet) SpyConstants.POINTS_SPY_WIN else 0
+                    if (pid in spyWinScorers) SpyConstants.POINTS_SPY_WIN else 0
                 }
                 SpyRoundWinnerSide.NONE_CANCELLED -> 0
             }

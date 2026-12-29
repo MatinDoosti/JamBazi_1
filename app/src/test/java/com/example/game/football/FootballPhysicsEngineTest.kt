@@ -199,4 +199,78 @@ class FootballPhysicsEngineTest {
         assertEquals(FootballPhase.PLAYING, sm.state.phase)
         assertNotNull(sm.state.statusNoticeFa)
     }
+
+    @Test
+    fun phase102B_clockUpdatesSeq_expiryAuth_hostAuth_kicked_andDeflectedKickoffGoal() {
+        val parts = newParticipants()
+        val ctx = com.example.game.core.GameSessionContext(
+            roomId = com.example.governance.RoomId("r-fb"),
+            governanceMode = com.example.governance.RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = p1,
+            participants = parts.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+        val timedCfg = FootballRulesConfig(variant = FootballVariant.TIMED_2_MIN)
+        val sm = FootballStateMachine(timedCfg, parts, byteArrayOf(1, 3, 5, 7))
+        val initialSeq = sm.state.sequenceNumber
+
+        // Missing -actor: rejected
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("fb-no-actor"), FootballCommand.SelectVariant(FootballVariant.ICE_PITCH))
+                is GameTransitionOutcome.Rejected
+        )
+        // Non-host SelectVariant rejected
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("fb-actor:p2|1"), FootballCommand.SelectVariant(FootballVariant.ICE_PITCH))
+                is GameTransitionOutcome.Rejected
+        )
+        // Premature ClockExpired rejected
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("fb-actor:p1|2"), FootballCommand.ClockExpired(1_000L))
+                is GameTransitionOutcome.Rejected
+        )
+        // tickClock expiration bumps sequenceNumber & lastEventLogicalMs
+        assertTrue(sm.tickClock(FootballConstants.TIMED_MATCH_DURATION_MS))
+        assertTrue(sm.state.isGoldenGoal)
+        assertTrue(sm.state.sequenceNumber > initialSeq)
+        assertTrue(sm.state.lastEventLogicalMs > 0L)
+
+        // KICKED finishes match cleanly
+        val smKick = FootballStateMachine(timedCfg, parts, byteArrayOf(2, 4, 6, 8))
+        assertTrue(smKick.onParticipantStatusChanged(ctx, p2, ParticipantStatus.KICKED) is GameTransitionOutcome.Applied)
+        assertEquals(FootballPhase.MATCH_FINISHED, smKick.state.phase)
+        assertEquals(FootballTeam.BOTTOM_ONE, smKick.state.winnerTeam)
+
+        // Kickoff goal deflected off an opponent disc is NOT a kickoff foul (both simulateShot and simulateShotFast)
+        val fp = FootballConstants.FP_SCALE
+        val deflectedWorld = FootballPhysicsEngine.createKickoffWorld(FootballRulesConfig()).let { w ->
+            w.copy(
+                caps = w.caps.mapIndexed { idx, c ->
+                    when {
+                        idx == 3 -> c.copy(xFp = 500L * fp, yFp = 960L * fp, vxFp = 0L, vyFp = 0L)
+                        c.team == FootballTeam.TOP_TWO && idx == 4 -> c.copy(xFp = 500L * fp, yFp = 560L * fp, vxFp = 0L, vyFp = 0L)
+                        c.team == FootballTeam.TOP_TWO -> c.copy(xFp = (140L + (idx % 2) * 110L) * fp)
+                        else -> c
+                    }
+                },
+                ball = w.ball.copy(xFp = 500L * fp, yFp = 760L * fp, vxFp = 0L, vyFp = 0L)
+            )
+        }
+        val (qx, qy) = FootballPhysicsEngine.quantizeVelocity(0f, -FootballConstants.MAX_SHOT_SPEED.toFloat())
+        val simFull = FootballPhysicsEngine.simulateShot(
+            initialWorld = deflectedWorld, capIndex = 3, quantizedVx = qx, quantizedVy = qy,
+            shooterTeam = FootballTeam.BOTTOM_ONE, isKickoffTurn = true
+        )
+        val simFast = FootballPhysicsEngine.simulateShotFast(
+            initialWorld = deflectedWorld, capIndex = 3, quantizedVx = qx, quantizedVy = qy,
+            shooterTeam = FootballTeam.BOTTOM_ONE, isKickoffTurn = true
+        )
+        if (simFull.goalScoredBy != null || simFull.outcome == FootballShotOutcome.GOAL_P1) {
+            assertFalse("Deflected kickoff goal must NOT be a foul in simulateShot", simFull.isKickoffFoul)
+            assertFalse("Deflected kickoff goal must NOT be a foul in simulateShotFast", simFast.isKickoffFoul)
+        }
+        // Regardless of bounce angle, both simulateShot and simulateShotFast must agree on isKickoffFoul
+        assertEquals(simFull.isKickoffFoul, simFast.isKickoffFoul)
+    }
 }

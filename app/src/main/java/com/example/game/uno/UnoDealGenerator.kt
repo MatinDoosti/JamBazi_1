@@ -302,7 +302,7 @@ object UnoDealGenerator {
             }
         }
         if (found) return false
-        return matchState.discardPileSlots.size > 1
+        return matchState.discardPileSlots.size > 1 || epoch.remainingDrawSlots == 0
     }
 
     fun fulfillPendingDraw(

@@ -359,17 +359,23 @@ object MafiaDealGenerator {
         sniperShotUsed: Boolean = false,
         participants: Map<PlayerId, GameParticipantSnapshot> = emptyMap()
     ): NightResolutionOutcome {
+        val eligibleAlive = if (participants.isNotEmpty()) {
+            alivePlayerIds.filterTo(LinkedHashSet()) { participants[it]?.isActive == true }
+        } else {
+            alivePlayerIds
+        }
+
         // 1. Mafia night vote consensus (Godfather breaks ties)
         var godfatherVoteTarget: PlayerId? = null
         val mafiaVotes = LinkedHashMap<PlayerId, Int>()
-        for (actor in alivePlayerIds.sortedBy { it.value }) {
+        for (actor in eligibleAlive.sortedBy { it.value }) {
             val role = roleByPlayerId[actor] ?: continue
             if (!role.isMafiaTeam) continue
             val action = actionsByPlayerId[actor] ?: continue
             if (action.nightRound != nightRound || action.actorPlayerId != actor) continue
             if (action.actionType != MafiaNightActionType.MAFIA_VOTE_KILL) continue
             val target = action.targetPlayerId ?: continue
-            if (target !in alivePlayerIds) continue
+            if (target !in eligibleAlive) continue
             if (role == MafiaRole.GODFATHER) {
                 godfatherVoteTarget = target
             }
@@ -393,7 +399,7 @@ object MafiaDealGenerator {
         var updatedSelfSaves = doctorSelfSavesUsed
         var updatedLastDoctorSave: PlayerId? = null
 
-        val doctorId = alivePlayerIds.firstOrNull { roleByPlayerId[it] == MafiaRole.DOCTOR }
+        val doctorId = eligibleAlive.firstOrNull { roleByPlayerId[it] == MafiaRole.DOCTOR }
         if (doctorId != null) {
             val action = actionsByPlayerId[doctorId]
             if (action != null &&
@@ -401,7 +407,7 @@ object MafiaDealGenerator {
                 action.actorPlayerId == doctorId &&
                 action.actionType == MafiaNightActionType.DOCTOR_SAVE &&
                 action.targetPlayerId != null &&
-                action.targetPlayerId in alivePlayerIds
+                action.targetPlayerId in eligibleAlive
             ) {
                 val target = action.targetPlayerId
                 val isSelfSave = target == doctorId
@@ -425,7 +431,7 @@ object MafiaDealGenerator {
         var sniperEliminatedId: PlayerId? = null
         var updatedSniperShotUsed = sniperShotUsed
 
-        val sniperId = alivePlayerIds.firstOrNull { roleByPlayerId[it] == MafiaRole.SNIPER }
+        val sniperId = eligibleAlive.firstOrNull { roleByPlayerId[it] == MafiaRole.SNIPER }
         if (sniperId != null && !sniperShotUsed) {
             val action = actionsByPlayerId[sniperId]
             if (action != null &&
@@ -433,7 +439,7 @@ object MafiaDealGenerator {
                 action.actorPlayerId == sniperId &&
                 action.actionType == MafiaNightActionType.SNIPER_SHOOT &&
                 action.targetPlayerId != null &&
-                action.targetPlayerId in alivePlayerIds &&
+                action.targetPlayerId in eligibleAlive &&
                 action.targetPlayerId != sniperId
             ) {
                 val target = action.targetPlayerId
@@ -452,7 +458,7 @@ object MafiaDealGenerator {
 
         // 4. Detective inquiry (Godfather & Citizens appear false; regular Mafia appears true)
         var detectiveReport: MafiaPrivateDetectiveReport? = null
-        val detectiveId = alivePlayerIds.firstOrNull { roleByPlayerId[it] == MafiaRole.DETECTIVE }
+        val detectiveId = eligibleAlive.firstOrNull { roleByPlayerId[it] == MafiaRole.DETECTIVE }
         if (detectiveId != null) {
             val action = actionsByPlayerId[detectiveId]
             if (action != null &&
@@ -460,7 +466,7 @@ object MafiaDealGenerator {
                 action.actorPlayerId == detectiveId &&
                 action.actionType == MafiaNightActionType.DETECTIVE_INSPECT &&
                 action.targetPlayerId != null &&
-                action.targetPlayerId in alivePlayerIds &&
+                action.targetPlayerId in eligibleAlive &&
                 action.targetPlayerId != detectiveId
             ) {
                 val target = action.targetPlayerId
@@ -509,7 +515,7 @@ object MafiaDealGenerator {
             summaryFa = summaryFa
         )
 
-        val remainingAlive = alivePlayerIds - eliminatedSet
+        val remainingAlive = eligibleAlive - eliminatedSet
         val aliveMafiaAfter = remainingAlive.count { roleByPlayerId[it]?.isMafiaTeam == true }
         val aliveCitizensAfter = remainingAlive.count { roleByPlayerId[it]?.isMafiaTeam == false }
         val winnerTeam = when {

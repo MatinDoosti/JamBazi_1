@@ -510,13 +510,17 @@ class MafiaSqliteConfidentialityAndRecoveryRobolectricTest {
 
         // Continue cleanly from recovered state to FINISHED (eliminate both Mafia members in Days 2 and 3)
         var t = recovered.lastEventLogicalMs + 100L
-        assertTrue(
-            coord2.proposeGameCommand(
-                ActionId("mafia-morn-adv-1"),
-                MafiaBinaryCodec,
-                MafiaCommand.AdvanceAfterMorningReport(pDealerCitizen, 1, t++)
-            ) is ProposalResult.Accepted
-        )
+        val aliveForMorn1 = sm2.activeGameStateAs(MafiaMatchState::class.java)!!.eligibleAliveActivePlayerIds().toList()
+        val reqMorn1 = if (aliveForMorn1.size <= 2) 1 else (aliveForMorn1.size / 2) + 1
+        aliveForMorn1.take(reqMorn1).forEachIndexed { idx, pid ->
+            assertTrue(
+                coord2.proposeGameCommand(
+                    ActionId("mafia-morn-adv-1-$idx"),
+                    MafiaBinaryCodec,
+                    MafiaCommand.AdvanceAfterMorningReport(pid, 1, t++)
+                ) is ProposalResult.Accepted
+            )
+        }
         // Day 2: eliminate pMafiaRegular
         allPlayers.take(4).forEachIndexed { idx, pid ->
             assertTrue(
@@ -598,13 +602,17 @@ class MafiaSqliteConfidentialityAndRecoveryRobolectricTest {
                 )
             ) is ProposalResult.Accepted
         )
-        assertTrue(
-            coord2.proposeGameCommand(
-                ActionId("mafia-morn-adv-2"),
-                MafiaBinaryCodec,
-                MafiaCommand.AdvanceAfterMorningReport(pDealerCitizen, 2, t++)
-            ) is ProposalResult.Accepted
-        )
+        val aliveForMorn2 = sm2.activeGameStateAs(MafiaMatchState::class.java)!!.eligibleAliveActivePlayerIds().toList()
+        val reqMorn2 = if (aliveForMorn2.size <= 2) 1 else (aliveForMorn2.size / 2) + 1
+        aliveForMorn2.take(reqMorn2).forEachIndexed { idx, pid ->
+            assertTrue(
+                coord2.proposeGameCommand(
+                    ActionId("mafia-morn-adv-2-$idx"),
+                    MafiaBinaryCodec,
+                    MafiaCommand.AdvanceAfterMorningReport(pid, 2, t++)
+                ) is ProposalResult.Accepted
+            )
+        }
 
         // Day 3: eliminate pGodfather with final reveal commitment verification -> FINISHED
         val aliveAfterD3Start = sm2.activeGameStateAs(MafiaMatchState::class.java)!!.alivePlayerIds

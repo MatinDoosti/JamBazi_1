@@ -32,6 +32,7 @@ class PantomimeStateMachine(
     override val gameId: String = PantomimeConstants.GAME_ID
 
     private var _state: PantomimeState
+    private val appliedActionIds = LinkedHashSet<ActionId>()
 
     init {
         val sortedParticipants = initialParticipants
@@ -103,18 +104,25 @@ class PantomimeStateMachine(
         actionId: ActionId,
         command: PantomimeCommand
     ): GameTransitionOutcome {
-        return when (command) {
-            is PantomimeCommand.AssignTeams -> handleAssignTeams(command)
-            is PantomimeCommand.StartMatch -> handleStartMatch(command)
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Rejected("DUPLICATE_ACTION_ID")
+        }
+        val outcome = when (command) {
+            is PantomimeCommand.AssignTeams -> handleAssignTeams(context, command)
+            is PantomimeCommand.StartMatch -> handleStartMatch(context, command)
             is PantomimeCommand.SelectCategoryAndDifficulty -> handleSelectCategoryAndDifficulty(command)
             is PantomimeCommand.SwapWord -> handleSwapWord(command)
             is PantomimeCommand.StartActingTimer -> handleStartActingTimer(command)
             is PantomimeCommand.RecordFoul -> handleRecordFoul(command)
             is PantomimeCommand.MarkWordGuessed -> handleMarkWordGuessed(command)
-            is PantomimeCommand.SkipTurn -> handleSkipTurn(command)
+            is PantomimeCommand.SkipTurn -> handleSkipTurn(context, command)
             is PantomimeCommand.ExpireTurnTimer -> handleExpireTurnTimer(command)
-            is PantomimeCommand.AdvanceNextTurn -> handleAdvanceNextTurn(command)
+            is PantomimeCommand.AdvanceNextTurn -> handleAdvanceNextTurn(context, command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -139,28 +147,37 @@ class PantomimeStateMachine(
             return GameTransitionOutcome.Applied("PARTICIPANT_STATUS_UPDATED_POST_MATCH")
         }
 
-        val activeCount = updatedParticipants.values.count { it.isActive }
-        val anyEmptyTeam = current.teams.any { team ->
-            team.memberPlayerIds.none { memberId -> updatedParticipants[memberId]?.isActive == true }
-        }
-        if (activeCount < PantomimeConstants.MIN_PLAYERS || (current.teams.isNotEmpty() && anyEmptyTeam)) {
-            _state = finalizeMatch(
-                base = current.copy(participants = updatedParticipants, seats = updatedSeats),
-                reason = PantomimeFinishReason.INSUFFICIENT_ACTIVE_PLAYERS,
-                endedEarly = false
-            )
-            return GameTransitionOutcome.Applied("MATCH_FINISHED_INSUFFICIENT_PLAYERS")
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
+        if (isPermanentLeave) {
+            val nonDepartedCount = updatedParticipants.values.count {
+                it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+            }
+            val anyEmptyTeam = current.teams.any { team ->
+                team.memberPlayerIds.none { memberId ->
+                    val st = updatedParticipants[memberId]?.status
+                    st != null && st != ParticipantStatus.LEFT && st != ParticipantStatus.KICKED
+                }
+            }
+            if (nonDepartedCount < PantomimeConstants.MIN_PLAYERS || (current.teams.isNotEmpty() && anyEmptyTeam)) {
+                _state = finalizeMatch(
+                    base = current.copy(participants = updatedParticipants, seats = updatedSeats),
+                    reason = PantomimeFinishReason.INSUFFICIENT_ACTIVE_PLAYERS,
+                    endedEarly = false
+                )
+                return GameTransitionOutcome.Applied("MATCH_FINISHED_INSUFFICIENT_PLAYERS")
+            }
         }
 
         if (current.activeActorPlayerId == playerId && newStatus != ParticipantStatus.ACTIVE) {
             val activeTeam = current.activeTeam
             val replacementActor = activeTeam?.let {
                 nextActiveMember(it.memberPlayerIds, updatedParticipants, startIndex = it.nextActorCursor)
+                    ?: nextNonDepartedMember(it.memberPlayerIds, updatedParticipants, startIndex = it.nextActorCursor)
             }
             _state = current.copy(
                 participants = updatedParticipants,
                 seats = updatedSeats,
-                activeActorPlayerId = replacementActor
+                activeActorPlayerId = replacementActor ?: current.activeActorPlayerId
             )
             return GameTransitionOutcome.Applied("ACTOR_HANDOFF_ON_LEAVE")
         }
@@ -182,7 +199,10 @@ class PantomimeStateMachine(
         return GameTransitionOutcome.Applied("MATCH_EARLY_TERMINATED")
     }
 
-    private fun handleAssignTeams(cmd: PantomimeCommand.AssignTeams): GameTransitionOutcome {
+    private fun handleAssignTeams(
+        context: GameSessionContext,
+        cmd: PantomimeCommand.AssignTeams
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != PantomimePhase.TEAM_SETUP) {
             return GameTransitionOutcome.Rejected("NOT_IN_TEAM_SETUP")
@@ -191,6 +211,9 @@ class PantomimeStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        if (context.humanHostPlayerId != null && cmd.actorPlayerId != context.humanHostPlayerId) {
+            return GameTransitionOutcome.Rejected("ONLY_HOST_CAN_ASSIGN_TEAMS")
         }
 
         val sortedEntries = cmd.teamAssignments.entries.sortedBy { it.key }
@@ -238,7 +261,10 @@ class PantomimeStateMachine(
         return GameTransitionOutcome.Applied("TEAMS_ASSIGNED_${teams.size}")
     }
 
-    private fun handleStartMatch(cmd: PantomimeCommand.StartMatch): GameTransitionOutcome {
+    private fun handleStartMatch(
+        context: GameSessionContext,
+        cmd: PantomimeCommand.StartMatch
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != PantomimePhase.TEAM_SETUP) {
             return GameTransitionOutcome.Rejected("NOT_IN_TEAM_SETUP")
@@ -247,6 +273,9 @@ class PantomimeStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        if (context.humanHostPlayerId != null && cmd.actorPlayerId != context.humanHostPlayerId) {
+            return GameTransitionOutcome.Rejected("ONLY_HOST_CAN_START_MATCH")
         }
         if (current.teams.size !in PantomimeConstants.MIN_TEAMS..PantomimeConstants.MAX_TEAMS) {
             return GameTransitionOutcome.Rejected("INVALID_TEAM_COUNT")
@@ -389,6 +418,11 @@ class PantomimeStateMachine(
         if (cmd.judgePlayerId == current.activeActorPlayerId) {
             return GameTransitionOutcome.Rejected("ACTOR_CANNOT_SELF_FOUL")
         }
+        val activeTeamId = current.activeTeam?.teamId
+        val judgeTeamId = current.seats[cmd.judgePlayerId]?.teamId
+        if (current.teams.size > 1 && activeTeamId != null && judgeTeamId == activeTeamId) {
+            return GameTransitionOutcome.Rejected("TEAMMATE_CANNOT_JUDGE_FOUL")
+        }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
         val newFouls = current.foulsThisTurn + 1
@@ -435,6 +469,14 @@ class PantomimeStateMachine(
         if (!judge.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
         }
+        if (cmd.judgePlayerId == current.activeActorPlayerId) {
+            return GameTransitionOutcome.Rejected("ACTOR_CANNOT_SELF_JUDGE")
+        }
+        val activeTeamId = current.activeTeam?.teamId
+        val judgeTeamId = current.seats[cmd.judgePlayerId]?.teamId
+        if (current.teams.size > 1 && activeTeamId != null && judgeTeamId == activeTeamId) {
+            return GameTransitionOutcome.Rejected("TEAMMATE_CANNOT_JUDGE_GUESS")
+        }
         val difficulty = current.selectedDifficulty
             ?: return GameTransitionOutcome.Rejected("NO_SELECTED_DIFFICULTY")
 
@@ -448,7 +490,10 @@ class PantomimeStateMachine(
         )
     }
 
-    private fun handleSkipTurn(cmd: PantomimeCommand.SkipTurn): GameTransitionOutcome {
+    private fun handleSkipTurn(
+        context: GameSessionContext,
+        cmd: PantomimeCommand.SkipTurn
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != PantomimePhase.ACTOR_PREVIEW && current.phase != PantomimePhase.ACTING_LIVE) {
             return GameTransitionOutcome.Rejected("CANNOT_SKIP_IN_CURRENT_PHASE")
@@ -457,6 +502,11 @@ class PantomimeStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        val isAuthorized = cmd.actorPlayerId == current.activeActorPlayerId ||
+            (context.humanHostPlayerId != null && cmd.actorPlayerId == context.humanHostPlayerId)
+        if (!isAuthorized) {
+            return GameTransitionOutcome.Rejected("ONLY_ACTIVE_ACTOR_CAN_SKIP")
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
@@ -493,7 +543,10 @@ class PantomimeStateMachine(
         )
     }
 
-    private fun handleAdvanceNextTurn(cmd: PantomimeCommand.AdvanceNextTurn): GameTransitionOutcome {
+    private fun handleAdvanceNextTurn(
+        context: GameSessionContext,
+        cmd: PantomimeCommand.AdvanceNextTurn
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != PantomimePhase.TURN_SUMMARY) {
             return GameTransitionOutcome.Rejected("NOT_IN_TURN_SUMMARY")
@@ -502,6 +555,14 @@ class PantomimeStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        val activeTeamId = current.activeTeam?.teamId
+        val actorTeamId = current.seats[cmd.actorPlayerId]?.teamId
+        val isAuthorized = cmd.actorPlayerId == current.activeActorPlayerId ||
+            (activeTeamId != null && actorTeamId == activeTeamId) ||
+            (context.humanHostPlayerId != null && cmd.actorPlayerId == context.humanHostPlayerId)
+        if (!isAuthorized) {
+            return GameTransitionOutcome.Rejected("NOT_AUTHORIZED_TO_ADVANCE_TURN")
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
@@ -642,9 +703,12 @@ class PantomimeStateMachine(
         val teamStandings = ArrayList<PantomimeTeamStanding>(sortedTeams.size)
         var currentRank = 1
         var prevScore: Int? = null
+        var prevCorrect: Int? = null
         sortedTeams.forEachIndexed { index, team ->
-            val prev = prevScore
-            if (prev != null && team.score < prev) {
+            val teamCorrect = correctByTeam[team.teamId] ?: 0
+            val pScore = prevScore
+            val pCorrect = prevCorrect
+            if (pScore != null && pCorrect != null && (team.score < pScore || teamCorrect < pCorrect)) {
                 currentRank = index + 1
             }
             teamStandings += PantomimeTeamStanding(
@@ -652,9 +716,10 @@ class PantomimeStateMachine(
                 nameFa = team.nameFa,
                 score = team.score,
                 rank = currentRank,
-                correctGuesses = correctByTeam[team.teamId] ?: 0
+                correctGuesses = teamCorrect
             )
             prevScore = team.score
+            prevCorrect = teamCorrect
         }
 
         val winningTeamIds = teamStandings
@@ -767,6 +832,23 @@ class PantomimeStateMachine(
             for (offset in members.indices) {
                 val candidate = members[(safeStart + offset) % members.size]
                 if (participants[candidate]?.isActive == true) {
+                    return candidate
+                }
+            }
+            return null
+        }
+
+        private fun nextNonDepartedMember(
+            members: List<PlayerId>,
+            participants: Map<PlayerId, GameParticipantSnapshot>,
+            startIndex: Int
+        ): PlayerId? {
+            if (members.isEmpty()) return null
+            val safeStart = ((startIndex % members.size) + members.size) % members.size
+            for (offset in members.indices) {
+                val candidate = members[(safeStart + offset) % members.size]
+                val status = participants[candidate]?.status
+                if (status != null && status != ParticipantStatus.LEFT && status != ParticipantStatus.KICKED) {
                     return candidate
                 }
             }

@@ -40,6 +40,7 @@ internal class HaftKhabisLifecycleDriver(
     private var lastMoveWasHeavy: Boolean = false
 
     private val proposedDealActionIds = HashSet<ActionId>()
+    private val proposedDealActiveSets = HashMap<ActionId, Set<PlayerId>>()
     private val dealerSecretEntries =
         LinkedHashMap<String, MutableMap<DeckSlotRef, SecretCardSlotEntry>>()
     private var cachedLocalHandKey: String? = null
@@ -158,6 +159,11 @@ internal class HaftKhabisLifecycleDriver(
             val activeIds = state.activePlayerIds
             val allKeysVerified = activeIds.isNotEmpty() && activeIds.all { it in verifiedHpkePublicKeys }
             val dealActionId = ActionId("hk-deal-${state.matchId}-r${state.roundIndex}")
+            val previousActiveSet = proposedDealActiveSets[dealActionId]
+            if (previousActiveSet != null && previousActiveSet != activeIds) {
+                proposedDealActionIds.remove(dealActionId)
+                proposedDealActiveSets.remove(dealActionId)
+            }
             if (allKeysVerified &&
                 dealActionId !in proposedDealActionIds &&
                 !isActionPendingOrApplied(dealActionId)
@@ -179,6 +185,7 @@ internal class HaftKhabisLifecycleDriver(
                     )
                     if (res is ProposalResult.Accepted || res is ProposalResult.DuplicateActionId) {
                         proposedDealActionIds += dealActionId
+                        proposedDealActiveSets[dealActionId] = activeIds.toSet()
                         dealerSecretEntries["${state.matchId}:r${state.roundIndex}"] =
                             generated.dealerBundle.entries.associateBy { it.slotRef }.toMutableMap()
                     }
@@ -482,8 +489,7 @@ internal class HaftKhabisLifecycleDriver(
         if (decision is HaftKhabisBotAi.BotDecision.PlayCard &&
             hk.config.enforceSingleCardCallout &&
             botEntries.size == 2 &&
-            actingBotId !in hk.singleCardCalledPlayers &&
-            hk.drawnPlayableChoice == null
+            actingBotId !in hk.singleCardCalledPlayers
         ) {
             val callActionId = ActionId(
                 "hk-bot-call-${hk.matchId}-r${hk.roundIndex}-t${hk.turnCounter}-${actingBotId.value}"
@@ -555,12 +561,16 @@ internal class HaftKhabisLifecycleDriver(
     }
 
     fun clearSecrets() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         cachedLocalHand = emptyList()
         cachedLocalHandKey = null
         dealerSecretEntries.clear()
     }
 
     fun reset() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         lastObservedRoundKey = null
         lastObservedTurnCounter = -1
         lastObservedDrawDeliveriesCount = 0

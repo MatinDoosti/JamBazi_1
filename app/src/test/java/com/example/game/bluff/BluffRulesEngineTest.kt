@@ -194,4 +194,83 @@ class BluffRulesEngineTest {
             assertEquals(p1, sm.state.winnerPlayerId)
         }
     }
+
+    @Test
+    fun phase102B_hostAuth_actorStrictness_revealAuth_fast32Scoring_andLeaveHandling() {
+        val parts = participants(3)
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val sm = BluffStateMachine(
+            config = BluffRulesConfig(BluffVariant.FAST_32_DECK),
+            initialParticipants = parts,
+            matchSeed = byteArrayOf(3, 1, 4, 1)
+        )
+        val ctx = com.example.game.core.GameSessionContext(
+            roomId = com.example.governance.RoomId("r-bluff"),
+            governanceMode = com.example.governance.RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = p1,
+            participants = parts.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+
+        // Missing or spoofed -actor: rejected
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("no-actor-1"), BluffCommand.SelectVariant(BluffVariant.CLASSIC_IRANIAN, 10L))
+                is GameTransitionOutcome.Rejected
+        )
+        // Non-host SelectVariant rejected; host allowed
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("v-actor:p2|1"), BluffCommand.SelectVariant(BluffVariant.CLASSIC_IRANIAN, 10L))
+                is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("v-actor:p1|1"), BluffCommand.SelectVariant(BluffVariant.FAST_32_DECK, 10L))
+                is GameTransitionOutcome.Applied
+        )
+
+        // Play & challenge; bystander (not active/host/challenger/accused) cannot dismiss reveal
+        val active = sm.state.activePlayerId
+        val card = sm.state.handOf(active).first()
+        sm.applyCommandForActor(active, BluffCommand.PlayClaim(listOf(card.toCode()), card.rank, 20L))
+        val challenger = sm.state.activePlayerId
+        sm.applyCommandForActor(challenger, BluffCommand.CallBluff(30L))
+        assertEquals(BluffPhase.CHALLENGE_REVEAL, sm.state.phase)
+        val bystander = listOf(p1, p2, p3).firstOrNull { it != active && it != challenger && it != p1 }
+        if (bystander != null) {
+            assertTrue(
+                sm.applyCommand(ctx, com.example.raft.model.ActionId("ack-actor:${bystander.value}|"), BluffCommand.AcknowledgeReveal(40L))
+                    is GameTransitionOutcome.Rejected
+            )
+        }
+        assertTrue(sm.applyCommandForActor(challenger, BluffCommand.AcknowledgeReveal(45L)) is GameTransitionOutcome.Applied)
+
+        // Transient DISCONNECTED must NOT end match
+        val twoParts = participants(2)
+        val sm2 = BluffStateMachine(BluffRulesConfig(BluffVariant.FAST_32_DECK), twoParts, byteArrayOf(2, 7, 1, 8))
+        val ctx2 = ctx.copy(participants = twoParts.associateBy { it.playerId })
+        assertNull(sm2.onParticipantStatusChanged(ctx2, p2, ParticipantStatus.DISCONNECTED))
+        assertEquals(BluffPhase.PLAYING, sm2.state.phase)
+
+        // Permanent KICKED ends 2-player match and scores against FAST_32 deck size (32)
+        val kickOut = sm2.onParticipantStatusChanged(ctx2, p2, ParticipantStatus.KICKED)
+        assertTrue(kickOut is GameTransitionOutcome.Applied)
+        assertEquals(BluffPhase.MATCH_FINISHED, sm2.state.phase)
+        val winnerStanding = sm2.finalStandings.first { it.playerId == p1 }
+        assertEquals((32 - sm2.state.handCountOf(p1)).coerceAtLeast(0), winnerStanding.totalScore)
+
+        // 3-player permanent LEFT skips departed seat in rotation & all-pass check
+        val sm3 = BluffStateMachine(BluffRulesConfig(BluffVariant.CLASSIC_IRANIAN), parts, byteArrayOf(5, 5, 5))
+        val leader = sm3.state.activePlayerId
+        val leaderCard = sm3.state.handOf(leader).first()
+        sm3.applyCommandForActor(leader, BluffCommand.PlayClaim(listOf(leaderCard.toCode()), leaderCard.rank, 50L))
+        val nextSeat = sm3.state.activePlayerId
+        val thirdSeat = listOf(p1, p2, p3).first { it != leader && it != nextSeat }
+        sm3.onParticipantStatusChanged(ctx, thirdSeat, ParticipantStatus.LEFT)
+        // Now only nextSeat needs to pass to burn the center pile!
+        assertTrue(sm3.applyCommandForActor(nextSeat, BluffCommand.PassTurn(60L)) is GameTransitionOutcome.Applied)
+        assertEquals(0, sm3.state.centerPileCount)
+        assertEquals(leader, sm3.state.activePlayerId)
+    }
 }

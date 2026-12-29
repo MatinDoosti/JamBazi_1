@@ -67,8 +67,8 @@ class CodenamesStateMachine(
         syncParticipantsFromContext(context)
         return when (command) {
             is CodenamesCommand.AssignTeamRole -> handleAssignTeamRole(context, command)
-            is CodenamesCommand.AutoAssignTeams -> handleAutoAssignTeams(command)
-            is CodenamesCommand.LockTeamsToStartDeal -> handleLockTeamsToStartDeal(command)
+            is CodenamesCommand.AutoAssignTeams -> handleAutoAssignTeams(context, command)
+            is CodenamesCommand.LockTeamsToStartDeal -> handleLockTeamsToStartDeal(context, command)
             is CodenamesCommand.CommitCodenamesDeal -> handleCommitDeal(command)
             is CodenamesCommand.SubmitClue -> handleSubmitClue(command)
             is CodenamesCommand.ExpireClueTimer -> handleExpireClueTimer(command)
@@ -197,6 +197,7 @@ class CodenamesStateMachine(
     }
 
     private fun handleAutoAssignTeams(
+        context: GameSessionContext,
         cmd: CodenamesCommand.AutoAssignTeams
     ): GameTransitionOutcome {
         if (state.phase != CodenamesPhase.TEAM_SETUP) {
@@ -204,6 +205,9 @@ class CodenamesStateMachine(
         }
         if (cmd.actorPlayerId !in state.activePlayerIds) {
             return GameTransitionOutcome.Rejected("ACTOR_NOT_ACTIVE")
+        }
+        if (!canActorManageTeams(context, cmd.actorPlayerId)) {
+            return GameTransitionOutcome.Rejected("ONLY_HUMAN_HOST_CAN_MANAGE_TEAMS")
         }
         val sortedActive = state.participants.values
             .filter { it.isActive }
@@ -247,6 +251,7 @@ class CodenamesStateMachine(
     }
 
     private fun handleLockTeamsToStartDeal(
+        context: GameSessionContext,
         cmd: CodenamesCommand.LockTeamsToStartDeal
     ): GameTransitionOutcome {
         if (state.phase != CodenamesPhase.TEAM_SETUP) {
@@ -254,6 +259,9 @@ class CodenamesStateMachine(
         }
         if (cmd.actorPlayerId !in state.activePlayerIds) {
             return GameTransitionOutcome.Rejected("ACTOR_NOT_ACTIVE")
+        }
+        if (!canActorManageTeams(context, cmd.actorPlayerId)) {
+            return GameTransitionOutcome.Rejected("ONLY_HUMAN_HOST_CAN_MANAGE_TEAMS")
         }
         if (!state.canLockTeamsToStart()) {
             return GameTransitionOutcome.Rejected("TEAMS_INCOMPLETE")
@@ -935,11 +943,19 @@ class CodenamesStateMachine(
                     state.duetAgentsFound
                 }
                 for (pid in state.participants.keys) {
-                    scores[pid] = if (pid in state.activePlayerIds) pts else 0
+                    val status = state.participants[pid]?.status
+                    val permanentlyGone = status == ParticipantStatus.LEFT || status == ParticipantStatus.KICKED
+                    scores[pid] = if (!permanentlyGone) pts else 0
                 }
             }
         }
         return scores
+    }
+
+    private fun canActorManageTeams(context: GameSessionContext, actorPlayerId: PlayerId): Boolean {
+        if (context.governanceMode != RoomGovernanceMode.PLAYER_HOST) return true
+        val hostId = context.humanHostPlayerId ?: return true
+        return hostId !in state.activePlayerIds || actorPlayerId == hostId
     }
 
     private fun hasMinimumActiveTeamCoverage(matchState: CodenamesMatchState): Boolean {

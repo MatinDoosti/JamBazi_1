@@ -112,6 +112,24 @@ internal class PassAndPlayKahrobaRunner(
     fun stepBotTurnIfReady(): Boolean {
         val st = sm.state
         if (st.phase != KahrobaPhase.PLAYING) return false
+        if (!st.variant.usesCities && st.availableNobles.isNotEmpty()) {
+            val qualifyingBot = st.players.firstOrNull { p ->
+                p.playerId in botPlayerIds &&
+                    p.visitedNobles.isEmpty() &&
+                    st.availableNobles.any { p.meetsNoble(it) }
+            }
+            if (qualifyingBot != null) {
+                val noble = st.availableNobles
+                    .filter { qualifyingBot.meetsNoble(it) }
+                    .maxByOrNull { it.requiredBonuses.values.sum() }
+                if (noble != null) {
+                    return dispatch(
+                        qualifyingBot.playerId,
+                        KahrobaCommand.SelectNoble(nobleId = noble.id, nowLogicalMs = nextLogicalMs())
+                    )
+                }
+            }
+        }
         val activeId = st.activePlayerId ?: return false
         if (activeId !in botPlayerIds) return false
         val cmd = KahrobaBotAi.chooseNextAction(

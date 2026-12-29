@@ -199,10 +199,14 @@ class PantomimeLanSessionTest {
                             pm.turnNumber == expectedTurn
                     }
                 }
-                val actorId = node1.uiState.value.activePantomimeState!!.activeActorPlayerId
+                val actorState = node1.uiState.value.activePantomimeState!!
+                val actorId = actorState.activeActorPlayerId
                 assertNotNull("Active actor must be assigned for turn $expectedTurn", actorId)
                 val actorNode = allNodes.first { it.localPlayerId == actorId }
-                val nonActorNode = allNodes.first { it.localPlayerId != actorId }
+                val activeTeamId = actorState.activeTeam?.teamId
+                val opposingNode = allNodes.first { n ->
+                    actorState.seats[n.localPlayerId]?.teamId != activeTeamId
+                }
 
                 // Pick category & difficulty -> ACTOR_PREVIEW
                 actorNode.selectPantomimeCategoryAndDifficulty(
@@ -210,12 +214,12 @@ class PantomimeLanSessionTest {
                     difficulty = difficulties[turnIndex]
                 ).getOrThrow()
 
-                awaitCondition(description = "turn $expectedTurn reaches ACTOR_PREVIEW") {
+                awaitCondition(description = "turn $expectedTurn reaches ACTOR_PREVIEW with redacted word") {
                     allNodes.all { n ->
                         val pm = n.uiState.value.activePantomimeState
                         pm != null &&
                             pm.phase == PantomimePhase.ACTOR_PREVIEW &&
-                            pm.currentWord != null
+                            if (n.localPlayerId == actorId) pm.currentWord != null else pm.currentWord == null
                     }
                 }
 
@@ -246,9 +250,9 @@ class PantomimeLanSessionTest {
                     }
                 }
 
-                // On turn 1, record a foul from a non-actor node and verify replication
+                // On turn 1, record a foul from an opposing-team node and verify replication
                 if (turnIndex == 0) {
-                    nonActorNode.recordPantomimeFoul("خطای تست").getOrThrow()
+                    opposingNode.recordPantomimeFoul("خطای تست").getOrThrow()
                     awaitCondition(description = "turn 1 foul replicates across all 4 nodes") {
                         allNodes.all { n ->
                             n.uiState.value.activePantomimeState?.foulsThisTurn == 1
@@ -256,11 +260,11 @@ class PantomimeLanSessionTest {
                     }
                 }
 
-                // Complete turn: skip on turn 2, mark guessed on turns 1, 3, 4
+                // Complete turn: skip on turn 2, mark guessed from opposing node on turns 1, 3, 4
                 if (turnIndex == 1) {
                     actorNode.skipPantomimeTurn().getOrThrow()
                 } else {
-                    actorNode.markPantomimeWordGuessed().getOrThrow()
+                    opposingNode.markPantomimeWordGuessed().getOrThrow()
                 }
 
                 awaitCondition(description = "turn $expectedTurn reaches TURN_SUMMARY") {

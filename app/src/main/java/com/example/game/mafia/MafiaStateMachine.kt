@@ -104,6 +104,56 @@ class MafiaStateMachine(
                     null
                 }
             }
+            MafiaPhase.DAY_DISCUSSION -> {
+                val majority = (activeAlive.size / 2) + 1
+                if (activeAlive.isNotEmpty() && activeAlive.count { it in state.discussionSkipVotes } >= majority) {
+                    enterDayVoting(state.lastEventLogicalMs, "DISCUSSION_SKIPPED_ON_LEAVE")
+                } else {
+                    null
+                }
+            }
+            MafiaPhase.DAY_VOTING -> {
+                if (state.pendingDayEliminationPlayerId == null &&
+                    activeAlive.isNotEmpty() &&
+                    activeAlive.all { it in state.dayVotesByVoter }
+                ) {
+                    resolveDayVoting(state.lastEventLogicalMs)
+                } else {
+                    null
+                }
+            }
+            MafiaPhase.DEFENSE -> {
+                val nominee = state.nominatedPlayerId
+                val speaker = state.defenseSpeakerPlayerId
+                if (nominee == null || nominee !in activeAlive || (speaker != null && speaker !in activeAlive)) {
+                    state = state.copy(
+                        lastDayOutcomeSummaryFa = "نامزد حذف از بازی خارج شد؛ شب آغاز می‌شود."
+                    )
+                    enterNightActions(state.lastEventLogicalMs, "DEFENSE_NOMINEE_LEFT_NIGHT_STARTED")
+                } else {
+                    null
+                }
+            }
+            MafiaPhase.ELIMINATION_VOTE -> {
+                if (state.pendingDayEliminationPlayerId != null) {
+                    null
+                } else {
+                    val nominee = state.nominatedPlayerId
+                    if (nominee == null || nominee !in activeAlive) {
+                        state = state.copy(
+                            lastDayOutcomeSummaryFa = "نامزد حذف از بازی خارج شد؛ شب آغاز می‌شود."
+                        )
+                        enterNightActions(state.lastEventLogicalMs, "ELIMINATION_NOMINEE_LEFT_NIGHT_STARTED")
+                    } else {
+                        val voters = activeAlive - nominee
+                        if (voters.isNotEmpty() && voters.all { it in state.eliminationVotesByVoter }) {
+                            resolveEliminationVote(nominee, state.lastEventLogicalMs)
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }
             MafiaPhase.NIGHT_ACTIONS -> {
                 if (activeAlive.isNotEmpty() && activeAlive.all { it in state.sealedNightActionsByPlayer }) {
                     state = state.copy(
@@ -111,6 +161,18 @@ class MafiaStateMachine(
                         phaseDeadlineLogicalMs = 0L
                     )
                     GameTransitionOutcome.Applied("NIGHT_RESOLVE_READY_ON_LEAVE")
+                } else {
+                    null
+                }
+            }
+            MafiaPhase.MORNING_REPORT -> {
+                val requiredAcks = if (activeAlive.size <= 2) 1 else (activeAlive.size / 2) + 1
+                if (activeAlive.isNotEmpty() && activeAlive.count { it in state.morningReportAckPlayers } >= requiredAcks) {
+                    enterDayDiscussion(
+                        round = state.dayRound + 1,
+                        nowMs = state.lastEventLogicalMs,
+                        summary = "MORNING_REPORT_ADVANCED_ON_LEAVE_DAY_${state.dayRound + 1}_STARTED"
+                    )
                 } else {
                     null
                 }
@@ -445,7 +507,8 @@ class MafiaStateMachine(
             if (verifyError != null) {
                 return GameTransitionOutcome.Rejected(verifyError)
             }
-            val winnerResult = evaluateWinnerFromRoles(cmd.finalRevealPayload.roleByPlayerId, updatedAlive)
+            val eligibleAliveAfter = updatedAlive.filterTo(LinkedHashSet()) { it in state.activePlayerIds }
+            val winnerResult = evaluateWinnerFromRoles(cmd.finalRevealPayload.roleByPlayerId, eligibleAliveAfter)
                 ?: return GameTransitionOutcome.Rejected("GAME_NOT_OVER_FOR_FINAL_REVEAL")
             return finishWithWinner(
                 winnerTeam = winnerResult.first,
@@ -587,7 +650,8 @@ class MafiaStateMachine(
             if (verifyError != null) {
                 return GameTransitionOutcome.Rejected(verifyError)
             }
-            val winnerResult = evaluateWinnerFromRoles(cmd.finalRevealPayload.roleByPlayerId, updatedAlive)
+            val eligibleAliveAfter = updatedAlive.filterTo(LinkedHashSet()) { it in state.activePlayerIds }
+            val winnerResult = evaluateWinnerFromRoles(cmd.finalRevealPayload.roleByPlayerId, eligibleAliveAfter)
                 ?: return GameTransitionOutcome.Rejected("GAME_NOT_OVER_FOR_FINAL_REVEAL")
             state = state.copy(dealerSealedRevealEnvelope = updatedDealerEnv)
             return finishWithWinner(
@@ -612,6 +676,7 @@ class MafiaStateMachine(
             sealedDetectiveReportsByNight = updatedDetReports,
             lastMorningReport = cmd.morningReport,
             morningReportsHistory = state.morningReportsHistory + cmd.morningReport,
+            morningReportAckPlayers = emptySet(),
             phaseStartedAtLogicalMs = cmd.nowLogicalMs,
             phaseDeadlineLogicalMs = cmd.nowLogicalMs + config.morningReportDurationMs,
             lastEventLogicalMs = cmd.nowLogicalMs
@@ -626,14 +691,25 @@ class MafiaStateMachine(
         if (cmd.roundNumber != state.dayRound) {
             return GameTransitionOutcome.Rejected("DAY_ROUND_MISMATCH")
         }
-        if (cmd.actorPlayerId !in state.eligibleAliveActivePlayerIds()) {
+        val eligible = state.eligibleAliveActivePlayerIds()
+        if (cmd.actorPlayerId !in eligible) {
             return GameTransitionOutcome.Rejected("DEAD_OR_INACTIVE_PLAYER")
         }
-        return enterDayDiscussion(
-            round = state.dayRound + 1,
-            nowMs = cmd.nowLogicalMs,
-            summary = "MORNING_REPORT_ADVANCED_DAY_${state.dayRound + 1}_STARTED"
+        val updatedAcks = state.morningReportAckPlayers + cmd.actorPlayerId
+        val requiredAcks = if (eligible.size <= 2) 1 else (eligible.size / 2) + 1
+        if (updatedAcks.size >= requiredAcks) {
+            state = state.copy(morningReportAckPlayers = updatedAcks)
+            return enterDayDiscussion(
+                round = state.dayRound + 1,
+                nowMs = cmd.nowLogicalMs,
+                summary = "MORNING_REPORT_ADVANCED_DAY_${state.dayRound + 1}_STARTED"
+            )
+        }
+        state = state.copy(
+            morningReportAckPlayers = updatedAcks,
+            lastEventLogicalMs = cmd.nowLogicalMs
         )
+        return GameTransitionOutcome.Applied("MORNING_REPORT_ACK_${cmd.actorPlayerId.value}")
     }
 
     private fun handleExpireMorningReportTimer(cmd: MafiaCommand.ExpireMorningReportTimer): GameTransitionOutcome {
@@ -681,6 +757,7 @@ class MafiaStateMachine(
             eliminationVotesByVoter = emptyMap(),
             pendingDayEliminationPlayerId = null,
             sealedNightActionsByPlayer = emptyMap(),
+            morningReportAckPlayers = emptySet(),
             phaseStartedAtLogicalMs = nowMs,
             phaseDeadlineLogicalMs = nowMs + config.dayDiscussionMs,
             lastEventLogicalMs = nowMs
@@ -825,8 +902,9 @@ class MafiaStateMachine(
         roleByPlayerId: Map<PlayerId, MafiaRole>,
         aliveAfter: Set<PlayerId>
     ): Pair<MafiaWinnerTeam, MafiaTerminationReason>? {
-        val aliveMafia = aliveAfter.count { roleByPlayerId[it]?.isMafiaTeam == true }
-        val aliveCitizens = aliveAfter.count { roleByPlayerId[it]?.isMafiaTeam == false }
+        val eligibleAlive = aliveAfter.filterTo(LinkedHashSet()) { it in state.activePlayerIds }
+        val aliveMafia = eligibleAlive.count { roleByPlayerId[it]?.isMafiaTeam == true }
+        val aliveCitizens = eligibleAlive.count { roleByPlayerId[it]?.isMafiaTeam == false }
         return when {
             aliveMafia == 0 -> MafiaWinnerTeam.CITIZENS to MafiaTerminationReason.CITIZENS_ELIMINATED_ALL_MAFIA
             aliveMafia >= aliveCitizens -> MafiaWinnerTeam.MAFIA to MafiaTerminationReason.MAFIA_REACHED_PARITY

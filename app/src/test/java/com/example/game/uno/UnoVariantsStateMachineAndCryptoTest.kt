@@ -500,4 +500,90 @@ class UnoVariantsStateMachineAndCryptoTest {
         val v1FulfillBytes = UnoBinaryCodec.encodePayloadWithVersion(legacyFulfill, version = 1)
         assertEquals(legacyFulfill, UnoBinaryCodec.decodePayload(v1FulfillBytes))
     }
+
+    @Test
+    fun inFlightWildDrawFourChallenge_blocksPlayAcceptAndExpiry_andMissingDrawColorTriggersReshuffle() {
+        val players3 = makeParticipants(3)
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val keys = players3.associate { it.playerId to PrivatePayloadSealer.generateRecipientKeyPair() }
+        val pubKeys = keys.mapValues { it.value.exportPublicKey() }
+        val ctx = sessionCtx(players3)
+
+        val sm = UnoStateMachine(UnoConfig(mode = UnoMode.CLASSIC, targetWinScore = 0, turnTimerSeconds = 30), players3, matchSeed)
+        val (dealCmd, entries) = syntheticDeal(
+            matchId = sm.state.matchId,
+            roundIndex = 1,
+            seatOrder = listOf(p1, p2, p3),
+            handsByPlayer = mapOf(
+                p1 to listOf("W_D4", "R_1"),
+                p2 to listOf("B_2", "G_4"),
+                p3 to listOf("Y_3", "R_8")
+            ),
+            openingCode = "R_5",
+            drawPileCodes = listOf("R_9", "G_9", "B_9", "Y_9"),
+            verifiedKeys = pubKeys
+        )
+        assertTrue(sm.applyCommand(ctx, ActionId("wd4-deal"), dealCmd) is GameTransitionOutcome.Applied)
+
+        val p1Wd4 = entries.getValue(sm.state.handSlotRefsByPlayer.getValue(p1)[0])
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-play"), UnoCommand.PlayCard(p1, p1Wd4, UnoCardColor.BLUE, null, 2_000L))
+                is GameTransitionOutcome.Applied
+        )
+        assertNotNull(sm.state.pendingWildDrawFourChallenge)
+
+        // p2 requests cryptographic challenge -> locks the turn until dealer resolves it
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-chal"), UnoCommand.ChallengeWildDrawFour(p2, 2_100L))
+                is GameTransitionOutcome.Applied
+        )
+        assertEquals(true, sm.state.pendingWildDrawFourChallenge?.challengeRequested)
+        assertEquals(false, sm.state.isPlayableCard(UnoCard(UnoCardColor.BLUE, UnoCardValue.TWO)))
+
+        val p2Blue = entries.getValue(sm.state.handSlotRefsByPlayer.getValue(p2)[0])
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-block-play"), UnoCommand.PlayCard(p2, p2Blue, null, null, 2_200L))
+                is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-block-accept"), UnoCommand.AcceptPendingPenalty(p2, 2_300L))
+                is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-block-decline"), UnoCommand.DeclineWildDrawFourChallenge(p2, 2_400L))
+                is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(ctx, ActionId("wd4-block-expire"), UnoCommand.ExpireTurnTimer(sm.state.turnCounter, 40_000L))
+                is GameTransitionOutcome.Rejected
+        )
+
+        // Missing drawUntilColor with remainingDrawSlots == 0 MUST trigger reshuffle (no 0-card deadlock)
+        val exhaustedEpoch = sm.state.currentEpoch!!.copy(nextDrawCursor = sm.state.currentEpoch!!.totalSlots)
+        val colorDrawState = sm.state.copy(
+            currentEpoch = exhaustedEpoch,
+            discardPileSlots = listOf(DeckSlotRef(1, 0), DeckSlotRef(1, 1)),
+            pendingDrawRequest = UnoPendingDrawRequest(
+                drawSeq = 99,
+                targetPlayerId = p2,
+                count = 1,
+                reason = UnoDrawReason.DRAW_COLOR_PENALTY,
+                advanceTurnAfterFulfill = true,
+                nextTurnIsPlayableChoice = false,
+                drawUntilColor = UnoCardColor.YELLOW
+            )
+        )
+        assertTrue(UnoDealGenerator.needsReshuffleForPendingDraw(colorDrawState, entries))
+
+        // Even with non-empty remaining draw slots lacking YELLOW, discardPileSlots.size > 1 triggers reshuffle
+        val onlyRedSlot = DeckSlotRef(1, 100)
+        val nonMatchingEpoch = exhaustedEpoch.copy(nextDrawCursor = 100, totalSlots = 101)
+        val nonMatchingState = colorDrawState.copy(currentEpoch = nonMatchingEpoch)
+        val nonMatchingEntries = mapOf(
+            onlyRedSlot to SecretCardSlotEntry(1, 100, "R_7", ByteArray(16) { 5 })
+        )
+        assertTrue(UnoDealGenerator.needsReshuffleForPendingDraw(nonMatchingState, nonMatchingEntries))
+    }
 }

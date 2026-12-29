@@ -98,7 +98,7 @@ class BattleshipStateMachine(
         command: BattleshipCommand
     ): GameTransitionOutcome {
         val actor = resolveActorFromActionId(actionId, context)
-            ?: internalState.activePlayerId
+            ?: return GameTransitionOutcome.Rejected("فرستنده فرمان مشخص نیست.")
         return applyCommand(context, actionId, command, explicitActor = actor)
     }
 
@@ -117,7 +117,7 @@ class BattleshipStateMachine(
         }
 
         return when (command) {
-            is BattleshipCommand.SelectVariant -> handleSelectVariant(command)
+            is BattleshipCommand.SelectVariant -> handleSelectVariant(context, explicitActor, command)
             is BattleshipCommand.SubmitPlacement -> handleSubmitPlacement(explicitActor, command)
             is BattleshipCommand.FireShot -> handleFireShot(explicitActor, command)
             is BattleshipCommand.FireSalvo -> handleFireSalvo(explicitActor, command)
@@ -126,10 +126,18 @@ class BattleshipStateMachine(
         }
     }
 
-    private fun handleSelectVariant(cmd: BattleshipCommand.SelectVariant): GameTransitionOutcome {
+    private fun handleSelectVariant(
+        context: GameSessionContext,
+        actor: PlayerId,
+        cmd: BattleshipCommand.SelectVariant
+    ): GameTransitionOutcome {
         val st = internalState
         if (st.phase != BattleshipPhase.PLACEMENT) {
             return GameTransitionOutcome.Rejected("تغییر گونه بازی فقط در مرحله چیدمان مجاز است.")
+        }
+        val hostId = context.humanHostPlayerId ?: st.playerOneId
+        if (actor != hostId) {
+            return GameTransitionOutcome.Rejected("فقط میزبان می‌تواند گونه بازی را تغییر دهد.")
         }
         if (st.boards.values.any { it.isReady }) {
             return GameTransitionOutcome.Rejected("پس از آماده شدن بازیکن نمی‌توان گونه بازی را تغییر داد.")
@@ -423,7 +431,7 @@ class BattleshipStateMachine(
         val st = internalState
         if (st.phase == BattleshipPhase.MATCH_FINISHED) return null
         if (!st.isParticipant(playerId)) return null
-        if (newStatus == ParticipantStatus.LEFT) {
+        if (newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED) {
             val winner = st.opponentOf(playerId) ?: return null
             val reason = "${st.displayNameOf(playerId)} بازی را ترک کرد."
             internalState = finishState(st, winner, reason, st.lastEventLogicalMs + 1L)
@@ -458,7 +466,7 @@ class BattleshipStateMachine(
         val loserId = base.opponentOf(winnerId)
         val winnerScore = base.remainingAliveShips(winnerId) * 100 +
             (loserId?.let { base.boardOf(it).sunkShips.size * 50 } ?: 0)
-        val loserScore = loserId?.let { base.remainingAliveShips(it) * 100 } ?: 0 +
+        val loserScore = (loserId?.let { base.remainingAliveShips(it) * 100 } ?: 0) +
             base.boardOf(winnerId).sunkShips.size * 50
         val standings = buildList {
             add(PlayerMatchStanding(winnerId, winnerScore, 1))
@@ -486,15 +494,7 @@ class BattleshipStateMachine(
             val pid = PlayerId(raw.substring(idx + marker.length).substringBefore("|"))
             if (internalState.isParticipant(pid)) return pid
         }
-        if (internalState.phase == BattleshipPhase.PLACEMENT) {
-            val p1Ready = internalState.boardOf(internalState.playerOneId).isReady
-            val p2Ready = internalState.boardOf(internalState.playerTwoId).isReady
-            if (!p1Ready && p2Ready) return internalState.playerOneId
-            if (p1Ready && !p2Ready) return internalState.playerTwoId
-            return context.humanHostPlayerId?.takeIf { internalState.isParticipant(it) }
-                ?: internalState.playerOneId
-        }
-        return internalState.activePlayerId
+        return null
     }
 
     companion object {

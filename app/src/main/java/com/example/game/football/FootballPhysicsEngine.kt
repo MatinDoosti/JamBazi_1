@@ -221,9 +221,21 @@ object FootballPhysicsEngine {
     /**
      * پیشبرد دقیقاً یک تیک ۶۰ هرتز (با ۳ زیرگام برخورد قطعی).
      */
+    private class DeflectionTracker(
+        var hitOpponentCap: Boolean = false,
+        var hitWall: Boolean = false
+    )
+
     fun stepTick(
         world: FootballPhysicsWorld,
         recordCollisions: Boolean = true
+    ): FootballSimStepResult = stepTickInternal(world, recordCollisions, shooterTeam = null, tracker = null)
+
+    private fun stepTickInternal(
+        world: FootballPhysicsWorld,
+        recordCollisions: Boolean,
+        shooterTeam: FootballTeam?,
+        tracker: DeflectionTracker?
     ): FootballSimStepResult {
         val nCaps = world.caps.size
         val nBodies = nCaps + 1 // last slot is ball
@@ -269,6 +281,11 @@ object FootballPhysicsEngine {
             for (i in 0 until nBodies) {
                 for (j in i + 1 until nBodies) {
                     val impactIntensity = resolveCirclePair(i, j, x, y, vx, vy, r, m, ballIdx)
+                    if (impactIntensity >= 0f && j == ballIdx && tracker != null && shooterTeam != null) {
+                        if (world.caps[i].team != shooterTeam) {
+                            tracker.hitOpponentCap = true
+                        }
+                    }
                     if (impactIntensity >= 0f && events != null && impactIntensity > 0.06f) {
                         val isBallPair = (j == ballIdx)
                         val midX = ((x[i] + x[j]) / 2L).toFloat() / FP
@@ -310,6 +327,9 @@ object FootballPhysicsEngine {
             for (i in 0 until nBodies) {
                 val isBall = (i == ballIdx)
                 val wallHit = resolveWallsAndCorners(i, isBall, x, y, vx, vy, r)
+                if (isBall && wallHit != null && tracker != null && wallHit.kind == FootballCollisionKind.WALL_BOUNCE) {
+                    tracker.hitWall = true
+                }
                 if (wallHit != null && events != null && wallHit.intensity > 0.08f) {
                     events.add(wallHit)
                 }
@@ -427,9 +447,11 @@ object FootballPhysicsEngine {
         var capTouchedBall = false
         var ticks = 0
 
+        val tracker = if (isKickoffTurn) DeflectionTracker() else null
+
         while (ticks < FootballConstants.MAX_SIM_TICKS) {
             ticks++
-            val res = stepTick(world, recordCollisions = recordFlags)
+            val res = stepTickInternal(world, recordCollisions = recordFlags, shooterTeam = shooterTeam, tracker = tracker)
             world = res.world
             if (recordFlags) {
                 for (ev in res.collisions) {
@@ -461,7 +483,8 @@ object FootballPhysicsEngine {
         // Force exact zero velocities at settlement guard so both peers end identically
         val settledWorld = freezeAllBodies(world)
 
-        val isKickoffFoul = isKickoffTurn && goalBy == shooterTeam
+        val deflected = tracker != null && (tracker.hitOpponentCap || tracker.hitWall)
+        val isKickoffFoul = isKickoffTurn && goalBy == shooterTeam && !deflected
         val outcome = when {
             isKickoffFoul -> FootballShotOutcome.KICKOFF_FOUL
             goalBy == FootballTeam.BOTTOM_ONE -> FootballShotOutcome.GOAL_P1
@@ -498,9 +521,10 @@ object FootballPhysicsEngine {
         var goalBy: FootballTeam? = null
         var goalOnTick: Int? = null
         var ticks = 0
+        val tracker = if (isKickoffTurn) DeflectionTracker() else null
         while (ticks < maxTicks) {
             ticks++
-            val res = stepTick(world, recordCollisions = false)
+            val res = stepTickInternal(world, recordCollisions = false, shooterTeam = shooterTeam, tracker = tracker)
             world = res.world
             if (res.goalScoredBy != null) {
                 goalBy = res.goalScoredBy
@@ -509,7 +533,8 @@ object FootballPhysicsEngine {
             }
             if (res.allStopped) break
         }
-        val isKickoffFoul = isKickoffTurn && goalBy == shooterTeam
+        val deflected = tracker != null && (tracker.hitOpponentCap || tracker.hitWall)
+        val isKickoffFoul = isKickoffTurn && goalBy == shooterTeam && !deflected
         val outcome = when {
             isKickoffFoul -> FootballShotOutcome.KICKOFF_FOUL
             goalBy == FootballTeam.BOTTOM_ONE -> FootballShotOutcome.GOAL_P1

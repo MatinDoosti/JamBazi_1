@@ -130,12 +130,13 @@ class BluffStateMachine(
             is BluffCommand.PlayClaim -> handlePlayClaim(st, actor, command)
             is BluffCommand.PassTurn -> handlePassTurn(st, actor, command)
             is BluffCommand.CallBluff -> handleCallBluff(st, actor, command)
-            is BluffCommand.AcknowledgeReveal -> handleAcknowledgeReveal(st, actor, command)
-            is BluffCommand.SelectVariant -> handleSelectVariant(st, actor, command)
+            is BluffCommand.AcknowledgeReveal -> handleAcknowledgeReveal(context, st, actor, command)
+            is BluffCommand.SelectVariant -> handleSelectVariant(context, st, actor, command)
         }
     }
 
     private fun handleSelectVariant(
+        context: GameSessionContext,
         st: BluffMatchState,
         actor: PlayerId,
         command: BluffCommand.SelectVariant
@@ -143,10 +144,16 @@ class BluffStateMachine(
         if (st.phase != BluffPhase.PLAYING || st.turnNumber > 1 || st.centerPileCount > 0) {
             return GameTransitionOutcome.Rejected("تغییر گونه فقط در ابتدای مسابقه مجاز است.")
         }
+        val hostId = context.humanHostPlayerId ?: st.seatOrder.firstOrNull()
+        if (hostId != null && actor != hostId) {
+            return GameTransitionOutcome.Rejected("فقط میزبان می‌تواند گونه بازی را تغییر دهد.")
+        }
         val newConfig = BluffRulesConfig(variant = command.variant)
+        val activeSeatOrder = activeSeats(st)
+        val rotationSeats = if (activeSeatOrder.isNotEmpty()) activeSeatOrder else st.seatOrder
         val rng = Random(seedLong xor command.variant.ordinal.toLong())
-        val dealtHands = BluffRulesEngine.shuffleAndDeal(command.variant, st.seatOrder, rng)
-        val firstPlayer = st.seatOrder[rng.nextInt(st.seatOrder.size)]
+        val dealtHands = BluffRulesEngine.shuffleAndDeal(command.variant, rotationSeats, rng)
+        val firstPlayer = rotationSeats[rng.nextInt(rotationSeats.size)]
         internalState = st.copy(
             config = newConfig,
             activePlayerId = firstPlayer,
@@ -218,7 +225,7 @@ class BluffStateMachine(
         val newCounts = newHands.mapValues { it.value.size }
         val newPile = st.centerPile + selectedCards
         val nextSeq = st.sequenceNumber + 1L
-        val nextPlayer = BluffRulesEngine.nextSeat(st.seatOrder, actor)
+        val nextPlayer = nextActiveSeat(st, actor)
         val nextRequiredRank = if (st.config.variant.isAscending) {
             BluffRulesEngine.nextAscendingRank(effectiveClaimedRank)
         } else null
@@ -310,7 +317,8 @@ class BluffStateMachine(
             ?: return GameTransitionOutcome.Rejected("شروع‌کننده دور نمی‌تواند پاس بدهد.")
 
         val newPassed = st.passedPlayerIds + actor
-        val otherActivePlayers = st.seatOrder.filter { it != lastPlayer }
+        val eligibleSeats = activeSeats(st)
+        val otherActivePlayers = eligibleSeats.filter { it != lastPlayer }
         val allOthersPassed = otherActivePlayers.all { it in newPassed }
 
         val bubble = BluffSpeechBubble(
@@ -359,10 +367,10 @@ class BluffStateMachine(
             )
         } else {
             // پیدا کردن نفر بعدی که هنوز پاس نداده (یا در صورت نیاز حرکت ساعت‌گرد)
-            var candidate = BluffRulesEngine.nextSeat(st.seatOrder, actor)
+            var candidate = nextActiveSeat(st, actor)
             var steps = 0
-            while (candidate in newPassed && candidate != lastPlayer && steps < st.seatOrder.size) {
-                candidate = BluffRulesEngine.nextSeat(st.seatOrder, candidate)
+            while (candidate in newPassed && candidate != lastPlayer && steps < eligibleSeats.size) {
+                candidate = nextActiveSeat(st, candidate)
                 steps++
             }
             internalState = st.copy(
@@ -442,6 +450,7 @@ class BluffStateMachine(
     }
 
     private fun handleAcknowledgeReveal(
+        context: GameSessionContext,
         st: BluffMatchState,
         actor: PlayerId,
         command: BluffCommand.AcknowledgeReveal
@@ -451,6 +460,14 @@ class BluffStateMachine(
         }
         val outcome = st.revealOutcome
             ?: return GameTransitionOutcome.Rejected("نتیجه بلوف در دسترس نیست.")
+        val hostId = context.humanHostPlayerId ?: st.seatOrder.firstOrNull()
+        val isAuthorized = actor == st.activePlayerId ||
+            actor == hostId ||
+            actor == outcome.challengerId ||
+            actor == outcome.accusedId
+        if (!isAuthorized) {
+            return GameTransitionOutcome.Rejected("شما مجاز به بستن نمایش بلوف نیستید.")
+        }
         val nextSeq = st.sequenceNumber + 1L
 
         // اگر بازیکن پایانی راست گفته بود، با وجود اینکه چالش‌کننده دسته را برمی‌دارد، بازیکن پایانی ۰ کارت دارد و برنده می‌شود!
@@ -530,11 +547,12 @@ class BluffStateMachine(
             compareBy<PlayerId> { if (it == winnerId) -1 else st.handCountOf(it) }
                 .thenBy { st.seatOrder.indexOf(it) }
         )
+        val deckSize = if (st.config.variant.usesFast32Deck) 32 else 52
         val standings = sortedByCards.mapIndexed { idx, pid ->
             val cardsLeft = st.handCountOf(pid)
             PlayerMatchStanding(
                 playerId = pid,
-                totalScore = (52 - cardsLeft).coerceAtLeast(0),
+                totalScore = (deckSize - cardsLeft).coerceAtLeast(0),
                 rank = idx + 1
             )
         }
@@ -569,11 +587,131 @@ class BluffStateMachine(
     ): GameTransitionOutcome? {
         val st = internalState
         if (!st.isParticipant(playerId)) return null
-        val updated = st.participants.map { p ->
+        val updatedParticipants = st.participants.map { p ->
             if (p.playerId == playerId) p.copy(status = newStatus) else p
         }
-        internalState = st.copy(participants = updated)
-        return null
+        val updatedState = st.copy(participants = updatedParticipants)
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
+        if (!isPermanentLeave || st.phase == BluffPhase.MATCH_FINISHED) {
+            internalState = updatedState
+            return null
+        }
+
+        val remainingActive = activeSeats(updatedState)
+        if (remainingActive.size < 2) {
+            val survivor = remainingActive.firstOrNull() ?: st.activePlayerId
+            val name = updatedState.displayNameOf(playerId)
+            return finishMatchWithWinner(
+                st = updatedState,
+                winnerId = survivor,
+                seq = st.sequenceNumber + 1L,
+                logicalMs = st.lastEventLogicalMs + 1L,
+                eventFa = "$name بازی را ترک کرد! ${updatedState.displayNameOf(survivor)} برنده شد.",
+                eventEn = "$name left the match! ${updatedState.displayNameOf(survivor)} wins."
+            )
+        }
+
+        val nextPassed = st.passedPlayerIds - playerId
+        val nextSeq = st.sequenceNumber + 1L
+        val nextLogicalMs = st.lastEventLogicalMs + 1L
+
+        if (st.phase == BluffPhase.FINAL_CHALLENGE) {
+            if (playerId == st.pendingFinisherPlayerId) {
+                val nextLeader = nextActiveSeat(updatedState, playerId)
+                internalState = updatedState.copy(
+                    phase = BluffPhase.PLAYING,
+                    activePlayerId = nextLeader,
+                    centerPile = emptyList(),
+                    centerPileCount = 0,
+                    currentClaimedRank = null,
+                    requiredSequenceRank = if (st.config.variant.isAscending) PlayingRank.ACE else null,
+                    lastBatchPlayerId = null,
+                    lastBatchCards = emptyList(),
+                    lastBatchCount = 0,
+                    lastBatchClaimedRank = null,
+                    passedPlayerIds = emptySet(),
+                    pendingFinisherPlayerId = null,
+                    claimedRankTallyInPile = emptyMap(),
+                    sequenceNumber = nextSeq,
+                    lastEventLogicalMs = nextLogicalMs
+                )
+                return GameTransitionOutcome.Applied("finisher_left_round_reset")
+            }
+            if (playerId == st.activePlayerId) {
+                val nextChallenger = remainingActive.firstOrNull { it != st.pendingFinisherPlayerId }
+                    ?: remainingActive.first()
+                internalState = updatedState.copy(
+                    activePlayerId = nextChallenger,
+                    passedPlayerIds = nextPassed,
+                    sequenceNumber = nextSeq,
+                    lastEventLogicalMs = nextLogicalMs
+                )
+                return GameTransitionOutcome.Applied("challenger_left_advanced")
+            }
+        }
+
+        if (st.phase == BluffPhase.PLAYING && st.lastBatchPlayerId != null) {
+            val lastPlayer = st.lastBatchPlayerId
+            val otherActive = remainingActive.filter { it != lastPlayer }
+            if (otherActive.all { it in nextPassed }) {
+                val burnedNow = st.centerPile.size
+                val nextLeader = if (lastPlayer in remainingActive) lastPlayer else nextActiveSeat(updatedState, lastPlayer)
+                internalState = updatedState.copy(
+                    activePlayerId = nextLeader,
+                    centerPile = emptyList(),
+                    centerPileCount = 0,
+                    currentClaimedRank = null,
+                    lastBatchPlayerId = null,
+                    lastBatchCards = emptyList(),
+                    lastBatchCount = 0,
+                    lastBatchClaimedRank = null,
+                    passedPlayerIds = emptySet(),
+                    claimedRankTallyInPile = emptyMap(),
+                    burnedCardCount = st.burnedCardCount + burnedNow,
+                    roundNumber = st.roundNumber + 1,
+                    sequenceNumber = nextSeq,
+                    lastEventLogicalMs = nextLogicalMs
+                )
+                return GameTransitionOutcome.Applied("pile_burned_after_leave")
+            }
+        }
+
+        val nextActive = if (st.activePlayerId == playerId) {
+            var candidate = nextActiveSeat(updatedState, playerId)
+            var steps = 0
+            while (candidate in nextPassed && candidate != st.lastBatchPlayerId && steps < remainingActive.size) {
+                candidate = nextActiveSeat(updatedState, candidate)
+                steps++
+            }
+            candidate
+        } else {
+            st.activePlayerId
+        }
+        internalState = updatedState.copy(
+            activePlayerId = nextActive,
+            passedPlayerIds = nextPassed,
+            sequenceNumber = nextSeq,
+            lastEventLogicalMs = nextLogicalMs
+        )
+        return GameTransitionOutcome.Applied("participant_left_skipped")
+    }
+
+    private fun activeSeats(st: BluffMatchState): List<PlayerId> =
+        st.seatOrder.filter { pid ->
+            val status = st.participantById(pid)?.status
+            status != ParticipantStatus.LEFT && status != ParticipantStatus.KICKED
+        }
+
+    private fun nextActiveSeat(st: BluffMatchState, fromPlayerId: PlayerId): PlayerId {
+        val eligible = activeSeats(st).toSet()
+        if (eligible.isEmpty()) return BluffRulesEngine.nextSeat(st.seatOrder, fromPlayerId)
+        val idx = st.seatOrder.indexOf(fromPlayerId)
+        if (idx < 0) return st.seatOrder.firstOrNull { it in eligible } ?: fromPlayerId
+        for (offset in 1..st.seatOrder.size) {
+            val candidate = st.seatOrder[(idx + offset) % st.seatOrder.size]
+            if (candidate in eligible && candidate != fromPlayerId) return candidate
+        }
+        return st.seatOrder.firstOrNull { it in eligible } ?: fromPlayerId
     }
 
     override fun onEarlyTermination(context: GameSessionContext): GameTransitionOutcome {
@@ -607,7 +745,7 @@ class BluffStateMachine(
                 return PlayerId(candidate)
             }
         }
-        return internalState.activePlayerId.takeIf { it in context.participants }
+        return null
     }
 
     private fun deriveSeed(seed: ByteArray): Long {

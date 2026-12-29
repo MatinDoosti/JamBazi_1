@@ -313,15 +313,41 @@ object UnoBotAi {
                     (v == UnoCardValue.SEVEN && state.config.effectiveSevenZeroRule))
             ) {
                 score += if (minOppCount < remainingAfterPlay) {
-                    if (isHard) 150 else 110
+                    if (isHard) 160 else 110
                 } else {
-                    if (isHard) -95 else -65
+                    if (isHard) -110 else -65
                 }
+            }
+
+            // آگاهی استراتژیک HARD از چرخش ۰-کارت و خطر حد حذف بی‌رحمی (NO_MERCY)
+            if (isHard && remainingAfterPlay > 0 && state.config.mode == UnoMode.NO_MERCY) {
+                val mercyLimit = state.config.effectiveMercyLimit
+                val nearMercyDanger = botHand.size >= (mercyLimit - 5).coerceAtLeast(10)
+                if (nearMercyDanger) {
+                    score += if (v == UnoCardValue.DISCARD_ALL) 120 else 0
+                }
+                if (v == UnoCardValue.ZERO && activeSeats.size >= 2) {
+                    // چرخش ساعت‌گرد: دست نفر قبل به ما می‌رسد
+                    val prevSeat = nextSeat(activeSeats, botId, state.playDirection, steps = -1)
+                    val prevCount = state.handCountsByPlayer[prevSeat] ?: remainingAfterPlay
+                    val diff = remainingAfterPlay - prevCount
+                    score += when {
+                        prevCount >= (mercyLimit - 4).coerceAtLeast(10) -> -180
+                        diff >= 3 -> 110 + (diff * 10)
+                        diff <= -2 -> -100 + (diff * 10)
+                        else -> diff * 12
+                    }
+                }
+            }
+
+            // اولویت کاهش تعداد کارت حریف نزدیک به برد برای سخت‌تر کردن پایان راند
+            if (isHard && minOppCount <= 2 && isOffensiveAction && activeSeats.size == 2) {
+                score += 45
             }
 
             // آب کردن کارت‌های پر‌امتیاز زودتر و هم‌راستایی با رنگ فراوان دست
             score += if (isHard) (card.pointValue * 3) / 4 else card.pointValue / 2
-            score += (colorFreq[card.color] ?: 0) * if (isHard) 14 else 8
+            score += (colorFreq[card.color] ?: 0) * if (isHard) 16 else 8
 
             candidate to score
         }
@@ -334,15 +360,6 @@ object UnoBotAi {
             if (deterministicBucket(seed) < 45) {
                 val ordered = scored.sortedBy { it.second }
                 return ordered[deterministicHash(seed + 17) % (ordered.size - 1)].first
-            }
-        } else if (difficulty == BotDifficulty.MEDIUM && remainingAfterPlay > 0 && state.turnCounter > 0 && scored.size >= 2) {
-            val seed = state.roundIndex * 73856093 xor
-                (state.turnCounter * 19349663) xor
-                (botId.value.hashCode() * 83492791) xor
-                (scored.size * 297121507)
-            if (deterministicBucket(seed) < 18) {
-                val ordered = scored.sortedBy { it.second }
-                return ordered[deterministicHash(seed + 37) % (ordered.size - 1)].first
             }
         }
         return scored.maxByOrNull { it.second }?.first ?: legalCards.first()

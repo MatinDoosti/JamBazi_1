@@ -595,4 +595,106 @@ class HaftKhabisStateMachineAndCryptoTest {
         assertTrue(earlyOutcome is GameTransitionOutcome.Applied)
         assertEquals(HaftKhabisPhase.MATCH_FINISHED, sm.state.phase)
     }
+
+    @Test
+    fun leaveExcludesDepartedFromStandings_andCommitDeckReshuffleValidatesIntegrity() {
+        val players = makeParticipants(3)
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val keys = players.associate { it.playerId to PrivatePayloadSealer.generateRecipientKeyPair() }
+        val pubKeys = keys.mapValues { it.value.exportPublicKey() }
+        val ctx = sessionCtx(players)
+
+        // 1. Round 1 ends with p1=0, p2=14, p3=10 (< 50 target, so Round 2 starts).
+        //    Then p1 and p3 leave -> p2 is sole survivor and MUST rank #1 (not beaten by departed p1).
+        val sm = HaftKhabisStateMachine(HaftKhabisConfig(penaltyLimit = 50), players, matchSeed)
+        val (dealCmd, slots) = syntheticDeal(
+            matchId = sm.state.matchId,
+            roundIndex = 1,
+            seatOrder = listOf(p1, p2, p3),
+            handsByPlayer = mapOf(
+                p1 to listOf("D_9"),
+                p2 to listOf("S_A", "H_Q"), // 11 + 3 = 14
+                p3 to listOf("D_6", "C_4")  // 6 + 4 = 10
+            ),
+            openingCode = "D_3",
+            drawPileCodes = listOf("H_9", "D_4"),
+            verifiedKeys = pubKeys
+        )
+        assertTrue(sm.applyCommand(ctx, ActionId("hk-v-deal"), dealCmd) is GameTransitionOutcome.Applied)
+
+        // Validate CommitDeckReshuffle rejects wrong slotCommitments size and invalid hash length
+        val oldEpoch = sm.state.currentEpoch!!
+        val unconsumed = (oldEpoch.totalSlots - oldEpoch.nextDrawCursor).coerceAtLeast(0)
+        assertTrue(unconsumed == 2)
+        val badSizeReshuffle = HaftKhabisCommand.CommitDeckReshuffle(
+            newDeckEpoch = oldEpoch.deckEpoch + 1,
+            recycledDiscardSlots = emptyList(),
+            slotCommitments = List(unconsumed + 1) { ByteArray(32) { 1 } },
+            fullDeckCommitmentHash = ByteArray(32) { 2 },
+            dealerSealedDeckEnvelope = byteArrayOf(1, 2, 3),
+            nowLogicalMs = 1_500L
+        )
+        assertTrue(sm.applyCommand(ctx, ActionId("hk-bad-size"), badSizeReshuffle) is GameTransitionOutcome.Rejected)
+
+        val badHashReshuffle = HaftKhabisCommand.CommitDeckReshuffle(
+            newDeckEpoch = oldEpoch.deckEpoch + 1,
+            recycledDiscardSlots = emptyList(),
+            slotCommitments = List(unconsumed) { ByteArray(16) { 1 } },
+            fullDeckCommitmentHash = ByteArray(32) { 2 },
+            dealerSealedDeckEnvelope = byteArrayOf(1, 2, 3),
+            nowLogicalMs = 1_510L
+        )
+        assertTrue(sm.applyCommand(ctx, ActionId("hk-bad-hash"), badHashReshuffle) is GameTransitionOutcome.Rejected)
+
+        // Finish Round 1 normally so p1 has 0 pts and p2 has 14 pts
+        val p1Slot = sm.state.handSlotRefsByPlayer.getValue(p1).single()
+        assertTrue(
+            sm.applyCommand(
+                ctx,
+                ActionId("hk-v-play"),
+                HaftKhabisCommand.PlayCard(
+                    playerId = p1,
+                    entry = slots.getValue(p1Slot),
+                    chosenWildSuit = null,
+                    nowLogicalMs = 2_000L
+                )
+            ) is GameTransitionOutcome.Applied
+        )
+        val dealerEntries = HaftKhabisDealGenerator.openAllDealerSlotEntries(
+            roomId = roomId,
+            matchState = sm.state,
+            dealerPlayerId = p1,
+            dealerHpkeKeyPair = keys.getValue(p1),
+            sealerHook = sealer
+        ).getOrThrow()
+        val revealCmd = HaftKhabisDealGenerator.buildRoundRevealCommand(
+            matchState = sm.state,
+            entriesBySlotRef = dealerEntries,
+            nowLogicalMs = 2_100L
+        ).getOrThrow()
+        assertTrue(sm.applyCommand(ctx, ActionId("hk-v-rev"), revealCmd) is GameTransitionOutcome.Applied)
+        assertEquals(HaftKhabisPhase.ROUND_RESULTS, sm.state.phase)
+
+        // Dealer p1 leaves -> dealerUnavailable becomes true -> reshuffle rejected
+        assertNotNull(sm.onParticipantStatusChanged(ctx, p1, ParticipantStatus.LEFT))
+        val unavailDealerReshuffle = HaftKhabisCommand.CommitDeckReshuffle(
+            newDeckEpoch = oldEpoch.deckEpoch + 1,
+            recycledDiscardSlots = emptyList(),
+            slotCommitments = List(unconsumed) { ByteArray(32) { 1 } },
+            fullDeckCommitmentHash = ByteArray(32) { 2 },
+            dealerSealedDeckEnvelope = byteArrayOf(1, 2, 3),
+            nowLogicalMs = 2_200L
+        )
+        assertTrue(sm.applyCommand(ctx, ActionId("hk-no-dealer"), unavailDealerReshuffle) is GameTransitionOutcome.Rejected)
+
+        // p3 also leaves -> p2 is sole survivor and MUST be rank 1 in finalStandings
+        val finishOutcome = sm.onParticipantStatusChanged(ctx, p3, ParticipantStatus.LEFT)
+        assertTrue(finishOutcome is GameTransitionOutcome.Applied)
+        assertEquals(HaftKhabisPhase.MATCH_FINISHED, sm.state.phase)
+        assertEquals(1, sm.finalStandings.size)
+        assertEquals(p2, sm.finalStandings.single().playerId)
+        assertEquals(1, sm.finalStandings.single().rank)
+    }
 }

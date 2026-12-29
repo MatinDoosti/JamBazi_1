@@ -44,6 +44,12 @@ class KahrobaStateMachine(
     ): GameTransitionOutcome {
         val actor = resolveActorFromActionId(actionId, context)
             ?: return GameTransitionOutcome.Rejected("فرستنده فرمان مشخص نیست.")
+        if (command is KahrobaCommand.SelectVariant) {
+            val hostId = context.humanHostPlayerId ?: initialParticipants.firstOrNull()?.playerId
+            if (hostId != null && actor != hostId) {
+                return GameTransitionOutcome.Rejected("فقط میزبان می‌تواند گونه بازی را تغییر دهد.")
+            }
+        }
         return applyCommandForActor(actor, command)
     }
 
@@ -51,7 +57,79 @@ class KahrobaStateMachine(
         context: GameSessionContext,
         playerId: PlayerId,
         newStatus: ParticipantStatus
-    ): GameTransitionOutcome? = null
+    ): GameTransitionOutcome? {
+        val current = internalState
+        if (!current.isParticipant(playerId)) return null
+        val updatedParticipants = current.participants.map { p ->
+            if (p.playerId == playerId) p.copy(status = newStatus) else p
+        }
+        val updatedState = current.copy(participants = updatedParticipants)
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
+        if (!isPermanentLeave || current.phase == KahrobaPhase.MATCH_FINISHED) {
+            internalState = updatedState
+            return null
+        }
+
+        val activeIndices = updatedState.players.indices.filter { idx ->
+            val pid = updatedState.players[idx].playerId
+            val status = updatedState.participants.firstOrNull { it.playerId == pid }?.status
+            status != ParticipantStatus.LEFT && status != ParticipantStatus.KICKED
+        }
+        if (activeIndices.size < 2) {
+            val standings = KahrobaRulesEngine.buildStandings(updatedState.players, updatedState.variant.usesCities)
+            val winner = activeIndices.firstOrNull()?.let { updatedState.players[it].playerId }
+                ?: standings.firstOrNull()?.playerId
+            internalState = updatedState.copy(
+                phase = KahrobaPhase.MATCH_FINISHED,
+                subPhase = KahrobaSubPhase.NORMAL_TURN,
+                eligibleNobleIds = emptyList(),
+                winnerPlayerId = winner,
+                standings = standings,
+                sequenceNumber = current.sequenceNumber + 1L,
+                lastEventLogicalMs = current.lastEventLogicalMs + 1L,
+                lastActionEventFa = "تعداد بازیکنان کافی نیست؛ مسابقه «کهربا» به پایان رسید."
+            )
+            return GameTransitionOutcome.Applied(summary = "match_finished_insufficient_players")
+        }
+
+        if (current.activePlayerId == playerId) {
+            val departedIdx = current.activeSeatIndex
+            val lastActiveIdx = activeIndices.last()
+            if (current.isFinalRound && departedIdx >= lastActiveIdx) {
+                val standings = KahrobaRulesEngine.buildStandings(updatedState.players, updatedState.variant.usesCities)
+                val winner = standings.firstOrNull()?.playerId
+                internalState = updatedState.copy(
+                    phase = KahrobaPhase.MATCH_FINISHED,
+                    subPhase = KahrobaSubPhase.NORMAL_TURN,
+                    eligibleNobleIds = emptyList(),
+                    winnerPlayerId = winner,
+                    standings = standings,
+                    sequenceNumber = current.sequenceNumber + 1L,
+                    lastEventLogicalMs = current.lastEventLogicalMs + 1L,
+                    lastActionEventFa = "پایان بازی «کهربا» پس از خروج بازیکن."
+                )
+                return GameTransitionOutcome.Applied(summary = "match_finished_on_leave")
+            }
+            var nextSeat = (departedIdx + 1) % updatedState.players.size
+            var nextTurn = if (nextSeat == 0) current.turnNumber + 1 else current.turnNumber
+            while (nextSeat !in activeIndices) {
+                nextSeat = (nextSeat + 1) % updatedState.players.size
+                if (nextSeat == 0) nextTurn += 1
+            }
+            internalState = updatedState.copy(
+                activeSeatIndex = nextSeat,
+                turnNumber = nextTurn,
+                subPhase = KahrobaSubPhase.NORMAL_TURN,
+                eligibleNobleIds = emptyList(),
+                sequenceNumber = current.sequenceNumber + 1L,
+                lastEventLogicalMs = current.lastEventLogicalMs + 1L
+            )
+            return GameTransitionOutcome.Applied(summary = "participant_left_turn_advanced")
+        }
+
+        internalState = updatedState
+        return GameTransitionOutcome.Applied(summary = "participant_left")
+    }
 
     override fun onEarlyTermination(context: GameSessionContext): GameTransitionOutcome {
         val current = internalState
@@ -127,9 +205,13 @@ class KahrobaStateMachine(
             val start = idx + marker.length
             val end = raw.indexOf('|', start).takeIf { it > start } ?: raw.length
             val candidate = raw.substring(start, end).trim()
-            if (candidate.isNotEmpty()) return PlayerId(candidate)
+            if (candidate.isNotEmpty()) {
+                val playerId = PlayerId(candidate)
+                if (playerId in context.participants && internalState.isParticipant(playerId)) {
+                    return playerId
+                }
+            }
         }
-        return context.participants.keys.firstOrNull()
-            ?: initialParticipants.firstOrNull()?.playerId
+        return null
     }
 }

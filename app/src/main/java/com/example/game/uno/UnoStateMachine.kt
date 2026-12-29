@@ -413,6 +413,9 @@ class UnoStateMachine(
         if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
             return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
         }
+        if (current.pendingWildDrawFourChallenge?.challengeRequested == true) {
+            return GameTransitionOutcome.Rejected("UNO_AWAITING_WD4_CHALLENGE_RESOLUTION")
+        }
         if (current.pendingColorRouletteTargetId != null) {
             return GameTransitionOutcome.Rejected("UNO_AWAITING_COLOR_ROULETTE_PICK")
         }
@@ -1006,6 +1009,9 @@ class UnoStateMachine(
         }
         if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
             return GameTransitionOutcome.Rejected("UNO_PENDING_DEAL_OPERATION")
+        }
+        if (current.pendingWildDrawFourChallenge?.challengeRequested == true) {
+            return GameTransitionOutcome.Rejected("UNO_AWAITING_WD4_CHALLENGE_RESOLUTION")
         }
         if (current.pendingColorRouletteTargetId != null) {
             return GameTransitionOutcome.Rejected("UNO_AWAITING_COLOR_ROULETTE_PICK")
@@ -1603,6 +1609,9 @@ class UnoStateMachine(
         }
         if (current.pendingDrawRequest != null || current.pendingHandTransfer != null) {
             return GameTransitionOutcome.Rejected("UNO_TIMER_PAUSED_DURING_DEAL")
+        }
+        if (current.pendingWildDrawFourChallenge?.challengeRequested == true) {
+            return GameTransitionOutcome.Rejected("UNO_TIMER_PAUSED_DURING_WD4_CHALLENGE")
         }
         if (cmd.nowLogicalMs < current.turnStartedAtLogicalMs + timerMs) {
             return GameTransitionOutcome.Rejected("UNO_TIMER_NOT_EXPIRED")

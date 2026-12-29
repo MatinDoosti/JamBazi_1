@@ -270,6 +270,25 @@ data class EsmFamilMatchState(
 ) {
     val activePlayerIds: Set<PlayerId>
         get() = participants.values.filter { it.isActive }.map { it.playerId }.toSet()
+
+    /**
+     * نسخه امن برای نمایش به بیننده مشخص:
+     * در فاز نوشتن (وقتی حد نصاب استاپ بیش از ۱ نفر است) و در فاز جمع‌آوری نهایی،
+     * پاسخ‌های ثبت‌شده زودهنگام سایر بازیکنان پنهان می‌شود تا پیش از آغاز داوری لو نروند.
+     */
+    fun redactedForViewer(viewerPlayerId: PlayerId?): EsmFamilMatchState {
+        val round = currentRound ?: return this
+        val shouldHideOthers = (phase == EsmFamilRoundPhase.WRITING && round.effectiveStopThreshold > 1) ||
+            phase == EsmFamilRoundPhase.LOCKED_COLLECTING
+        if (!shouldHideOthers) return this
+        val redactedAnswers = if (viewerPlayerId != null) {
+            round.answersByPlayer.filterKeys { it == viewerPlayerId }
+        } else {
+            emptyMap()
+        }
+        if (redactedAnswers.size == round.answersByPlayer.size) return this
+        return copy(currentRound = round.copy(answersByPlayer = redactedAnswers))
+    }
 }
 
 /**

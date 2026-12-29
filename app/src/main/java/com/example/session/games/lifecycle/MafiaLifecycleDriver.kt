@@ -196,7 +196,7 @@ internal class MafiaLifecycleDriver {
                 return
             }
             val revealedRole = if (state.config.revealEliminatedRole) trueRole else null
-            val remainingAlive = state.alivePlayerIds - pendingDayElim
+            val remainingAlive = state.eligibleAliveActivePlayerIds() - pendingDayElim
             val aliveMafia = remainingAlive.count { bundle.revealPayload.roleByPlayerId[it]?.isMafiaTeam == true }
             val aliveCitizens = remainingAlive.count { bundle.revealPayload.roleByPlayerId[it]?.isMafiaTeam == false }
             val isGameOver = aliveMafia == 0 || aliveMafia >= aliveCitizens
@@ -248,7 +248,7 @@ internal class MafiaLifecycleDriver {
                 nightRound = state.dayRound,
                 config = state.config,
                 roleByPlayerId = bundle.revealPayload.roleByPlayerId,
-                alivePlayerIds = state.alivePlayerIds,
+                alivePlayerIds = state.eligibleAliveActivePlayerIds(),
                 actionsByPlayerId = decodedActions,
                 doctorSelfSavesUsed = bundle.doctorSelfSavesUsed,
                 lastDoctorSaveTargetId = bundle.lastDoctorSaveTargetId,

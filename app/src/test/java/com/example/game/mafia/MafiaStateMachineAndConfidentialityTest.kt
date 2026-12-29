@@ -652,6 +652,11 @@ class MafiaStateMachineAndConfidentialityTest {
             sm.applyCommand(ctx, actionId(), MafiaCommand.AdvanceAfterMorningReport(PlayerId("p1"), 1, 136_000L))
                 is GameTransitionOutcome.Applied
         )
+        assertEquals(MafiaPhase.MORNING_REPORT, sm.state.phase)
+        assertTrue(
+            sm.applyCommand(ctx, actionId(), MafiaCommand.AdvanceAfterMorningReport(PlayerId("p2"), 1, 136_500L))
+                is GameTransitionOutcome.Applied
+        )
         assertEquals(MafiaPhase.DAY_DISCUSSION, sm.state.phase)
         assertEquals(2, sm.state.dayRound)
 
@@ -703,5 +708,138 @@ class MafiaStateMachineAndConfidentialityTest {
         assertEquals(1, sm.finalStandings.first().rank)
         assertEquals(PlayerId("p1"), sm.finalStandings.first().playerId)
         assertEquals(4, sm.finalStandings.first().totalScore) // 3 win + 1 alive
+    }
+
+    @Test
+    fun leaveDuringDayDiscussionVotingDefenseAndMorningReport_advancesCleanlyWithoutDeadlock() {
+        val participants = makeParticipants(7).toMutableList()
+        val (keys, pubs) = makeKeys(participants)
+        val sm = MafiaStateMachine(
+            config = MafiaConfig(revealEliminatedRole = true, dayDiscussionSeconds = 120, dayVotingSeconds = 60, defenseSeconds = 45),
+            initialParticipants = participants,
+            matchSeed = matchSeed
+        )
+        var logIdx = 1L
+        fun ctx() = makeContext(participants, logIdx++)
+
+        val deal = MafiaDealGenerator.generateAndSealRoleDeal(
+            roomId = roomId,
+            matchId = sm.state.matchId,
+            config = sm.state.config,
+            participants = participants.associateBy { it.playerId },
+            dealerPlayerId = PlayerId("p1"),
+            verifiedHpkeKeys = pubs,
+            nowLogicalMs = 1_000L
+        ).getOrThrow()
+        assertTrue(sm.applyCommand(ctx(), actionId(), deal.command) is GameTransitionOutcome.Applied)
+
+        val roles = deal.secretBundle.revealPayload.roleByPlayerId
+        val citizens = roles.filterValues { it == MafiaRole.CITIZEN }.keys.toList()
+        assertTrue(citizens.size >= 2)
+        val leavingA = citizens[0]
+        val leavingB = citizens[1]
+
+        // Move through ROLE_REVEAL into DAY_DISCUSSION
+        for (p in participants) {
+            assertTrue(
+                sm.applyCommand(ctx(), actionId(), MafiaCommand.AcknowledgeRoleSeen(p.playerId, 2_000L))
+                    is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(MafiaPhase.DAY_DISCUSSION, sm.state.phase)
+
+        // With 7 alive, majority = 4. Have 3 non-leaving players vote skip, then remove leavingA (6 alive -> still 4).
+        val voters = participants.map { it.playerId }.filter { it != leavingA && it != leavingB }
+        for (i in 0 until 3) {
+            assertTrue(
+                sm.applyCommand(ctx(), actionId(), MafiaCommand.AdvanceDiscussion(voters[i], 1, 3_000L + i))
+                    is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(MafiaPhase.DAY_DISCUSSION, sm.state.phase)
+
+        // Remove leavingA -> 6 alive (majority 4 -> stays in DAY_DISCUSSION)
+        val idxA = participants.indexOfFirst { it.playerId == leavingA }
+        participants[idxA] = participants[idxA].copy(status = ParticipantStatus.LEFT)
+        assertNull(sm.onParticipantStatusChanged(ctx(), leavingA, ParticipantStatus.LEFT))
+        assertEquals(MafiaPhase.DAY_DISCUSSION, sm.state.phase)
+
+        // Remove leavingB -> 5 alive (majority 3 -> 3 existing skip votes now suffice, advances to DAY_VOTING!)
+        val idxB = participants.indexOfFirst { it.playerId == leavingB }
+        participants[idxB] = participants[idxB].copy(status = ParticipantStatus.LEFT)
+        val skipAdvance = sm.onParticipantStatusChanged(ctx(), leavingB, ParticipantStatus.LEFT)
+        assertTrue(skipAdvance is GameTransitionOutcome.Applied)
+        assertEquals(MafiaPhase.DAY_VOTING, sm.state.phase)
+
+        // DAY_VOTING: voters[1..3] vote for nominee (voters[0]), voters[0] votes for voters[1] (no self-vote),
+        // then last unvoted player leaves -> resolves straight to DEFENSE with nominee = voters[0]
+        val nominee = voters[0]
+        val lastVoter = voters[4]
+        assertTrue(
+            sm.applyCommand(ctx(), actionId(), MafiaCommand.CastDayVote(voters[0], 1, voters[1], 4_000L))
+                is GameTransitionOutcome.Applied
+        )
+        for (i in 1 until 4) {
+            assertTrue(
+                sm.applyCommand(ctx(), actionId(), MafiaCommand.CastDayVote(voters[i], 1, nominee, 4_000L + i))
+                    is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(MafiaPhase.DAY_VOTING, sm.state.phase)
+
+        val idxLast = participants.indexOfFirst { it.playerId == lastVoter }
+        participants[idxLast] = participants[idxLast].copy(status = ParticipantStatus.KICKED)
+        val voteAdvance = sm.onParticipantStatusChanged(ctx(), lastVoter, ParticipantStatus.KICKED)
+        assertTrue(voteAdvance is GameTransitionOutcome.Applied)
+        assertEquals(MafiaPhase.DEFENSE, sm.state.phase)
+        assertEquals(nominee, sm.state.nominatedPlayerId)
+
+        // DEFENSE: nominee leaves -> immediately advances to NIGHT_ACTIONS instead of deadlocking
+        val idxNom = participants.indexOfFirst { it.playerId == nominee }
+        participants[idxNom] = participants[idxNom].copy(status = ParticipantStatus.LEFT)
+        val defenseAdvance = sm.onParticipantStatusChanged(ctx(), nominee, ParticipantStatus.LEFT)
+        assertTrue(defenseAdvance is GameTransitionOutcome.Applied)
+        assertEquals(MafiaPhase.NIGHT_ACTIONS, sm.state.phase)
+
+        // Complete night with 3 remaining eligible players
+        val remaining = sm.state.eligibleAliveActivePlayerIds().toList()
+        assertEquals(3, remaining.size)
+        for ((i, pid) in remaining.withIndex()) {
+            assertTrue(
+                sm.applyCommand(ctx(), actionId(), MafiaCommand.SubmitSealedNightAction(pid, 1, dummyNightPacket(20 + i), 5_000L + i))
+                    is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(MafiaPhase.NIGHT_RESOLVE_PENDING, sm.state.phase)
+
+        val quietReport = MafiaMorningReport(
+            roundNumber = 1,
+            eliminatedPlayerIds = emptyList(),
+            wasQuietNight = true,
+            revealedRolesByPlayerId = emptyMap(),
+            summaryFa = "شب آرامی بود."
+        )
+        assertTrue(
+            sm.applyCommand(ctx(), actionId(), MafiaCommand.CommitNightResolution(1, quietReport, nowLogicalMs = 6_000L))
+                is GameTransitionOutcome.Applied
+        )
+        assertEquals(MafiaPhase.MORNING_REPORT, sm.state.phase)
+
+        // Single player ack MUST NOT skip MORNING_REPORT for 3 eligible players (majority = 2)
+        assertTrue(
+            sm.applyCommand(ctx(), actionId(), MafiaCommand.AdvanceAfterMorningReport(remaining[0], 1, 6_500L))
+                is GameTransitionOutcome.Applied
+        )
+        assertEquals(MafiaPhase.MORNING_REPORT, sm.state.phase)
+        assertEquals(setOf(remaining[0]), sm.state.morningReportAckPlayers)
+
+        // Second player ack reaches majority (2/3) -> advances to Day 2 DAY_DISCUSSION
+        assertTrue(
+            sm.applyCommand(ctx(), actionId(), MafiaCommand.AdvanceAfterMorningReport(remaining[1], 1, 6_600L))
+                is GameTransitionOutcome.Applied
+        )
+        assertEquals(MafiaPhase.DAY_DISCUSSION, sm.state.phase)
+        assertEquals(2, sm.state.dayRound)
+        assertTrue(sm.state.morningReportAckPlayers.isEmpty())
     }
 }

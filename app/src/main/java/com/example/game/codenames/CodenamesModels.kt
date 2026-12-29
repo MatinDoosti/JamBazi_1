@@ -509,32 +509,96 @@ data class CodenamesMatchState(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is CodenamesMatchState) return false
-        return matchId == other.matchId &&
-            config == other.config &&
-            phase == other.phase &&
-            participants == other.participants &&
-            roleAssignments == other.roleAssignments &&
-            dealerPlayerId == other.dealerPlayerId &&
-            startingTeam == other.startingTeam &&
-            currentTeam == other.currentTeam &&
-            duetClueGiverSide == other.duetClueGiverSide &&
-            cards == other.cards &&
-            turnCounter == other.turnCounter &&
-            guessesRemaining == other.guessesRemaining &&
-            pendingRevealCardIndex == other.pendingRevealCardIndex &&
-            redRemaining == other.redRemaining &&
-            blueRemaining == other.blueRemaining &&
-            duetAgentsFound == other.duetAgentsFound &&
-            duetTokensRemaining == other.duetTokensRemaining &&
-            winningTeam == other.winningTeam &&
-            duetVictory == other.duetVictory &&
-            finishReason == other.finishReason &&
-            fullBoardRevealed == other.fullBoardRevealed &&
-            scores == other.scores &&
-            standings == other.standings
+        if (matchId != other.matchId ||
+            config != other.config ||
+            phase != other.phase ||
+            participants != other.participants ||
+            roleAssignments != other.roleAssignments ||
+            dealerPlayerId != other.dealerPlayerId ||
+            startingTeam != other.startingTeam ||
+            currentTeam != other.currentTeam ||
+            duetClueGiverSide != other.duetClueGiverSide ||
+            cards != other.cards ||
+            clueHistory != other.clueHistory ||
+            currentClue != other.currentClue ||
+            guessesRemaining != other.guessesRemaining ||
+            guessesMadeThisTurn != other.guessesMadeThisTurn ||
+            pendingRevealCardIndex != other.pendingRevealCardIndex ||
+            pendingRevealGuessPlayerId != other.pendingRevealGuessPlayerId ||
+            turnCounter != other.turnCounter ||
+            turnPhaseStartedAtLogicalMs != other.turnPhaseStartedAtLogicalMs ||
+            redRemaining != other.redRemaining ||
+            blueRemaining != other.blueRemaining ||
+            duetAgentsFound != other.duetAgentsFound ||
+            duetTokensRemaining != other.duetTokensRemaining ||
+            winningTeam != other.winningTeam ||
+            duetVictory != other.duetVictory ||
+            finishReason != other.finishReason ||
+            fullBoardRevealed != other.fullBoardRevealed ||
+            fullRevealCommitmentVerified != other.fullRevealCommitmentVerified ||
+            dealerUnavailable != other.dealerUnavailable ||
+            scores != other.scores ||
+            standings != other.standings ||
+            lastEventLogicalMs != other.lastEventLogicalMs
+        ) {
+            return false
+        }
+        if (cardCommitments.size != other.cardCommitments.size) return false
+        for (i in cardCommitments.indices) {
+            if (!cardCommitments[i].contentEquals(other.cardCommitments[i])) return false
+        }
+        if (duetSideBCardCommitments.size != other.duetSideBCardCommitments.size) return false
+        for (i in duetSideBCardCommitments.indices) {
+            if (!duetSideBCardCommitments[i].contentEquals(other.duetSideBCardCommitments[i])) return false
+        }
+        val hashA = fullRevealCommitmentHash
+        val hashB = other.fullRevealCommitmentHash
+        if (hashA == null != (hashB == null)) return false
+        if (hashA != null && hashB != null && !hashA.contentEquals(hashB)) return false
+        if (sealedKeycardsByPlayer.keys != other.sealedKeycardsByPlayer.keys) return false
+        for ((pid, bytes) in sealedKeycardsByPlayer) {
+            val otherBytes = other.sealedKeycardsByPlayer[pid] ?: return false
+            if (!bytes.contentEquals(otherBytes)) return false
+        }
+        if (!dealerSealedRevealEnvelope.contentEquals(other.dealerSealedRevealEnvelope)) return false
+        return true
     }
 
-    override fun hashCode(): Int = matchId.hashCode() * 31 + phase.hashCode()
+    override fun hashCode(): Int {
+        var r = matchId.hashCode()
+        r = 31 * r + config.hashCode()
+        r = 31 * r + phase.hashCode()
+        r = 31 * r + roleAssignments.hashCode()
+        r = 31 * r + (currentClue?.hashCode() ?: 0)
+        r = 31 * r + clueHistory.hashCode()
+        r = 31 * r + guessesRemaining
+        r = 31 * r + guessesMadeThisTurn
+        r = 31 * r + (pendingRevealCardIndex ?: -1)
+        r = 31 * r + (pendingRevealGuessPlayerId?.hashCode() ?: 0)
+        r = 31 * r + turnCounter
+        r = 31 * r + (turnPhaseStartedAtLogicalMs?.hashCode() ?: 0)
+        r = 31 * r + redRemaining
+        r = 31 * r + blueRemaining
+        r = 31 * r + duetAgentsFound
+        r = 31 * r + duetTokensRemaining
+        r = 31 * r + (winningTeam?.hashCode() ?: 0)
+        r = 31 * r + (duetVictory?.hashCode() ?: 0)
+        r = 31 * r + (finishReason?.hashCode() ?: 0)
+        r = 31 * r + fullBoardRevealed.hashCode()
+        r = 31 * r + fullRevealCommitmentVerified.hashCode()
+        r = 31 * r + dealerUnavailable.hashCode()
+        r = 31 * r + scores.hashCode()
+        r = 31 * r + standings.hashCode()
+        r = 31 * r + lastEventLogicalMs.hashCode()
+        r = 31 * r + cardCommitments.fold(1) { acc, arr -> 31 * acc + arr.contentHashCode() }
+        r = 31 * r + duetSideBCardCommitments.fold(1) { acc, arr -> 31 * acc + arr.contentHashCode() }
+        r = 31 * r + (fullRevealCommitmentHash?.contentHashCode() ?: 0)
+        r = 31 * r + sealedKeycardsByPlayer.entries.fold(0) { acc, (k, v) ->
+            acc + (k.hashCode() xor v.contentHashCode())
+        }
+        r = 31 * r + dealerSealedRevealEnvelope.contentHashCode()
+        return r
+    }
 }
 
 /**

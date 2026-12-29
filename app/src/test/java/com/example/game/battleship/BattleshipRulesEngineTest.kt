@@ -161,4 +161,54 @@ class BattleshipRulesEngineTest {
         assertNotNull(ping)
         assertEquals(6, ping!!.detectedShipCells)
     }
+
+    @Test
+    fun phase102B_loserScorePrecedence_kickedLeave_hostAuth_andStrictActor() {
+        val cfg = BattleshipRulesConfig(variant = BattleshipVariant.QUICK_8X8, noAdjacentShips = true)
+        val parts = participants()
+        val ctx = com.example.game.core.GameSessionContext(
+            roomId = com.example.governance.RoomId("r-bs"),
+            governanceMode = com.example.governance.RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = p1,
+            participants = parts.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+        val sm = BattleshipStateMachine(cfg, parts, matchSeed = byteArrayOf(3, 2, 1))
+
+        // Missing -actor: rejected
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("no-actor-1"), BattleshipCommand.SelectVariant(BattleshipVariant.CLASSIC_10X10, true))
+                is GameTransitionOutcome.Rejected
+        )
+        // Non-host SelectVariant rejected; host allowed
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("bs-actor:p2|1"), BattleshipCommand.SelectVariant(BattleshipVariant.CLASSIC_10X10, true))
+                is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(ctx, com.example.raft.model.ActionId("bs-actor:p1|1"), BattleshipCommand.SelectVariant(BattleshipVariant.QUICK_8X8, true))
+                is GameTransitionOutcome.Applied
+        )
+
+        val fleet = packedFleet(BattleshipVariant.QUICK_8X8, rowStep = 2)
+        sm.applyCommandForActor(p1, BattleshipCommand.SubmitPlacement(fleet))
+        sm.applyCommandForActor(p2, BattleshipCommand.SubmitPlacement(fleet))
+
+        val attacker = sm.state.activePlayerId
+        val defender = sm.state.opponentOf(attacker)!!
+        // Sink attacker's destroyer via defender's shot after attacker misses -> defender gets +50 enemy ship bonus even when kicked!
+        sm.applyCommandForActor(attacker, BattleshipCommand.FireShot(7, 7))
+        sm.applyCommandForActor(defender, BattleshipCommand.FireShot(6, 0))
+        sm.applyCommandForActor(defender, BattleshipCommand.FireShot(6, 1))
+        assertEquals(1, sm.state.boardOf(attacker).sunkShips.size)
+
+        // KICKED finishes match cleanly and loser keeps BOTH remaining-ship points and +50 sunk-ship points
+        val kickOut = sm.onParticipantStatusChanged(ctx, defender, ParticipantStatus.KICKED)
+        assertTrue(kickOut is GameTransitionOutcome.Applied)
+        assertEquals(BattleshipPhase.MATCH_FINISHED, sm.state.phase)
+        assertEquals(attacker, sm.state.winnerPlayerId)
+        val expectedLoserScore = sm.state.remainingAliveShips(defender) * 100 + sm.state.boardOf(attacker).sunkShips.size * 50
+        assertEquals(expectedLoserScore, sm.finalStandings.first { it.playerId == defender }.totalScore)
+    }
 }

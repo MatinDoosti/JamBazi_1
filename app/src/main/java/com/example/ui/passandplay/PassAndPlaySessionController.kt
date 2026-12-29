@@ -2022,8 +2022,14 @@ class PassAndPlaySessionController {
 
     fun advanceMafiaMorningReport() {
         val sm = mafiaSm ?: return
-        val actor = currentEffectiveActor() ?: return
-        applyMafia(MafiaCommand.AdvanceAfterMorningReport(actor, sm.state.dayRound, nextLogicalMs()))
+        val round = sm.state.dayRound
+        val eligible = sm.state.eligibleAliveActivePlayerIds().toList()
+        if (eligible.isEmpty()) return
+        val requiredAcks = if (eligible.size <= 2) 1 else (eligible.size / 2) + 1
+        for (pid in eligible.take(requiredAcks)) {
+            if (sm.state.phase != MafiaPhase.MORNING_REPORT || sm.state.dayRound != round) break
+            applyMafia(MafiaCommand.AdvanceAfterMorningReport(pid, round, nextLogicalMs()))
+        }
         selectedActivePlayerOverride = null
         publishSnapshot()
     }
@@ -3167,7 +3173,9 @@ class PassAndPlaySessionController {
             localHaftKhabisHand = localHaftKhabisHand,
             activeChaharBargState = chaharBargRunner?.state,
             localChaharBargHand = localChaharBargHand,
-            activePantomimeState = pantomimeRunner?.state,
+            activePantomimeState = pantomimeRunner?.state?.let { st ->
+                if (routing.pendingPrivacyPlayerId != null) st.redactedForViewer(null) else st
+            },
             activeSnakesAndLaddersState = snakesAndLaddersRunner?.state,
             activeSherYadetNareState = sherYadetNareRunner?.state,
             activeTajerShahrState = tajerShahrRunner?.state,

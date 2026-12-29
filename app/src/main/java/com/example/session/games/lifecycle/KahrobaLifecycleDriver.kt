@@ -61,6 +61,38 @@ internal class KahrobaLifecycleDriver(
 
         val matchKey = "${roomId.value}:$completedMatchCount"
         lastObservedMatchKey = matchKey
+
+        // Any qualifying bot can claim its earned noble out-of-turn before the match ends.
+        if (!state.variant.usesCities && state.availableNobles.isNotEmpty()) {
+            val qualifyingBot = state.players.firstOrNull { p ->
+                BotPlayerCatalog.isBotPlayerId(p.playerId) &&
+                    p.visitedNobles.isEmpty() &&
+                    state.availableNobles.any { p.meetsNoble(it) }
+            }
+            if (qualifyingBot != null) {
+                val noble = state.availableNobles
+                    .filter { qualifyingBot.meetsNoble(it) }
+                    .maxByOrNull { it.requiredBonuses.values.sum() }
+                if (noble != null) {
+                    val nobleActionId = ActionId(
+                        "kh-noble-${roomId.value}-m$completedMatchCount-s${state.sequenceNumber}-actor:${qualifyingBot.playerId.value}|"
+                    )
+                    if (!isActionPendingOrApplied(nobleActionId)) {
+                        enqueueCommand(
+                            nobleActionId,
+                            KahrobaWireCodec.encodeToEnvelope(
+                                KahrobaCommand.SelectNoble(
+                                    nobleId = noble.id,
+                                    nowLogicalMs = maxOf(state.lastEventLogicalMs + 1L, nowMs)
+                                )
+                            )
+                        )
+                        return
+                    }
+                }
+            }
+        }
+
         val activeBot = state.activePlayer ?: run {
             moveTask.cancel()
             return

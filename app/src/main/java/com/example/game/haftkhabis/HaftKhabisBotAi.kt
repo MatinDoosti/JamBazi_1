@@ -147,17 +147,6 @@ object HaftKhabisBotAi {
                 } else {
                     scored.maxByOrNull { it.second }?.first ?: legalPlays.first()
                 }
-            } else if (difficulty == BotDifficulty.MEDIUM && state.turnCounter > 0 && scored.size >= 2) {
-                val seed = state.roundIndex * 73856093 xor
-                    (state.turnCounter * 19349663) xor
-                    (botId.value.hashCode() * 83492791) xor
-                    (scored.size * 297121507)
-                if (deterministicBucket(seed) < 18) {
-                    val ordered = scored.sortedBy { it.second }
-                    ordered[deterministicHash(seed + 29) % (ordered.size - 1)].first
-                } else {
-                    scored.maxByOrNull { it.second }?.first ?: legalPlays.first()
-                }
             } else {
                 scored.maxByOrNull { it.second }?.first ?: legalPlays.first()
             }

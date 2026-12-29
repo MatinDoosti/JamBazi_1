@@ -346,7 +346,7 @@ class MafiaLoopbackTcpIntegrationTest {
             }
 
             // 9. Advance Morning Report -> Day 2 -> Vote out Godfather -> Dealer commits verified elimination -> FINISHED
-            host.advanceMafiaMorningReport().getOrThrow()
+            allNodes.take(3).forEach { it.advanceMafiaMorningReport().getOrThrow() }
             awaitCondition(description = "all 5 nodes enter DAY_DISCUSSION (day 2)") {
                 allNodes.all {
                     val m = it.uiState.value.activeMafiaState

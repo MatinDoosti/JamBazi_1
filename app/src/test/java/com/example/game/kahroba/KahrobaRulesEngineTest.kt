@@ -1,9 +1,15 @@
 package com.example.game.kahroba
 
+import com.example.domain.model.BotDifficulty
 import com.example.game.core.GameParticipantSnapshot
+import com.example.game.core.GameSessionContext
 import com.example.game.core.GameTransitionOutcome
 import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
+import com.example.governance.RoomGovernanceMode
+import com.example.governance.RoomId
+import com.example.raft.model.ActionId
+import com.example.ui.passandplay.PassAndPlayKahrobaRunner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -445,5 +451,119 @@ class KahrobaRulesEngineTest {
         assertEquals(ps[1].playerId, standings[0].playerId)
         assertEquals(ps[2].playerId, standings[1].playerId)
         assertEquals(ps[0].playerId, standings[2].playerId)
+    }
+
+    @Test
+    fun phase102B_selectNobleTriggersFinalRound_leaveHandling_strictActor_andBotClaimsNoble() {
+        val ps = participants(3)
+        val p1 = ps[0].playerId
+        val p2 = ps[1].playerId
+        val p3 = ps[2].playerId
+        val hostCtx = GameSessionContext(
+            roomId = RoomId("room-kahroba-102b"),
+            governanceMode = RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = p1,
+            participants = ps.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+
+        // 1. selectNoble crossing targetPoints triggers final round
+        val nobleA = KahrobaDeckCatalog.allNobles[0]
+        val base = KahrobaRulesEngine.createInitialState(
+            config = KahrobaRulesConfig(variant = KahrobaVariant.CLASSIC_15),
+            participants = ps,
+            matchSeed = byteArrayOf(11, 22, 33, 44)
+        )
+        val p1Twelve = base.players[0].copy(
+            purchasedCards = buildList {
+                repeat(4) { add(KahrobaCard(900 + it, 1, KahrobaGem.DIAMOND, 3, emptyMap(), KahrobaArtMotif.MINE_LANTERN)) }
+                repeat(4) { add(KahrobaCard(910 + it, 1, KahrobaGem.SAPPHIRE, 0, emptyMap(), KahrobaArtMotif.MINE_LANTERN)) }
+            }
+        )
+        val stagedNoble = base.copy(
+            players = listOf(p1Twelve, base.players[1], base.players[2]),
+            availableNobles = listOf(nobleA)
+        )
+        val nobleRes = KahrobaRulesEngine.selectNoble(stagedNoble, p1, nobleA.id, logicalMs = 5L)
+            as KahrobaRulesEngine.TransitionResult.Ok
+        assertEquals(15, nobleRes.newState.playerState(p1)?.prestigePoints)
+        assertTrue(nobleRes.newState.isFinalRound)
+        assertEquals(p1, nobleRes.newState.finalRoundTriggeredByPlayerId)
+
+        // 2. Host check on SelectVariant & strict actor resolution
+        val sm = KahrobaStateMachine(
+            config = KahrobaRulesConfig(variant = KahrobaVariant.CLASSIC_15),
+            initialParticipants = ps,
+            matchSeed = byteArrayOf(21, 22, 23, 24)
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                ActionId("cmd-1"), // missing -actor:
+                KahrobaCommand.SelectVariant(KahrobaVariant.MARKET_EXHAUSTION, 10L)
+            ) is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                ActionId("cmd-actor:outsider|1"), // non-member actor
+                KahrobaCommand.SelectVariant(KahrobaVariant.MARKET_EXHAUSTION, 10L)
+            ) is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                ActionId("cmd-actor:${p2.value}|2"), // non-host actor
+                KahrobaCommand.SelectVariant(KahrobaVariant.MARKET_EXHAUSTION, 10L)
+            ) is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                ActionId("cmd-actor:${p1.value}|3"),
+                KahrobaCommand.SelectVariant(KahrobaVariant.MARKET_EXHAUSTION, 10L)
+            ) is GameTransitionOutcome.Applied
+        )
+        assertEquals(KahrobaVariant.MARKET_EXHAUSTION, sm.state.variant)
+
+        // 3. onParticipantStatusChanged ignores transient DISCONNECTED and advances/ends on LEFT/KICKED
+        assertNull(sm.onParticipantStatusChanged(hostCtx, p1, ParticipantStatus.DISCONNECTED))
+        assertEquals(KahrobaPhase.PLAYING, sm.state.phase)
+        assertEquals(p1, sm.state.activePlayerId)
+
+        assertTrue(sm.onParticipantStatusChanged(hostCtx, p1, ParticipantStatus.LEFT) is GameTransitionOutcome.Applied)
+        assertEquals(KahrobaPhase.PLAYING, sm.state.phase)
+        assertEquals(p2, sm.state.activePlayerId)
+
+        assertTrue(sm.onParticipantStatusChanged(hostCtx, p2, ParticipantStatus.KICKED) is GameTransitionOutcome.Applied)
+        assertEquals(KahrobaPhase.MATCH_FINISHED, sm.state.phase)
+        assertEquals(p3, sm.state.winnerPlayerId)
+
+        // 4. Bot claims an earned noble out-of-turn via PassAndPlayKahrobaRunner.stepBotTurnIfReady()
+        var botClaimedNoble = false
+        for (seedIdx in 1..20) {
+            val botPs = participants(2)
+            val runner = PassAndPlayKahrobaRunner(
+                participantsList = botPs,
+                matchSeed = byteArrayOf(seedIdx.toByte(), 5, 9, 13),
+                orderedPlayerIds = botPs.map { it.playerId },
+                rulesConfig = KahrobaRulesConfig(variant = KahrobaVariant.CLASSIC_15),
+                botPlayerIds = botPs.map { it.playerId }.toSet(),
+                botDifficulty = BotDifficulty.HARD,
+                onOutcome = {}
+            )
+            var guard = 0
+            while (runner.state.phase == KahrobaPhase.PLAYING && guard < 200) {
+                if (!runner.stepBotTurnIfReady()) break
+                if (runner.state.players.any { it.visitedNobles.isNotEmpty() }) {
+                    botClaimedNoble = true
+                    break
+                }
+                guard++
+            }
+            if (botClaimedNoble) break
+        }
+        assertTrue("Expected qualifying bot to claim an earned noble via stepBotTurnIfReady()", botClaimedNoble)
     }
 }

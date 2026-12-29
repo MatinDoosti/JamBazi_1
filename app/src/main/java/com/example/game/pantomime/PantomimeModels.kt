@@ -344,4 +344,15 @@ data class PantomimeState(
         val ms = remainingTurnMs(nowLogicalMs) ?: return null
         return ((ms + 999L) / 1_000L).toInt().coerceIn(0, turnDurationSec)
     }
+
+    /**
+     * نسخه سانسورشده وضعیت برای جلوگیری از لو رفتن واژه مخفی پیش از پایان نوبت.
+     * در فازهای `ACTOR_PREVIEW` و `ACTING_LIVE`، فقط اجراکننده فعال اجازه دیدن `currentWord` را دارد.
+     */
+    fun redactedForViewer(viewerPlayerId: PlayerId?): PantomimeState {
+        val isSecretPhase = phase == PantomimePhase.ACTOR_PREVIEW || phase == PantomimePhase.ACTING_LIVE
+        if (!isSecretPhase || currentWord == null) return this
+        if (viewerPlayerId != null && viewerPlayerId == activeActorPlayerId) return this
+        return copy(currentWord = null)
+    }
 }

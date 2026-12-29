@@ -22,6 +22,7 @@ internal class PassAndPlayPantomimeRunner(
     participantsList: List<GameParticipantSnapshot>,
     matchSeed: ByteArray,
     private val orderedPlayerIds: List<PlayerId>,
+    rulesConfig: PantomimeRulesConfig = PantomimeRulesConfig(),
     private val nextContext: () -> GameSessionContext,
     private val nextActionId: (String) -> ActionId,
     private val nextLogicalMs: () -> Long,
@@ -29,7 +30,7 @@ internal class PassAndPlayPantomimeRunner(
     private val onErrorFa: (String) -> Unit
 ) {
     private val sm = PantomimeStateMachine(
-        config = PantomimeRulesConfig(),
+        config = rulesConfig,
         initialParticipants = participantsList,
         matchSeed = matchSeed
     )
@@ -173,7 +174,13 @@ internal class PassAndPlayPantomimeRunner(
 
     fun markWordGuessed(logicalNowMs: Long) {
         val st = sm.state
-        val judge = st.activeActorPlayerId ?: orderedPlayerIds.firstOrNull() ?: return
+        val actorId = st.activeActorPlayerId
+        val activeTeamId = st.activeTeam?.teamId
+        val judge = st.seats.values.firstOrNull {
+            it.isActive && it.playerId != actorId && it.teamId != activeTeamId
+        }?.playerId
+            ?: orderedPlayerIds.firstOrNull { it != actorId && st.seats[it]?.isActive == true }
+            ?: return
         apply(
             PantomimeCommand.MarkWordGuessed(
                 judgePlayerId = judge,
@@ -227,7 +234,7 @@ internal class PassAndPlayPantomimeRunner(
         if (st.phase != PantomimePhase.ACTING_LIVE) return false
         val deadline = st.turnDeadlineLogicalMs ?: return false
         if (logicalClockMs < deadline) return false
-        if (!firedTimerTurnNumbers.add(st.turnNumber)) return false
+        if (st.turnNumber in firedTimerTurnNumbers) return false
 
         val outcome = sm.applyCommand(
             nextContext(),
@@ -242,6 +249,7 @@ internal class PassAndPlayPantomimeRunner(
             onErrorFa(outcome.reason)
             return false
         }
+        firedTimerTurnNumbers.add(st.turnNumber)
         return true
     }
 

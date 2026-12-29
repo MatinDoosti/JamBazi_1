@@ -1,6 +1,26 @@
 package com.example.session.snapshot
 
 import com.example.core.gameapi.DefaultGameRegistry
+import com.example.game.battleship.BattleshipCommand
+import com.example.game.battleship.BattleshipRulesConfig
+import com.example.game.battleship.BattleshipRulesEngine
+import com.example.game.battleship.BattleshipStateMachine
+import com.example.game.bluff.BluffCommand
+import com.example.game.bluff.BluffStateMachine
+import com.example.game.carddeck.PlayingRank
+import kotlin.random.Random
+import com.example.game.core.GameParticipantSnapshot
+import com.example.game.core.GameSessionContext
+import com.example.game.esmfamil.EsmFamilCommand
+import com.example.game.esmfamil.EsmFamilConfig
+import com.example.game.esmfamil.EsmFamilStateMachine
+import com.example.game.kahroba.KahrobaStateMachine
+import com.example.game.pantomime.PantomimeCategory
+import com.example.game.pantomime.PantomimeCommand
+import com.example.game.pantomime.PantomimeDifficulty
+import com.example.game.pantomime.PantomimeRulesConfig
+import com.example.game.pantomime.PantomimeStateMachine
+import com.example.raft.model.ActionId
 import com.example.governance.LobbySettings
 import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
@@ -312,5 +332,121 @@ class SessionSnapshotBuilderTest {
             controller.shutdown()
             transport.shutdown()
         }
+    }
+
+    @Test
+    fun build_redactsConfidentialGameStatesForLocalViewer() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val twoParticipants = listOf(
+            GameParticipantSnapshot(p1, "علی", 1L, ParticipantStatus.ACTIVE),
+            GameParticipantSnapshot(p2, "سارا", 2L, ParticipantStatus.ACTIVE)
+        )
+        val fourParticipants = twoParticipants + listOf(
+            GameParticipantSnapshot(p3, "رضا", 3L, ParticipantStatus.ACTIVE),
+            GameParticipantSnapshot(p4, "مریم", 4L, ParticipantStatus.ACTIVE)
+        )
+        val seed = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        val roomId = RoomId("JB-REDACT")
+        val ctx2 = GameSessionContext(
+            roomId = roomId,
+            governanceMode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
+            humanHostPlayerId = p1,
+            participants = twoParticipants.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+        val ctx4 = GameSessionContext(
+            roomId = roomId,
+            governanceMode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
+            humanHostPlayerId = p1,
+            participants = fourParticipants.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+
+        // 1. Bluff: hides opponent hands, center pile, and lastBatchCards
+        val bluffSm = BluffStateMachine(initialParticipants = twoParticipants, matchSeed = seed)
+        val firstCardCode = bluffSm.state.hands[bluffSm.state.activePlayerId]!!.first().toCode()
+        bluffSm.applyCommandForActor(
+            bluffSm.state.activePlayerId,
+            BluffCommand.PlayClaim(listOf(firstCardCode), PlayingRank.ACE, 1_000L)
+        )
+
+        // 2. Battleship: hides enemy unsunk ships
+        val bsCfg = BattleshipRulesConfig()
+        val bsSm = BattleshipStateMachine(bsCfg, twoParticipants, matchSeed = seed)
+        bsSm.applyCommandForActor(p1, BattleshipCommand.SubmitPlacement(BattleshipRulesEngine.generateRandomFleet(bsCfg, Random(1L))))
+        bsSm.applyCommandForActor(p2, BattleshipCommand.SubmitPlacement(BattleshipRulesEngine.generateRandomFleet(bsCfg, Random(2L))))
+
+        // 3. Kahroba: hides deck order
+        val kahrobaSm = KahrobaStateMachine(initialParticipants = twoParticipants, matchSeed = seed)
+
+        // 4. EsmFamil: hides p1's early PressStop answers from p2 during WRITING (stopThreshold > 1)
+        val efSm = EsmFamilStateMachine(
+            config = EsmFamilConfig(categories = listOf("اسم"), totalRounds = 1, stopThreshold = 2),
+            initialParticipants = twoParticipants,
+            matchSeed = seed
+        )
+        efSm.applyCommand(ctx2, ActionId("ef-start"), EsmFamilCommand.StartRound(1, 1_000L))
+        val letter = efSm.state.currentRound!!.letter
+        efSm.applyCommand(ctx2, ActionId("ef-stop"), EsmFamilCommand.PressStop(p1, 1, mapOf("اسم" to "${letter}مین"), 2_000L))
+
+        // 5. Pantomime: hides currentWord from non-actors during ACTOR_PREVIEW
+        val pmSm = PantomimeStateMachine(
+            config = PantomimeRulesConfig(roundsPerTeam = 2, teamCount = 2),
+            initialParticipants = fourParticipants,
+            matchSeed = seed
+        )
+        pmSm.applyCommand(ctx4, ActionId("pm-start"), PantomimeCommand.StartMatch(p1, 1_000L))
+        val pmActor = pmSm.state.activeActorPlayerId!!
+        val pmNonActor = fourParticipants.first { it.playerId != pmActor }.playerId
+        pmSm.applyCommand(
+            ctx4,
+            ActionId("pm-pick"),
+            PantomimeCommand.SelectCategoryAndDifficulty(pmActor, PantomimeCategory.FOOD_DRINK, PantomimeDifficulty.EASY, 2_000L)
+        )
+
+        val snapForP2 = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(p2.value),
+                localPlayerId = p2,
+                activeBluffState = bluffSm.state,
+                activeBattleshipState = bsSm.state,
+                activeKahrobaState = kahrobaSm.state,
+                activeEsmFamilState = efSm.state,
+                activePantomimeState = pmSm.state
+            )
+        )
+        val bluff = checkNotNull(snapForP2.activeBluffState)
+        val bs = checkNotNull(snapForP2.activeBattleshipState)
+        val kahroba = checkNotNull(snapForP2.activeKahrobaState)
+        val efRound = checkNotNull(snapForP2.activeEsmFamilState?.currentRound)
+        assertTrue(bluff.hands[p1].orEmpty().isEmpty())
+        assertTrue(bluff.centerPile.isEmpty())
+        assertTrue(bluff.lastBatchCards.isEmpty())
+        assertTrue(bs.boardOf(p1).ships.isEmpty())
+        assertTrue(bs.boardOf(p2).ships.isNotEmpty())
+        assertTrue(kahroba.decksByTier.values.all { it.isEmpty() })
+        assertTrue(efRound.answersByPlayer.isEmpty())
+
+        val snapForPmNonActor = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(pmNonActor.value),
+                localPlayerId = pmNonActor,
+                activePantomimeState = pmSm.state
+            )
+        )
+        val snapForPmActor = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(pmActor.value),
+                localPlayerId = pmActor,
+                activePantomimeState = pmSm.state
+            )
+        )
+        assertNull(snapForPmNonActor.activePantomimeState!!.currentWord)
+        assertTrue(snapForPmActor.activePantomimeState!!.currentWord != null)
     }
 }

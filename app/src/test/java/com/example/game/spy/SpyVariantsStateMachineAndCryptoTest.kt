@@ -50,8 +50,8 @@ class SpyVariantsStateMachineAndCryptoTest {
                 status = ParticipantStatus.ACTIVE
             )
         }
-        val participantsMap: Map<PlayerId, GameParticipantSnapshot> =
-            participantsList.associateBy { it.playerId }
+        val participantsMap: MutableMap<PlayerId, GameParticipantSnapshot> =
+            participantsList.associateBy { it.playerId }.toMutableMap()
         val machine = SpyStateMachine(config, participantsList, matchSeed)
         private var logIndex: Long = 1L
 
@@ -71,6 +71,24 @@ class SpyVariantsStateMachineAndCryptoTest {
                 ),
                 actionId = ActionId("spy-var-$idx-$suffix"),
                 command = command
+            )
+        }
+
+        fun updateStatus(playerId: PlayerId, newStatus: ParticipantStatus): GameTransitionOutcome? {
+            val existing = participantsMap.getValue(playerId)
+            participantsMap[playerId] = existing.copy(status = newStatus)
+            val idx = logIndex++
+            return machine.onParticipantStatusChanged(
+                context = GameSessionContext(
+                    roomId = roomId,
+                    governanceMode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
+                    humanHostPlayerId = null,
+                    participants = participantsMap,
+                    logIndex = idx,
+                    logTerm = 1L
+                ),
+                playerId = playerId,
+                newStatus = newStatus
             )
         }
     }
@@ -307,7 +325,7 @@ class SpyVariantsStateMachineAndCryptoTest {
             assertEquals(SpyConstants.POINTS_CITIZEN_WIN, outcome.roundScoreDeltas[sheriffId])
         }
 
-        // Sub-case B: Sheriff shoots Innocent Citizen -> Spy + Joker win
+        // Sub-case B: Sheriff shoots Innocent Citizen -> Spy wins; Joker gets 0 (only wins when executed)
         run {
             val harness = VariantHarness(roomId, config, 5)
             val deal = SpyRoundDealGenerator.generateAndSealRoundDeal(
@@ -345,7 +363,7 @@ class SpyVariantsStateMachineAndCryptoTest {
             assertEquals(SpyRoundWinnerSide.SPIES, outcome.winnerSide)
             assertEquals(SpyRoundResolutionReason.SPIES_WIN_SHERIFF_SHOT_INNOCENT, outcome.reason)
             assertEquals(SpyConstants.POINTS_SPY_WIN, outcome.roundScoreDeltas[spyId])
-            assertEquals(SpyConstants.POINTS_SPY_WIN, outcome.roundScoreDeltas[jokerId])
+            assertEquals(0, outcome.roundScoreDeltas[jokerId])
         }
 
         // Sub-case C: Joker voted out -> Spy team + Joker win
@@ -668,6 +686,94 @@ class SpyVariantsStateMachineAndCryptoTest {
             assertEquals(SpyRoundWinnerSide.CITIZENS, outcome.winnerSide)
             assertEquals(SpyRoundResolutionReason.CITIZENS_WIN_MR_WHITE_ALL_ELIMINATED, outcome.reason)
             assertEquals(1, outcome.eliminatedHistory.size)
+        }
+    }
+
+    @Test
+    fun variantMinPlayers_multiEliminationPhaseGuard_andMrWhiteWrongGuessGuard() {
+        // 1. 4-player BLACK_SPY match finishes when 1 player leaves (3 remaining < BLACK_SPY.minPlayers == 4)
+        run {
+            val blackConfig = SpyConfig(variantMode = SpyVariantMode.BLACK_SPY, spyCount = 1)
+            val harness = VariantHarness(RoomId("room-black-min"), blackConfig, 4)
+            val pubKeys = (1..4).associate { PlayerId("p$it") to PrivatePayloadSealer.generateRecipientKeyPair().exportPublicKey() }
+            val deal = SpyRoundDealGenerator.generateAndSealRoundDeal(
+                roomId = RoomId("room-black-min"),
+                matchId = harness.state.matchId,
+                roundIndex = 1,
+                config = harness.state.config,
+                participants = harness.state.participants,
+                usedLocationIds = emptySet(),
+                dealerPlayerId = PlayerId("p1"),
+                verifiedHpkeKeys = pubKeys,
+                nowLogicalMs = 1_000L,
+                sealerHook = HpkeHiddenStateSealerHook(),
+                random = DeterministicRandom(701L)
+            ).getOrThrow()
+            assertTrue(harness.apply(deal.command) is GameTransitionOutcome.Applied)
+
+            val p4 = PlayerId("p4")
+            val outcome = harness.updateStatus(p4, ParticipantStatus.LEFT)
+            assertNotNull(outcome)
+            assertTrue(harness.machine.isMatchFinished)
+            assertEquals(SpyRoundPhase.MATCH_FINISHED, harness.state.phase)
+        }
+
+        // 2. MR_WHITE: wrong guess with undercover spy remaining rejects premature CommitRoundReveal,
+        //    and ResolveMultiEliminationStep rejects calls from wrong phase (DISCUSSION)
+        run {
+            val mrWhiteConfig = SpyConfig(
+                variantMode = SpyVariantMode.MR_WHITE,
+                spyCount = 1,
+                totalRounds = 1,
+                enableUndercoverInMrWhite = true,
+                disabledBuiltInWordPairIds = SpySimilarWordCatalog.BUILT_IN_PAIRS.map { it.id }.toSet(),
+                customWordPairs = listOf("چای سبز" to "دم‌نوش")
+            )
+            val harness = VariantHarness(RoomId("room-mw-guard"), mrWhiteConfig, 5)
+            val pubKeys = (1..5).associate { PlayerId("p$it") to PrivatePayloadSealer.generateRecipientKeyPair().exportPublicKey() }
+            val deal = SpyRoundDealGenerator.generateAndSealRoundDeal(
+                roomId = RoomId("room-mw-guard"),
+                matchId = harness.state.matchId,
+                roundIndex = 1,
+                config = harness.state.config,
+                participants = harness.state.participants,
+                usedLocationIds = emptySet(),
+                dealerPlayerId = PlayerId("p1"),
+                verifiedHpkeKeys = pubKeys,
+                nowLogicalMs = 1_000L,
+                sealerHook = HpkeHiddenStateSealerHook(),
+                random = DeterministicRandom(702L)
+            ).getOrThrow()
+            assertTrue(harness.apply(deal.command) is GameTransitionOutcome.Applied)
+
+            val payload = deal.secretBundle.revealPayload
+            val mrWhiteId = requireNotNull(payload.mrWhitePlayerId)
+            val undercoverId = payload.spyPlayerIds.first { it != mrWhiteId }
+            val citizens = harness.state.activePlayerIds.filter { it != mrWhiteId && it != undercoverId }
+
+            assertTrue(
+                harness.apply(SpyCommand.ExpireRoleRevealGrace(1, harness.state.currentRound!!.roleRevealGraceDeadlineLogicalMs + 1L))
+                    is GameTransitionOutcome.Applied
+            )
+            // Calling ResolveMultiEliminationStep from DISCUSSION must be rejected
+            assertTrue(
+                harness.apply(SpyCommand.ResolveMultiEliminationStep(1, mrWhiteId, SpySecretRole.MR_WHITE, 10_000L))
+                    is GameTransitionOutcome.Rejected
+            )
+
+            assertTrue(harness.apply(SpyCommand.StartAccusationVote(citizens[0], mrWhiteId, 1, 50_000L)) is GameTransitionOutcome.Applied)
+            val seq1 = harness.state.currentRound!!.activeVote!!.voteSeq
+            for (voter in harness.state.activePlayerIds.filter { it != citizens[0] && it != mrWhiteId }) {
+                if (harness.state.currentRound!!.awaitingIndictmentResolution) break
+                assertTrue(harness.apply(SpyCommand.CastVote(voter, 1, seq1, mrWhiteId, 51_000L)) is GameTransitionOutcome.Applied)
+            }
+            assertTrue(harness.apply(SpyCommand.OpenMrWhiteGuess(1, mrWhiteId, 51_500L)) is GameTransitionOutcome.Applied)
+            assertTrue(harness.apply(SpyCommand.SubmitMrWhiteWordGuess(mrWhiteId, 1, "قهوه ترک", 52_000L)) is GameTransitionOutcome.Applied)
+
+            // Premature CommitRoundReveal must be rejected when undercover spy still remains
+            val prematureReveal = harness.apply(SpyCommand.CommitRoundReveal(1, payload, deal.secretBundle.salt, 52_200L))
+            assertTrue(prematureReveal is GameTransitionOutcome.Rejected)
+            assertEquals("MULTI_ELIMINATION_REQUIRED_SPIES_REMAIN", (prematureReveal as GameTransitionOutcome.Rejected).reason)
         }
     }
 }

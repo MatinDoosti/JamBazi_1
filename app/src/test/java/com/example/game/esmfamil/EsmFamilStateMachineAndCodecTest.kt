@@ -496,4 +496,77 @@ class EsmFamilStateMachineAndCodecTest {
         assertEquals(PlayerId("p1"), sm.finalStandings.first().playerId)
         assertEquals(1, sm.finalStandings.first().rank)
     }
+
+    @Test
+    fun phase102B_configSanitization_andEarlyStopRedaction() {
+        val players = fourParticipants()
+        val plugin = EsmFamilGamePlugin()
+        val messyRaw = mapOf(
+            EsmFamilConstants.KEY_CATEGORIES to " اسم |   | ميوه | میوه | شهر|روستا ",
+            EsmFamilConstants.KEY_TOTAL_ROUNDS to "99",
+            EsmFamilConstants.KEY_STOP_THRESHOLD to "10",
+            EsmFamilConstants.KEY_ROUND_TIME_LIMIT_SEC to "-5",
+            EsmFamilConstants.KEY_LOCK_FLUSH_GRACE_MS to "100",
+            EsmFamilConstants.KEY_NON_REPEATING_LETTERS to "true"
+        )
+        val smFromPlugin = plugin.createSessionStateMachine(
+            rawConfig = messyRaw,
+            participants = players,
+            matchSeed = "sanitize-102b".toByteArray()
+        )
+        val st = smFromPlugin.state.config
+        assertEquals(listOf("اسم", "ميوه", "شهر", "روستا"), st.categories)
+        assertTrue(st.totalRounds <= minOf(EsmFamilConstants.MAX_ROUNDS, PersianWordNormalizer.STANDARD_PERSIAN_ALPHABET.size))
+        assertEquals(4, st.stopThreshold)
+        assertNull(st.roundTimeLimitMs)
+        assertEquals(EsmFamilConstants.MIN_LOCK_FLUSH_GRACE_MS, st.lockFlushGraceMs)
+
+        // Verify out-of-range positive time limit clamps cleanly
+        val highTimeSm = plugin.createSessionStateMachine(
+            rawConfig = messyRaw + mapOf(
+                EsmFamilConstants.KEY_ROUND_TIME_LIMIT_SEC to "9999",
+                EsmFamilConstants.KEY_LOCK_FLUSH_GRACE_MS to "999999"
+            ),
+            participants = players,
+            matchSeed = "sanitize-high-102b".toByteArray()
+        )
+        assertEquals(EsmFamilConstants.MAX_TIME_LIMIT_SEC * 1_000L, highTimeSm.state.config.roundTimeLimitMs)
+        assertEquals(EsmFamilConstants.MAX_LOCK_FLUSH_GRACE_MS, highTimeSm.state.config.lockFlushGraceMs)
+
+        // Verify redactedForViewer hides other players' early STOP answers during WRITING (threshold > 1) and LOCKED_COLLECTING
+        val config = EsmFamilConfig(
+            categories = listOf("اسم", "شهر"),
+            totalRounds = 1,
+            stopThreshold = 2
+        )
+        val sm = EsmFamilStateMachine(config, players, "redact-102b".toByteArray())
+        val c = ctx(players, RoomGovernanceMode.HOSTLESS_READY_LOCK)
+        assertTrue(sm.applyCommand(c, ActionId("sr"), EsmFamilCommand.StartRound(1, 1_000L)) is GameTransitionOutcome.Applied)
+        val letter = sm.state.currentRound!!.letter
+
+        assertTrue(
+            sm.applyCommand(
+                c,
+                ActionId("stop-p1"),
+                EsmFamilCommand.PressStop(PlayerId("p1"), 1, mapOf("اسم" to "${letter}مین", "شهر" to "${letter}باد"), 2_000L)
+            ) is GameTransitionOutcome.Applied
+        )
+        assertEquals(EsmFamilRoundPhase.WRITING, sm.state.phase)
+        // p1 sees own early answers; p2 does NOT see p1's answers
+        assertEquals(1, sm.state.redactedForViewer(PlayerId("p1")).currentRound!!.answersByPlayer.size)
+        assertTrue(sm.state.redactedForViewer(PlayerId("p2")).currentRound!!.answersByPlayer.isEmpty())
+        assertTrue(sm.state.redactedForViewer(null).currentRound!!.answersByPlayer.isEmpty())
+
+        // Second STOP moves to LOCKED_COLLECTING -> p2 still cannot see p1's answers
+        assertTrue(
+            sm.applyCommand(
+                c,
+                ActionId("stop-p2"),
+                EsmFamilCommand.PressStop(PlayerId("p2"), 1, mapOf("اسم" to "${letter}رش", "شهر" to ""), 3_000L)
+            ) is GameTransitionOutcome.Applied
+        )
+        assertEquals(EsmFamilRoundPhase.LOCKED_COLLECTING, sm.state.phase)
+        val lockedForP2 = sm.state.redactedForViewer(PlayerId("p2")).currentRound!!.answersByPlayer
+        assertEquals(setOf(PlayerId("p2")), lockedForP2.keys)
+    }
 }

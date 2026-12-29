@@ -761,7 +761,9 @@ data class UnoMatchState(
             return false
         }
 
-        if (pendingWildDrawFourChallenge != null) {
+        val wd4Challenge = pendingWildDrawFourChallenge
+        if (wd4Challenge != null) {
+            if (wd4Challenge.challengeRequested) return false
             return if (config.effectiveStackPlus4OnPlus4 && !forDrawnOnlyCheck) {
                 card.value == UnoCardValue.WILD_DRAW_FOUR
             } else {

@@ -35,6 +35,7 @@ import com.example.security.SecurityRandom
  */
 internal class SpyLifecycleDriver {
     private val proposedDealActionIds = HashSet<ActionId>()
+    private val proposedDealActiveSets = HashMap<ActionId, Set<PlayerId>>()
     private val dealerSecretBundles = LinkedHashMap<String, SpyDealerSecretBundle>()
     private var cachedLocalRoleCardKey: String? = null
     private var cachedLocalRoleCard: SpyPrivateRoleCard? = null
@@ -73,6 +74,11 @@ internal class SpyLifecycleDriver {
             val activeIds = state.activePlayerIds
             val allKeysVerified = activeIds.isNotEmpty() && activeIds.all { it in verifiedHpkePublicKeys }
             val dealActionId = ActionId("spy-deal-${state.matchId}-r${state.currentRoundIndex}")
+            val previousActiveSet = proposedDealActiveSets[dealActionId]
+            if (previousActiveSet != null && previousActiveSet != activeIds) {
+                proposedDealActionIds.remove(dealActionId)
+                proposedDealActiveSets.remove(dealActionId)
+            }
             if (allKeysVerified &&
                 dealActionId !in proposedDealActionIds &&
                 !isActionPendingOrApplied(dealActionId)
@@ -96,6 +102,7 @@ internal class SpyLifecycleDriver {
                     )
                     if (res is ProposalResult.Accepted || res is ProposalResult.DuplicateActionId) {
                         proposedDealActionIds += dealActionId
+                        proposedDealActiveSets[dealActionId] = activeIds.toSet()
                         dealerSecretBundles["${state.matchId}:r${state.currentRoundIndex}"] =
                             generated.secretBundle
                     }
@@ -317,7 +324,8 @@ internal class SpyLifecycleDriver {
                                     proposeReveal()
                                 } else if (indicted in spySet) {
                                     val remSpies = spySet.count { it in remainingAfter }
-                                    if (remSpies > 0) {
+                                    val remCitizens = remainingAfter.count { it !in spySet }
+                                    if (remSpies > 0 && remSpies < remCitizens) {
                                         val elimActionId = ActionId(
                                             "spy-elim-${state.matchId}-r${round.roundIndex}-${round.eliminatedPlayerIds.size}"
                                         )
@@ -361,7 +369,8 @@ internal class SpyLifecycleDriver {
                             SpyVariantMode.BLIND_SPY -> {
                                 if (indicted in spySet) {
                                     val remSpies = spySet.count { it in remainingAfter }
-                                    if (remSpies > 0) {
+                                    val remCitizens = remainingAfter.count { it !in spySet }
+                                    if (remSpies > 0 && remSpies < remCitizens) {
                                         val elimActionId = ActionId(
                                             "spy-elim-${state.matchId}-r${round.roundIndex}-${round.eliminatedPlayerIds.size}"
                                         )
@@ -418,6 +427,8 @@ internal class SpyLifecycleDriver {
     }
 
     fun clearSecrets() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         dealerSecretBundles.values.forEach { it.salt.fill(0) }
         dealerSecretBundles.clear()
         cachedLocalRoleCard = null
@@ -425,6 +436,8 @@ internal class SpyLifecycleDriver {
     }
 
     fun reset() {
+        proposedDealActionIds.clear()
+        proposedDealActiveSets.clear()
         cachedLocalRoleCard = null
         cachedLocalRoleCardKey = null
     }

@@ -31,6 +31,7 @@ class FootballStateMachine(
     override val gameId: String = FootballConstants.GAME_ID
 
     private var internalState: FootballMatchState
+    private var matchStartLogicalMs: Long? = null
 
     init {
         val ordered = initialParticipants
@@ -98,6 +99,8 @@ class FootballStateMachine(
         if (st.isGoldenGoal) return false
         val next = (rem - deltaMs).coerceAtLeast(0L)
         if (next == 0L) {
+            val nextSeq = st.sequenceNumber + 1L
+            val nextLogicalMs = st.lastEventLogicalMs + 1L
             if (st.scoreP1 != st.scoreP2) {
                 val winner = if (st.scoreP1 > st.scoreP2) FootballTeam.BOTTOM_ONE else FootballTeam.TOP_TWO
                 internalState = st.copy(
@@ -105,13 +108,17 @@ class FootballStateMachine(
                     phase = FootballPhase.MATCH_FINISHED,
                     winnerTeam = winner,
                     finishReason = FootballFinishReason.TIME_UP,
-                    statusNoticeFa = "سوت پایان! برنده: ${st.displayNameOf(winner)}"
+                    statusNoticeFa = "سوت پایان! برنده: ${st.displayNameOf(winner)}",
+                    sequenceNumber = nextSeq,
+                    lastEventLogicalMs = nextLogicalMs
                 )
             } else {
                 internalState = st.copy(
                     remainingClockMs = 0L,
                     isGoldenGoal = true,
-                    statusNoticeFa = "وقت قانونی تمام شد — گل طلایی! اولین گل برنده است"
+                    statusNoticeFa = "وقت قانونی تمام شد — گل طلایی! اولین گل برنده است",
+                    sequenceNumber = nextSeq,
+                    lastEventLogicalMs = nextLogicalMs
                 )
             }
             return true
@@ -127,7 +134,8 @@ class FootballStateMachine(
         actionId: ActionId,
         command: FootballCommand
     ): GameTransitionOutcome {
-        val actor = resolveActorFromActionId(actionId, context) ?: internalState.activePlayerId
+        val actor = resolveActorFromActionId(actionId, context)
+            ?: return GameTransitionOutcome.Rejected("فرستنده فرمان مشخص نیست.")
         return applyCommand(context, actionId, command, explicitActor = actor)
     }
 
@@ -146,18 +154,26 @@ class FootballStateMachine(
         }
 
         return when (command) {
-            is FootballCommand.SelectVariant -> handleSelectVariant(command)
+            is FootballCommand.SelectVariant -> handleSelectVariant(context, explicitActor, command)
             is FootballCommand.SelectFormation -> handleSelectFormation(explicitActor, command)
             is FootballCommand.FlickShot -> handleFlickShot(explicitActor, command)
-            is FootballCommand.ClockExpired -> handleClockExpired(command)
+            is FootballCommand.ClockExpired -> handleClockExpired(context, explicitActor, command)
             is FootballCommand.Resign -> handleResign(explicitActor, command)
         }
     }
 
-    private fun handleSelectVariant(command: FootballCommand.SelectVariant): GameTransitionOutcome {
+    private fun handleSelectVariant(
+        context: GameSessionContext,
+        actor: PlayerId,
+        command: FootballCommand.SelectVariant
+    ): GameTransitionOutcome {
         val st = internalState
         if (st.turnNumber > 1 || st.scoreP1 > 0 || st.scoreP2 > 0) {
             return GameTransitionOutcome.Rejected("تغییر گونه فقط قبل از اولین ضربه مجاز است.")
+        }
+        val hostId = context.humanHostPlayerId ?: st.playerOneId
+        if (actor != hostId) {
+            return GameTransitionOutcome.Rejected("فقط میزبان می‌تواند گونه بازی را تغییر دهد.")
         }
         val newConfig = st.config.copy(variant = command.variant)
         val newWorld = FootballPhysicsEngine.createKickoffWorld(newConfig)
@@ -169,6 +185,7 @@ class FootballStateMachine(
             isGoldenGoal = false,
             sequenceNumber = st.sequenceNumber + 1L
         )
+        matchStartLogicalMs = null
         return GameTransitionOutcome.Applied("گونه بازی تغییر کرد: ${command.variant.titleFa}")
     }
 
@@ -238,6 +255,9 @@ class FootballStateMachine(
 
         val nextSeq = st.sequenceNumber + 1L
         val nextLogicalMs = maxOf(st.lastEventLogicalMs + 1L, command.nowLogicalMs)
+        if (matchStartLogicalMs == null && command.nowLogicalMs > 0L) {
+            matchStartLogicalMs = command.nowLogicalMs
+        }
 
         when (sim.outcome) {
             FootballShotOutcome.KICKOFF_FOUL -> {
@@ -361,10 +381,28 @@ class FootballStateMachine(
         }
     }
 
-    private fun handleClockExpired(command: FootballCommand.ClockExpired): GameTransitionOutcome {
+    private fun handleClockExpired(
+        context: GameSessionContext,
+        actor: PlayerId,
+        command: FootballCommand.ClockExpired
+    ): GameTransitionOutcome {
         val st = internalState
         if (st.config.variant.matchDurationMs == null) {
             return GameTransitionOutcome.Rejected("این گونه بازی بدون تایمر است.")
+        }
+        val hostId = context.humanHostPlayerId ?: st.playerOneId
+        if (actor != hostId && actor != st.activePlayerId) {
+            return GameTransitionOutcome.Rejected("فقط میزبان یا بازیکن فعال مجاز به ثبت پایان وقت است.")
+        }
+        if (st.isGoldenGoal) {
+            return GameTransitionOutcome.Rejected("مسابقه در حالت گل طلایی است.")
+        }
+        val rem = st.remainingClockMs
+        if (rem != null && rem > 0L) {
+            val baseline = matchStartLogicalMs ?: 0L
+            if (command.nowLogicalMs < baseline + rem) {
+                return GameTransitionOutcome.Rejected("وقت قانونی مسابقه هنوز به پایان نرسیده است.")
+            }
         }
         val nextSeq = st.sequenceNumber + 1L
         val nextLogicalMs = maxOf(st.lastEventLogicalMs + 1L, command.nowLogicalMs)
@@ -436,7 +474,7 @@ class FootballStateMachine(
         val st = internalState
         if (st.phase == FootballPhase.MATCH_FINISHED) return null
         if (!st.isParticipant(playerId)) return null
-        if (newStatus == ParticipantStatus.LEFT) {
+        if (newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED) {
             val leftTeam = st.teamOf(playerId) ?: return null
             val winner = leftTeam.opponent()
             val msg = "${st.displayNameOf(leftTeam)} بازی را ترک کرد — برنده: ${st.displayNameOf(winner)}"

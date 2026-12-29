@@ -408,7 +408,8 @@ class PantomimeStateMachineAndWordBankTest {
             if (guessIt) {
                 sm.applyCommand(c, action(seq++), PantomimeCommand.StartActingTimer(actor, clock))
                 clock += 10_000L
-                sm.applyCommand(c, action(seq++), PantomimeCommand.MarkWordGuessed(actor, clock))
+                val opposingJudge = sm.state.seats.values.first { it.teamId != team.teamId }.playerId
+                sm.applyCommand(c, action(seq++), PantomimeCommand.MarkWordGuessed(opposingJudge, clock))
             } else {
                 sm.applyCommand(c, action(seq++), PantomimeCommand.SkipTurn(actor, clock))
             }
@@ -424,9 +425,9 @@ class PantomimeStateMachineAndWordBankTest {
         }
 
         assertTrue(sm.isMatchFinished)
-        assertTrue(sm.state.isTie)
-        assertEquals(2, sm.state.winningTeamIds.size)
-        assertEquals(listOf(1, 1, 3), sm.state.teamStandings.map { it.rank })
+        assertFalse(sm.state.isTie)
+        assertEquals(1, sm.state.winningTeamIds.size)
+        assertEquals(listOf(1, 2, 3), sm.state.teamStandings.map { it.rank })
     }
 
     @Test
@@ -587,5 +588,177 @@ class PantomimeStateMachineAndWordBankTest {
             threw = true
         }
         assertTrue("Expected PayloadEnvelopeCodecException", threw)
+    }
+
+    @Test
+    fun phase102B_dedup_disconnectedVsLeave_judgeAndHostAuth_trueTie_andWordRedaction() {
+        val parts = participants(6)
+        val hostId = PlayerId("p1")
+        val hostCtx = GameSessionContext(
+            roomId = RoomId("room-pm-102b"),
+            governanceMode = RoomGovernanceMode.PLAYER_HOST,
+            humanHostPlayerId = hostId,
+            participants = parts.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+        val config = PantomimeRulesConfig(
+            roundsPerTeam = 2,
+            teamCount = 3,
+            scaleTimerByDifficulty = false,
+            turnDurationSec = 60
+        )
+        val sm = PantomimeStateMachine(config, parts, seed)
+
+        // 1. Host auth on AssignTeams and StartMatch (and rejected ActionId can be retried)
+        val retryAction = ActionId("pm-auth-retry")
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                retryAction,
+                PantomimeCommand.StartMatch(PlayerId("p2"), 1_000L)
+            ) is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                ActionId("pm-non-host-assign"),
+                PantomimeCommand.AssignTeams(
+                    actorPlayerId = PlayerId("p2"),
+                    teamAssignments = mapOf(
+                        "team_a" to listOf(PlayerId("p1"), PlayerId("p2")),
+                        "team_b" to listOf(PlayerId("p3"), PlayerId("p4")),
+                        "team_c" to listOf(PlayerId("p5"), PlayerId("p6"))
+                    ),
+                    teamNamesFa = emptyMap(),
+                    nowLogicalMs = 1_100L
+                )
+            ) is GameTransitionOutcome.Rejected
+        )
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                retryAction,
+                PantomimeCommand.StartMatch(hostId, 1_200L)
+            ) is GameTransitionOutcome.Applied
+        )
+        // Duplicate applied ActionId must be rejected
+        assertTrue(
+            sm.applyCommand(
+                hostCtx,
+                retryAction,
+                PantomimeCommand.StartMatch(hostId, 1_300L)
+            ) is GameTransitionOutcome.Rejected
+        )
+
+        // 2. Transient DISCONNECTED does NOT finish match
+        val discOut = sm.onParticipantStatusChanged(hostCtx, PlayerId("p6"), ParticipantStatus.DISCONNECTED)
+        assertFalse(sm.isMatchFinished)
+        assertTrue(discOut == null || discOut is GameTransitionOutcome.Applied)
+        sm.onParticipantStatusChanged(hostCtx, PlayerId("p6"), ParticipantStatus.ACTIVE)
+
+        // 3. Judge/actor auth + word redaction + true tie (T0: +1, T1: +1, T2: 0 -> [1, 1, 3])
+        var clock = 2_000L
+        var seq = 100
+        val outcomes = listOf(
+            PantomimeDifficulty.EASY to true,   // T0 R1: +1 (1 correct)
+            PantomimeDifficulty.EASY to true,   // T1 R1: +1 (1 correct)
+            PantomimeDifficulty.EASY to false,  // T2 R1: skip (0)
+            PantomimeDifficulty.EASY to false,  // T0 R2: skip (0) -> total 1, 1 correct
+            PantomimeDifficulty.EASY to false,  // T1 R2: skip (0) -> total 1, 1 correct
+            PantomimeDifficulty.EASY to false   // T2 R2: skip (0) -> total 0, 0 correct
+        )
+        for ((idx, pair) in outcomes.withIndex()) {
+            val (diff, guessIt) = pair
+            val team = sm.state.activeTeam!!
+            val actor = sm.state.activeActorPlayerId!!
+            val teammate = team.memberPlayerIds.first { it != actor }
+            val opposing = sm.state.seats.values.first { it.teamId != team.teamId }.playerId
+
+            assertTrue(
+                sm.applyCommand(
+                    hostCtx,
+                    action(seq++),
+                    PantomimeCommand.SelectCategoryAndDifficulty(actor, PantomimeCategory.FOOD_DRINK, diff, clock)
+                ) is GameTransitionOutcome.Applied
+            )
+            clock += 500L
+            // Word redaction during ACTOR_PREVIEW
+            assertNotNull(sm.state.redactedForViewer(actor).currentWord)
+            assertEquals(null, sm.state.redactedForViewer(teammate).currentWord)
+            assertEquals(null, sm.state.redactedForViewer(opposing).currentWord)
+            assertEquals(null, sm.state.redactedForViewer(null).currentWord)
+
+            if (guessIt) {
+                assertTrue(
+                    sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.StartActingTimer(actor, clock))
+                        is GameTransitionOutcome.Applied
+                )
+                clock += 500L
+                // Word redaction during ACTING_LIVE
+                assertNotNull(sm.state.redactedForViewer(actor).currentWord)
+                assertEquals(null, sm.state.redactedForViewer(opposing).currentWord)
+
+                if (idx == 0) {
+                    // Self-judge and teammate judge rejected for both RecordFoul and MarkWordGuessed
+                    assertTrue(
+                        sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.RecordFoul(teammate, "تست", clock))
+                            is GameTransitionOutcome.Rejected
+                    )
+                    assertTrue(
+                        sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.MarkWordGuessed(actor, clock))
+                            is GameTransitionOutcome.Rejected
+                    )
+                    assertTrue(
+                        sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.MarkWordGuessed(teammate, clock))
+                            is GameTransitionOutcome.Rejected
+                    )
+                }
+                assertTrue(
+                    sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.MarkWordGuessed(opposing, clock))
+                        is GameTransitionOutcome.Applied
+                )
+            } else {
+                if (idx == 2) {
+                    // Non-actor / non-host cannot skip turn
+                    assertTrue(
+                        sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.SkipTurn(opposing, clock))
+                            is GameTransitionOutcome.Rejected
+                    )
+                }
+                assertTrue(
+                    sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.SkipTurn(actor, clock))
+                        is GameTransitionOutcome.Applied
+                )
+            }
+            // In TURN_SUMMARY, word is visible to everyone
+            assertEquals(PantomimePhase.TURN_SUMMARY, sm.state.phase)
+            assertNotNull(sm.state.redactedForViewer(opposing).currentWord)
+
+            clock += 500L
+            assertTrue(
+                sm.applyCommand(hostCtx, action(seq++), PantomimeCommand.AdvanceNextTurn(actor, clock))
+                    is GameTransitionOutcome.Applied
+            )
+            clock += 500L
+        }
+
+        assertTrue(sm.isMatchFinished)
+        assertTrue(sm.state.isTie)
+        assertEquals(2, sm.state.winningTeamIds.size)
+        assertEquals(listOf(1, 1, 3), sm.state.teamStandings.map { it.rank })
+
+        // Verify KICKED on a 6-player match: first kick keeps playing, kicking whole team ends cleanly
+        val smLeave = PantomimeStateMachine(config, parts, seed)
+        smLeave.applyCommand(hostCtx, action(1), PantomimeCommand.StartMatch(hostId, 1_000L))
+        val p6Team = smLeave.state.teams.first { PlayerId("p6") in it.memberPlayerIds }
+        val p6Mate = p6Team.memberPlayerIds.first { it != PlayerId("p6") }
+        val kickOne = smLeave.onParticipantStatusChanged(hostCtx, PlayerId("p6"), ParticipantStatus.KICKED)
+        assertTrue(kickOne is GameTransitionOutcome.Applied)
+        assertFalse(smLeave.isMatchFinished)
+        val kickMate = smLeave.onParticipantStatusChanged(hostCtx, p6Mate, ParticipantStatus.KICKED)
+        assertTrue(kickMate is GameTransitionOutcome.Applied)
+        assertTrue(smLeave.isMatchFinished)
+        assertEquals(PantomimeFinishReason.INSUFFICIENT_ACTIVE_PLAYERS, smLeave.state.finishReason)
     }
 }

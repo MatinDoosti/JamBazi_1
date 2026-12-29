@@ -175,13 +175,47 @@ class EsmFamilGamePlugin : EngineBackedGamePlugin<EsmFamilMatchState, EsmFamilCo
         )
         val safeConfig = when (parsed.validate(activeCount)) {
             is ConfigValidationResult.Valid -> parsed
-            is ConfigValidationResult.Invalid -> parsed.copy(
-                stopThreshold = parsed.stopThreshold.coerceIn(1, activeCount),
-                totalRounds = parsed.totalRounds.coerceIn(
-                    EsmFamilConstants.MIN_ROUNDS,
+            is ConfigValidationResult.Invalid -> {
+                val seenNormalized = HashSet<String>()
+                val sanitizedCategories = parsed.categories
+                    .map { it.trim().replace(EsmFamilConstants.CATEGORY_DELIMITER, " ").trim() }
+                    .filter { cat ->
+                        val norm = PersianWordNormalizer.normalize(cat)
+                        cat.isNotEmpty() && norm.isNotEmpty() && seenNormalized.add(norm)
+                    }
+                    .take(EsmFamilConstants.MAX_CATEGORIES)
+                    .ifEmpty { EsmFamilConstants.DEFAULT_CATEGORIES }
+                val maxAllowedRounds = if (parsed.nonRepeatingLetters) {
+                    minOf(EsmFamilConstants.MAX_ROUNDS, PersianWordNormalizer.STANDARD_PERSIAN_ALPHABET.size)
+                } else {
                     EsmFamilConstants.MAX_ROUNDS
+                }
+                val sanitizedTimeLimitMs = parsed.roundTimeLimitMs?.let { rawMs ->
+                    if (rawMs <= 0L) {
+                        null
+                    } else {
+                        val clampedSec = (rawMs / 1_000L).coerceIn(
+                            EsmFamilConstants.MIN_TIME_LIMIT_SEC.toLong(),
+                            EsmFamilConstants.MAX_TIME_LIMIT_SEC.toLong()
+                        )
+                        clampedSec * 1_000L
+                    }
+                }
+                val sanitizedLockGraceMs = parsed.lockFlushGraceMs.coerceIn(
+                    EsmFamilConstants.MIN_LOCK_FLUSH_GRACE_MS,
+                    EsmFamilConstants.MAX_LOCK_FLUSH_GRACE_MS
                 )
-            )
+                parsed.copy(
+                    categories = sanitizedCategories,
+                    stopThreshold = parsed.stopThreshold.coerceIn(1, activeCount),
+                    totalRounds = parsed.totalRounds.coerceIn(
+                        EsmFamilConstants.MIN_ROUNDS,
+                        maxAllowedRounds
+                    ),
+                    roundTimeLimitMs = sanitizedTimeLimitMs,
+                    lockFlushGraceMs = sanitizedLockGraceMs
+                )
+            }
         }
         return EsmFamilStateMachine(
             config = safeConfig,

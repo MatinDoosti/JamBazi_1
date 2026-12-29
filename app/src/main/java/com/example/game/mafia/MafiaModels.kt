@@ -367,6 +367,7 @@ data class MafiaMatchState(
     val sealedDetectiveReportsByNight: Map<Int, ByteArray> = emptyMap(),
     val lastMorningReport: MafiaMorningReport? = null,
     val morningReportsHistory: List<MafiaMorningReport> = emptyList(),
+    val morningReportAckPlayers: Set<PlayerId> = emptySet(),
     val dealerUnavailable: Boolean = false,
     val finalRevealedRolesByPlayerId: Map<PlayerId, MafiaRole> = emptyMap(),
     val winnerTeam: MafiaWinnerTeam? = null,
@@ -413,6 +414,7 @@ data class MafiaMatchState(
             lastDayOutcomeSummaryFa != other.lastDayOutcomeSummaryFa ||
             lastMorningReport != other.lastMorningReport ||
             morningReportsHistory != other.morningReportsHistory ||
+            morningReportAckPlayers != other.morningReportAckPlayers ||
             dealerUnavailable != other.dealerUnavailable ||
             finalRevealedRolesByPlayerId != other.finalRevealedRolesByPlayerId ||
             winnerTeam != other.winnerTeam ||
@@ -432,6 +434,7 @@ data class MafiaMatchState(
         r = 31 * r + dayRound
         r = 31 * r + alivePlayerIds.hashCode()
         r = 31 * r + eliminatedHistory.hashCode()
+        r = 31 * r + morningReportAckPlayers.hashCode()
         r = 31 * r + (winnerTeam?.hashCode() ?: 0)
         return r
     }

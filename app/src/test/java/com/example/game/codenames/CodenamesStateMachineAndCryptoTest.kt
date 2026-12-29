@@ -630,4 +630,125 @@ class CodenamesStateMachineAndCryptoTest {
         assertTrue(harness.machine.isMatchFinished)
         assertEquals(CodenamesMatchFinishReason.INSUFFICIENT_TEAM_PLAYERS, harness.state.finishReason)
     }
+
+    @Test
+    fun stateEquality_hostOnlyTeamManagement_andDuetDisconnectedTeammateScore() {
+        // 1. PLAYER_HOST rejects non-host AutoAssignTeams and LockTeamsToStartDeal
+        val hostRoom = RoomId("cn-host-only")
+        val hostHarness = MachineHarness(
+            roomId = hostRoom,
+            config = CodenamesConfig(mode = CodenamesMode.CLASSIC_TEAMS),
+            playerCount = 4,
+            governanceMode = RoomGovernanceMode.PLAYER_HOST
+        )
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        assertTrue(hostHarness.apply(CodenamesCommand.AutoAssignTeams(p2, 100L)) is GameTransitionOutcome.Rejected)
+        assertTrue(hostHarness.apply(CodenamesCommand.AutoAssignTeams(p1, 110L)) is GameTransitionOutcome.Applied)
+        assertTrue(hostHarness.apply(CodenamesCommand.LockTeamsToStartDeal(p2, 120L)) is GameTransitionOutcome.Rejected)
+        assertTrue(hostHarness.apply(CodenamesCommand.LockTeamsToStartDeal(p1, 130L)) is GameTransitionOutcome.Applied)
+
+        // 2. equals()/hashCode() detect gameplay & commitment fields
+        val base = hostHarness.state
+        assertTrue(base != base.copy(guessesMadeThisTurn = base.guessesMadeThisTurn + 1))
+        assertTrue(base != base.copy(dealerUnavailable = true))
+        assertTrue(
+            base != base.copy(
+                currentClue = CodenamesClueEntry(
+                    turnNumber = 1,
+                    spymasterPlayerId = p1,
+                    team = CodenamesTeam.RED,
+                    duetSide = null,
+                    wordFa = "آسمان",
+                    count = 2,
+                    givenAtLogicalMs = 1_000L
+                )
+            )
+        )
+        val commitA = base.copy(cardCommitments = listOf(ByteArray(32) { 1 }))
+        val commitB = base.copy(cardCommitments = listOf(ByteArray(32) { 2 }))
+        assertTrue(commitA != commitB)
+        assertEquals(commitA, base.copy(cardCommitments = listOf(ByteArray(32) { 1 })))
+        assertEquals(commitA.hashCode(), base.copy(cardCommitments = listOf(ByteArray(32) { 1 })).hashCode())
+
+        // 3. DUET_COOP: transiently DISCONNECTED teammate still receives victory score
+        val duetRoom = RoomId("cn-duet-dc")
+        val duetHarness = MachineHarness(duetRoom, CodenamesConfig(mode = CodenamesMode.DUET_COOP), 2)
+        val d1 = PlayerId("p1")
+        val d2 = PlayerId("p2")
+        val keys = listOf(d1, d2).associateWith { PrivatePayloadSealer.generateRecipientKeyPair() }
+        val pubKeys = keys.mapValues { it.value.exportPublicKey() }
+        assertTrue(duetHarness.apply(CodenamesCommand.AutoAssignTeams(d1, 900L)) is GameTransitionOutcome.Applied)
+        assertTrue(duetHarness.apply(CodenamesCommand.LockTeamsToStartDeal(d1, 950L)) is GameTransitionOutcome.Applied)
+        val deal = CodenamesDealGenerator.generateAndSealDeal(
+            roomId = duetRoom,
+            matchState = duetHarness.state,
+            dealerPlayerId = d1,
+            verifiedHpkeKeys = pubKeys,
+            nowLogicalMs = 1_000L,
+            sealerHook = HpkeHiddenStateSealerHook(),
+            random = DeterministicRandom(9090L)
+        ).getOrThrow()
+        assertTrue(duetHarness.apply(deal.command) is GameTransitionOutcome.Applied)
+
+        val kcA = CodenamesDealGenerator.openLocalKeycard(
+            roomId = duetRoom,
+            matchState = duetHarness.state,
+            localPlayerId = d1,
+            localHpkeKeyPair = keys.getValue(d1),
+            sealerHook = HpkeHiddenStateSealerHook()
+        ).getOrThrow()
+        val kcB = CodenamesDealGenerator.openLocalKeycard(
+            roomId = duetRoom,
+            matchState = duetHarness.state,
+            localPlayerId = d2,
+            localHpkeKeyPair = keys.getValue(d2),
+            sealerHook = HpkeHiddenStateSealerHook()
+        ).getOrThrow()
+
+        // Turn 1: SIDE_A (d1) gives clue -> d2 guesses all SIDE_A greens
+        val sideAGreens = (0 until 25).filter { kcA.colors[it] == CodenamesCardColor.GREEN_AGENT }
+        assertTrue(duetHarness.apply(CodenamesCommand.SubmitClue(d1, "بهار", 0, 1_100L)) is GameTransitionOutcome.Applied)
+        sideAGreens.forEachIndexed { i, idx ->
+            assertTrue(duetHarness.apply(CodenamesCommand.ConfirmCardGuess(d2, idx, 1_200L + i * 10L)) is GameTransitionOutcome.Applied)
+            assertTrue(
+                duetHarness.apply(
+                    CodenamesCommand.RevealGuessedCard(
+                        cardIndex = idx,
+                        revealedColor = CodenamesCardColor.GREEN_AGENT,
+                        salt = deal.secretBundle.revealPayload.cardSalts[idx],
+                        nowLogicalMs = 1_205L + i * 10L
+                    )
+                ) is GameTransitionOutcome.Applied
+            )
+        }
+        assertTrue(duetHarness.apply(CodenamesCommand.EndGuessTurn(d2, 1_500L)) is GameTransitionOutcome.Applied)
+
+        // Turn 2: SIDE_B (d2) gives clue -> d1 guesses remaining SIDE_B greens; d2 transiently disconnects before final reveal
+        assertTrue(duetHarness.apply(CodenamesCommand.SubmitClue(d2, "ابر", 0, 1_600L)) is GameTransitionOutcome.Applied)
+        val remainingBGreens = (0 until 25).filter { idx ->
+            !duetHarness.state.cards[idx].isDuetGreenSolved && kcB.colors[idx] == CodenamesCardColor.GREEN_AGENT
+        }
+        remainingBGreens.forEachIndexed { i, idx ->
+            assertTrue(duetHarness.apply(CodenamesCommand.ConfirmCardGuess(d1, idx, 1_700L + i * 10L)) is GameTransitionOutcome.Applied)
+            if (i == remainingBGreens.lastIndex) {
+                assertNull(duetHarness.updateStatus(d2, ParticipantStatus.DISCONNECTED))
+            }
+            assertTrue(
+                duetHarness.apply(
+                    CodenamesCommand.RevealGuessedCard(
+                        cardIndex = idx,
+                        revealedColor = CodenamesCardColor.GREEN_AGENT,
+                        salt = deal.secretBundle.revealPayload.sideBCardSalts[idx],
+                        nowLogicalMs = 1_705L + i * 10L
+                    )
+                ) is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(CodenamesPhase.MATCH_FINISHED, duetHarness.state.phase)
+        assertEquals(true, duetHarness.state.duetVictory)
+        val scoreByPlayer = duetHarness.machine.finalStandings.associate { it.playerId to it.totalScore }
+        assertTrue((scoreByPlayer[d1] ?: 0) > 0)
+        assertEquals(scoreByPlayer[d1], scoreByPlayer[d2])
+    }
 }

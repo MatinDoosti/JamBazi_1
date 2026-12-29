@@ -11,6 +11,7 @@ import com.example.game.core.GameParticipantSnapshot
 import com.example.game.core.GameSessionContext
 import com.example.game.core.GameSessionStateMachine
 import com.example.game.core.GameTransitionOutcome
+import com.example.game.core.HiddenStateCommitment
 import com.example.game.core.PlayerMatchStanding
 import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
@@ -112,7 +113,8 @@ class HaftKhabisStateMachine(
             current.phase != HaftKhabisPhase.MATCH_FINISHED
         ) {
             val soleWinner = remainingSeats.firstOrNull()
-            val standings = computeStandings(current.cumulativePenaltyScores, current.seatOrder)
+            val remainingScores = current.cumulativePenaltyScores.filterKeys { it in remainingSeats }
+            val standings = computeStandings(remainingScores, remainingSeats)
             _state = current.copy(
                 seatOrder = remainingSeats,
                 activePlayerIds = remainingActive,
@@ -824,6 +826,12 @@ class HaftKhabisStateMachine(
         val current = _state
         val oldEpoch = current.currentEpoch
             ?: return GameTransitionOutcome.Rejected("HK_NO_EPOCH_TO_RESHUFFLE")
+        if (current.dealerPlayerId == null ||
+            current.dealerUnavailable ||
+            current.dealerPlayerId !in current.activePlayerIds
+        ) {
+            return GameTransitionOutcome.Rejected("HK_DEALER_UNAVAILABLE")
+        }
         if (cmd.newDeckEpoch != oldEpoch.deckEpoch + 1) {
             return GameTransitionOutcome.Rejected("HK_RESHUFFLE_EPOCH_MISMATCH")
         }
@@ -837,6 +845,20 @@ class HaftKhabisStateMachine(
         }
         if (cmd.recycledDiscardSlots != expectedRecycled) {
             return GameTransitionOutcome.Rejected("HK_RECYCLED_DISCARD_MISMATCH")
+        }
+        val unconsumedCount = (oldEpoch.totalSlots - oldEpoch.nextDrawCursor).coerceAtLeast(0)
+        val expectedSize = if (unconsumedCount + expectedRecycled.size > 0) {
+            unconsumedCount + expectedRecycled.size
+        } else {
+            StandardPlayingCard.standardDeck52Codes().size
+        }
+        if (cmd.slotCommitments.size != expectedSize) {
+            return GameTransitionOutcome.Rejected("HK_RESHUFFLE_SIZE_MISMATCH")
+        }
+        if (cmd.slotCommitments.any { it.size != HiddenStateCommitment.HASH_SIZE_BYTES } ||
+            cmd.fullDeckCommitmentHash.size != HiddenStateCommitment.HASH_SIZE_BYTES
+        ) {
+            return GameTransitionOutcome.Rejected("HK_RESHUFFLE_HASH_INVALID")
         }
         check(context.roomId.value.isNotEmpty())
         val newHistory = current.historicalEpochs.toMutableMap()

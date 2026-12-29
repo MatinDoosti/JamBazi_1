@@ -29,6 +29,7 @@ class MenschStateMachine(
 
     override val gameId: String = MenschConstants.GAME_ID
 
+    private val appliedActionIds = LinkedHashSet<ActionId>()
     private var _state: MenschMatchState
 
     init {
@@ -92,12 +93,19 @@ class MenschStateMachine(
         actionId: ActionId,
         command: MenschCommand
     ): GameTransitionOutcome {
-        return when (command) {
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("DUPLICATE_ACTION_IDEMPOTENT")
+        }
+        val outcome = when (command) {
             is MenschCommand.StartTurnClock -> handleStartTurnClock(command)
             is MenschCommand.RollDice -> handleRollDice(command)
             is MenschCommand.MovePawn -> handleMovePawn(command)
             is MenschCommand.ExpireTurnTimer -> handleExpireTurnTimer(command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -117,8 +125,11 @@ class MenschStateMachine(
             return GameTransitionOutcome.Applied("MENSCH_PARTICIPANT_UPDATED_POST_MATCH")
         }
 
-        val activeCount = updatedParticipants.values.count { it.isActive }
-        if (activeCount < MenschConstants.MIN_PLAYERS) {
+        val permanentlyLeft = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
+        val remainingEligibleCount = updatedParticipants.values.count {
+            it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+        }
+        if (permanentlyLeft && remainingEligibleCount < MenschConstants.MIN_PLAYERS) {
             val standings = computeStandings(current.pawnsByPlayer, current.capturesByPlayer, updatedParticipants)
             _state = current.copy(
                 phase = MenschPhase.MATCH_OVER,
@@ -135,7 +146,7 @@ class MenschStateMachine(
             return GameTransitionOutcome.Applied("MENSCH_FINISHED_INSUFFICIENT_PLAYERS")
         }
 
-        if (current.currentTurnPlayerId == playerId && newStatus != ParticipantStatus.ACTIVE) {
+        if (permanentlyLeft && current.currentTurnPlayerId == playerId) {
             val nextPlayer = nextActivePlayerAfter(current.turnOrder, updatedParticipants, playerId)
             _state = current.copy(
                 phase = MenschPhase.AWAITING_ROLL,
@@ -593,12 +604,19 @@ class MenschStateMachine(
                     .thenBy { it.snapshot.playerId.value }
             )
 
+            data class RankKey(
+                val isActive: Boolean,
+                val finished: Int,
+                val totalProgress: Int,
+                val captures: Int
+            )
+
             val standings = ArrayList<PlayerMatchStanding>(metrics.size)
             var currentRank = 1
-            var prevTuple: Triple<Boolean, Int, Int>? = null
+            var prevKey: RankKey? = null
             metrics.forEachIndexed { index, m ->
-                val tuple = Triple(m.snapshot.isActive, m.finished, m.totalProgress)
-                if (prevTuple != null && tuple != prevTuple) {
+                val key = RankKey(m.snapshot.isActive, m.finished, m.totalProgress, m.captures)
+                if (prevKey != null && key != prevKey) {
                     currentRank = index + 1
                 }
                 standings += PlayerMatchStanding(
@@ -606,7 +624,7 @@ class MenschStateMachine(
                     totalScore = m.compositeScore,
                     rank = currentRank
                 )
-                prevTuple = tuple
+                prevKey = key
             }
             return standings
         }

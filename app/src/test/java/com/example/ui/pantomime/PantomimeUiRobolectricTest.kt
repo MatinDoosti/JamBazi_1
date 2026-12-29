@@ -35,6 +35,7 @@ import com.example.ui.theme.JamBaziTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -146,11 +147,12 @@ class PantomimeUiRobolectricTest {
         val previewUi = requireNotNull(controller.uiState.value)
         assertEquals(PantomimePhase.ACTOR_PREVIEW, previewUi.snapshot.activePantomimeState?.phase)
         assertNotNull("Privacy handoff curtain must lock on ACTOR_PREVIEW", previewUi.pendingPrivacyHandoffForPlayerId)
-        val firstWord = requireNotNull(previewUi.snapshot.activePantomimeState?.currentWord?.textFa)
+        assertNull("Secret word must be redacted while privacy curtain is locked", previewUi.snapshot.activePantomimeState?.currentWord)
 
         // Unlock privacy curtain
         composeRule.onNodeWithTag("pnp_handoff_confirm_button").performClick()
         composeRule.waitForIdle()
+        val firstWord = requireNotNull(controller.uiState.value?.snapshot?.activePantomimeState?.currentWord?.textFa)
 
         // Swap word once in ACTOR_PREVIEW
         composeRule.onNodeWithTag("pantomime_swap_word_button").performScrollTo().performClick()
@@ -212,16 +214,19 @@ class PantomimeUiRobolectricTest {
         var seq = 1L
         var now = 1_000L
         sm.applyCommand(ctx(seq++), ActionId("st"), PantomimeCommand.StartMatch(sm.state.activeActorPlayerId!!, now))
-        while (sm.state.phase != PantomimePhase.MATCH_FINISHED) {
+        var guard = 0
+        while (sm.state.phase != PantomimePhase.MATCH_FINISHED && guard < 100) {
+            guard++
             now += 1_000L
             val actor = sm.state.activeActorPlayerId!!
+            val opposing = sm.state.seats.values.first { it.teamId != sm.state.activeTeam?.teamId }.playerId
             when (sm.state.phase) {
                 PantomimePhase.PICK_CATEGORY_AND_DIFFICULTY ->
                     sm.applyCommand(ctx(seq++), ActionId("a$seq"), PantomimeCommand.SelectCategoryAndDifficulty(actor, PantomimeCategory.FOOD_DRINK, PantomimeDifficulty.EASY, now))
                 PantomimePhase.ACTOR_PREVIEW ->
                     sm.applyCommand(ctx(seq++), ActionId("a$seq"), PantomimeCommand.StartActingTimer(actor, now))
                 PantomimePhase.ACTING_LIVE ->
-                    sm.applyCommand(ctx(seq++), ActionId("a$seq"), PantomimeCommand.MarkWordGuessed(actor, now))
+                    sm.applyCommand(ctx(seq++), ActionId("a$seq"), PantomimeCommand.MarkWordGuessed(opposing, now))
                 PantomimePhase.TURN_SUMMARY ->
                     sm.applyCommand(ctx(seq++), ActionId("a$seq"), PantomimeCommand.AdvanceNextTurn(actor, now))
                 else -> break
@@ -281,9 +286,12 @@ class PantomimeUiRobolectricTest {
         var seq = 1L
         var now = 1_000L
         sm.applyCommand(ctx(seq++), ActionId("f_start"), PantomimeCommand.StartMatch(sm.state.activeActorPlayerId!!, now))
-        while (sm.state.phase != PantomimePhase.MATCH_FINISHED) {
+        var guard = 0
+        while (sm.state.phase != PantomimePhase.MATCH_FINISHED && guard < 100) {
+            guard++
             now += 1_000L
             val actor = sm.state.activeActorPlayerId!!
+            val opposing = sm.state.seats.values.first { it.teamId != sm.state.activeTeam?.teamId }.playerId
             when (sm.state.phase) {
                 PantomimePhase.PICK_CATEGORY_AND_DIFFICULTY ->
                     sm.applyCommand(
@@ -294,7 +302,7 @@ class PantomimeUiRobolectricTest {
                 PantomimePhase.ACTOR_PREVIEW ->
                     sm.applyCommand(ctx(seq++), ActionId("f$seq"), PantomimeCommand.StartActingTimer(actor, now))
                 PantomimePhase.ACTING_LIVE ->
-                    sm.applyCommand(ctx(seq++), ActionId("f$seq"), PantomimeCommand.MarkWordGuessed(actor, now))
+                    sm.applyCommand(ctx(seq++), ActionId("f$seq"), PantomimeCommand.MarkWordGuessed(opposing, now))
                 PantomimePhase.TURN_SUMMARY ->
                     sm.applyCommand(ctx(seq++), ActionId("f$seq"), PantomimeCommand.AdvanceNextTurn(actor, now))
                 else -> break

@@ -413,4 +413,54 @@ class MenschStateMachineTest {
         assertEquals(MenschFinishReason.INSUFFICIENT_ACTIVE_PLAYERS, sm.state.finishReason)
         assertEquals(p1, sm.state.winnerPlayerId)
     }
+
+    @Test
+    fun transientDisconnectDoesNotEndMatch_actionIdDedup_andCapturesTieBreak() {
+        val s = findSeedForRollSequence(listOf(6, 3, 2))
+        val players = participants(2)
+        val sm = MenschStateMachine(MenschConfig(), players, s)
+        val c = ctx()
+        val p1 = sm.state.currentTurnPlayerId!!
+        val p2 = sm.state.turnOrder.first { it != p1 }
+
+        // Transient DISCONNECTED must NOT end 2-player match or forfeit turn
+        val dcOutcome = sm.onParticipantStatusChanged(c, p2, ParticipantStatus.DISCONNECTED)
+        assertTrue(dcOutcome is GameTransitionOutcome.Applied)
+        assertEquals("MENSCH_PARTICIPANT_UPDATED", (dcOutcome as GameTransitionOutcome.Applied).summary)
+        assertEquals(MenschPhase.AWAITING_ROLL, sm.state.phase)
+        assertEquals(p1, sm.state.currentTurnPlayerId)
+        val backOutcome = sm.onParticipantStatusChanged(c, p2, ParticipantStatus.ACTIVE)
+        assertTrue(backOutcome is GameTransitionOutcome.Applied)
+        assertEquals("MENSCH_PARTICIPANT_UPDATED", (backOutcome as GameTransitionOutcome.Applied).summary)
+
+        // Rejected command must NOT poison actionId -> retry with same actionId succeeds
+        val retryId = ActionId("retry-after-reject")
+        assertTrue(sm.applyCommand(c, retryId, MenschCommand.MovePawn(p1, 0, 100L)) is GameTransitionOutcome.Rejected)
+        val appliedRetry = sm.applyCommand(c, retryId, MenschCommand.RollDice(p1, 200L))
+        assertTrue(appliedRetry is GameTransitionOutcome.Applied)
+        assertEquals(1L, sm.state.rollCounter)
+
+        // Replaying an already-applied actionId is idempotent and does NOT re-execute
+        val dupOutcome = sm.applyCommand(c, retryId, MenschCommand.RollDice(p1, 300L))
+        assertTrue(dupOutcome is GameTransitionOutcome.Applied)
+        assertEquals("DUPLICATE_ACTION_IDEMPOTENT", (dupOutcome as GameTransitionOutcome.Applied).summary)
+        assertEquals(1L, sm.state.rollCounter)
+
+        // Verify captures tie-break via computeStandings: when finished and totalProgress are equal,
+        // higher captures earns strictly better rank (1 vs 2)
+        val base = sm.state
+        val sameProgress = mapOf(
+            p1 to listOf(PawnPosition.Track(5), PawnPosition.HomeBase, PawnPosition.HomeBase, PawnPosition.HomeBase),
+            p2 to listOf(PawnPosition.Track(5), PawnPosition.HomeBase, PawnPosition.HomeBase, PawnPosition.HomeBase)
+        )
+        val standings = MenschStateMachine.computeStandings(
+            pawnsByPlayer = sameProgress,
+            capturesByPlayer = mapOf(p1 to 1, p2 to 0),
+            participants = base.participants
+        )
+        assertEquals(p1, standings[0].playerId)
+        assertEquals(1, standings[0].rank)
+        assertEquals(p2, standings[1].playerId)
+        assertEquals(2, standings[1].rank)
+    }
 }

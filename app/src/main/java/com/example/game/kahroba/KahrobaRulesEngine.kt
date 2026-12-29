@@ -556,12 +556,24 @@ object KahrobaRulesEngine {
 
         val updatedPlayer = actor.copy(visitedNobles = actor.visitedNobles + noble)
         val remainingNobles = state.availableNobles.filterNot { it.id == nobleId }
-        val summary = "${noble.titleFa} به دیدار ${actor.displayName} آمد! (\u2066+3\u2069 امتیاز)"
+        val baseSummary = "${noble.titleFa} به دیدار ${actor.displayName} آمد! (\u2066+3\u2069 امتیاز)"
+        var finalRound = state.isFinalRound
+        var triggeredBy = state.finalRoundTriggeredByPlayerId
+        var summary = baseSummary
+        if (!finalRound && !state.variant.usesCities && !state.variant.isMarketExhaustion &&
+            updatedPlayer.prestigePoints >= state.variant.targetPoints
+        ) {
+            finalRound = true
+            triggeredBy = actorPlayerId
+            summary = "$baseSummary • دور آخر! فرصت جبران برای بقیه."
+        }
         val nextSeq = state.sequenceNumber + 1L
         val updatedState = state.copy(
             players = replacePlayer(state.players, updatedPlayer),
             availableNobles = remainingNobles,
             eligibleNobleIds = state.eligibleNobleIds.filterNot { it == nobleId },
+            isFinalRound = finalRound,
+            finalRoundTriggeredByPlayerId = triggeredBy,
             sequenceNumber = nextSeq,
             lastEventLogicalMs = logicalMs,
             lastEvent = KahrobaLastEvent(
@@ -753,7 +765,14 @@ object KahrobaRulesEngine {
             state.consecutiveNoProgressTurns >= state.players.size * 6 &&
             state.remainingCenterCardsCount <= 6
 
-        val isLastSeat = state.activeSeatIndex == state.players.lastIndex
+        val activeSeatIndices = state.players.indices.filter { idx ->
+            val pid = state.players[idx].playerId
+            val status = state.participants.firstOrNull { it.playerId == pid }?.status
+            status != com.example.governance.ParticipantStatus.LEFT &&
+                status != com.example.governance.ParticipantStatus.KICKED
+        }
+        val lastActiveSeatIndex = activeSeatIndices.lastOrNull() ?: state.players.lastIndex
+        val isLastSeat = state.activeSeatIndex == lastActiveSeatIndex
         if ((finalRound && isLastSeat) || isDeadlockedByNoProgress) {
             return finishMatchState(state, triggeredBy, logicalMs, isDeadlockedByNoProgress)
         }
@@ -771,11 +790,18 @@ object KahrobaRulesEngine {
             lastActionEventFa = state.lastActionEventFa + extraNote
         )
 
-        // Deadlock safety guard: skip seats with zero legal moves; end cleanly if nobody can act
+        // Deadlock & leave safety guard: skip departed seats and seats with zero legal moves; end cleanly if nobody can act
         var skipped = 0
-        while (skipped < state.players.size && !hasAnyLegalAction(candidate, candidate.players[nextSeat].playerId)) {
+        while (skipped < state.players.size) {
+            val candPid = candidate.players[nextSeat].playerId
+            val candStatus = candidate.participants.firstOrNull { it.playerId == candPid }?.status
+            val isDeparted = candStatus == com.example.governance.ParticipantStatus.LEFT ||
+                candStatus == com.example.governance.ParticipantStatus.KICKED
+            if (!isDeparted && hasAnyLegalAction(candidate, candPid)) {
+                break
+            }
             skipped++
-            if (finalRound && nextSeat == state.players.lastIndex) {
+            if (finalRound && nextSeat == lastActiveSeatIndex) {
                 return finishMatchState(candidate, triggeredBy, logicalMs, false)
             }
             nextSeat = (nextSeat + 1) % state.players.size
