@@ -143,4 +143,43 @@ class DataStoreAppPreferencesRepositoryTest {
         val repo = DataStoreAppPreferencesRepository(failingDataStore)
         assertEquals(AppPreferences(), withTimeout(5_000L) { repo.preferences.first() })
     }
+
+    @Test
+    fun gameSpeedPercent_persistsClampsAndFallsBackGracefully() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val file = File(tempFolder.root, "speed_percent.preferences_pb")
+            val dataStore = createDataStore(file, scope)
+            val repo = DataStoreAppPreferencesRepository(dataStore)
+
+            val initial = withTimeout(5_000L) { repo.preferences.first() }
+            assertEquals(50, initial.gameSpeedPercent)
+            assertEquals(GameAnimationSpeed.SLOW, initial.animationSpeed)
+
+            repo.setGameSpeedPercent(15)
+            val ultraSlow = withTimeout(5_000L) { repo.preferences.first { it.gameSpeedPercent == 15 } }
+            assertEquals(GameAnimationSpeed.SLOW, ultraSlow.animationSpeed)
+
+            repo.setGameSpeedPercent(5)
+            val clampedLow = withTimeout(5_000L) { repo.preferences.first { it.gameSpeedPercent == 15 } }
+            assertEquals(15, clampedLow.gameSpeedPercent)
+
+            repo.setGameSpeedPercent(999)
+            val clampedHigh = withTimeout(5_000L) { repo.preferences.first { it.gameSpeedPercent == 200 } }
+            assertEquals(GameAnimationSpeed.FAST, clampedHigh.animationSpeed)
+
+            // Legacy file containing only GAME_ANIMATION_SPEED without GAME_SPEED_PERCENT
+            val legacyFile = File(tempFolder.root, "legacy_speed.preferences_pb")
+            val legacyStore = createDataStore(legacyFile, scope)
+            legacyStore.edit { prefs ->
+                prefs[AppPreferencesKeys.GAME_ANIMATION_SPEED] = GameAnimationSpeed.NORMAL.wireCode
+            }
+            val legacyRepo = DataStoreAppPreferencesRepository(legacyStore)
+            val legacyResolved = withTimeout(5_000L) { legacyRepo.preferences.first() }
+            assertEquals(GameAnimationSpeed.NORMAL, legacyResolved.animationSpeed)
+            assertEquals(100, legacyResolved.gameSpeedPercent)
+        } finally {
+            scope.cancel()
+        }
+    }
 }

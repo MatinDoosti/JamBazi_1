@@ -21,6 +21,7 @@ import com.example.domain.model.TableThemeOverride
 import com.example.domain.repository.AppPreferencesRepository
 import com.example.domain.repository.LocalPlayerProfileRepository
 import com.example.domain.repository.PartyStatsRepository
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.navigation.AppDestination
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,7 @@ class HomeViewModel(
                         hapticsEnabled = prefs.hapticsEnabled,
                         tabletopAnimationsEnabled = prefs.tabletopAnimationsEnabled,
                         animationSpeed = prefs.animationSpeed,
+                        gameSpeedPercent = prefs.gameSpeedPercent,
                         cardBackStyle = prefs.cardBackStyle,
                         chaharBargTableStyle = prefs.chaharBargTableStyle,
                         botDifficulty = prefs.botDifficulty,
@@ -256,9 +258,28 @@ class HomeViewModel(
     }
 
     fun onAnimationSpeedSelected(speed: GameAnimationSpeed) {
-        _uiState.update { it.copy(animationSpeed = speed) }
+        _uiState.update {
+            it.copy(
+                animationSpeed = speed,
+                gameSpeedPercent = speed.toDefaultPercent()
+            )
+        }
         viewModelScope.launch {
             appPreferencesRepository.setAnimationSpeed(speed)
+        }
+    }
+
+    fun onGameSpeedPercentSelected(percent: Int) {
+        val clamped = GamePacingConfig.clampSpeedPercent(percent)
+        val syncedSpeed = GameAnimationSpeed.fromSpeedPercent(clamped)
+        _uiState.update {
+            it.copy(
+                gameSpeedPercent = clamped,
+                animationSpeed = syncedSpeed
+            )
+        }
+        viewModelScope.launch {
+            appPreferencesRepository.setGameSpeedPercent(clamped)
         }
     }
 

@@ -2,7 +2,12 @@ package com.example.ui.tajershahr
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,21 +39,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,9 +66,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -101,58 +110,60 @@ object TajerShahrPalette {
     val SoftGold = Color(0xFFFDE68A)
     val ActiveGlow = Color(0xFFFACC15)
 
-    val BoardFrame = Color(0xFF2D1B0F)
-    val BoardGridLine = Color(0xFF4C3928)
-    val Parchment = Color(0xFFEFE5C6)
-    val ParchmentBright = Color(0xFFF8F2DF)
-    val ParchmentDeep = Color(0xFFE3D5AC)
-    val ParchmentMortgaged = Color(0xFFC8BFA9)
+    val BoardFrame = Color(0xFF231308)
+    val BoardGridLine = Color(0xFF1A120A)
+    val Parchment = Color(0xFFE3C891)
+    val ParchmentBright = Color(0xFFEED9A8)
+    val ParchmentDeep = Color(0xFFD5B677)
+    val ParchmentMortgaged = Color(0xFFC2B79E)
 
-    val InkDark = Color(0xFF1F160E)
-    val InkMuted = Color(0xFF554636)
-    val PriceGreen = Color(0xFF166534)
+    val InkDark = Color(0xFF191008)
+    val InkMuted = Color(0xFF4B3A28)
+    val PriceGreen = Color(0xFF134B27)
     val DangerRed = Color(0xFFB91C1C)
     val EmeraldBtnTop = Color(0xFF22C55E)
     val EmeraldBtnBottom = Color(0xFF15803D)
 
-    val ChanceCardBg = Color(0xFFFFF3C4)
-    val ChanceCardAccent = Color(0xFFB45309)
-    val ChestCardBg = Color(0xFFDCE8D2)
-    val ChestCardAccent = Color(0xFF1E5631)
+    val ChanceCardBg = Color(0xFFCAD39B)
+    val ChanceCardAccent = Color(0xFF3E6B1E)
+    val ChestCardBg = Color(0xFFBCC98E)
+    val ChestCardAccent = Color(0xFF2C5B19)
 
-    val StartRed = Color(0xFFDC2626)
-    val StartBg = Color(0xFFF4E6BF)
-    val CornerBg = Color(0xFFECE0BD)
-    val StationBg = Color(0xFFEDE4C9)
-    val UtilityBg = Color(0xFFEDE5CD)
-    val TaxBg = Color(0xFFF0E2BA)
+    val StartRed = Color(0xFFD9261C)
+    val StartBg = Color(0xFFE9CFA0)
+    val CornerBg = Color(0xFFE2C68F)
+    val StationBg = Color(0xFFE1C994)
+    val UtilityBg = Color(0xFFE3CC98)
+    val TaxBg = Color(0xFFE5C98E)
 
-    // Matches the 4 realistic 3D pawn sprites in exact order: Blue, Purple, Green, Gold
+    // Matches the 6 realistic 3D pawn sprites in exact order: Blue, Purple, Green, Yellow, Red, Cyan
     val playerPawnColors: List<Color> = listOf(
         Color(0xFF2563EB), // آبی
         Color(0xFFA855F7), // بنفش
         Color(0xFF16A34A), // سبز
-        Color(0xFFEAB308), // طلایی
-        Color(0xFF0EA5E9), // آبی آسمانی (نفر ۵)
-        Color(0xFFE11D48)  // زرشکی (نفر ۶)
+        Color(0xFFEAB308), // زرد
+        Color(0xFFDC2626), // قرمز
+        Color(0xFF06B6D4)  // فیروزه‌ای
     )
 
-    fun pawnDrawableForIndex(playerIndex: Int): Int = when (playerIndex.mod(4)) {
-        0 -> R.drawable.ic_mp_pawn_blue
-        1 -> R.drawable.ic_mp_pawn_purple
-        2 -> R.drawable.ic_mp_pawn_green
-        else -> R.drawable.ic_mp_pawn_gold
+    fun pawnDrawableForIndex(playerIndex: Int): Int = when (playerIndex.mod(6)) {
+        0 -> R.drawable.ic_mp_token_blue
+        1 -> R.drawable.ic_mp_token_purple
+        2 -> R.drawable.ic_mp_token_green
+        3 -> R.drawable.ic_mp_token_yellow
+        4 -> R.drawable.ic_mp_token_red
+        else -> R.drawable.ic_mp_token_cyan
     }
 
     fun colorForGroup(group: TajerColorGroup?): Color = when (group) {
-        TajerColorGroup.BROWN -> Color(0xFF7C3F19)
-        TajerColorGroup.SKY -> Color(0xFF38BDF8)
-        TajerColorGroup.MAGENTA -> Color(0xFFC0267D)
-        TajerColorGroup.ORANGE -> Color(0xFFEA7612)
-        TajerColorGroup.RED -> Color(0xFFDC2626)
-        TajerColorGroup.YELLOW -> Color(0xFFEAB308)
-        TajerColorGroup.EMERALD -> Color(0xFF15803D)
-        TajerColorGroup.ROYAL_BLUE -> Color(0xFF1E3A8A)
+        TajerColorGroup.ROYAL_BLUE -> Color(0xFF3B28CC)
+        TajerColorGroup.BROWN -> Color(0xFF8D5524)
+        TajerColorGroup.SKY -> Color(0xFF18A5DF)
+        TajerColorGroup.EMERALD -> Color(0xFF179E43)
+        TajerColorGroup.YELLOW -> Color(0xFFF3D314)
+        TajerColorGroup.MAGENTA -> Color(0xFFEC1897)
+        TajerColorGroup.ORANGE -> Color(0xFFF77414)
+        TajerColorGroup.RED -> Color(0xFFEC1C24)
         null -> Color(0xFF475569)
     }
 
@@ -356,7 +367,6 @@ fun WoodenPanelCard(
     }
     Box(
         modifier = modifier
-            .shadow(if (highlighted) 8.dp else 4.dp, shape)
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -388,28 +398,39 @@ fun WoodenPanelCard(
 fun WoodenCircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
-    tint: Color = TajerShahrPalette.SoftGold,
+    size: Dp = 50.dp,
+    tint: Color = Color(0xFF351B09),
     content: @Composable () -> Unit
 ) {
+    val touchSize = size.coerceAtLeast(48.dp)
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = Color.Transparent,
-        shadowElevation = 5.dp,
-        modifier = modifier.size(size)
+        shadowElevation = 0.dp,
+        modifier = modifier.size(touchSize)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF84522D), Color(0xFF462712), Color(0xFF2A1609))
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFD1935A),
+                            Color(0xFFB36E38),
+                            Color(0xFF83481D)
+                        )
                     )
                 )
                 .border(
-                    width = 1.6.dp,
-                    brush = Brush.verticalGradient(listOf(Color(0xFFD6A46F), Color(0xFF261408))),
+                    width = 2.dp,
+                    brush = Brush.verticalGradient(listOf(Color(0xFFEAC28B), Color(0xFF562B0E))),
+                    shape = CircleShape
+                )
+                .padding(2.dp)
+                .border(
+                    width = 0.8.dp,
+                    color = Color(0x552E1506),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -444,10 +465,35 @@ fun TajerShahrBoardGrid(
     centerStatusText: String? = null,
     onPayJailFine: (() -> Unit)? = null,
     onUseJailFreeCard: (() -> Unit)? = null,
-    showBoardCenterDice: Boolean = true
+    showBoardCenterDice: Boolean = true,
+    canEndTurn: Boolean = false,
+    onEndTurnClick: (() -> Unit)? = null,
+    perspectiveEnabled: Boolean = true,
+    boardAspectRatio: Float = 1f,
+    isSelectionModeActive: Boolean = false,
+    highlightedTileBadges: Map<Int, String> = emptyMap()
 ) {
     val playerIndexById = remember(state.players) {
         state.players.mapIndexed { idx, p -> p.playerId to idx }.toMap()
+    }
+    val densityLocal = LocalDensity.current
+
+    // Pulsing golden halo for direct-on-board glowing selection mode (Build/Sell/Mortgage/Redeem)
+    // Kept as State<Float> (never read .value in TajerShahrBoardGrid composition) so all 40 tiles don't recompose at 60fps.
+    val animationsEnabled = com.example.ui.components.LocalTabletopAnimationsEnabled.current
+    val glowPulseState: androidx.compose.runtime.State<Float>? = if (isSelectionModeActive && animationsEnabled && !com.example.ui.motion.GamePacingConfig.instantForTests) {
+        val pulseTransition = rememberInfiniteTransition(label = "mp_tile_glow")
+        pulseTransition.animateFloat(
+            initialValue = 0.62f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mp_tile_glow_alpha"
+        )
+    } else {
+        null
     }
 
     // انیمیشن فرود فنری قفس آهنین زندان روی خانه ۱۰
@@ -465,41 +511,66 @@ fun TajerShahrBoardGrid(
         }
     }
 
-    Surface(
+    Box(
         modifier = modifier
-            .aspectRatio(1f)
-            .testTag("tajer_board_grid"),
-        shape = RoundedCornerShape(10.dp),
-        color = TajerShahrPalette.BoardFrame,
-        border = BorderStroke(2.5.dp, Brush.linearGradient(listOf(Color(0xFF9E6B3B), Color(0xFF3A2110), Color(0xFF9E6B3B)))),
-        shadowElevation = 10.dp
+            .aspectRatio(boardAspectRatio.coerceIn(0.95f, 1.85f))
+            .graphicsLayer {
+                if (perspectiveEnabled) {
+                    rotationX = if (boardAspectRatio > 1.15f) 14f else 12f
+                    cameraDistance = 17f * densityLocal.density
+                }
+            }
+            .testTag("tajer_board_grid")
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp)
-                    .background(TajerShahrPalette.BoardGridLine, RoundedCornerShape(7.dp))
-                    .padding(1.dp)
-            ) {
+        // Subtle 3D warm dark-walnut lip strictly OUTSIDE/BELOW the bottom edge (never overlaps bottom prices!)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(0.996f)
+                .height(3.dp)
+                .offset(y = 3.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF4A2811), Color(0xFF231105))
+                    ),
+                    RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 5.dp)
+                )
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(4.dp),
+            color = TajerShahrPalette.BoardGridLine,
+            border = BorderStroke(1.2.dp, Color(0xFF1A1007)),
+            shadowElevation = 0.dp
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(0.8.dp)
+                        .background(TajerShahrPalette.BoardGridLine, RoundedCornerShape(3.dp))
+                ) {
                 val density = LocalDensity.current
                 val boardW = maxWidth
                 val boardH = maxHeight
                 val boardPxW = with(density) { boardW.toPx() }
                 val boardPxH = with(density) { boardH.toPx() }
-                val normalCellPx = boardPxW / MP_TOTAL_WEIGHT
-                val cornerCellPx = normalCellPx * MP_CORNER_WEIGHT
+                val normalCellPxW = boardPxW / MP_TOTAL_WEIGHT
+                val normalCellPxH = boardPxH / MP_TOTAL_WEIGHT
+                val normalCellPx = minOf(normalCellPxW, normalCellPxH)
+                val cornerCellPx = minOf(normalCellPxW, normalCellPxH) * MP_CORNER_WEIGHT
 
                 Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                    verticalArrangement = Arrangement.spacedBy(0.8.dp)
                 ) {
                     // Top row: 20 (Free Parking) .. 30 (Go to Jail)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(MP_CORNER_WEIGHT),
-                        horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        horizontalArrangement = Arrangement.spacedBy(0.8.dp)
                     ) {
                         for (idx in 20..30) {
                             val isCorner = idx == 20 || idx == 30
@@ -511,6 +582,9 @@ fun TajerShahrBoardGrid(
                                 playerIndexById = playerIndexById,
                                 cellWidthDp = if (isCorner) boardW * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT) else boardW * (1f / MP_TOTAL_WEIGHT),
                                 cellHeightDp = boardH * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT),
+                                selectionModeActive = isSelectionModeActive,
+                                highlightBadgeText = highlightedTileBadges[idx],
+                                glowPulseState = glowPulseState,
                                 onClick = { onTileClick(idx) },
                                 modifier = Modifier
                                     .weight(if (isCorner) MP_CORNER_WEIGHT else 1f)
@@ -531,7 +605,7 @@ fun TajerShahrBoardGrid(
                             modifier = Modifier
                                 .weight(MP_CORNER_WEIGHT)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                            verticalArrangement = Arrangement.spacedBy(0.8.dp)
                         ) {
                             for (idx in 19 downTo 11) {
                                 TajerBoardTileCell(
@@ -541,6 +615,9 @@ fun TajerShahrBoardGrid(
                                     playerIndexById = playerIndexById,
                                     cellWidthDp = boardW * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT),
                                     cellHeightDp = boardH * (1f / MP_TOTAL_WEIGHT),
+                                    selectionModeActive = isSelectionModeActive,
+                                    highlightBadgeText = highlightedTileBadges[idx],
+                                    glowPulseState = glowPulseState,
                                     onClick = { onTileClick(idx) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -549,9 +626,12 @@ fun TajerShahrBoardGrid(
                             }
                         }
 
-                        // Vintage parchment world map center
+                        // Vintage parchment Iran map center
+                        val centerStageW = boardW * (9f / MP_TOTAL_WEIGHT)
+                        val centerStageH = boardH * (9f / MP_TOTAL_WEIGHT)
                         MonopolyVintageCenterStage(
                             state = state,
+                            playerIndexById = playerIndexById,
                             drawnCard = displayedCard,
                             isCardFaceUp = isCardFaceUp,
                             onDismissCard = onDismissCard,
@@ -564,6 +644,10 @@ fun TajerShahrBoardGrid(
                             onPayJailFine = onPayJailFine,
                             onUseJailFreeCard = onUseJailFreeCard,
                             showBoardCenterDice = showBoardCenterDice,
+                            canEndTurn = canEndTurn,
+                            onEndTurnClick = onEndTurnClick,
+                            stageWidthDp = centerStageW,
+                            stageHeightDp = centerStageH,
                             modifier = Modifier
                                 .weight(9f)
                                 .fillMaxHeight()
@@ -574,7 +658,7 @@ fun TajerShahrBoardGrid(
                             modifier = Modifier
                                 .weight(MP_CORNER_WEIGHT)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                            verticalArrangement = Arrangement.spacedBy(0.8.dp)
                         ) {
                             for (idx in 31..39) {
                                 TajerBoardTileCell(
@@ -584,6 +668,9 @@ fun TajerShahrBoardGrid(
                                     playerIndexById = playerIndexById,
                                     cellWidthDp = boardW * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT),
                                     cellHeightDp = boardH * (1f / MP_TOTAL_WEIGHT),
+                                    selectionModeActive = isSelectionModeActive,
+                                    highlightBadgeText = highlightedTileBadges[idx],
+                                    glowPulseState = glowPulseState,
                                     onClick = { onTileClick(idx) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -598,7 +685,7 @@ fun TajerShahrBoardGrid(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(MP_CORNER_WEIGHT),
-                        horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        horizontalArrangement = Arrangement.spacedBy(0.8.dp)
                     ) {
                         for (idx in 10 downTo 0) {
                             val isCorner = idx == 10 || idx == 0
@@ -610,6 +697,9 @@ fun TajerShahrBoardGrid(
                                 playerIndexById = playerIndexById,
                                 cellWidthDp = if (isCorner) boardW * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT) else boardW * (1f / MP_TOTAL_WEIGHT),
                                 cellHeightDp = boardH * (MP_CORNER_WEIGHT / MP_TOTAL_WEIGHT),
+                                selectionModeActive = isSelectionModeActive,
+                                highlightBadgeText = highlightedTileBadges[idx],
+                                glowPulseState = glowPulseState,
                                 onClick = { onTileClick(idx) },
                                 modifier = Modifier
                                     .weight(if (isCorner) MP_CORNER_WEIGHT else 1f)
@@ -664,13 +754,27 @@ fun TajerShahrBoardGrid(
                     val tileIdx = rawPos.roundToInt().mod(TajerShahrConstants.BOARD_SIZE)
                     val siblings = restingGroups[tileIdx].orEmpty()
                     val order = siblings.indexOfFirst { it.playerId == p.playerId }.coerceAtLeast(0)
-                    val off = if (isHopping || siblings.size <= 1) Offset.Zero else clusterOffsets[order % clusterOffsets.size]
+                    val isStartCorner = tileIdx == 0 && !isHopping
+                    val startClusterOffsets = listOf(
+                        Offset(-0.26f, 0.22f),
+                        Offset(0.08f, 0.22f),
+                        Offset(-0.08f, 0.36f),
+                        Offset(0.24f, 0.36f)
+                    )
+                    val off = when {
+                        isHopping || siblings.size <= 1 -> if (isStartCorner) Offset(0f, 0.22f) else Offset.Zero
+                        isStartCorner -> startClusterOffsets[order % startClusterOffsets.size]
+                        else -> clusterOffsets[order % clusterOffsets.size]
+                    }
 
                     val cx = (nx + off.x * (normalCellPx / boardPxW)) * boardPxW
-                    val cy = (ny + (off.y + 0.08f) * (normalCellPx / boardPxH)) * boardPxH
+                    val yBias = if (isStartCorner) 0.10f else 0.08f
+                    val cy = (ny + (off.y + yBias) * (normalCellPx / boardPxH)) * boardPxH
                     val liftPx = if (isHopping) hopLiftNorm * normalCellPx * 0.62f else 0f
                     val baseSizePx = when {
                         isHopping -> normalCellPx * 0.88f
+                        isStartCorner && siblings.size >= 3 -> normalCellPx * 0.50f
+                        isStartCorner && siblings.size == 2 -> normalCellPx * 0.58f
                         siblings.size > 2 -> normalCellPx * 0.62f
                         siblings.size == 2 -> normalCellPx * 0.72f
                         else -> normalCellPx * 0.80f
@@ -742,7 +846,7 @@ fun TajerShahrBoardGrid(
                     val cy = jailBounds[1] * boardPxH
                     val dropPx = jailCageDropOffset.value * cornerCellPx
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_jail_cage),
+                        painter = painterResource(R.drawable.ic_mp_jail_cage_3d),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -759,11 +863,13 @@ fun TajerShahrBoardGrid(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun MonopolyVintageCenterStage(
     state: TajerShahrState,
+    playerIndexById: Map<String, Int>,
     drawnCard: TajerCard?,
     isCardFaceUp: Boolean,
     onDismissCard: () -> Unit,
@@ -776,6 +882,10 @@ private fun MonopolyVintageCenterStage(
     onPayJailFine: (() -> Unit)?,
     onUseJailFreeCard: (() -> Unit)?,
     showBoardCenterDice: Boolean,
+    canEndTurn: Boolean = false,
+    onEndTurnClick: (() -> Unit)? = null,
+    stageWidthDp: Dp = 240.dp,
+    stageHeightDp: Dp = 180.dp,
     modifier: Modifier = Modifier
 ) {
     val activePlayer = state.activePlayer
@@ -783,226 +893,236 @@ private fun MonopolyVintageCenterStage(
 
     Box(
         modifier = modifier
-            .background(Color(0xFFEDE2C4))
-            .clip(RoundedCornerShape(2.dp))
+            .background(Color(0xFFEBDDB6))
+            .clip(RoundedCornerShape(1.dp))
     ) {
-        // Antique vintage parchment world map
+        // Vintage parchment Iran map center background
         Image(
-            painter = painterResource(R.drawable.bg_mp_board_center),
+            painter = painterResource(R.drawable.bg_mp_iran_board_center),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
 
-        // Soft recessed inner vignette along map edges
+        // Subtle inner edge vignette matching the reference (lightweight vertical tint instead of radial shader)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color(0x336B4F2B)),
-                        radius = 520f
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x225A3B19), Color.Transparent, Color(0x285A3B19))
                     )
                 )
         )
 
-        // Subtle event ticker strip inside the top of the vintage map
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xD93B2514))
-                    .border(0.8.dp, TajerShahrPalette.BrassGold.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    text = state.lastEvent?.summaryFa ?: "برای شروع مسابقه روی تاس بزنید!",
-                    fontSize = 8.5.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFEF3C7),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                    modifier = Modifier.testTag("tajer_event_ticker")
-                )
-            }
-        }
-
-        // Stacked physical card deck: Chance (Upper-left, clear of center dice)
-        PhysicalDeckStack(
-            iconRes = R.drawable.ic_mp_clover,
-            labelFa = "شانس",
-            bgColor = TajerShahrPalette.ChanceCardBg,
-            accentColor = TajerShahrPalette.ChanceCardAccent,
-            rotationDeg = -14f,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = 34.dp)
-                .testTag("monopoly_chance_deck")
+        // Inner-rim miniature ownership tokens hugging owned properties (matches reference 1000031122.jpg)
+        InnerRimOwnershipMarkers(
+            state = state,
+            playerIndexById = playerIndexById,
+            stageWidthDp = stageWidthDp,
+            stageHeightDp = stageHeightDp,
+            modifier = Modifier.fillMaxSize()
         )
 
-        // Stacked physical card deck: Chest (Lower-right, clear of center dice)
-        PhysicalDeckStack(
-            iconRes = R.drawable.ic_mp_chest,
-            labelFa = "خزانه",
-            bgColor = TajerShahrPalette.ChestCardBg,
-            accentColor = TajerShahrPalette.ChestCardAccent,
-            rotationDeg = -12f,
+        // Two large horizontal stacked 3D olive-cream decks (top = Chance clover, bottom = Chest treasure)
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 12.dp)
-                .testTag("monopoly_treasury_deck")
-        )
-
-        // Subtle watermark brand label diagonally across bottom-left
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-                text = "مونوپولی",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = Color(0xFF5A4024).copy(alpha = 0.24f),
+                .fillMaxSize()
+                .padding(horizontal = 32.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            HorizontalPhysicalDeckStack(
+                iconRes = R.drawable.ic_mp_chance_clover,
+                bgTop = Color(0xFFD2DA9E),
+                bgBottom = Color(0xFFBAC47F),
+                accentColor = Color(0xFF5A752A),
+                iconBottomAligned = false,
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = 10.dp)
+                    .fillMaxWidth(0.68f)
+                    .weight(1f)
+                    .padding(vertical = 4.dp)
+                    .testTag("monopoly_chance_deck")
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            HorizontalPhysicalDeckStack(
+                iconRes = R.drawable.ic_mp_chest_treasure,
+                bgTop = Color(0xFFC2CE91),
+                bgBottom = Color(0xFF9DB06B),
+                accentColor = Color(0xFF476424),
+                iconBottomAligned = true,
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .weight(1f)
+                    .padding(vertical = 4.dp)
+                    .testTag("monopoly_treasury_deck")
             )
         }
 
-        // Interactive 3D Twin White Dice in the heart of the board
+        // Sculpted rounded-corner 3D pearl-ivory twin dice (30% smaller, proportional between decks) — direct tap to roll!
         if (showBoardCenterDice) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            val dieDp = (minOf(stageWidthDp, stageHeightDp) * 0.25f).coerceIn(38.dp, 56.dp)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(top = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    // Outer transparent container owns tajer_dice_row exclusively; inner wrapper owns tajer_roll_dice_button when active.
                     Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (canRollDice) {
-                                    Brush.radialGradient(
-                                        listOf(Color(0x66FACC15), Color(0x22F59E0B), Color.Transparent)
-                                    )
-                                } else {
-                                    Brush.radialGradient(listOf(Color(0x22000000), Color.Transparent))
-                                }
-                            )
-                            .border(
-                                width = if (canRollDice) 1.8.dp else 0.dp,
-                                color = if (canRollDice) TajerShahrPalette.ActiveGlow.copy(alpha = 0.85f) else Color.Transparent,
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("tajer_dice_row")
-                            .then(
-                                if (canRollDice) {
-                                    Modifier.clickable(onClick = onRollDiceClick)
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                        modifier = Modifier.testTag("tajer_dice_row"),
                         contentAlignment = Alignment.Center
                     ) {
-                        DualDice3D(
-                            dieOne = dice.first,
-                            dieTwo = dice.second,
-                            dieSize = 38.dp,
-                            spacing = 8.dp,
-                            rollTrigger = diceTrigger,
-                            hapticsEnabled = hapticsEnabled,
-                            onClick = if (canRollDice) onRollDiceClick else null
-                        )
+                        val rollTargetModifier = if (canRollDice) {
+                            Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClickLabel = "تاس ریختن",
+                                    onClick = onRollDiceClick
+                                )
+                                .testTag("tajer_roll_dice_button")
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        } else {
+                            Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        }
+                        Box(
+                            modifier = rollTargetModifier,
+                            contentAlignment = Alignment.Center
+                        ) {
+                            IdleDicePulseBox(active = canRollDice && !isAnimatingBoardMove) {
+                                DualDice3D(
+                                    dieOne = dice.first,
+                                    dieTwo = dice.second,
+                                    dieSize = dieDp,
+                                    spacing = 6.dp,
+                                    rollTrigger = diceTrigger,
+                                    hapticsEnabled = hapticsEnabled,
+                                    isometricBlackPipStyle = true,
+                                    onClick = null
+                                )
+                            }
+                        }
                     }
 
-                    // Contextual compact status / Roll pill
-                    val statusMsg = when {
-                        isAnimatingBoardMove -> "در حال حرکت مهره..."
-                        centerStatusText != null -> centerStatusText
-                        canRollDice && activePlayer?.inJail == true -> "در زندان: تاس جفت یا خروج"
-                        canRollDice -> "نوبت شما: روی تاس بزنید"
-                        state.lastDice != null -> "جمع تاس: ${PersianDigits.format(dice.first + dice.second)}"
-                        else -> "نوبت ${cleanPlayerDisplayName(activePlayer?.displayName.orEmpty())}"
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (canRollDice) Color(0xEE15803D) else Color(0xCC3B2514),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (canRollDice) TajerShahrPalette.SoftGold else TajerShahrPalette.BrassGold.copy(alpha = 0.6f)
-                        ),
-                        shadowElevation = if (canRollDice) 5.dp else 2.dp,
-                        modifier = Modifier
-                            .then(
-                                if (canRollDice) {
-                                    Modifier
-                                        .clickable(onClick = onRollDiceClick)
-                                        .testTag("tajer_roll_dice_button")
-                                } else {
-                                    Modifier
-                                }
-                            )
-                    ) {
-                        Text(
-                            text = if (canRollDice) "تاس ریختن" else statusMsg,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    // Quick Jail actions right underneath dice when active player is in Jail
-                    if (canRollDice && activePlayer?.inJail == true) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (onPayJailFine != null) {
-                                val canFine = activePlayer.cash >= TajerShahrConstants.JAIL_FINE
-                                Surface(
-                                    onClick = onPayJailFine,
-                                    enabled = canFine,
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFD97706),
-                                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                    if (canEndTurn && onEndTurnClick != null) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Surface(
+                                onClick = onEndTurnClick,
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.Transparent,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier
+                                    .testTag("tajer_end_turn_button")
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .alpha(if (canFine) 1f else 0.45f)
-                                        .testTag("tajer_pay_jail_fine_button")
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFF9EBC6), Color(0xFFD9BE87))
+                                            )
+                                        )
+                                        .border(
+                                            width = 2.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(Color(0xFF9C6634), Color(0xFF4A2B12))
+                                            ),
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "جریمه ۵۰$",
-                                        fontSize = 9.sp,
+                                        text = "✓ پایان نوبت",
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = Color(0xFF1E1106),
-                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        color = Color(0xFF2B180A),
+                                        maxLines = 1,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                     )
                                 }
                             }
-                            if (onUseJailFreeCard != null && activePlayer.jailFreeCards > 0) {
-                                Surface(
-                                    onClick = onUseJailFreeCard,
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF2563EB),
-                                    border = BorderStroke(1.dp, Color.White),
-                                    modifier = Modifier.testTag("tajer_use_jail_card_button")
-                                ) {
-                                    Text(
-                                        text = "کارت آزادی",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                    )
-                                }
+                        }
+                    } else if (isAnimatingBoardMove || centerStatusText != null) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0xCC3B2514))
+                                    .border(0.8.dp, TajerShahrPalette.BrassGold.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = if (isAnimatingBoardMove) "در حال حرکت مهره..." else centerStatusText.orEmpty(),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFEF3C7),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quick Jail exit controls at bottom center only when active player is jailed on their roll
+        if (showBoardCenterDice && canRollDice && activePlayer?.inJail == true) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                ) {
+                    if (onPayJailFine != null) {
+                        val canFine = activePlayer.cash >= TajerShahrConstants.JAIL_FINE
+                        Surface(
+                            onClick = onPayJailFine,
+                            enabled = canFine,
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFD97706),
+                            border = BorderStroke(1.2.dp, Color(0xFFFDE68A)),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .alpha(if (canFine) 1f else 0.45f)
+                                .testTag("tajer_pay_jail_fine_button")
+                        ) {
+                            Text(
+                                text = "جریمه ${formatDollarFa(TajerShahrConstants.JAIL_FINE)}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF1E1106),
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    if (onUseJailFreeCard != null && activePlayer.jailFreeCards > 0) {
+                        Surface(
+                            onClick = onUseJailFreeCard,
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF2563EB),
+                            border = BorderStroke(1.2.dp, Color.White),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.testTag("tajer_use_jail_card_button")
+                        ) {
+                            Text(
+                                text = "کارت آزادی",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }
@@ -1016,176 +1136,116 @@ private fun MonopolyVintageCenterStage(
             exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.65f),
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 12.dp)
-        ) {
-            drawnCard?.let { card ->
-                val isChance = card.deck == TajerCardDeckType.CHANCE
-                val bg = if (isChance) TajerShahrPalette.ChanceCardBg else TajerShahrPalette.ChestCardBg
-                val accent = if (isChance) TajerShahrPalette.ChanceCardAccent else TajerShahrPalette.ChestCardAccent
-                val iconRes = if (isChance) R.drawable.ic_mp_clover else R.drawable.ic_mp_chest
-
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Card3DFlip(
-                        isFaceUp = isCardFaceUp,
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .clickable { onDismissCard() }
-                            .testTag("monopoly_drawn_card_flip"),
-                        backContent = {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = bg,
-                                border = BorderStroke(2.5.dp, accent),
-                                shadowElevation = 10.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(126.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(iconRes),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(46.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = if (isChance) "شانس" else "خزانه",
-                                        color = accent,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 15.sp
-                                    )
-                                }
-                            }
-                        },
-                        frontContent = {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = bg,
-                                border = BorderStroke(2.5.dp, accent),
-                                shadowElevation = 12.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(126.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Image(
-                                            painter = painterResource(iconRes),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = card.deck.labelFa,
-                                            color = accent,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = card.titleFa,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 12.sp,
-                                        color = TajerShahrPalette.InkDark,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = card.descriptionFa,
-                                        fontSize = 9.5.sp,
-                                        lineHeight = 12.sp,
-                                        color = TajerShahrPalette.InkMuted,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                    )
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PhysicalDeckStack(
-    iconRes: Int,
-    labelFa: String,
-    bgColor: Color,
-    accentColor: Color,
-    rotationDeg: Float,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .rotate(rotationDeg)
-            .size(width = 58.dp, height = 36.dp)
-    ) {
-        // Stack thickness layers
-        Surface(
-            shape = RoundedCornerShape(5.dp),
-            color = Color(0xFFB5A584),
-            modifier = Modifier
                 .fillMaxSize()
-                .offset(x = 3.dp, y = 4.dp)
-        ) {}
-        Surface(
-            shape = RoundedCornerShape(5.dp),
-            color = Color(0xFFD5C7A6),
-            modifier = Modifier
-                .fillMaxSize()
-                .offset(x = 1.5.dp, y = 2.dp)
-        ) {}
-        Surface(
-            shape = RoundedCornerShape(5.dp),
-            color = bgColor,
-            shadowElevation = 5.dp,
-            border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.75f)),
-            modifier = Modifier.fillMaxSize()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(2.dp)
-                    .border(0.6.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(3.dp)),
+                    .background(Color(0x99120A04))
+                    .clickable { onDismissCard() },
                 contentAlignment = Alignment.Center
             ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(iconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = labelFa,
-                            color = accentColor,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                drawnCard?.let { card ->
+                    val isChance = card.deck == TajerCardDeckType.CHANCE
+                    val bg = if (isChance) Color(0xFFFFF6DC) else Color(0xFFE7F0DA)
+                    val accent = if (isChance) Color(0xFF3E6B1E) else Color(0xFF8B5A12)
+                    val iconRes = if (isChance) R.drawable.ic_mp_chance_clover else R.drawable.ic_mp_chest_treasure
+
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Card3DFlip(
+                            isFaceUp = isCardFaceUp,
+                            modifier = Modifier
+                                .fillMaxWidth(0.84f)
+                                .clickable { onDismissCard() }
+                                .testTag("monopoly_drawn_card_flip"),
+                            backContent = {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = bg,
+                                    border = BorderStroke(2.5.dp, accent),
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(132.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(iconRes),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(50.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = if (isChance) "شانس" else "خزانه",
+                                            color = accent,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 15.sp
+                                        )
+                                    }
+                                }
+                            },
+                            frontContent = {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = bg,
+                                    border = BorderStroke(2.5.dp, accent),
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(132.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Image(
+                                                painter = painterResource(iconRes),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Text(
+                                                text = card.deck.labelFa,
+                                                color = accent,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = card.titleFa,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp,
+                                            color = TajerShahrPalette.InkDark,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = card.descriptionFa,
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
+                                            color = TajerShahrPalette.InkMuted,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                        )
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -1195,6 +1255,153 @@ private fun PhysicalDeckStack(
 }
 
 @Composable
+private fun HorizontalPhysicalDeckStack(
+    iconRes: Int,
+    bgTop: Color,
+    bgBottom: Color,
+    accentColor: Color,
+    iconBottomAligned: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        // Thick 3D deck cast shadow + stacked parchment card edges
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = 6.dp)
+                .background(Color(0x5A160B02), RoundedCornerShape(10.dp))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = 4.dp)
+                .background(Color(0xFF9C916F), RoundedCornerShape(9.dp))
+                .border(0.6.dp, Color(0xFF3E3520), RoundedCornerShape(9.dp))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = 2.dp)
+                .background(Color(0xFFDDD5B3), RoundedCornerShape(9.dp))
+                .border(0.5.dp, Color(0xFF6B6145), RoundedCornerShape(9.dp))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(9.dp))
+                .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
+                .border(1.4.dp, Color(0xFFECE6CB), RoundedCornerShape(9.dp))
+                .padding(5.dp)
+                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp)),
+            contentAlignment = if (iconBottomAligned) Alignment.BottomCenter else Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxHeight(if (iconBottomAligned) 0.56f else 0.72f)
+                    .padding(bottom = if (iconBottomAligned) 4.dp else 0.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdleDicePulseBox(
+    active: Boolean,
+    content: @Composable () -> Unit
+) {
+    val animationsEnabled = com.example.ui.components.LocalTabletopAnimationsEnabled.current
+    val pulseState: androidx.compose.runtime.State<Float>? =
+        if (active && animationsEnabled && !com.example.ui.motion.GamePacingConfig.instantForTests) {
+            val t = rememberInfiniteTransition(label = "mp_dice_idle_pulse")
+            t.animateFloat(
+                initialValue = 1.0f,
+                targetValue = 1.045f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 950, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "mp_dice_idle_scale"
+            )
+        } else {
+            null
+        }
+    // Read pulseState.value strictly inside graphicsLayer so DualDice3D and parent never recompose per frame.
+    Box(
+        modifier = Modifier.graphicsLayer {
+            val s = pulseState?.value ?: 1.0f
+            scaleX = s
+            scaleY = s
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun InnerRimOwnershipMarkers(
+    state: TajerShahrState,
+    playerIndexById: Map<String, Int>,
+    stageWidthDp: Dp,
+    stageHeightDp: Dp,
+    modifier: Modifier = Modifier
+) {
+    if (state.properties.isEmpty()) return
+    Box(modifier = modifier) {
+        val w = stageWidthDp
+        val h = stageHeightDp
+        val pinSize = 8.dp
+        val margin = 3.dp
+        state.properties.forEach { (tileIdx, ownership) ->
+            val pIdx = playerIndexById[ownership.ownerId] ?: return@forEach
+            val color = TajerShahrPalette.pawnColorForIndex(pIdx)
+            val xFrac: Float
+            val yFrac: Float
+            when (tileIdx) {
+                in 21..29 -> {
+                    xFrac = (tileIdx - 20.5f) / 9f
+                    yFrac = 0.025f
+                }
+                in 1..9 -> {
+                    xFrac = (9.5f - tileIdx) / 9f
+                    yFrac = 0.975f
+                }
+                in 11..19 -> {
+                    xFrac = 0.015f
+                    yFrac = (19.5f - tileIdx) / 9f
+                }
+                in 31..39 -> {
+                    xFrac = 0.985f
+                    yFrac = (tileIdx - 30.5f) / 9f
+                }
+                else -> return@forEach
+            }
+            val cx = (w * xFrac - pinSize / 2).coerceIn(margin, (w - pinSize - margin).coerceAtLeast(margin))
+            val cy = (h * yFrac - pinSize / 2).coerceIn(margin, (h - pinSize - margin).coerceAtLeast(margin))
+            Box(
+                modifier = Modifier
+                    .offset(x = cx, y = cy)
+                    .size(pinSize)
+                    .clip(CircleShape)
+                    .background(if (ownership.isMortgaged) color.copy(alpha = 0.45f) else color)
+                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+            )
+        }
+    }
+}
+
+private val CompactTileTextStyle = TextStyle(
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both
+    )
+)
+
+@Composable
 private fun TajerBoardTileCell(
     tile: TajerBoardTile,
     orientation: TileEdgeOrientation,
@@ -1202,6 +1409,9 @@ private fun TajerBoardTileCell(
     playerIndexById: Map<String, Int>,
     cellWidthDp: Dp,
     cellHeightDp: Dp,
+    selectionModeActive: Boolean = false,
+    highlightBadgeText: String? = null,
+    glowPulseState: androidx.compose.runtime.State<Float>? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1211,6 +1421,7 @@ private fun TajerBoardTileCell(
     val isPendingBuy = state.pendingBuyTileIndex == tile.index
     val groupColor = TajerShahrPalette.colorForGroup(tile.colorGroup)
     val isMortgaged = ownership?.isMortgaged == true
+    val isHighlighted = highlightBadgeText != null
 
     val bgColor = when {
         isMortgaged -> TajerShahrPalette.ParchmentMortgaged
@@ -1222,29 +1433,69 @@ private fun TajerBoardTileCell(
         else -> TajerShahrPalette.Parchment
     }
 
-    val borderColor = when {
+    val staticBorderColor = when {
         isPendingBuy -> TajerShahrPalette.ActiveGlow
         ownerColor != null -> ownerColor
-        else -> Color(0x664C3928)
+        else -> TajerShahrPalette.BoardGridLine
     }
 
     val isHorizontalStrip = orientation == TileEdgeOrientation.TOP_ROW || orientation == TileEdgeOrientation.BOTTOM_ROW
     val minSide = minOf(cellWidthDp, cellHeightDp)
-    val nameFontSp = computeTileLabelSize(tile.nameFa, isHorizontal = isHorizontalStrip, cellMinDp = minSide.value)
-    val priceFontSp = (minSide.value * 0.21f).coerceIn(5.4f, 7.6f).sp
+    val nameFontSp = computeTileLabelSize(tile.nameFa, isHorizontal = isHorizontalStrip, cellW = cellWidthDp.value, cellH = cellHeightDp.value)
+    val priceFontSp = (minSide.value * (if (isHorizontalStrip) 0.215f else 0.245f)).coerceIn(5.8f, 8.8f).sp
+    val tileAlpha = if (selectionModeActive && !isHighlighted) 0.42f else 1f
+
+    val tileBrush = remember(bgColor, isMortgaged, isHighlighted) {
+        if (isHighlighted) {
+            Brush.verticalGradient(listOf(Color(0xFFFFF8C5), Color(0xFFF6D97A)))
+        } else if (isMortgaged) {
+            Brush.verticalGradient(listOf(bgColor, bgColor))
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.lerp(bgColor, TajerShahrPalette.ParchmentBright, 0.28f),
+                    bgColor,
+                    androidx.compose.ui.graphics.lerp(bgColor, TajerShahrPalette.ParchmentDeep, 0.36f)
+                )
+            )
+        }
+    }
 
     Box(
         modifier = modifier
-            .background(bgColor)
-            .border(
-                width = if (isPendingBuy) 1.8.dp else if (ownerColor != null) 1.2.dp else 0.4.dp,
-                color = borderColor
+            .alpha(tileAlpha)
+            .background(tileBrush)
+            .then(
+                if (isHighlighted) {
+                    Modifier.drawWithContent {
+                        drawContent()
+                        val pulseAlpha = glowPulseState?.value ?: 1f
+                        val strokePx = 2.4.dp.toPx()
+                        drawRect(
+                            color = Color(0xFFFDE047).copy(alpha = pulseAlpha),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx)
+                        )
+                    }
+                } else {
+                    Modifier.border(
+                        width = when {
+                            isPendingBuy -> 2.0.dp
+                            ownerColor != null -> 1.5.dp
+                            else -> 0.9.dp
+                        },
+                        color = staticBorderColor
+                    )
+                }
             )
             .clickable(onClick = onClick)
             .testTag("tajer_tile_${tile.index}")
     ) {
         if (tile.type == TajerTileType.PROPERTY) {
-            val stripThickness = (minSide * 0.21f).coerceIn(5.5.dp, 8.5.dp)
+            val stripThickness = if (isHorizontalStrip) {
+                (cellHeightDp * 0.20f).coerceIn(4.8.dp, 8.2.dp)
+            } else {
+                (cellWidthDp * 0.16f).coerceIn(5.0.dp, 8.2.dp)
+            }
             val stripAlign = when (orientation) {
                 TileEdgeOrientation.TOP_ROW -> Alignment.BottomCenter
                 TileEdgeOrientation.BOTTOM_ROW -> Alignment.TopCenter
@@ -1268,7 +1519,8 @@ private fun TajerBoardTileCell(
                                 .width(stripThickness)
                         }
                     )
-                    .background(groupColor.copy(alpha = if (isMortgaged) 0.5f else 1f)),
+                    .background(groupColor.copy(alpha = if (isMortgaged) 0.5f else 1f))
+                    .border(0.5.dp, TajerShahrPalette.BoardGridLine),
                 contentAlignment = Alignment.Center
             ) {
                 if (ownership != null && ownership.level > 0) {
@@ -1279,7 +1531,7 @@ private fun TajerBoardTileCell(
                             .size(5.dp)
                             .clip(CircleShape)
                             .background(Color.White)
-                            .padding(0.9.dp)
+                            .padding(0.8.dp)
                             .clip(CircleShape)
                             .background(ownerColor)
                     )
@@ -1299,52 +1551,42 @@ private fun TajerBoardTileCell(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(contentPadding)
-                        .padding(horizontal = 0.8.dp, vertical = 0.8.dp),
+                        .padding(horizontal = 1.dp, vertical = 1.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.SpaceEvenly
                 ) {
                     Text(
                         text = tile.nameFa,
                         fontSize = nameFontSp,
-                        lineHeight = (nameFontSp.value + 1.1f).sp,
+                        lineHeight = (nameFontSp.value + 0.6f).sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isMortgaged) Color(0xFF5A5449) else TajerShahrPalette.InkDark,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Visible,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        style = CompactTileTextStyle
                     )
                     if (!isMortgaged) {
-                        Spacer(modifier = Modifier.height(0.8.dp))
                         Text(
                             text = formatDollarFa(tile.price),
                             fontSize = priceFontSp,
-                            lineHeight = (priceFontSp.value + 0.5f).sp,
+                            lineHeight = (priceFontSp.value + 0.4f).sp,
                             fontWeight = FontWeight.Black,
                             color = TajerShahrPalette.PriceGreen,
                             maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            softWrap = false,
+                            style = CompactTileTextStyle
                         )
                     }
                 }
-            }
-
-            // Ownership pin mark on outer corner when owned
-            if (ownerColor != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(1.dp)
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(ownerColor)
-                )
             }
         } else {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 SpecialOrCornerTileContent(
                     tile = tile,
-                    cellMinDp = minSide.value,
+                    cellWidthDp = cellWidthDp.value,
+                    cellHeightDp = cellHeightDp.value,
                     isHorizontal = isHorizontalStrip,
                     ownerColor = ownerColor,
                     isMortgaged = isMortgaged
@@ -1352,8 +1594,29 @@ private fun TajerBoardTileCell(
             }
         }
 
-        // Diagonal red stamp on mortgaged tiles
-        if (isMortgaged) {
+        // Floating golden action badge when in Direct-on-Board Selection Mode
+        if (highlightBadgeText != null) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .background(Color(0xEE1A1107), RoundedCornerShape(4.dp))
+                        .border(0.9.dp, Color(0xFFFDE047), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 2.5.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = highlightBadgeText,
+                        fontSize = 5.2.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFFFEF08A),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = CompactTileTextStyle
+                    )
+                }
+            }
+        } else if (isMortgaged) {
+            // Diagonal red stamp on mortgaged tiles
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Box(
                     modifier = Modifier
@@ -1364,11 +1627,12 @@ private fun TajerBoardTileCell(
                 ) {
                     Text(
                         text = "در رهن",
-                        fontSize = 5.5.sp,
+                        fontSize = 5.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
             }
@@ -1376,24 +1640,18 @@ private fun TajerBoardTileCell(
     }
 }
 
-private fun computeTileLabelSize(name: String, isHorizontal: Boolean, cellMinDp: Float): TextUnit {
+private fun computeTileLabelSize(name: String, isHorizontal: Boolean, cellW: Float, cellH: Float): TextUnit {
     val len = name.length
-    val base = if (isHorizontal) {
-        when {
-            len >= 11 -> cellMinDp * 0.145f
-            len >= 8 -> cellMinDp * 0.165f
-            len >= 6 -> cellMinDp * 0.195f
-            else -> cellMinDp * 0.225f
-        }
-    } else {
-        when {
-            len >= 11 -> cellMinDp * 0.165f
-            len >= 8 -> cellMinDp * 0.185f
-            len >= 6 -> cellMinDp * 0.215f
-            else -> cellMinDp * 0.24f
-        }
+    val baseW = if (isHorizontal) cellW * 0.21f else cellW * 0.16f
+    val baseH = if (isHorizontal) cellH * 0.19f else cellH * 0.26f
+    val raw = minOf(baseW, baseH)
+    val scaled = when {
+        len >= 12 -> raw * 0.72f
+        len >= 9 -> raw * 0.80f
+        len >= 7 -> raw * 0.90f
+        else -> raw
     }
-    return base.coerceIn(4.6f, 7.6f).sp
+    return scaled.coerceIn(4.8f, 7.8f).sp
 }
 
 @Composable
@@ -1401,10 +1659,10 @@ private fun BuildingSprites(level: Int, horizontal: Boolean) {
     val isHotel = level >= TajerShahrConstants.MAX_BUILDING_LEVEL
     if (isHotel) {
         Image(
-            painter = painterResource(R.drawable.ic_mp_hotel),
+            painter = painterResource(R.drawable.ic_mp_hotel_3d),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(if (horizontal) 9.dp else 8.dp)
+            modifier = Modifier.size(if (horizontal) 9.5.dp else 8.5.dp)
         )
     } else if (horizontal) {
         Row(
@@ -1413,10 +1671,10 @@ private fun BuildingSprites(level: Int, horizontal: Boolean) {
         ) {
             repeat(level.coerceAtMost(4)) {
                 Image(
-                    painter = painterResource(R.drawable.ic_mp_house),
+                    painter = painterResource(R.drawable.ic_mp_house_3d),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(6.8.dp)
+                    modifier = Modifier.size(7.2.dp)
                 )
             }
         }
@@ -1427,10 +1685,10 @@ private fun BuildingSprites(level: Int, horizontal: Boolean) {
         ) {
             repeat(level.coerceAtMost(4)) {
                 Image(
-                    painter = painterResource(R.drawable.ic_mp_house),
+                    painter = painterResource(R.drawable.ic_mp_house_3d),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(6.8.dp)
+                    modifier = Modifier.size(7.2.dp)
                 )
             }
         }
@@ -1440,105 +1698,132 @@ private fun BuildingSprites(level: Int, horizontal: Boolean) {
 @Composable
 private fun SpecialOrCornerTileContent(
     tile: TajerBoardTile,
-    cellMinDp: Float,
+    cellWidthDp: Float,
+    cellHeightDp: Float,
     isHorizontal: Boolean,
     ownerColor: Color?,
     isMortgaged: Boolean
 ) {
-    val iconSize = (cellMinDp * if (tile.type in setOf(TajerTileType.JAIL, TajerTileType.FREE_PARKING, TajerTileType.GO_TO_JAIL)) 0.56f else 0.42f)
-        .coerceIn(10f, 24f).dp
-    val labelSp = computeTileLabelSize(tile.nameFa, isHorizontal = isHorizontal, cellMinDp = cellMinDp)
-    val priceSp = (cellMinDp * 0.19f).coerceIn(5.2f, 7.2f).sp
+    val cellMinDp = minOf(cellWidthDp, cellHeightDp)
+    val labelSp = computeTileLabelSize(tile.nameFa, isHorizontal = isHorizontal, cellW = cellWidthDp, cellH = cellHeightDp)
+    val priceSp = (cellMinDp * (if (isHorizontal) 0.18f else 0.21f)).coerceIn(4.8f, 7.6f).sp
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(1.dp),
+                .padding(horizontal = 1.dp, vertical = 1.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             when (tile.type) {
                 TajerTileType.START -> {
-                    Text(
-                        text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.22f).coerceIn(6.5f, 8.8f).sp,
-                        fontWeight = FontWeight.Black,
-                        color = TajerShahrPalette.StartRed,
-                        maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = TajerShahrPalette.StartRed,
-                        modifier = Modifier.size((cellMinDp * 0.36f).coerceIn(11f, 16f).dp)
-                    )
-                    Text(
-                        text = "+$${PersianDigits.format(TajerShahrConstants.GO_SALARY)}",
-                        fontSize = priceSp,
-                        fontWeight = FontWeight.Black,
-                        color = TajerShahrPalette.PriceGreen,
-                        maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(top = 1.dp, bottom = 1.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Top
+                    ) {
+                        Text(
+                            text = tile.nameFa,
+                            fontSize = (cellMinDp * 0.20f).coerceIn(6.2f, 8.6f).sp,
+                            fontWeight = FontWeight.Black,
+                            color = TajerShahrPalette.StartRed,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = CompactTileTextStyle
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                tint = TajerShahrPalette.StartRed,
+                                modifier = Modifier.size((cellMinDp * 0.21f).coerceIn(7.5f, 12f).dp)
+                            )
+                            Text(
+                                text = "+$${PersianDigits.format(TajerShahrConstants.GO_SALARY)}",
+                                fontSize = (cellMinDp * 0.19f).coerceIn(5.5f, 8.0f).sp,
+                                fontWeight = FontWeight.Black,
+                                color = TajerShahrPalette.PriceGreen,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = CompactTileTextStyle
+                            )
+                        }
+                    }
                 }
                 TajerTileType.JAIL -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_jail_corner),
+                        painter = painterResource(R.drawable.ic_mp_jail_prisoner),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.82f)
                     )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.18f).coerceIn(5.4f, 7.2f).sp,
+                        fontSize = (cellMinDp * 0.17f).coerceIn(5.2f, 7.6f).sp,
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.InkDark,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.FREE_PARKING -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_parking),
+                        painter = painterResource(R.drawable.ic_mp_free_parking),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.80f)
                     )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.16f).coerceIn(5.0f, 6.8f).sp,
+                        fontSize = (cellMinDp * 0.145f).coerceIn(4.6f, 6.4f).sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF1D4ED8),
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.GO_TO_JAIL -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_judge),
+                        painter = painterResource(R.drawable.ic_mp_go_to_jail_police),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size((cellMinDp * 0.44f).coerceIn(11f, 20f).dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.82f)
                     )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.125f).coerceIn(4.4f, 5.9f).sp,
-                        lineHeight = (cellMinDp * 0.145f).coerceIn(5.0f, 6.6f).sp,
+                        fontSize = (cellMinDp * 0.14f).coerceIn(4.6f, 6.2f).sp,
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.DangerRed,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        maxLines = 1,
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.CHANCE -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_clover),
+                        painter = painterResource(R.drawable.ic_mp_chance_clover),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.76f)
                     )
                     Text(
                         text = tile.nameFa,
@@ -1546,15 +1831,18 @@ private fun SpecialOrCornerTileContent(
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.ChanceCardAccent,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.TREASURY -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_chest),
+                        painter = painterResource(R.drawable.ic_mp_chest_treasure),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.76f)
                     )
                     Text(
                         text = tile.nameFa,
@@ -1562,46 +1850,34 @@ private fun SpecialOrCornerTileContent(
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.ChestCardAccent,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.TAX -> {
-                    if (tile.index == 4) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_mp_tax_bag),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size((cellMinDp * 0.34f).coerceIn(9f, 15f).dp)
-                        )
+                    val taxIconRes = if (tile.nameFa.contains("ویژه") || tile.index >= 30) {
+                        R.drawable.ic_mp_tax_luxury
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .size((cellMinDp * 0.34f).coerceIn(9f, 14f).dp)
-                                .background(
-                                    Brush.radialGradient(listOf(Color(0xFFFEF08A), Color(0xFFD97706))),
-                                    CircleShape
-                                )
-                                .border(0.8.dp, Color(0xFF78350F), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "$",
-                                fontSize = (cellMinDp * 0.22f).coerceIn(6.5f, 9.5f).sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF451A03),
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                            )
-                        }
+                        R.drawable.ic_mp_tax_income
                     }
+                    Image(
+                        painter = painterResource(taxIconRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.72f)
+                    )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.13f).coerceIn(4.2f, 5.6f).sp,
-                        lineHeight = (cellMinDp * 0.145f).coerceIn(4.8f, 6.1f).sp,
+                        fontSize = (cellMinDp * 0.135f).coerceIn(4.4f, 5.8f).sp,
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.InkDark,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = CompactTileTextStyle
                     )
                     Text(
                         text = formatDollarFa(tile.taxAmount),
@@ -1609,25 +1885,29 @@ private fun SpecialOrCornerTileContent(
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.DangerRed,
                         maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        softWrap = false,
+                        style = CompactTileTextStyle
                     )
                 }
                 TajerTileType.STATION -> {
                     Image(
-                        painter = painterResource(R.drawable.ic_mp_train),
+                        painter = painterResource(R.drawable.ic_mp_station_train),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size((cellMinDp * 0.36f).coerceIn(9f, 16f).dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.78f)
                     )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.135f).coerceIn(4.3f, 5.8f).sp,
-                        lineHeight = (cellMinDp * 0.15f).coerceIn(4.8f, 6.3f).sp,
+                        fontSize = (cellMinDp * 0.135f).coerceIn(4.4f, 5.8f).sp,
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.InkDark,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = CompactTileTextStyle
                     )
                     if (!isMortgaged) {
                         Text(
@@ -1636,28 +1916,32 @@ private fun SpecialOrCornerTileContent(
                             fontWeight = FontWeight.Black,
                             color = TajerShahrPalette.PriceGreen,
                             maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            softWrap = false,
+                            style = CompactTileTextStyle
                         )
                     }
                 }
                 TajerTileType.UTILITY -> {
                     Image(
                         painter = painterResource(
-                            if (tile.nameFa.contains("برق")) R.drawable.ic_mp_bulb else R.drawable.ic_mp_water
+                            if (tile.nameFa.contains("برق")) R.drawable.ic_mp_utility_electric else R.drawable.ic_mp_utility_water
                         ),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(0.72f)
                     )
                     Text(
                         text = tile.nameFa,
-                        fontSize = (cellMinDp * 0.15f).coerceIn(4.7f, 6.1f).sp,
-                        lineHeight = (cellMinDp * 0.165f).coerceIn(5.2f, 6.6f).sp,
+                        fontSize = (cellMinDp * 0.135f).coerceIn(4.4f, 5.8f).sp,
                         fontWeight = FontWeight.Black,
                         color = TajerShahrPalette.InkDark,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = CompactTileTextStyle
                     )
                     if (!isMortgaged) {
                         Text(
@@ -1666,7 +1950,8 @@ private fun SpecialOrCornerTileContent(
                             fontWeight = FontWeight.Black,
                             color = TajerShahrPalette.PriceGreen,
                             maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            softWrap = false,
+                            style = CompactTileTextStyle
                         )
                     }
                 }
@@ -1679,7 +1964,7 @@ private fun SpecialOrCornerTileContent(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(1.dp)
-                    .size(4.5.dp)
+                    .size(4.dp)
                     .clip(CircleShape)
                     .background(ownerColor)
                     .border(0.5.dp, Color.White, CircleShape)
@@ -1770,7 +2055,7 @@ fun TajerTitleDeedCard(
                             DeedRentRow(
                                 label = "با ${PersianDigits.format(lvl)} خانه",
                                 amount = rents.getOrElse(lvl) { 0 },
-                                iconRes = R.drawable.ic_mp_house,
+                                iconRes = R.drawable.ic_mp_house_3d,
                                 iconCount = lvl,
                                 compact = compact
                             )
@@ -1778,7 +2063,7 @@ fun TajerTitleDeedCard(
                         DeedRentRow(
                             label = "با هتل",
                             amount = rents.getOrElse(5) { 0 },
-                            iconRes = R.drawable.ic_mp_hotel,
+                            iconRes = R.drawable.ic_mp_hotel_3d,
                             iconCount = 1,
                             compact = compact
                         )
@@ -1812,7 +2097,7 @@ fun TajerTitleDeedCard(
 
                     TajerTileType.STATION -> {
                         Image(
-                            painter = painterResource(R.drawable.ic_mp_train),
+                            painter = painterResource(R.drawable.ic_mp_station_train),
                             contentDescription = null,
                             modifier = Modifier.size(if (compact) 28.dp else 36.dp)
                         )
@@ -1839,7 +2124,7 @@ fun TajerTitleDeedCard(
 
                     TajerTileType.UTILITY -> {
                         Image(
-                            painter = painterResource(if (tile.nameFa.contains("برق")) R.drawable.ic_mp_bulb else R.drawable.ic_mp_water),
+                            painter = painterResource(if (tile.nameFa.contains("برق")) R.drawable.ic_mp_utility_electric else R.drawable.ic_mp_utility_water),
                             contentDescription = null,
                             modifier = Modifier.size(if (compact) 28.dp else 36.dp)
                         )
@@ -1951,42 +2236,63 @@ fun MiniTradeDeedCard(
         modifier = modifier
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .background(barColor.copy(alpha = if (isMortgaged) 0.45f else 1f))
-                )
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = tile.nameFa,
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        color = TajerShahrPalette.InkDark,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Visible,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .background(barColor.copy(alpha = if (isMortgaged) 0.45f else 1f))
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (isMortgaged) "در رهن" else formatDollarFa(tile.price),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isMortgaged) TajerShahrPalette.DangerRed else TajerShahrPalette.PriceGreen,
-                        maxLines = 1,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = tile.nameFa,
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            color = TajerShahrPalette.InkDark,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Visible,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (isMortgaged) "در رهن" else formatDollarFa(tile.price),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isMortgaged) TajerShahrPalette.DangerRed else TajerShahrPalette.PriceGreen,
+                            maxLines = 1,
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        )
+                    }
+                }
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF16A34A))
+                            .border(1.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SwapHoriz,
+                            contentDescription = "انتخاب شده برای معامله",
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
                 }
             }
         }

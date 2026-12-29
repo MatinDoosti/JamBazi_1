@@ -25,13 +25,13 @@ internal class SessionBotCoordinator(
     }
 
     @Volatile
-    private var animationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL
+    private var animationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW
 
     @Volatile
     private var botDifficulty: BotDifficulty = BotDifficulty.MEDIUM
 
     @Volatile
-    private var thinkDelayMs: Long = GameAnimationSpeed.NORMAL.botDelayAfterDropMs()
+    private var thinkDelayMs: Long = GameAnimationSpeed.SLOW.botDelayAfterDropMs()
 
     @Volatile
     private var isPaused: Boolean = false

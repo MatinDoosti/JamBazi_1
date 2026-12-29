@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -86,6 +88,7 @@ import com.example.ui.components.shellBrassBorderBrush
 import com.example.ui.components.shellSalonDarkColorScheme
 import com.example.ui.components.shellTightTextStyle
 import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PlayingCardIvoryFace
 import com.example.ui.theme.PlayingCardIvoryRim
@@ -108,8 +111,10 @@ fun SettingsScreen(
     onHapticsToggled: (Boolean) -> Unit = {},
     tabletopAnimationsEnabled: Boolean = true,
     onTabletopAnimationsToggled: (Boolean) -> Unit = {},
-    animationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL,
+    animationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW,
     onAnimationSpeedSelected: (GameAnimationSpeed) -> Unit = {},
+    gameSpeedPercent: Int = animationSpeed.toDefaultPercent(),
+    onGameSpeedPercentSelected: ((Int) -> Unit)? = null,
     cardBackStyle: CardBackStyle = CardBackStyle.CLASSIC_RED,
     onCardBackStyleSelected: (CardBackStyle) -> Unit = {},
     chaharBargTableStyle: ChaharBargTableStyle = ChaharBargTableStyle.NAVY_TERMEH,
@@ -316,10 +321,14 @@ fun SettingsScreen(
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             AnimationSpeedControlRow(
-                                selectedSpeed = animationSpeed,
-                                onSpeedSelected = {
+                                speedPercent = GamePacingConfig.clampSpeedPercent(gameSpeedPercent),
+                                onSpeedPercentSelected = { pct ->
                                     haptics.lightTap()
-                                    onAnimationSpeedSelected(it)
+                                    if (onGameSpeedPercentSelected != null) {
+                                        onGameSpeedPercentSelected(pct)
+                                    } else {
+                                        onAnimationSpeedSelected(GameAnimationSpeed.fromSpeedPercent(pct))
+                                    }
                                 }
                             )
                         }
@@ -658,13 +667,14 @@ private fun SettingsToggleRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimationSpeedControlRow(
-    selectedSpeed: GameAnimationSpeed,
-    onSpeedSelected: (GameAnimationSpeed) -> Unit
+    speedPercent: Int,
+    onSpeedPercentSelected: (Int) -> Unit
 ) {
-    val speedEntries = GameAnimationSpeed.entries
-    val selectedIndex = speedEntries.indexOf(selectedSpeed).coerceAtLeast(0).toFloat()
+    val clamped = GamePacingConfig.clampSpeedPercent(speedPercent)
+    val speedLabel = GamePacingConfig.speedPresetLabelFa(clamped)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -679,47 +689,52 @@ private fun AnimationSpeedControlRow(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "سرعت بازی و پخش کارت",
+                    text = "سرعت بازی و انیمیشن‌ها (همه ۲۴ بازی)",
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = "سرعت پخش کارت‌ها، پرواز به میز و مکث حریف هوشمند: ${selectedSpeed.titleFa}",
+                    text = "${PersianDigits.format(clamped)}٪ — $speedLabel (پخش کارت، تاس، پرش مهره و مکث ربات)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         Slider(
-            value = selectedIndex,
+            value = clamped.toFloat(),
             onValueChange = { raw ->
-                val idx = raw.roundToInt().coerceIn(0, speedEntries.lastIndex)
-                onSpeedSelected(speedEntries[idx])
+                onSpeedPercentSelected(GamePacingConfig.clampSpeedPercent(raw.roundToInt()))
             },
-            valueRange = 0f..speedEntries.lastIndex.toFloat(),
-            steps = (speedEntries.size - 2).coerceAtLeast(0),
+            valueRange = GamePacingConfig.MIN_SPEED_PERCENT.toFloat()..GamePacingConfig.MAX_SPEED_PERCENT.toFloat(),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_animation_speed_slider")
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            speedEntries.forEach { speed ->
+            GamePacingConfig.SPEED_PRESETS.forEach { (presetPct, labelFa) ->
+                val chipTag = when (presetPct) {
+                    50 -> "settings_speed_SLOW"
+                    100 -> "settings_speed_NORMAL"
+                    200 -> "settings_speed_FAST"
+                    else -> "settings_speed_percent_$presetPct"
+                }
                 FilterChip(
-                    selected = speed == selectedSpeed,
-                    onClick = { onSpeedSelected(speed) },
+                    selected = clamped == presetPct,
+                    onClick = { onSpeedPercentSelected(presetPct) },
                     label = {
                         Text(
-                            text = speed.titleFa,
+                            text = "$labelFa (${PersianDigits.format(presetPct)}٪)",
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
                         )
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .widthIn(min = 48.dp)
                         .heightIn(min = 48.dp)
-                        .testTag("settings_speed_${speed.wireCode}")
+                        .testTag(chipTag)
                 )
             }
         }

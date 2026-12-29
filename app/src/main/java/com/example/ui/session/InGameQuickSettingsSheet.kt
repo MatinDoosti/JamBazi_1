@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -68,12 +70,16 @@ import com.example.game.chaharbarg.ChaharBargConstants
 import com.example.game.haftkhabis.HaftKhabisConstants
 import com.example.game.hokm.HokmConstants
 import com.example.game.uno.UnoConstants
+import com.example.core.util.PersianDigits
 import com.example.ui.carddeck.CardBackPatternCanvas
 import com.example.ui.components.GameQuickGuideSheet
+import com.example.ui.components.LocalOnGameSpeedPercentChange
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
+import kotlin.math.roundToInt
 
 /**
  * پنل سریع تنظیمات در میانه بازی و لابی (سرعت بازی، سطح هوش مصنوعی، تم میز، پشت کارت، خوانایی کارت، صدا و ویبره).
@@ -197,30 +203,63 @@ fun InGameQuickSettingsSheet(
                     HorizontalDivider()
                 }
 
-                // ۱. سرعت بازی (مقیاس هم‌زمان انیمیشن‌ها و ریتم ربات‌ها)
-                QuickSectionHeader(icon = Icons.Filled.Speed, title = "سرعت بازی")
-                Row(
+                // ۱. سرعت بازی (مقیاس پیوسته ۱۵٪ تا ۲۰۰٪ + پیش‌تنظیم‌های خوانا روی همه ۲۴ بازی)
+                val onSpeedPercentChange = LocalOnGameSpeedPercentChange.current
+                val currentSpeedPercent = GamePacingConfig.clampSpeedPercent(prefs.gameSpeedPercent)
+                val speedLabel = GamePacingConfig.speedPresetLabelFa(currentSpeedPercent)
+                QuickSectionHeader(
+                    icon = Icons.Filled.Speed,
+                    title = "سرعت بازی: ${PersianDigits.format(currentSpeedPercent)}٪ — $speedLabel"
+                )
+                Slider(
+                    value = currentSpeedPercent.toFloat(),
+                    onValueChange = { raw ->
+                        val pct = GamePacingConfig.clampSpeedPercent(raw.roundToInt())
+                        if (onSpeedPercentChange != null) {
+                            onSpeedPercentChange(pct)
+                        } else {
+                            onAnimationSpeedSelected(GameAnimationSpeed.fromSpeedPercent(pct))
+                        }
+                    },
+                    valueRange = GamePacingConfig.MIN_SPEED_PERCENT.toFloat()..GamePacingConfig.MAX_SPEED_PERCENT.toFloat(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_settings_speed_slider")
+                )
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    GameAnimationSpeed.entries.forEach { speed ->
+                    GamePacingConfig.SPEED_PRESETS.forEach { (presetPct, labelFa) ->
+                        val chipTag = when (presetPct) {
+                            50 -> "quick_settings_speed_SLOW"
+                            100 -> "quick_settings_speed_NORMAL"
+                            200 -> "quick_settings_speed_FAST"
+                            else -> "quick_settings_speed_percent_$presetPct"
+                        }
+                        val isSelected = currentSpeedPercent == presetPct
                         FilterChip(
-                            selected = prefs.animationSpeed == speed,
+                            selected = isSelected,
                             onClick = {
                                 playSoftTap()
-                                onAnimationSpeedSelected(speed)
+                                if (onSpeedPercentChange != null) {
+                                    onSpeedPercentChange(presetPct)
+                                } else {
+                                    onAnimationSpeedSelected(GameAnimationSpeed.fromSpeedPercent(presetPct))
+                                }
                             },
                             label = {
                                 Text(
-                                    text = speed.titleFa,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "$labelFa (${PersianDigits.format(presetPct)}٪)",
+                                    style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
                                 )
                             },
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 48.dp)
                                 .heightIn(min = 48.dp)
-                                .testTag("quick_settings_speed_${speed.wireCode}")
+                                .testTag(chipTag)
                         )
                     }
                 }

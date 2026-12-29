@@ -33,12 +33,16 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.CardBackStyle
 import com.example.domain.model.ChaharBargTableStyle
 import com.example.domain.model.GameAnimationSpeed
+import com.example.ui.motion.GamePacingConfig
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 val LocalTabletopAnimationsEnabled = staticCompositionLocalOf { true }
-val LocalGameAnimationSpeed = staticCompositionLocalOf { GameAnimationSpeed.NORMAL }
+val LocalGameAnimationSpeed = staticCompositionLocalOf { GameAnimationSpeed.SLOW }
+val LocalGameSpeedPercent = staticCompositionLocalOf { GamePacingConfig.DEFAULT_SPEED_PERCENT }
+val LocalGameSpeedScale = staticCompositionLocalOf { GamePacingConfig.DEFAULT_SPEED_PERCENT / 100f }
+val LocalOnGameSpeedPercentChange = staticCompositionLocalOf<((Int) -> Unit)?> { null }
 val LocalCardBackStyle = staticCompositionLocalOf { CardBackStyle.CLASSIC_RED }
 val LocalChaharBargTableStyle = staticCompositionLocalOf { ChaharBargTableStyle.CRIMSON_CARPET }
 

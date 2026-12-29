@@ -78,9 +78,9 @@ class TajerShahrStrategicBotTest {
         assertTrue("Expected Hard early reserve < Easy early reserve ($earlyHard vs $earlyEasy)", earlyHard < earlyEasy)
         assertTrue("Expected Medium early reserve < Easy early reserve ($earlyMedium vs $earlyEasy)", earlyMedium < earlyEasy)
 
-        // Place developed Orange monopoly right ahead of p1 (position 10 -> 16, 18, 19 at level 3)
-        val dangerProps = fillBoardExcept(setOf(1, 3)) + mapOf(
-            16 to TajerPropertyOwnership("p2", level = 3),
+        // Place developed Emerald monopoly right ahead of p1 (position 10 -> 17, 18, 19 at level 3)
+        val dangerProps = fillBoardExcept(setOf(2, 3)) + mapOf(
+            17 to TajerPropertyOwnership("p2", level = 3),
             18 to TajerPropertyOwnership("p2", level = 3),
             19 to TajerPropertyOwnership("p2", level = 3)
         )
@@ -112,8 +112,8 @@ class TajerShahrStrategicBotTest {
     @Test
     fun strategicValuation_ranksOrangeAboveBrown_andCompletionAboveBlockAboveStandalone() {
         val state = baseState(playerCount = 2)
-        val orangeTile = TajerShahrBoardAndDecks.tileAt(16) // Kashan (180, ORANGE)
-        val brownTile = TajerShahrBoardAndDecks.tileAt(1)   // Rasht (60, BROWN)
+        val orangeTile = TajerShahrBoardAndDecks.tileAt(31) // Shiraz (300, ORANGE)
+        val brownTile = TajerShahrBoardAndDecks.tileAt(7)   // Zahedan (100, BROWN)
 
         assertTrue(
             TajerShahrBotValuation.colorGroupTrafficMultiplier(TajerColorGroup.ORANGE) >
@@ -125,25 +125,25 @@ class TajerShahrStrategicBotTest {
         val brownRatio = TajerShahrBot.evaluateTileStrategicValue(state, brownTile, "p1", BotDifficulty.HARD).toDouble() / brownTile.price
         assertTrue("Expected Orange ROI ratio > Brown ROI ratio", orangeRatio > brownRatio)
 
-        // Standalone vs Blocking vs Completing on tile 19 (Yazd, ORANGE)
-        val yazd = TajerShahrBoardAndDecks.tileAt(19)
-        val standalone = TajerShahrBot.evaluateTileStrategicValue(state, yazd, "p1", BotDifficulty.HARD)
+        // Standalone vs Blocking vs Completing on tile 33 (Isfahan, ORANGE)
+        val isfahan = TajerShahrBoardAndDecks.tileAt(33)
+        val standalone = TajerShahrBot.evaluateTileStrategicValue(state, isfahan, "p1", BotDifficulty.HARD)
 
         val blockState = state.copy(
             properties = mapOf(
-                16 to TajerPropertyOwnership("p2"),
-                18 to TajerPropertyOwnership("p2")
+                31 to TajerPropertyOwnership("p2"),
+                32 to TajerPropertyOwnership("p2")
             )
         )
-        val blocking = TajerShahrBot.evaluateTileStrategicValue(blockState, yazd, "p1", BotDifficulty.HARD)
+        val blocking = TajerShahrBot.evaluateTileStrategicValue(blockState, isfahan, "p1", BotDifficulty.HARD)
 
         val completeState = state.copy(
             properties = mapOf(
-                16 to TajerPropertyOwnership("p1"),
-                18 to TajerPropertyOwnership("p1")
+                31 to TajerPropertyOwnership("p1"),
+                32 to TajerPropertyOwnership("p1")
             )
         )
-        val completing = TajerShahrBot.evaluateTileStrategicValue(completeState, yazd, "p1", BotDifficulty.HARD)
+        val completing = TajerShahrBot.evaluateTileStrategicValue(completeState, isfahan, "p1", BotDifficulty.HARD)
 
         assertTrue("Blocking ($blocking) must beat standalone ($standalone)", blocking > standalone)
         assertTrue("Completing ($completing) must beat blocking ($blocking)", completing > blocking)
@@ -157,11 +157,11 @@ class TajerShahrStrategicBotTest {
         )
         assertTrue("Station synergy must raise valuation ($stPair vs $stAlone)", stPair > stAlone)
 
-        val util28 = TajerShahrBoardAndDecks.tileAt(28)
-        val utilAlone = TajerShahrBot.evaluateTileStrategicValue(state, util28, "p1", BotDifficulty.HARD)
+        val util26 = TajerShahrBoardAndDecks.tileAt(26)
+        val utilAlone = TajerShahrBot.evaluateTileStrategicValue(state, util26, "p1", BotDifficulty.HARD)
         val utilPair = TajerShahrBot.evaluateTileStrategicValue(
-            state.copy(properties = mapOf(12 to TajerPropertyOwnership("p1"))),
-            util28, "p1", BotDifficulty.HARD
+            state.copy(properties = mapOf(14 to TajerPropertyOwnership("p1"))),
+            util26, "p1", BotDifficulty.HARD
         )
         assertTrue("Utility pair synergy must raise valuation ($utilPair vs $utilAlone)", utilPair > utilAlone)
     }
@@ -174,37 +174,37 @@ class TajerShahrStrategicBotTest {
     fun buyAndAuction_hardStretchesForMonopolyAndAvoidsOverpayingLowValueLots() {
         val base = baseState(playerCount = 2)
 
-        // Low cash (210) on Yazd (price 200): completing Orange monopoly -> HARD still buys!
+        // Low cash (330) on Isfahan (price 320): completing Orange monopoly -> HARD still buys!
         val buyCompleteState = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_BUY_DECISION,
-                pendingBuyTileIndex = 19,
+                pendingBuyTileIndex = 33,
                 properties = mapOf(
-                    16 to TajerPropertyOwnership("p1"),
-                    18 to TajerPropertyOwnership("p1")
+                    31 to TajerPropertyOwnership("p1"),
+                    32 to TajerPropertyOwnership("p1")
                 )
             ),
             "p1"
-        ) { it.copy(cash = 210, position = 19) }
+        ) { it.copy(cash = 330, position = 33) }
         assertEquals(TajerShahrCommand.BuyProperty, TajerShahrBot.chooseCommand(buyCompleteState, "p1", BotDifficulty.HARD))
 
-        // Low cash (210) on single utility (tile 12, price 150): cashAfter=60 < reserve+80 -> HARD sends to auction
+        // Low cash (210) on single utility (tile 14, price 150): cashAfter=60 < reserve+80 -> HARD sends to auction
         val buyUtilTight = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_BUY_DECISION,
-                pendingBuyTileIndex = 12,
+                pendingBuyTileIndex = 14,
                 properties = emptyMap()
             ),
             "p1"
-        ) { it.copy(cash = 210, position = 12) }
+        ) { it.copy(cash = 210, position = 14) }
         assertEquals(TajerShahrCommand.StartAuction, TajerShahrBot.chooseCommand(buyUtilTight, "p1", BotDifficulty.HARD))
 
-        // Auction anti-overpay: Rasht (tile 1, BROWN, price 60) already at bid 80 -> HARD passes!
+        // Auction anti-overpay: Rasht (tile 2, ROYAL_BLUE, price 50) already at bid 80 -> HARD passes!
         val lowValueAuction = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_AUCTION,
                 pendingAuction = TajerAuctionState(
-                    tileIndex = 1,
+                    tileIndex = 2,
                     currentBid = 80,
                     highestBidderId = "p2",
                     activeBidderIds = listOf("p1", "p2"),
@@ -215,17 +215,17 @@ class TajerShahrStrategicBotTest {
         ) { it.copy(cash = 1000) }
         assertEquals(TajerShahrCommand.PassAuction, TajerShahrBot.chooseCommand(lowValueAuction, "p1", BotDifficulty.HARD))
 
-        // Auction stretch: Yazd (tile 19, ORANGE, price 200) completes HARD monopoly -> bids even above face value (260 -> 285)!
+        // Auction stretch: Isfahan (tile 33, ORANGE, price 320) completes HARD monopoly -> bids even above face value (380 -> 405)!
         val monopolyAuction = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_AUCTION,
                 properties = mapOf(
-                    16 to TajerPropertyOwnership("p1"),
-                    18 to TajerPropertyOwnership("p1")
+                    31 to TajerPropertyOwnership("p1"),
+                    32 to TajerPropertyOwnership("p1")
                 ),
                 pendingAuction = TajerAuctionState(
-                    tileIndex = 19,
-                    currentBid = 260,
+                    tileIndex = 33,
+                    currentBid = 380,
                     highestBidderId = "p2",
                     activeBidderIds = listOf("p1", "p2"),
                     currentBidderIndex = 0
@@ -246,40 +246,40 @@ class TajerShahrStrategicBotTest {
     fun tradeEvaluation_rejectsGiftingRivalMonopolyAndAcceptsMutuallyBeneficialSwap() {
         val base = baseState(playerCount = 2)
 
-        // p2 holds two Orange tiles (16, 18) and offers just 220 cash for Yazd (19, price 200) -> completes p2's Orange monopoly!
+        // p2 holds two Orange tiles (31, 32) and offers just 340 cash for Isfahan (33, price 320) -> completes p2's Orange monopoly!
         val giftOffer = base.copy(
             phase = TajerTurnPhase.AWAITING_TRADE_RESPONSE,
             properties = mapOf(
-                16 to TajerPropertyOwnership("p2"),
-                18 to TajerPropertyOwnership("p2"),
-                19 to TajerPropertyOwnership("p1")
+                31 to TajerPropertyOwnership("p2"),
+                32 to TajerPropertyOwnership("p2"),
+                33 to TajerPropertyOwnership("p1")
             ),
             pendingTrade = TajerTradeOffer(
                 proposerId = "p2",
                 targetPlayerId = "p1",
                 offeredTileIds = emptyList(),
-                requestedTileIds = listOf(19),
-                offeredCash = 220,
+                requestedTileIds = listOf(33),
+                offeredCash = 340,
                 requestedCash = 0
             )
         )
         assertEquals(TajerShahrCommand.RejectTrade, TajerShahrBot.chooseCommand(giftOffer, "p1", BotDifficulty.HARD))
         assertEquals(TajerShahrCommand.RejectTrade, TajerShahrBot.chooseCommand(giftOffer, "p1", BotDifficulty.MEDIUM))
 
-        // Mutually beneficial monopoly swap: p1 completes Orange (19) and p2 completes Brown (3) + p2 pays 40 cash
+        // Mutually beneficial monopoly swap: p1 completes Orange (33) and p2 completes Royal Blue (3) + p2 pays 40 cash
         val fairSwap = base.copy(
             phase = TajerTurnPhase.AWAITING_TRADE_RESPONSE,
             properties = mapOf(
-                16 to TajerPropertyOwnership("p1"),
-                18 to TajerPropertyOwnership("p1"),
-                19 to TajerPropertyOwnership("p2"),
-                1 to TajerPropertyOwnership("p2"),
+                31 to TajerPropertyOwnership("p1"),
+                32 to TajerPropertyOwnership("p1"),
+                33 to TajerPropertyOwnership("p2"),
+                2 to TajerPropertyOwnership("p2"),
                 3 to TajerPropertyOwnership("p1")
             ),
             pendingTrade = TajerTradeOffer(
                 proposerId = "p2",
                 targetPlayerId = "p1",
-                offeredTileIds = listOf(19),
+                offeredTileIds = listOf(33),
                 requestedTileIds = listOf(3),
                 offeredCash = 40,
                 requestedCash = 0
@@ -291,11 +291,11 @@ class TajerShahrStrategicBotTest {
         val drainCashState = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_TRADE_RESPONSE,
-                properties = mapOf(1 to TajerPropertyOwnership("p2")),
+                properties = mapOf(2 to TajerPropertyOwnership("p2")),
                 pendingTrade = TajerTradeOffer(
                     proposerId = "p2",
                     targetPlayerId = "p1",
-                    offeredTileIds = listOf(1),
+                    offeredTileIds = listOf(2),
                     requestedTileIds = emptyList(),
                     offeredCash = 0,
                     requestedCash = 100
@@ -312,17 +312,17 @@ class TajerShahrStrategicBotTest {
             config = TajerRulesConfig(startingCash = 1500, matchSeed = "ts-propose-test"),
             initialParticipants = participants(2)
         )
-        // Build a valid AWAITING_END_TURN state where p1 is 1 tile away from Orange monopoly (owns 16, 18) and has spare tiles
+        // Build a valid AWAITING_END_TURN state where p1 is 1 tile away from Orange monopoly (owns 31, 32) and has spare tiles
         val readyState = m.state.copy(
             phase = TajerTurnPhase.AWAITING_END_TURN,
             activePlayerIndex = 0,
             turnNumber = 10,
             properties = mapOf(
-                16 to TajerPropertyOwnership("p1"),
-                18 to TajerPropertyOwnership("p1"),
-                19 to TajerPropertyOwnership("p2"),
+                31 to TajerPropertyOwnership("p1"),
+                32 to TajerPropertyOwnership("p1"),
+                33 to TajerPropertyOwnership("p2"),
                 5 to TajerPropertyOwnership("p1"),
-                1 to TajerPropertyOwnership("p1")
+                2 to TajerPropertyOwnership("p1")
             ),
             players = m.state.players.map {
                 if (it.playerId == "p1") it.copy(cash = 1400) else it.copy(cash = 1000)
@@ -335,7 +335,7 @@ class TajerShahrStrategicBotTest {
         val hardOffer = TajerShahrBotValuation.findBestTradeProposal(readyState, readyState.playerById("p1")!!, BotDifficulty.HARD)
         assertNotNull("Expected HARD bot to propose a monopoly-completing trade", hardOffer)
         assertEquals("p2", hardOffer!!.targetPlayerId)
-        assertEquals(listOf(19), hardOffer.requestedTileIds)
+        assertEquals(listOf(33), hardOffer.requestedTileIds)
 
         // Cooldown prevents repeat spam within cooldown window (5 turns for HARD, 8 for MEDIUM)
         val withRecentProposal = readyState.copy(
@@ -374,13 +374,13 @@ class TajerShahrStrategicBotTest {
             baseState(playerCount = 2).copy(
                 phase = TajerTurnPhase.AWAITING_END_TURN,
                 properties = mapOf(
-                    // Brown monopoly already at 3 houses
-                    1 to TajerPropertyOwnership("p1", level = 3),
+                    // Royal Blue monopoly already at 3 houses
+                    2 to TajerPropertyOwnership("p1", level = 3),
                     3 to TajerPropertyOwnership("p1", level = 3),
                     // Orange monopoly at 2 houses
-                    16 to TajerPropertyOwnership("p1", level = 2),
-                    18 to TajerPropertyOwnership("p1", level = 2),
-                    19 to TajerPropertyOwnership("p1", level = 2)
+                    31 to TajerPropertyOwnership("p1", level = 2),
+                    32 to TajerPropertyOwnership("p1", level = 2),
+                    33 to TajerPropertyOwnership("p1", level = 2)
                 )
             ),
             "p1"
@@ -389,7 +389,7 @@ class TajerShahrStrategicBotTest {
         val cmd = TajerShahrBot.chooseCommand(state, "p1", BotDifficulty.HARD)
         assertTrue("Expected BuildHouse command, got $cmd", cmd is TajerShahrCommand.BuildHouse)
         val builtTile = (cmd as TajerShahrCommand.BuildHouse).tileIndex
-        assertTrue("Expected HARD to push Orange (16/18/19) to 3 houses before Brown (1/3) to 4, got tile $builtTile", builtTile in setOf(16, 18, 19))
+        assertTrue("Expected HARD to push Orange (31/32/33) to 3 houses before Royal Blue (2/3) to 4, got tile $builtTile", builtTile in setOf(31, 32, 33))
     }
 
     // -------------------------------------------------------------------------
@@ -411,21 +411,21 @@ class TajerShahrStrategicBotTest {
         val earlyJailWithCard = updatePlayer(earlyJail, "p1") { it.copy(jailFreeCards = 1) }
         assertEquals(TajerShahrCommand.UseJailFreeCard, TajerShahrBot.chooseCommand(earlyJailWithCard, "p1", BotDifficulty.HARD))
 
-        // Late game: enemy owns developed Orange & Red right outside Jail (tiles 16..24)
-        val lateProps = fillBoardExcept(setOf(1, 3)) + mapOf(
-            16 to TajerPropertyOwnership("p2", level = 3),
+        // Late game: enemy owns developed Emerald & Yellow right outside Jail (tiles 17..23)
+        val lateProps = fillBoardExcept(setOf(2, 3)) + mapOf(
+            17 to TajerPropertyOwnership("p2", level = 3),
             18 to TajerPropertyOwnership("p2", level = 3),
             19 to TajerPropertyOwnership("p2", level = 3),
             21 to TajerPropertyOwnership("p2", level = 3),
-            23 to TajerPropertyOwnership("p2", level = 3),
-            24 to TajerPropertyOwnership("p2", level = 3)
+            22 to TajerPropertyOwnership("p2", level = 3),
+            23 to TajerPropertyOwnership("p2", level = 3)
         )
         val lateJail = updatePlayer(
             base.copy(phase = TajerTurnPhase.AWAITING_ROLL, properties = lateProps),
             "p1"
         ) { it.copy(position = TajerShahrConstants.JAIL_TILE_INDEX, inJail = true, jailTurns = 0, cash = 1500, jailFreeCards = 1) }
         assertEquals(
-            "HARD bot should stay in Jail and save Jail-Free card when facing deadly Orange/Red monopolies",
+            "HARD bot should stay in Jail and save Jail-Free card when facing deadly monopolies ahead",
             TajerShahrCommand.RollDice,
             TajerShahrBot.chooseCommand(lateJail, "p1", BotDifficulty.HARD)
         )
@@ -442,14 +442,14 @@ class TajerShahrStrategicBotTest {
     fun debtLiquidation_mortgagesNonMonopolyFirst_trimsExcessHouses_thenUnmortgagesMonopoly() {
         val base = baseState(playerCount = 2)
 
-        // Case A: Bot owes 200 with 50 cash; owns single utility (12) + developed Brown monopoly (1, 3 at level 4)
+        // Case A: Bot owes 200 with 50 cash; owns single utility (14) + developed Royal Blue monopoly (2, 3 at level 4)
         val debtWithUtility = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_DEBT_RESOLUTION,
                 pendingDebt = TajerPendingDebt("p1", "p2", 200, "اجاره"),
                 properties = mapOf(
-                    12 to TajerPropertyOwnership("p1"),
-                    1 to TajerPropertyOwnership("p1", level = 4),
+                    14 to TajerPropertyOwnership("p1"),
+                    2 to TajerPropertyOwnership("p1", level = 4),
                     3 to TajerPropertyOwnership("p1", level = 4)
                 )
             ),
@@ -457,21 +457,21 @@ class TajerShahrStrategicBotTest {
         ) { it.copy(cash = 50) }
         assertEquals(
             "Must mortgage single utility before selling houses",
-            TajerShahrCommand.MortgageProperty(12),
+            TajerShahrCommand.MortgageProperty(14),
             TajerShahrBot.chooseCommand(debtWithUtility, "p1", BotDifficulty.HARD)
         )
 
-        // Case B: No unmortgaged non-monopoly left; owns Brown (1,3 level 4) and Orange (16,18,19 level 3)
+        // Case B: No unmortgaged non-monopoly left; owns Royal Blue (2,3 level 4) and Orange (31,32,33 level 3)
         val debtTrimHouses = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_DEBT_RESOLUTION,
                 pendingDebt = TajerPendingDebt("p1", "p2", 200, "اجاره"),
                 properties = mapOf(
-                    1 to TajerPropertyOwnership("p1", level = 4),
+                    2 to TajerPropertyOwnership("p1", level = 4),
                     3 to TajerPropertyOwnership("p1", level = 4),
-                    16 to TajerPropertyOwnership("p1", level = 3),
-                    18 to TajerPropertyOwnership("p1", level = 3),
-                    19 to TajerPropertyOwnership("p1", level = 3)
+                    31 to TajerPropertyOwnership("p1", level = 3),
+                    32 to TajerPropertyOwnership("p1", level = 3),
+                    33 to TajerPropertyOwnership("p1", level = 3)
                 )
             ),
             "p1"
@@ -479,43 +479,43 @@ class TajerShahrStrategicBotTest {
         val sellCmd = TajerShahrBot.chooseCommand(debtTrimHouses, "p1", BotDifficulty.HARD)
         assertTrue("Expected SellHouse command, got $sellCmd", sellCmd is TajerShahrCommand.SellHouse)
         assertTrue(
-            "Should trim 4th house from Brown (1/3) before touching Orange (16/18/19)",
-            (sellCmd as TajerShahrCommand.SellHouse).tileIndex in setOf(1, 3)
+            "Should trim 4th house from Royal Blue (2/3) before touching Orange (31/32/33)",
+            (sellCmd as TajerShahrCommand.SellHouse).tileIndex in setOf(2, 3)
         )
 
-        // Case C: Only unimproved Brown monopoly left (not yet mortgaged) -> mortgages before declaring bankruptcy!
+        // Case C: Only unimproved Royal Blue monopoly left (not yet mortgaged) -> mortgages before declaring bankruptcy!
         val debtLastResort = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_DEBT_RESOLUTION,
                 pendingDebt = TajerPendingDebt("p1", "p2", 100, "اجاره"),
                 properties = mapOf(
-                    1 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false),
+                    2 to TajerPropertyOwnership("p1", level = 0, isMortgaged = false),
                     3 to TajerPropertyOwnership("p1", level = 0, isMortgaged = true)
                 )
             ),
             "p1"
         ) { it.copy(cash = 20) }
         assertEquals(
-            TajerShahrCommand.MortgageProperty(1),
+            TajerShahrCommand.MortgageProperty(2),
             TajerShahrBot.chooseCommand(debtLastResort, "p1", BotDifficulty.HARD)
         )
 
-        // Case D: Cash recovers -> unmortgages monopoly property (Orange 16) before non-monopoly utility (12)
+        // Case D: Cash recovers -> unmortgages monopoly property (Orange 31) before non-monopoly utility (14)
         val recoverState = updatePlayer(
             base.copy(
                 phase = TajerTurnPhase.AWAITING_END_TURN,
                 properties = mapOf(
-                    12 to TajerPropertyOwnership("p1", isMortgaged = true),
-                    16 to TajerPropertyOwnership("p1", isMortgaged = true),
-                    18 to TajerPropertyOwnership("p1", isMortgaged = false),
-                    19 to TajerPropertyOwnership("p1", isMortgaged = false)
+                    14 to TajerPropertyOwnership("p1", isMortgaged = true),
+                    31 to TajerPropertyOwnership("p1", isMortgaged = true),
+                    32 to TajerPropertyOwnership("p1", isMortgaged = false),
+                    33 to TajerPropertyOwnership("p1", isMortgaged = false)
                 )
             ),
             "p1"
         ) { it.copy(cash = 1000) }
         assertEquals(
             "Must unmortgage Orange monopoly lot before single utility",
-            TajerShahrCommand.UnmortgageProperty(16),
+            TajerShahrCommand.UnmortgageProperty(31),
             TajerShahrBot.chooseCommand(recoverState, "p1", BotDifficulty.HARD)
         )
     }

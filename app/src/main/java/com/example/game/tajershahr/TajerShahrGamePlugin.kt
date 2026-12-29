@@ -60,15 +60,15 @@ class TajerShahrGamePlugin(
             GameSettingSpec(
                 key = TajerShahrConstants.KEY_STARTING_CASH,
                 titleFa = "سرمایه اولیه",
-                whatItDoesFa = "مقدار سکه اولیه هر بازیکن در شروع مسابقه را تعیین می‌کند.",
+                whatItDoesFa = "مقدار دلار اولیه هر بازیکن در شروع مسابقه را تعیین می‌کند.",
                 gameplayEffectFa = "سرمایه بالاتر خریدهای اولیه را سریع‌تر و بازی را رقابتی‌تر می‌کند.",
-                recommendedValueFa = "۱٬۵۰۰ سکه",
-                constraintsFa = "۵۰۰ تا ۵٬۰۰۰ سکه.",
+                recommendedValueFa = "\u2066\$۱٬۵۰۰\u2069",
+                constraintsFa = "\u2066\$۵۰۰\u2069 تا \u2066\$۵٬۰۰۰\u2069 دلار.",
                 controlType = SettingControlType.SingleChoice(
                     options = listOf(
-                        SettingOptionFa("1000", "۱٬۰۰۰ سکه (تند و پرریسک)"),
-                        SettingOptionFa("1500", "۱٬۵۰۰ سکه (استاندارد)"),
-                        SettingOptionFa("2000", "۲٬۰۰۰ سکه (مرفه‌تر)")
+                        SettingOptionFa("1000", "\u2066\$۱٬۰۰۰\u2069 (تند و پرریسک)"),
+                        SettingOptionFa("1500", "\u2066\$۱٬۵۰۰\u2069 (استاندارد)"),
+                        SettingOptionFa("2000", "\u2066\$۲٬۰۰۰\u2069 (مرفه‌تر)")
                     )
                 )
             ),
@@ -94,13 +94,13 @@ class TajerShahrGamePlugin(
                 titleFa = "پاداش عبور از شروع",
                 whatItDoesFa = "مبلغ دریافتی هنگام عبور یا فرود روی خانه شروع را مشخص می‌کند.",
                 gameplayEffectFa = "پاداش بالاتر جریان نقدینگی بازی را روان‌تر نگه می‌دارد.",
-                recommendedValueFa = "۲۰۰ سکه",
-                constraintsFa = "۵۰ تا ۵۰۰ سکه.",
+                recommendedValueFa = "\u2066\$۲۰۰\u2069",
+                constraintsFa = "\u2066\$۵۰\u2069 تا \u2066\$۵۰۰\u2069 دلار.",
                 controlType = SettingControlType.SingleChoice(
                     options = listOf(
-                        SettingOptionFa("150", "۱۵۰ سکه"),
-                        SettingOptionFa("200", "۲۰۰ سکه (استاندارد)"),
-                        SettingOptionFa("300", "۳۰۰ سکه")
+                        SettingOptionFa("150", "\u2066\$۱۵۰\u2069"),
+                        SettingOptionFa("200", "\u2066\$۲۰۰\u2069 (استاندارد)"),
+                        SettingOptionFa("300", "\u2066\$۳۰۰\u2069")
                     )
                 )
             )

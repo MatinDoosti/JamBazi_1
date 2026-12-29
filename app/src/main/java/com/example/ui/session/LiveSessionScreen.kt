@@ -1024,7 +1024,9 @@ fun LiveSessionScreen(
             modifier = modifier
         )
     } else if (room.phase == RoomPhase.IN_MATCH && hokmState != null) {
-        val holdDurationMs = when (LocalGameAnimationSpeed.current) {
+        val holdDurationMs = com.example.ui.motion.GamePacingConfig.globalSpeedPercent?.let {
+            com.example.ui.motion.GamePacingConfig.scaleDelayMs(2_800L, it)
+        } ?: when (LocalGameAnimationSpeed.current) {
             GameAnimationSpeed.SLOW -> 3_600L
             GameAnimationSpeed.NORMAL -> 2_800L
             GameAnimationSpeed.FAST -> 2_000L
@@ -1081,7 +1083,9 @@ fun LiveSessionScreen(
             }
         }
     } else if (room.phase == RoomPhase.IN_MATCH && cbState != null) {
-        val holdDurationMs = when (LocalGameAnimationSpeed.current) {
+        val holdDurationMs = com.example.ui.motion.GamePacingConfig.globalSpeedPercent?.let {
+            com.example.ui.motion.GamePacingConfig.scaleDelayMs(2_800L, it)
+        } ?: when (LocalGameAnimationSpeed.current) {
             GameAnimationSpeed.SLOW -> 3_600L
             GameAnimationSpeed.NORMAL -> 2_800L
             GameAnimationSpeed.FAST -> 2_000L
@@ -1138,7 +1142,9 @@ fun LiveSessionScreen(
             }
         }
     } else if (room.phase == RoomPhase.IN_MATCH && hkState != null) {
-        val holdDurationMs = when (LocalGameAnimationSpeed.current) {
+        val holdDurationMs = com.example.ui.motion.GamePacingConfig.globalSpeedPercent?.let {
+            com.example.ui.motion.GamePacingConfig.scaleDelayMs(2_800L, it)
+        } ?: when (LocalGameAnimationSpeed.current) {
             GameAnimationSpeed.SLOW -> 3_600L
             GameAnimationSpeed.NORMAL -> 2_800L
             GameAnimationSpeed.FAST -> 2_000L
@@ -1201,7 +1207,9 @@ fun LiveSessionScreen(
             }
         }
     } else if (room.phase == RoomPhase.IN_MATCH && unoState != null) {
-        val holdDurationMs = when (LocalGameAnimationSpeed.current) {
+        val holdDurationMs = com.example.ui.motion.GamePacingConfig.globalSpeedPercent?.let {
+            com.example.ui.motion.GamePacingConfig.scaleDelayMs(2_800L, it)
+        } ?: when (LocalGameAnimationSpeed.current) {
             GameAnimationSpeed.SLOW -> 3_600L
             GameAnimationSpeed.NORMAL -> 2_800L
             GameAnimationSpeed.FAST -> 2_000L

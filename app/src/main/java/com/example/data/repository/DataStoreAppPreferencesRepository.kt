@@ -22,6 +22,7 @@ import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.SavedPartyRostersJsonCodec
 import com.example.domain.model.TableThemeOverride
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.AppThemeMode
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -45,12 +46,21 @@ class DataStoreAppPreferencesRepository(
             }
         }
         .map { prefs ->
+            val legacySpeed = GameAnimationSpeed.fromWireCode(prefs[AppPreferencesKeys.GAME_ANIMATION_SPEED])
+            val resolvedSpeedPercent = prefs[AppPreferencesKeys.GAME_SPEED_PERCENT]
+                ?.let { GamePacingConfig.clampSpeedPercent(it) }
+                ?: legacySpeed.toDefaultPercent()
             AppPreferences(
                 themeMode = parseThemeMode(prefs[AppPreferencesKeys.THEME_MODE]),
                 soundEffectsEnabled = prefs[AppPreferencesKeys.SOUND_EFFECTS_ENABLED] ?: true,
                 hapticsEnabled = prefs[AppPreferencesKeys.HAPTICS_ENABLED] ?: true,
                 tabletopAnimationsEnabled = prefs[AppPreferencesKeys.TABLETOP_ANIMATIONS_ENABLED] ?: true,
-                animationSpeed = GameAnimationSpeed.fromWireCode(prefs[AppPreferencesKeys.GAME_ANIMATION_SPEED]),
+                animationSpeed = if (prefs[AppPreferencesKeys.GAME_SPEED_PERCENT] != null) {
+                    GameAnimationSpeed.fromSpeedPercent(resolvedSpeedPercent)
+                } else {
+                    legacySpeed
+                },
+                gameSpeedPercent = resolvedSpeedPercent,
                 cardBackStyle = CardBackStyle.fromWireCode(prefs[AppPreferencesKeys.CARD_BACK_STYLE]),
                 chaharBargTableStyle = ChaharBargTableStyle.fromWireCode(prefs[AppPreferencesKeys.CHAHAR_BARG_TABLE_STYLE]),
                 botDifficulty = BotDifficulty.fromWireCode(prefs[AppPreferencesKeys.BOT_DIFFICULTY]),
@@ -96,6 +106,16 @@ class DataStoreAppPreferencesRepository(
     override suspend fun setAnimationSpeed(speed: GameAnimationSpeed) {
         dataStore.edit { prefs ->
             prefs[AppPreferencesKeys.GAME_ANIMATION_SPEED] = speed.wireCode
+            prefs[AppPreferencesKeys.GAME_SPEED_PERCENT] = speed.toDefaultPercent()
+        }
+    }
+
+    override suspend fun setGameSpeedPercent(percent: Int) {
+        val clamped = GamePacingConfig.clampSpeedPercent(percent)
+        val syncedEnum = GameAnimationSpeed.fromSpeedPercent(clamped)
+        dataStore.edit { prefs ->
+            prefs[AppPreferencesKeys.GAME_SPEED_PERCENT] = clamped
+            prefs[AppPreferencesKeys.GAME_ANIMATION_SPEED] = syncedEnum.wireCode
         }
     }
 

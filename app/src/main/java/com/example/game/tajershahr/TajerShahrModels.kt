@@ -231,13 +231,13 @@ data class TajerRulesConfig(
             errors += "بازی «مونوپولی» برای ${PersianDigits.format(TajerShahrConstants.MIN_PLAYERS)} تا ${PersianDigits.format(TajerShahrConstants.MAX_PLAYERS)} بازیکن طراحی شده است."
         }
         if (startingCash !in TajerShahrConstants.MIN_STARTING_CASH..TajerShahrConstants.MAX_STARTING_CASH) {
-            errors += "سرمایه اولیه باید بین ۵۰۰ تا ۵٬۰۰۰ سکه باشد."
+            errors += "سرمایه اولیه باید بین \u2066\$۵۰۰\u2069 تا \u2066\$۵٬۰۰۰\u2069 دلار باشد."
         }
         if (maxRounds != 0 && maxRounds !in TajerShahrConstants.MIN_FINITE_MAX_ROUNDS..TajerShahrConstants.MAX_FINITE_MAX_ROUNDS) {
             errors += "تعداد دور باید ۰ (نامحدود) یا بین ۶ تا ۶۰ دور باشد."
         }
         if (goSalary !in TajerShahrConstants.MIN_GO_SALARY..TajerShahrConstants.MAX_GO_SALARY) {
-            errors += "پاداش عبور از خانه شروع باید بین ۵۰ تا ۵۰۰ سکه باشد."
+            errors += "پاداش عبور از خانه شروع باید بین \u2066\$۵۰\u2069 تا \u2066\$۵۰۰\u2069 دلار باشد."
         }
         return if (errors.isEmpty()) ConfigValidationResult.Valid else ConfigValidationResult.Invalid(errors)
     }

@@ -45,7 +45,7 @@ import com.example.game.tajershahr.TajerShahrConstants
 import com.example.ui.session.BotDifficultyPillRow
 
 /**
- * پنجره راه‌اندازی فوری بازی تک‌نفره «تاجرشهر» با ۱ تا ۳ ربات هوشمند.
+ * پنجره راه‌اندازی فوری بازی تک‌نفره «مونوپولی» با ۱ تا ۳ ربات هوشمند.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -146,7 +146,7 @@ fun SoloTajerShahrSetupDialog(
                 ) {
                     listOf(1200, 1500, 2000).forEach { cash ->
                         TajerSetupChip(
-                            label = "${PersianDigits.format(cash)} سکه",
+                            label = formatDollarFa(cash),
                             selected = startingCash == cash,
                             onClick = { startingCash = cash },
                             testTag = "solo_tajer_cash_${cash}_chip",

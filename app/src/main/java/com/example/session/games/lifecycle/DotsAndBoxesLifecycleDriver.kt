@@ -19,10 +19,10 @@ internal object DotsAndBoxesBotPacing {
     fun delayForTurnMs(
         speed: GameAnimationSpeed,
         isChainCaptureContinuation: Boolean
-    ): Long = if (isChainCaptureContinuation) {
-        GamePacingConfig.botPostActionPauseMs(speed)
-    } else {
-        GamePacingConfig.botBaseThinkDelayMs(speed)
+    ): Long {
+        val baseDelay = GamePacingConfig.botBaseThinkDelayMs(speed)
+        if (!isChainCaptureContinuation || baseDelay == 0L) return baseDelay
+        return (baseDelay * 0.65f).toLong().coerceAtLeast(1L)
     }
 }
 

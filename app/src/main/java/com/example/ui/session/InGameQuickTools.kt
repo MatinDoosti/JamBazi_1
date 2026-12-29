@@ -26,12 +26,14 @@ import com.example.domain.model.ChaharBargTableStyle
 import com.example.domain.model.GameAnimationSpeed
 import com.example.domain.model.GlobalCardBackTheme
 import com.example.domain.model.TableThemeOverride
+import com.example.ui.motion.GamePacingConfig
 
 data class InGamePreferencesUiState(
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val tabletopAnimationsEnabled: Boolean = true,
-    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL,
+    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW,
+    val gameSpeedPercent: Int = GamePacingConfig.DEFAULT_SPEED_PERCENT,
     val cardBackStyle: CardBackStyle = CardBackStyle.CLASSIC_RED,
     val chaharBargTableStyle: ChaharBargTableStyle = ChaharBargTableStyle.CRIMSON_CARPET,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,

@@ -53,9 +53,13 @@ import com.example.ui.components.JamBaziTableVisualPrefs
 import com.example.ui.components.LocalCardBackStyle
 import com.example.ui.components.LocalChaharBargTableStyle
 import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalGameSpeedPercent
+import com.example.ui.components.LocalGameSpeedScale
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
+import com.example.ui.components.LocalOnGameSpeedPercentChange
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.components.PartyOrganizerSheet
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.feedback.JamBaziFeedbackController
 import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.gamedetail.GameDetailScreen
@@ -191,8 +195,14 @@ fun AppRoot(
         feedbackController.soundEnabled = homeState.soundEffectsEnabled
         feedbackController.hapticsEnabled = homeState.hapticsEnabled
     }
-    LaunchedEffect(homeState.animationSpeed) {
+    LaunchedEffect(homeState.animationSpeed, homeState.gameSpeedPercent) {
+        GamePacingConfig.globalSpeedPercent = homeState.gameSpeedPercent
         resolvedSessionViewModel.onAnimationSpeedUpdated(homeState.animationSpeed)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            GamePacingConfig.globalSpeedPercent = null
+        }
     }
     LaunchedEffect(homeState.botDifficulty) {
         resolvedSessionViewModel.onBotDifficultyUpdated(homeState.botDifficulty)
@@ -203,6 +213,7 @@ fun AppRoot(
 
     val inGamePreferences = InGamePreferencesUiState(
         animationSpeed = homeState.animationSpeed,
+        gameSpeedPercent = homeState.gameSpeedPercent,
         soundEffectsEnabled = homeState.soundEffectsEnabled,
         hapticsEnabled = homeState.hapticsEnabled,
         tabletopAnimationsEnabled = homeState.tabletopAnimationsEnabled,
@@ -218,6 +229,9 @@ fun AppRoot(
         LocalJamBaziFeedback provides feedbackController,
         LocalTabletopAnimationsEnabled provides homeState.tabletopAnimationsEnabled,
         LocalGameAnimationSpeed provides homeState.animationSpeed,
+        LocalGameSpeedPercent provides homeState.gameSpeedPercent,
+        LocalGameSpeedScale provides (homeState.gameSpeedPercent / 100f),
+        LocalOnGameSpeedPercentChange provides resolvedHomeViewModel::onGameSpeedPercentSelected,
         LocalCardBackStyle provides homeState.cardBackStyle,
         LocalChaharBargTableStyle provides homeState.chaharBargTableStyle,
         LocalJamBaziTableVisualPrefs provides JamBaziTableVisualPrefs(
@@ -412,6 +426,8 @@ fun AppRoot(
                     onTabletopAnimationsToggled = resolvedHomeViewModel::onTabletopAnimationsToggled,
                     animationSpeed = homeState.animationSpeed,
                     onAnimationSpeedSelected = resolvedHomeViewModel::onAnimationSpeedSelected,
+                    gameSpeedPercent = homeState.gameSpeedPercent,
+                    onGameSpeedPercentSelected = resolvedHomeViewModel::onGameSpeedPercentSelected,
                     cardBackStyle = homeState.cardBackStyle,
                     onCardBackStyleSelected = resolvedHomeViewModel::onCardBackStyleSelected,
                     chaharBargTableStyle = homeState.chaharBargTableStyle,

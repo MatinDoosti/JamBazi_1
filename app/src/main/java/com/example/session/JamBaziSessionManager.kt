@@ -561,14 +561,20 @@ class JamBaziSessionManager(
     private var cachedIdentityHandle: DeviceIdentityHandle? = null
     private var cachedHpkeKeyPair: PrivatePayloadSealer.HpkeRecipientKeyPair? = null
     @Volatile
-    private var currentBotAnimationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL
+    private var currentBotAnimationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW
     @Volatile
     private var currentBotDifficulty: BotDifficulty = BotDifficulty.MEDIUM
 
     private val _selectedTransportMode = MutableStateFlow(TransportMode.AUTO)
     override val selectedTransportMode: StateFlow<TransportMode> = _selectedTransportMode.asStateFlow()
 
-    private val _localNetworkStatus = MutableStateFlow(networkAddressProvider.inspect())
+    private val _localNetworkStatus = MutableStateFlow(
+        LocalNetworkStatus(
+            primaryIpv4 = null,
+            interfaceName = null,
+            isHotspotLikely = false
+        )
+    )
     override val localNetworkStatus: StateFlow<LocalNetworkStatus> = _localNetworkStatus.asStateFlow()
 
     private val _transportSelection = MutableStateFlow<TransportSelectionResult>(
@@ -595,6 +601,9 @@ class JamBaziSessionManager(
                     leaveRoomGracefully()
                 }
             }
+        }
+        managerScope.launch(Dispatchers.IO) {
+            refreshCapabilitiesAndNetwork()
         }
     }
 

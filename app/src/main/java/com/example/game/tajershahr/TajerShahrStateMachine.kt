@@ -355,7 +355,7 @@ class TajerShahrStateMachine(
                     actorId = freedPaid.playerId,
                     steps = total,
                     dice = dice,
-                    prefixFa = "${actor.displayName} پس از ۳ تلاش ${PersianDigits.format(fine)} سکه جریمه داد و آزاد شد؛ ",
+                    prefixFa = "${actor.displayName} پس از ۳ تلاش \u2066\$${PersianDigits.format(fine)}\u2069 جریمه داد و آزاد شد؛ ",
                     cardDepth = 0
                 )
                 _state = refreshStandings(moved)
@@ -386,7 +386,7 @@ class TajerShahrStateMachine(
                 TajerEventRecord(
                     turnNumber = current.turnNumber,
                     actorId = actor.playerId,
-                    summaryFa = "${actor.displayName} برای پرداخت جریمه ${PersianDigits.format(fine)} سکه‌ای زندان با کمبود نقدینگی روبه‌رو شد.",
+                    summaryFa = "${actor.displayName} برای پرداخت جریمه \u2066\$${PersianDigits.format(fine)}\u2069 زندان با کمبود نقدینگی روبه‌رو شد.",
                     dice = dice
                 )
             )
@@ -483,7 +483,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} «${tile.nameFa}» را به قیمت ${PersianDigits.format(tile.price)} سکه خرید.",
+                summaryFa = "${actor.displayName} «${tile.nameFa}» را به قیمت \u2066\$${PersianDigits.format(tile.price)}\u2069 خرید.",
                 dice = current.lastDice
             )
         )
@@ -621,7 +621,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} برای «${tile.nameFa}» پیشنهاد ${PersianDigits.format(amount)} سکه داد."
+                summaryFa = "${actor.displayName} برای «${tile.nameFa}» پیشنهاد \u2066\$${PersianDigits.format(amount)}\u2069 داد."
             )
         )
         _state = refreshStandings(updated)
@@ -721,7 +721,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = state.turnNumber,
                 actorId = winnerId,
-                summaryFa = "${winner.displayName} برنده مزایده «${tile.nameFa}» با قیمت ${PersianDigits.format(paid)} سکه شد!"
+                summaryFa = "${winner.displayName} برنده مزایده «${tile.nameFa}» با قیمت \u2066\$${PersianDigits.format(paid)}\u2069 شد!"
             )
         )
     }
@@ -995,7 +995,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} در ${tile.nameFa} یک $buildingLabel ساخت (${PersianDigits.format(tile.houseCost)} سکه)."
+                summaryFa = "${actor.displayName} در ${tile.nameFa} یک $buildingLabel ساخت (\u2066\$${PersianDigits.format(tile.houseCost)}\u2069)."
             )
         )
         _state = refreshStandings(updated)
@@ -1044,7 +1044,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} ساختمانی از ${tile.nameFa} فروخت (+${PersianDigits.format(refund)} سکه)."
+                summaryFa = "${actor.displayName} ساختمانی از ${tile.nameFa} فروخت (\u2066+\$${PersianDigits.format(refund)}\u2069)."
             )
         )
         _state = refreshStandings(updated)
@@ -1094,7 +1094,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} «${tile.nameFa}» را رهن گذاشت (+${PersianDigits.format(payout)} سکه)."
+                summaryFa = "${actor.displayName} «${tile.nameFa}» را رهن گذاشت (\u2066+\$${PersianDigits.format(payout)}\u2069)."
             )
         )
         _state = refreshStandings(updated)
@@ -1140,7 +1140,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} رهن «${tile.nameFa}» را آزاد کرد (${PersianDigits.format(cost)} سکه)."
+                summaryFa = "${actor.displayName} رهن «${tile.nameFa}» را آزاد کرد (\u2066\$${PersianDigits.format(cost)}\u2069)."
             )
         )
         _state = refreshStandings(updated)
@@ -1175,7 +1175,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} ${PersianDigits.format(TajerShahrConstants.JAIL_FINE)} سکه جریمه داد و از زندان آزاد شد."
+                summaryFa = "${actor.displayName} \u2066\$${PersianDigits.format(TajerShahrConstants.JAIL_FINE)}\u2069 جریمه داد و از زندان آزاد شد."
             )
         )
         _state = refreshStandings(updated)
@@ -1292,7 +1292,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = current.turnNumber,
                 actorId = actor.playerId,
-                summaryFa = "${actor.displayName} بدهی ${PersianDigits.format(debt.amount)} سکه‌ای (${debt.reasonFa}) را تسویه کرد."
+                summaryFa = "${actor.displayName} بدهی \u2066\$${PersianDigits.format(debt.amount)}\u2069 (${debt.reasonFa}) را تسویه کرد."
             )
         )
         _state = refreshStandings(updated)
@@ -1372,7 +1372,7 @@ class TajerShahrStateMachine(
         val salaryBonus = if (passedGo) state.rules.goSalary else 0
         val movedActor = actor.copy(position = newPos, cash = actor.cash + salaryBonus)
         val afterMove = state.copy(players = replacePlayer(state.players, movedActor))
-        val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(salaryBonus)} سکه)" else ""
+        val goNote = if (passedGo) " (عبور از شروع \u2066+\$${PersianDigits.format(salaryBonus)}\u2069)" else ""
         return resolveLanding(
             state = afterMove,
             actorId = actorId,
@@ -1474,7 +1474,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${lead}${actor.displayName} وارد «${tile.nameFa}» شد (قیمت: ${PersianDigits.format(tile.price)} سکه).",
+                            summaryFa = "${lead}${actor.displayName} وارد «${tile.nameFa}» شد (قیمت: \u2066\$${PersianDigits.format(tile.price)}\u2069).",
                             dice = dice
                         )
                     )
@@ -1609,7 +1609,7 @@ class TajerShahrStateMachine(
                     TajerEventRecord(
                         turnNumber = state.turnNumber,
                         actorId = actorId,
-                        summaryFa = "$cardLead+${PersianDigits.format(effect.amount)} سکه دریافت شد.",
+                        summaryFa = "$cardLead\u2066+\$${PersianDigits.format(effect.amount)}\u2069 دریافت شد.",
                         dice = dice,
                         drawnCardId = card.id
                     )
@@ -1649,7 +1649,7 @@ class TajerShahrStateMachine(
                     TajerEventRecord(
                         turnNumber = state.turnNumber,
                         actorId = actorId,
-                        summaryFa = "$cardLead${PersianDigits.format(totalCollected)} سکه از سایر بازیکنان جمع‌آوری شد.",
+                        summaryFa = "$cardLead\u2066\$${PersianDigits.format(totalCollected)}\u2069 از سایر بازیکنان جمع‌آوری شد.",
                         dice = dice,
                         drawnCardId = card.id
                     )
@@ -1686,7 +1686,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${cardLead}به هر بازیکن ${PersianDigits.format(effect.amountPerPlayer)} سکه پرداخت شد.",
+                            summaryFa = "${cardLead}به هر بازیکن \u2066\$${PersianDigits.format(effect.amountPerPlayer)}\u2069 پرداخت شد.",
                             dice = dice,
                             drawnCardId = card.id
                         )
@@ -1707,7 +1707,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${cardLead}نیاز به ${PersianDigits.format(totalDue)} سکه برای پرداخت به همه.",
+                            summaryFa = "${cardLead}نیاز به \u2066\$${PersianDigits.format(totalDue)}\u2069 برای پرداخت به همه.",
                             dice = dice,
                             drawnCardId = card.id
                         )
@@ -1719,7 +1719,7 @@ class TajerShahrStateMachine(
                 val passedGo = effect.collectGoIfPassed && (effect.tileIndex < actor.position || effect.tileIndex == 0 && actor.position != 0)
                 val bonus = if (passedGo) drawnState.rules.goSalary else 0
                 val movedActor = actor.copy(position = effect.tileIndex, cash = actor.cash + bonus)
-                val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
+                val goNote = if (passedGo) " (عبور از شروع \u2066+\$${PersianDigits.format(bonus)}\u2069)" else ""
                 resolveLanding(
                     state = drawnState.copy(players = replacePlayer(drawnState.players, movedActor)),
                     actorId = actorId,
@@ -1734,7 +1734,7 @@ class TajerShahrStateMachine(
                 val passedGo = targetIdx < actor.position
                 val bonus = if (passedGo) drawnState.rules.goSalary else 0
                 val movedActor = actor.copy(position = targetIdx, cash = actor.cash + bonus)
-                val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
+                val goNote = if (passedGo) " (عبور از شروع \u2066+\$${PersianDigits.format(bonus)}\u2069)" else ""
                 resolveLanding(
                     state = drawnState.copy(players = replacePlayer(drawnState.players, movedActor)),
                     actorId = actorId,
@@ -1750,7 +1750,7 @@ class TajerShahrStateMachine(
                 val passedGo = targetIdx < actor.position
                 val bonus = if (passedGo) drawnState.rules.goSalary else 0
                 val movedActor = actor.copy(position = targetIdx, cash = actor.cash + bonus)
-                val goNote = if (passedGo) " (عبور از شروع +${PersianDigits.format(bonus)} سکه)" else ""
+                val goNote = if (passedGo) " (عبور از شروع \u2066+\$${PersianDigits.format(bonus)}\u2069)" else ""
                 resolveLanding(
                     state = drawnState.copy(players = replacePlayer(drawnState.players, movedActor)),
                     actorId = actorId,
@@ -1832,7 +1832,7 @@ class TajerShahrStateMachine(
                         TajerEventRecord(
                             turnNumber = state.turnNumber,
                             actorId = actorId,
-                            summaryFa = "${cardLead}ساختمانی برای تعمیر نداشتید (۰ سکه).",
+                            summaryFa = "${cardLead}ساختمانی برای تعمیر نداشتید (\u2066\$۰\u2069).",
                             dice = dice,
                             drawnCardId = card.id
                         )
@@ -1895,7 +1895,7 @@ class TajerShahrStateMachine(
                 TajerEventRecord(
                     turnNumber = state.turnNumber,
                     actorId = debtorId,
-                    summaryFa = "${summaryPrefixFa}${debtor.displayName} مبلغ ${PersianDigits.format(amount)} سکه ($reasonFa) $toText پرداخت کرد.",
+                    summaryFa = "${summaryPrefixFa}${debtor.displayName} مبلغ \u2066\$${PersianDigits.format(amount)}\u2069 ($reasonFa) $toText پرداخت کرد.",
                     dice = dice,
                     drawnCardId = drawnCardId
                 )
@@ -1916,7 +1916,7 @@ class TajerShahrStateMachine(
             TajerEventRecord(
                 turnNumber = state.turnNumber,
                 actorId = debtorId,
-                summaryFa = "${summaryPrefixFa}${debtor.displayName} بدهکار ${PersianDigits.format(amount)} سکه ($reasonFa) شد — باید نقدینگی تامین کند یا اعلام ورشکستگی نماید.",
+                summaryFa = "${summaryPrefixFa}${debtor.displayName} بدهکار \u2066\$${PersianDigits.format(amount)}\u2069 ($reasonFa) شد — باید نقدینگی تامین کند یا اعلام ورشکستگی نماید.",
                 dice = dice,
                 drawnCardId = drawnCardId
             )

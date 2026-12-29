@@ -1,6 +1,7 @@
 package com.example.data.local.preferences
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 /**
@@ -13,6 +14,7 @@ object AppPreferencesKeys {
     val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
     val TABLETOP_ANIMATIONS_ENABLED = booleanPreferencesKey("tabletop_animations_enabled")
     val GAME_ANIMATION_SPEED = stringPreferencesKey("game_animation_speed")
+    val GAME_SPEED_PERCENT = intPreferencesKey("game_speed_percent")
     val CARD_BACK_STYLE = stringPreferencesKey("card_back_style")
     val CHAHAR_BARG_TABLE_STYLE = stringPreferencesKey("chahar_barg_table_style")
     val BOT_DIFFICULTY = stringPreferencesKey("bot_difficulty")

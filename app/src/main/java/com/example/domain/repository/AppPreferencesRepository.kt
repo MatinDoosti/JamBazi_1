@@ -25,6 +25,7 @@ interface AppPreferencesRepository {
     suspend fun setHapticsEnabled(enabled: Boolean)
     suspend fun setTabletopAnimationsEnabled(enabled: Boolean) {}
     suspend fun setAnimationSpeed(speed: GameAnimationSpeed) {}
+    suspend fun setGameSpeedPercent(percent: Int) {}
     suspend fun setCardBackStyle(style: CardBackStyle) {}
     suspend fun setChaharBargTableStyle(style: ChaharBargTableStyle) {}
     suspend fun setBotDifficulty(difficulty: BotDifficulty) {}

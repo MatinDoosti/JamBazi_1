@@ -66,24 +66,24 @@ class TajerShahrEngineAndBotTest {
         assertEquals(3, tiles.count { it.type == TajerTileType.TREASURY })
         assertEquals(2, tiles.count { it.type == TajerTileType.TAX })
 
-        // Verify ALL 16 original Iranian cities and their exact prices
+        // Verify ALL 16 original Iranian cities and their exact prices on the contiguous board
         val preservedCities = mapOf(
-            1 to ("رشت" to 60),
-            3 to ("ساری" to 80),
-            6 to ("زاهدان" to 100),
+            2 to ("رشت" to 50),
+            3 to ("ساری" to 60),
+            7 to ("زاهدان" to 100),
             9 to ("بیرجند" to 120),
-            11 to ("نیشابور" to 140),
-            14 to ("مشهد" to 160),
-            16 to ("کاشان" to 180),
-            19 to ("یزد" to 200),
+            11 to ("نیشابور" to 150),
+            13 to ("کاشان" to 180),
+            18 to ("یزد" to 200),
             21 to ("کرمان" to 220),
-            24 to ("بندرعباس" to 240),
-            26 to ("ارومیه" to 260),
-            29 to ("تبریز" to 280),
+            22 to ("بندرعباس" to 220),
+            23 to ("ارومیه" to 240),
+            28 to ("تبریز" to 280),
+            29 to ("مشهد" to 300),
             31 to ("شیراز" to 300),
-            34 to ("اصفهان" to 320),
+            33 to ("اصفهان" to 320),
             37 to ("کیش" to 360),
-            39 to ("تهران" to 400)
+            38 to ("تهران" to 400)
         )
         preservedCities.forEach { (idx, expected) ->
             assertEquals(expected.first, tiles[idx].nameFa)
@@ -93,10 +93,10 @@ class TajerShahrEngineAndBotTest {
         // Verify 6 new Iranian cities
         val newCities = mapOf(
             8 to ("گرگان" to 100),
-            13 to ("سنندج" to 140),
-            18 to ("همدان" to 180),
-            23 to ("قزوین" to 220),
-            27 to ("اردبیل" to 260),
+            12 to ("سنندج" to 150),
+            17 to ("همدان" to 200),
+            19 to ("قزوین" to 220),
+            27 to ("اردبیل" to 280),
             32 to ("اهواز" to 300)
         )
         newCities.forEach { (idx, expected) ->
@@ -106,17 +106,17 @@ class TajerShahrEngineAndBotTest {
 
         // Verify stations & utilities
         assertEquals(listOf(5, 15, 25, 35), TajerShahrBoardAndDecks.stationIndices)
-        assertEquals(listOf(12, 28), TajerShahrBoardAndDecks.utilityIndices)
+        assertEquals(listOf(14, 26), TajerShahrBoardAndDecks.utilityIndices)
         assertEquals(200, tiles[4].taxAmount)
-        assertEquals(100, tiles[38].taxAmount)
+        assertEquals(100, tiles[39].taxAmount)
 
         // Verify ceil(mortgageValue * 1.10) unmortgage fee
-        assertEquals(33, tiles[1].unmortgageCost)   // 30 * 1.10 = 33
-        assertEquals(83, tiles[12].unmortgageCost)  // 75 * 1.10 = 82.5 -> 83
+        assertEquals(28, tiles[2].unmortgageCost)   // 25 * 1.10 = 27.5 -> 28
+        assertEquals(83, tiles[14].unmortgageCost)  // 75 * 1.10 = 82.5 -> 83
 
-        // Color group sizes: Brown & Royal Blue = 2, all others = 3
+        // Color group sizes: Royal Blue (2,3) & Red (37,38) = 2, all others = 3
         for (group in TajerColorGroup.entries) {
-            val expectedSize = if (group == TajerColorGroup.BROWN || group == TajerColorGroup.ROYAL_BLUE) 2 else 3
+            val expectedSize = if (group == TajerColorGroup.ROYAL_BLUE || group == TajerColorGroup.RED) 2 else 3
             assertEquals("Group $group size mismatch", expectedSize, TajerShahrBoardAndDecks.tilesInGroup(group).size)
         }
 
@@ -158,18 +158,18 @@ class TajerShahrEngineAndBotTest {
         assertEquals(100, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(5 to TajerPropertyOwnership("p1"), 15 to TajerPropertyOwnership("p1"))), st1, TajerPropertyOwnership("p1"), stationRentMultiplier = 2))
 
         // Utility dice multiplier rent: 4x (1 owned) / 10x (both owned)
-        val elec = TajerShahrBoardAndDecks.tileAt(12)
-        assertEquals(36, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(12 to TajerPropertyOwnership("p1"))), elec, TajerPropertyOwnership("p1"), diceSum = 9))
-        assertEquals(90, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(12 to TajerPropertyOwnership("p1"), 28 to TajerPropertyOwnership("p1"))), elec, TajerPropertyOwnership("p1"), diceSum = 9))
+        val elec = TajerShahrBoardAndDecks.tileAt(14)
+        assertEquals(36, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(14 to TajerPropertyOwnership("p1"))), elec, TajerPropertyOwnership("p1"), diceSum = 9))
+        assertEquals(90, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(14 to TajerPropertyOwnership("p1"), 26 to TajerPropertyOwnership("p1"))), elec, TajerPropertyOwnership("p1"), diceSum = 9))
 
-        // Unimproved Monopoly double rent on Brown (Rasht=1, Sari=3)
-        val rasht = TajerShahrBoardAndDecks.tileAt(1)
-        assertEquals(2, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(1 to TajerPropertyOwnership("p1"))), rasht, TajerPropertyOwnership("p1")))
-        val brownMono = base.copy(properties = mapOf(1 to TajerPropertyOwnership("p1"), 3 to TajerPropertyOwnership("p1")))
-        assertEquals(4, TajerShahrStateMachine.calculateRent(brownMono, rasht, TajerPropertyOwnership("p1")))
+        // Unimproved Monopoly double rent on Royal Blue (Rasht=2, Sari=3)
+        val rasht = TajerShahrBoardAndDecks.tileAt(2)
+        assertEquals(2, TajerShahrStateMachine.calculateRent(base.copy(properties = mapOf(2 to TajerPropertyOwnership("p1"))), rasht, TajerPropertyOwnership("p1")))
+        val blueMono = base.copy(properties = mapOf(2 to TajerPropertyOwnership("p1"), 3 to TajerPropertyOwnership("p1")))
+        assertEquals(4, TajerShahrStateMachine.calculateRent(blueMono, rasht, TajerPropertyOwnership("p1")))
         // Mortgaged partner cancels double rent
-        val brownMort = base.copy(properties = mapOf(1 to TajerPropertyOwnership("p1"), 3 to TajerPropertyOwnership("p1", isMortgaged = true)))
-        assertEquals(2, TajerShahrStateMachine.calculateRent(brownMort, rasht, TajerPropertyOwnership("p1")))
+        val blueMort = base.copy(properties = mapOf(2 to TajerPropertyOwnership("p1"), 3 to TajerPropertyOwnership("p1", isMortgaged = true)))
+        assertEquals(2, TajerShahrStateMachine.calculateRent(blueMort, rasht, TajerPropertyOwnership("p1")))
     }
 
     @Test
@@ -179,13 +179,13 @@ class TajerShahrEngineAndBotTest {
             config = TajerRulesConfig(startingCash = 1500, maxRounds = 20, goSalary = 200, matchSeed = "seed-doubles"),
             initialParticipants = parts,
             fixedDicePairs = listOf(
-                3 to 3, // tile 6 (Zahedan), double 1
-                2 to 2, // tile 10 (Jail visiting), double 2
-                4 to 4  // 3rd consecutive double -> Jail!
+                1 to 1, // tile 2 (Rasht), double 1
+                4 to 4, // tile 10 (Jail visiting), double 2
+                3 to 3  // 3rd consecutive double -> Jail!
             )
         )
         assertTrue(machine.applyCommandForPlayer("p1", TajerShahrCommand.RollDice) is GameTransitionOutcome.Applied)
-        assertEquals(6, machine.state.activePlayer?.position)
+        assertEquals(2, machine.state.activePlayer?.position)
         assertTrue(machine.applyCommandForPlayer("p1", TajerShahrCommand.SkipBuyProperty) is GameTransitionOutcome.Applied)
         assertTrue(machine.applyCommandForPlayer("p1", TajerShahrCommand.EndTurn) is GameTransitionOutcome.Applied)
         assertEquals("p1", machine.state.activePlayer?.playerId)
@@ -207,7 +207,7 @@ class TajerShahrEngineAndBotTest {
     @Test
     fun auctionFlow_bidsPassesAndTransfersDeedToWinner() {
         val parts = participants(3)
-        // p1 rolls (1,2) -> tile 3 (Sari, price 80), starts auction!
+        // p1 rolls (1,2) -> tile 3 (Sari, price 60), starts auction!
         val m = TajerShahrStateMachine(
             config = TajerRulesConfig(startingCash = 1000, matchSeed = "seed-auction"),
             initialParticipants = parts,
@@ -260,8 +260,8 @@ class TajerShahrEngineAndBotTest {
             config = TajerRulesConfig(startingCash = 1500, matchSeed = "seed-trade"),
             initialParticipants = parts,
             fixedDicePairs = listOf(
-                2 to 3, // p1 -> 5 (North Station, 200)
-                1 to 2  // p2 -> 3 (Sari, 80)
+                2 to 3, // p1 -> 5 (South Station, 200)
+                1 to 2  // p2 -> 3 (Sari, 60)
             )
         )
         // p1 buys station 5
@@ -272,7 +272,7 @@ class TajerShahrEngineAndBotTest {
         m.applyCommandForPlayer("p2", TajerShahrCommand.RollDice)
         m.applyCommandForPlayer("p2", TajerShahrCommand.BuyProperty)
 
-        // p2 proposes fair trade: Sari (80) + 120 cash for North Station (200)
+        // p2 proposes fair trade: Sari (60) + 140 cash for South Station (200)
         assertTrue(
             m.applyCommandForPlayer(
                 "p2",
@@ -280,7 +280,7 @@ class TajerShahrEngineAndBotTest {
                     targetPlayerId = "p1",
                     offeredTileIds = listOf(3),
                     requestedTileIds = listOf(5),
-                    offeredCash = 120,
+                    offeredCash = 140,
                     requestedCash = 0
                 )
             ) is GameTransitionOutcome.Applied
@@ -298,8 +298,8 @@ class TajerShahrEngineAndBotTest {
         assertNull(m.state.pendingTrade)
         assertEquals("p1", m.state.properties[3]?.ownerId)
         assertEquals("p2", m.state.properties[5]?.ownerId)
-        assertEquals(1420, m.state.playerById("p1")?.cash) // 1500 - 200 + 120
-        assertEquals(1300, m.state.playerById("p2")?.cash) // 1500 - 80 - 120
+        assertEquals(1440, m.state.playerById("p1")?.cash) // 1500 - 200 + 140
+        assertEquals(1300, m.state.playerById("p2")?.cash) // 1500 - 60 - 140
 
         // Lopsided trade rejected by Bot AI
         assertTrue(
@@ -326,7 +326,7 @@ class TajerShahrEngineAndBotTest {
             config = TajerRulesConfig(startingCash = 1500, matchSeed = "seed-build"),
             initialParticipants = parts,
             fixedDicePairs = listOf(
-                1 to 2, // p1 -> 3 (Sari, 80)
+                1 to 2, // p1 -> 3 (Sari, 60)
                 1 to 2, // p2 -> 3 (owned by p1 -> pays 4 rent)
                 2 to 3  // dummy
             )
@@ -334,11 +334,11 @@ class TajerShahrEngineAndBotTest {
         m.applyCommandForPlayer("p1", TajerShahrCommand.RollDice)
         m.applyCommandForPlayer("p1", TajerShahrCommand.BuyProperty)
         m.applyCommandForPlayer("p1", TajerShahrCommand.EndTurn)
-        assertEquals(1420, m.state.playerById("p1")?.cash)
+        assertEquals(1440, m.state.playerById("p1")?.cash)
 
         // p2 lands on Sari -> pays rent 4 to p1 -> telemetry event populated!
         m.applyCommandForPlayer("p2", TajerShahrCommand.RollDice)
-        assertEquals(1424, m.state.playerById("p1")?.cash)
+        assertEquals(1444, m.state.playerById("p1")?.cash)
         assertEquals(1496, m.state.playerById("p2")?.cash)
         assertNotNull(m.state.lastRentTransfer)
         assertEquals(4, m.state.lastRentTransfer?.amount)
@@ -347,10 +347,10 @@ class TajerShahrEngineAndBotTest {
 
         // Verify mortgage/unmortgage on single property
         assertTrue(m.applyCommandForPlayer("p1", TajerShahrCommand.MortgageProperty(3)) is GameTransitionOutcome.Applied)
-        assertEquals(1464, m.state.playerById("p1")?.cash) // +40
+        assertEquals(1474, m.state.playerById("p1")?.cash) // +30
         assertTrue(m.state.properties[3]!!.isMortgaged)
         assertTrue(m.applyCommandForPlayer("p1", TajerShahrCommand.UnmortgageProperty(3)) is GameTransitionOutcome.Applied)
-        assertEquals(1420, m.state.playerById("p1")?.cash) // -44
+        assertEquals(1441, m.state.playerById("p1")?.cash) // -33
         assertFalse(m.state.properties[3]!!.isMortgaged)
 
         // Verify even building & selling rules via direct board ownership check

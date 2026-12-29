@@ -168,6 +168,7 @@ class DotsAndBoxesLifecycleDriverTest {
     @Test
     fun chainCaptureContinuation_usesShorterDelayUntilReset() {
         val botCoordinator = SessionBotCoordinator()
+        botCoordinator.setAnimationSpeed(GameAnimationSpeed.NORMAL)
         val driver = DotsAndBoxesLifecycleDriver(botCoordinator)
         val normalDelay = DotsAndBoxesBotPacing.delayForTurnMs(GameAnimationSpeed.NORMAL, false)
         val chainDelay = DotsAndBoxesBotPacing.delayForTurnMs(GameAnimationSpeed.NORMAL, true)

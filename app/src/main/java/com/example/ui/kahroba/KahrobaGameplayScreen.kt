@@ -206,13 +206,16 @@ fun KahrobaGameplayScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findKahrobaActivity() }
     DisposableEffect(activity) {
-        val previousOrientation = activity?.requestedOrientation
-        if (activity != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val currentActivity = activity ?: return@DisposableEffect onDispose {}
+        val previousOrientation = currentActivity.requestedOrientation
+        val shouldChangeOrientation =
+            previousOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (shouldChangeOrientation) {
+            currentActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         onDispose {
-            if (activity != null && previousOrientation != null) {
-                activity.requestedOrientation = previousOrientation
+            if (shouldChangeOrientation) {
+                currentActivity.requestedOrientation = previousOrientation
             }
         }
     }

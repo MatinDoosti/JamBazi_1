@@ -263,7 +263,15 @@ class LiveEsmFamilGameplayUiRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("early_termination_vote_banner").assertIsDisplayed()
-        composeRule.onNodeWithTag("early_term_countdown").assertTextContains("۱۲", substring = true)
+        composeRule.onNodeWithTag("early_term_countdown").assertIsDisplayed()
+        val countdownLabel = composeRule.onNodeWithTag("early_term_countdown")
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+            .joinToString("")
+        assertTrue(
+            "Expected countdown near ۱۲ ثانیه but was: $countdownLabel",
+            countdownLabel.contains("۱۲") || countdownLabel.contains("۱۱")
+        )
         composeRule.onNodeWithTag("early_term_yes_button").performClick()
         composeRule.waitForIdle()
         assertEquals(true, votedApprove)

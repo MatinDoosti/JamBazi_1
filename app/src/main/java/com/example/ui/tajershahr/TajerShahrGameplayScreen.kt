@@ -51,22 +51,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoubleArrow
 import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -83,11 +83,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -112,6 +112,7 @@ import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.tajershahr.TajerBoardTile
 import com.example.game.tajershahr.TajerCard
+import com.example.game.tajershahr.TajerDrawnCardEvent
 import com.example.game.tajershahr.TajerPlayerState
 import com.example.game.tajershahr.TajerRentTransferEvent
 import com.example.game.tajershahr.TajerShahrBoardAndDecks
@@ -121,6 +122,8 @@ import com.example.game.tajershahr.TajerShahrStateMachine
 import com.example.game.tajershahr.TajerTileType
 import com.example.game.tajershahr.TajerTurnPhase
 import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalGameSpeedPercent
+import com.example.ui.components.LocalOnGameSpeedPercentChange
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.motion.BeveledGameButton
@@ -139,6 +142,61 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/**
+ * ردیابی یکنوای شناسه توالی (`sequenceId`) کارت شانس/خزانه تا کارت قبلی در نوبت‌های بعدی دوباره نمایش داده نشود.
+ */
+internal fun resolveNextDrawnCardEvent(
+    drawnEvent: TajerDrawnCardEvent?,
+    lastSeenSequenceId: Int,
+    fallbackCardId: String? = null
+): Pair<Int, String?> {
+    if (drawnEvent == null) return 0 to null
+    return when {
+        drawnEvent.sequenceId < lastSeenSequenceId -> drawnEvent.sequenceId to null
+        drawnEvent.sequenceId > lastSeenSequenceId -> {
+            val resolvedId = drawnEvent.cardId.ifBlank { fallbackCardId.orEmpty() }.takeIf { it.isNotBlank() }
+            drawnEvent.sequenceId to resolvedId
+        }
+        else -> lastSeenSequenceId to null
+    }
+}
+
+/**
+ * کلید همگام حرکت بصری برای جلوگیری کامل از پرش (flicker) کارت مقصد در فریم صفر پیش از شروع انیمیشن تاس و مهره.
+ */
+internal data class TajerVisualMoveKey(
+    val diceTurnKey: Int,
+    val lastDice: Pair<Int, Int>?,
+    val drawnCardSeq: Int,
+    val rentTransferSeq: Int,
+    val jailEventSeq: Int,
+    val playerPositions: List<Pair<String, Int>>
+)
+
+internal fun computeTajerVisualMoveKey(state: TajerShahrState): TajerVisualMoveKey =
+    TajerVisualMoveKey(
+        diceTurnKey = if (state.lastDice != null) state.turnNumber else 0,
+        lastDice = state.lastDice,
+        drawnCardSeq = state.lastDrawnCard?.sequenceId ?: 0,
+        rentTransferSeq = state.lastRentTransfer?.sequenceId ?: 0,
+        jailEventSeq = state.lastJailEvent?.sequenceId ?: 0,
+        playerPositions = state.players.map { it.playerId to it.position }
+    )
+
+internal fun shouldGateTajerDestinationOverlays(
+    pendingAnimationCount: Int,
+    latestMoveKey: TajerVisualMoveKey,
+    completedVisualMoveKey: TajerVisualMoveKey,
+    optimisticRollPending: Boolean,
+    animationsEnabled: Boolean,
+    instantForTests: Boolean
+): Boolean {
+    if (!animationsEnabled || instantForTests) return false
+    return pendingAnimationCount > 0 ||
+        optimisticRollPending ||
+        latestMoveKey != completedVisualMoveKey
 }
 
 private enum class TajerDockActionMode(val titleFa: String) {
@@ -183,17 +241,30 @@ fun TajerShahrGameplayScreen(
     onAnimationBusyChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // قفل خودکار به حالت افقی (Landscape) هنگام فعال بودن مونوپولی و بازگرداندن هنگام خروج
+    // قفل خودکار به حالت افقی (Landscape) پس از ترسیم اولین فریم تا همگام‌سازی سطح صفحه مسدود نشود
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    DisposableEffect(activity) {
-        val previousOrientation = activity?.requestedOrientation
-        if (activity != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    val previousOrientationToRestore = remember(activity) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(activity) {
+        val currentActivity = activity ?: return@LaunchedEffect
+        val previousOrientation = currentActivity.requestedOrientation
+        if (previousOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+            withFrameNanos { }
+            withFrameNanos { }
+            withFrameNanos { }
+            if (!GamePacingConfig.instantForTests) {
+                delay(280L)
+            }
+            previousOrientationToRestore.value = previousOrientation
+            currentActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
+    }
+    DisposableEffect(activity) {
         onDispose {
-            if (activity != null && previousOrientation != null) {
-                activity.requestedOrientation = previousOrientation
+            val prev = previousOrientationToRestore.value
+            val currentActivity = activity
+            if (prev != null && currentActivity != null) {
+                currentActivity.requestedOrientation = prev
             }
         }
     }
@@ -211,9 +282,18 @@ fun TajerShahrGameplayScreen(
 
     var inspectedTileIndex by remember { mutableStateOf<Int?>(null) }
     var activeDockMode by remember { mutableStateOf<TajerDockActionMode?>(null) }
+    var infoToastText by remember { mutableStateOf<String?>(null) }
+    var infoToastSeq by remember { mutableIntStateOf(0) }
     var showTradeComposer by remember { mutableStateOf(false) }
     var showMenuDialog by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(infoToastSeq) {
+        if (infoToastText != null && !GamePacingConfig.instantForTests) {
+            delay(GamePacingConfig.scaleDelayMs(2_600L))
+            infoToastText = null
+        }
+    }
 
     val activePlayer = state.activePlayer
     val activeIsBot = activePlayer != null && activePlayer.playerId in botPlayerIds
@@ -284,6 +364,7 @@ fun TajerShahrGameplayScreen(
         val color: Color
     )
     data class QueuedTajerStep(
+        val moveKey: TajerVisualMoveKey,
         val rollDice: Boolean,
         val dice: Pair<Int, Int>?,
         val moves: List<QueuedTajerPlayerMove>,
@@ -305,10 +386,34 @@ fun TajerShahrGameplayScreen(
     var displayedCard by remember { mutableStateOf<TajerCard?>(null) }
     var isCardFaceUp by remember { mutableStateOf(false) }
 
+    val latestMoveKey = computeTajerVisualMoveKey(state)
+    var completedVisualMoveKey by remember { mutableStateOf(latestMoveKey) }
+    var optimisticRollPending by remember { mutableStateOf(false) }
     var pendingAnimationCount by remember { mutableIntStateOf(0) }
-    val isAnimatingBoardMove = pendingAnimationCount > 0
+    val isAnimatingBoardMove = shouldGateTajerDestinationOverlays(
+        pendingAnimationCount = pendingAnimationCount,
+        latestMoveKey = latestMoveKey,
+        completedVisualMoveKey = completedVisualMoveKey,
+        optimisticRollPending = optimisticRollPending,
+        animationsEnabled = animationsEnabled,
+        instantForTests = GamePacingConfig.instantForTests
+    )
 
-    // Rent transfer parabolic flying banknote overlay
+    // Clear optimistic roll gate promptly if a roll is rejected or no state change arrives
+    LaunchedEffect(optimisticRollPending, errorFa, latestMoveKey) {
+        if (optimisticRollPending) {
+            if (!errorFa.isNullOrBlank()) {
+                optimisticRollPending = false
+            } else if (latestMoveKey != completedVisualMoveKey) {
+                optimisticRollPending = false
+            } else if (!GamePacingConfig.instantForTests) {
+                delay(450L)
+                optimisticRollPending = false
+            }
+        }
+    }
+
+    // Rent transfer parabolic flying banknote overlay (readable pacing scaled by user speed)
     var activeRentOverlay by remember { mutableStateOf<TajerRentTransferEvent?>(null) }
     var lastSeenRentSeq by remember { mutableIntStateOf(state.lastRentTransfer?.sequenceId ?: 0) }
     LaunchedEffect(state.lastRentTransfer?.sequenceId, isAnimatingBoardMove) {
@@ -318,7 +423,7 @@ fun TajerShahrGameplayScreen(
             if (!GamePacingConfig.instantForTests && currentAnimationsEnabled) {
                 activeRentOverlay = ev
                 GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = currentSoundEnabled)
-                delay(1500L)
+                delay(GamePacingConfig.chanceCardDisplayMs(currentSpeed).coerceAtLeast(1_500L))
                 if (activeRentOverlay?.sequenceId == ev.sequenceId) {
                     activeRentOverlay = null
                 }
@@ -326,11 +431,35 @@ fun TajerShahrGameplayScreen(
         }
     }
 
-    // Iron jail cage spring drop trigger
+    // Bright «ملک خریداری شد» brief trailer card whenever a property changes from unowned -> owned
+    var purchasedCardInfo by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var purchasedCardSeq by remember { mutableIntStateOf(0) }
+    var lastOwnedKeys by remember { mutableStateOf(state.properties.keys.toSet()) }
+    LaunchedEffect(state.properties.keys, isAnimatingBoardMove) {
+        if (isAnimatingBoardMove) return@LaunchedEffect
+        val curKeys = state.properties.keys.toSet()
+        val newlyBought = (curKeys - lastOwnedKeys).firstOrNull()
+        lastOwnedKeys = curKeys
+        if (newlyBought != null && !GamePacingConfig.instantForTests && currentAnimationsEnabled) {
+            val ownerId = state.properties[newlyBought]?.ownerId
+            if (ownerId != null) {
+                purchasedCardInfo = newlyBought to ownerId
+                purchasedCardSeq += 1
+                GameSfxSynthesizer.play(GameSfxCue.COIN_PAY, enabled = currentSoundEnabled)
+                delay(GamePacingConfig.chanceCardDisplayMs(currentSpeed).coerceAtLeast(1_600L))
+                if (purchasedCardInfo?.first == newlyBought) {
+                    purchasedCardInfo = null
+                }
+            }
+        }
+    }
+
+    // Iron jail cage spring drop trigger (fires after pawn hop/animation completes)
     var jailDropTrigger by remember { mutableIntStateOf(0) }
     var lastSeenJailSeq by remember { mutableIntStateOf(state.lastJailEvent?.sequenceId ?: 0) }
     var lastInJailMap by remember { mutableStateOf(state.players.associate { it.playerId to it.inJail }) }
-    LaunchedEffect(state.lastJailEvent?.sequenceId, state.players.map { it.playerId to it.inJail }) {
+    LaunchedEffect(state.lastJailEvent?.sequenceId, state.players.map { it.playerId to it.inJail }, isAnimatingBoardMove) {
+        if (isAnimatingBoardMove) return@LaunchedEffect
         val evSeq = state.lastJailEvent?.sequenceId ?: 0
         val newlyJailed = state.players.any { it.inJail && lastInJailMap[it.playerId] != true }
         lastInJailMap = state.players.associate { it.playerId to it.inJail }
@@ -351,12 +480,14 @@ fun TajerShahrGameplayScreen(
         }
     }
     var lastEnqueuedDiceKey by remember { mutableStateOf(Pair(state.turnNumber, state.lastDice)) }
-    var lastEnqueuedCardKey by remember { mutableStateOf(Pair(state.turnNumber, state.lastEvent?.drawnCardId ?: state.lastDrawnCard?.cardId)) }
+    var lastEnqueuedCardSeq by remember { mutableIntStateOf(state.lastDrawnCard?.sequenceId ?: 0) }
 
     var diceTriggerCount by remember { mutableIntStateOf(0) }
     var deltaPopupText by remember { mutableStateOf("") }
     var deltaPopupPositive by remember { mutableStateOf(true) }
     var deltaPopupTrigger by remember { mutableIntStateOf(0) }
+    var sidebarDeltaSeq by remember { mutableIntStateOf(0) }
+    val sidebarCashDeltas = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
     val displayedCashMap = remember {
         mutableStateMapOf<String, Int>().apply {
             state.players.forEach { put(it.playerId, it.cash) }
@@ -373,11 +504,11 @@ fun TajerShahrGameplayScreen(
             displayedCard = card
             isCardFaceUp = false
             GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP, enabled = currentSoundEnabled)
-            delay(if (GamePacingConfig.instantForTests) 0L else 140L)
+            delay(GamePacingConfig.scaleDurationMs(180).toLong())
             isCardFaceUp = true
-            delay(if (GamePacingConfig.instantForTests) 0L else 1600L.coerceAtMost(GamePacingConfig.chanceCardDisplayMs(currentSpeed)))
+            delay(GamePacingConfig.chanceCardDisplayMs(currentSpeed))
             isCardFaceUp = false
-            delay(if (GamePacingConfig.instantForTests) 0L else 260L)
+            delay(GamePacingConfig.scaleDurationMs(280).toLong())
             displayedCard = null
         }
 
@@ -410,7 +541,7 @@ fun TajerShahrGameplayScreen(
                     activeHopPlayerId = move.playerId
                     for (leg in move.legs) {
                         var curTile = leg.fromTile
-                        val perHopMs = (GamePacingConfig.pawnHopPerTileMs(currentSpeed) * 0.78f).roundToInt().coerceAtLeast(110)
+                        val perHopMs = GamePacingConfig.pawnHopPerTileMs(currentSpeed).coerceAtLeast(110)
                         for (s in 1..leg.stepCount) {
                             val nextTile = (curTile + leg.stepDirection).mod(TajerShahrConstants.BOARD_SIZE)
                             stepAnim.snapTo(0f)
@@ -462,6 +593,8 @@ fun TajerShahrGameplayScreen(
                 }
             } finally {
                 activeHopPlayerId = null
+                completedVisualMoveKey = step.moveKey
+                optimisticRollPending = false
                 pendingAnimationCount = (pendingAnimationCount - 1).coerceAtLeast(0)
                 if (pendingAnimationCount == 0) {
                     currentBusyCallback(false)
@@ -475,9 +608,12 @@ fun TajerShahrGameplayScreen(
         state.lastDice,
         state.lastEvent?.drawnCardId,
         state.lastDrawnCard?.sequenceId,
+        state.lastRentTransfer?.sequenceId,
+        state.lastJailEvent?.sequenceId,
         state.players.map { Triple(it.playerId, it.position, it.cash) }
     ) {
         val currentIds = state.players.map { it.playerId }.toSet()
+        val currentMoveKey = computeTajerVisualMoveKey(state)
         if (state.turnNumber <= 1 && state.lastDice == null && state.lastEvent == null &&
             state.players.all { it.position == 0 }
         ) {
@@ -489,7 +625,9 @@ fun TajerShahrGameplayScreen(
                 displayedCashMap[p.playerId] = p.cash
             }
             lastEnqueuedDiceKey = Pair(state.turnNumber, null)
-            lastEnqueuedCardKey = Pair(state.turnNumber, null)
+            lastEnqueuedCardSeq = 0
+            completedVisualMoveKey = currentMoveKey
+            optimisticRollPending = false
             return@LaunchedEffect
         }
         lastEnqueuedPositions.keys.retainAll(currentIds)
@@ -511,12 +649,12 @@ fun TajerShahrGameplayScreen(
         val diceChanged = state.lastDice != null && diceKey != lastEnqueuedDiceKey
         if (diceChanged) lastEnqueuedDiceKey = diceKey
 
-        val drawnId = state.lastEvent?.drawnCardId ?: state.lastDrawnCard?.cardId
-        val cardKey = Pair(state.turnNumber, drawnId)
-        val newCardId = if (drawnId != null && cardKey != lastEnqueuedCardKey) {
-            lastEnqueuedCardKey = cardKey
-            drawnId
-        } else null
+        val (nextCardSeq, newCardId) = resolveNextDrawnCardEvent(
+            drawnEvent = state.lastDrawnCard,
+            lastSeenSequenceId = lastEnqueuedCardSeq,
+            fallbackCardId = state.lastEvent?.drawnCardId
+        )
+        lastEnqueuedCardSeq = nextCardSeq
 
         val playerMoves = mutableListOf<QueuedTajerPlayerMove>()
         state.players.forEach { p ->
@@ -540,17 +678,26 @@ fun TajerShahrGameplayScreen(
         }
 
         val cashSnapshot = state.players.associate { it.playerId to it.cash }
-        val cashDelta = state.players.mapNotNull { p ->
+        val allPlayerDeltas = state.players.mapNotNull { p ->
             val old = lastEnqueuedCash[p.playerId]
-            if (old != null && old != p.cash) p.cash - old else null
-        }.firstOrNull()
+            if (old != null && old != p.cash) p.playerId to (p.cash - old) else null
+        }
+        val cashDelta = allPlayerDeltas.firstOrNull()?.second
         state.players.forEach { lastEnqueuedCash[it.playerId] = it.cash }
+        if (allPlayerDeltas.isNotEmpty() && !GamePacingConfig.instantForTests) {
+            sidebarDeltaSeq += 1
+            val seq = sidebarDeltaSeq
+            allPlayerDeltas.forEach { (pid, d) ->
+                sidebarCashDeltas[pid] = d to seq
+            }
+        }
 
         if (diceChanged || playerMoves.isNotEmpty() || newCardId != null) {
             pendingAnimationCount += 1
             currentBusyCallback(true)
             animationChannel.trySend(
                 QueuedTajerStep(
+                    moveKey = currentMoveKey,
                     rollDice = diceChanged,
                     dice = state.lastDice,
                     moves = playerMoves,
@@ -559,20 +706,26 @@ fun TajerShahrGameplayScreen(
                     cashDelta = cashDelta
                 )
             )
-        } else if (cashDelta != null && !isAnimatingBoardMove) {
-            displayedCashMap.clear()
-            displayedCashMap.putAll(cashSnapshot)
-            deltaPopupPositive = cashDelta > 0
-            val absVal = formatDollarFa(kotlin.math.abs(cashDelta))
-            deltaPopupText = if (cashDelta > 0) "+$absVal" else "-$absVal"
-            deltaPopupTrigger += 1
-            GameSfxSynthesizer.play(
-                if (cashDelta > 0) GameSfxCue.COIN_GAIN else GameSfxCue.COIN_PAY,
-                enabled = currentSoundEnabled
-            )
-        } else if (!isAnimatingBoardMove) {
-            displayedCashMap.clear()
-            displayedCashMap.putAll(cashSnapshot)
+        } else {
+            if (pendingAnimationCount == 0) {
+                completedVisualMoveKey = currentMoveKey
+                optimisticRollPending = false
+            }
+            if (cashDelta != null && pendingAnimationCount == 0) {
+                displayedCashMap.clear()
+                displayedCashMap.putAll(cashSnapshot)
+                deltaPopupPositive = cashDelta > 0
+                val absVal = formatDollarFa(kotlin.math.abs(cashDelta))
+                deltaPopupText = if (cashDelta > 0) "+$absVal" else "-$absVal"
+                deltaPopupTrigger += 1
+                GameSfxSynthesizer.play(
+                    if (cashDelta > 0) GameSfxCue.COIN_GAIN else GameSfxCue.COIN_PAY,
+                    enabled = currentSoundEnabled
+                )
+            } else if (pendingAnimationCount == 0) {
+                displayedCashMap.clear()
+                displayedCashMap.putAll(cashSnapshot)
+            }
         }
     }
 
@@ -590,21 +743,20 @@ fun TajerShahrGameplayScreen(
             .fillMaxSize()
             .background(TajerShahrPalette.WoodDark)
     ) {
-        // Full-bleed authentic wooden tabletop background
+        // Full-bleed warm honey-wood horizontal plank tabletop background
         Image(
-            painter = painterResource(R.drawable.bg_mp_wood_table),
+            painter = painterResource(R.drawable.bg_mp_warm_wood_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        // Subtle warm tabletop vignette
+        // Subtle warm tabletop vignette (lightweight vertical gradient avoids full-screen radial shader stall)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0x0D000000), Color(0x66170A03)),
-                        radius = 950f
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x28170A03), Color(0x0A000000), Color(0x38170A03))
                     )
                 )
         )
@@ -615,11 +767,72 @@ fun TajerShahrGameplayScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 3.dp, vertical = 2.dp)
         ) {
             val isLandscape = maxWidth >= maxHeight
 
-            val boardComposable: @Composable (Modifier) -> Unit = { bMod ->
+            // Direct-on-Board Glowing Selection Mode map (replaces dark list modal for Build/Sell/Mortgage/Redeem)
+            val boardSelectionMode = activeDockMode?.takeIf { it != TajerDockActionMode.ALL }
+            val highlightedTileBadges: Map<Int, String> = remember(
+                boardSelectionMode,
+                buildableTiles,
+                sellableTiles,
+                mortgageableTiles,
+                unmortgageableTiles
+            ) {
+                when (boardSelectionMode) {
+                    TajerDockActionMode.BUILD -> buildableTiles.associate { (tile, own) ->
+                        val label = if (own.level >= TajerShahrConstants.MAX_BUILDING_LEVEL - 1) "هتل" else "+۱ خانه"
+                        tile.index to "$label ${formatDollarFa(tile.houseCost)}"
+                    }
+                    TajerDockActionMode.SELL -> sellableTiles.associate { (tile, _) ->
+                        tile.index to "فروش +${formatDollarFa(tile.houseCost / 2)}"
+                    }
+                    TajerDockActionMode.MORTGAGE -> mortgageableTiles.associate { (tile, _) ->
+                        tile.index to "رهن +${formatDollarFa(tile.mortgageValue)}"
+                    }
+                    TajerDockActionMode.UNMORTGAGE -> unmortgageableTiles.associate { (tile, _) ->
+                        tile.index to "فک -${formatDollarFa(tile.unmortgageCost)}"
+                    }
+                    else -> emptyMap()
+                }
+            }
+
+            // Auto-close glowing mode cleanly when no eligible properties remain after executing an action
+            LaunchedEffect(boardSelectionMode, highlightedTileBadges.size) {
+                if (boardSelectionMode != null && highlightedTileBadges.isEmpty()) {
+                    activeDockMode = null
+                }
+            }
+
+            val toggleDockMode: (TajerDockActionMode) -> Unit = { mode ->
+                GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                if (activeDockMode == mode) {
+                    activeDockMode = null
+                } else {
+                    val hasEligible = when (mode) {
+                        TajerDockActionMode.BUILD -> buildableTiles.isNotEmpty()
+                        TajerDockActionMode.SELL -> sellableTiles.isNotEmpty()
+                        TajerDockActionMode.MORTGAGE -> mortgageableTiles.isNotEmpty()
+                        TajerDockActionMode.UNMORTGAGE -> unmortgageableTiles.isNotEmpty()
+                        TajerDockActionMode.ALL -> true
+                    }
+                    if (hasEligible) {
+                        activeDockMode = mode
+                    } else {
+                        infoToastText = when (mode) {
+                            TajerDockActionMode.BUILD -> "برای ساخت خانه باید همه شهرهای یک رنگ را داشته باشید و نقدینگی کافی داشته باشید."
+                            TajerDockActionMode.SELL -> "فعلاً خانه یا هتلی برای فروش ندارید."
+                            TajerDockActionMode.MORTGAGE -> "ملک بدون ساخت‌وساز برای رهن دادن موجود نیست."
+                            TajerDockActionMode.UNMORTGAGE -> "ملک در رهن قابل فک با موجودی فعلی ندارید."
+                            TajerDockActionMode.ALL -> null
+                        }
+                        infoToastSeq += 1
+                    }
+                }
+            }
+
+            val boardComposable: @Composable (Modifier, Float) -> Unit = { bMod, aspectRatio ->
                 Box(modifier = bMod, contentAlignment = Alignment.Center) {
                     TajerShahrBoardGrid(
                         state = state,
@@ -634,11 +847,14 @@ fun TajerShahrGameplayScreen(
                             displayedCard = null
                         },
                         diceTrigger = diceTriggerCount,
-                        canRollDice = !isAnimatingBoardMove && canRollNow,
+                        canRollDice = !isAnimatingBoardMove && canRollNow && boardSelectionMode == null,
                         isAnimatingBoardMove = isAnimatingBoardMove,
                         hapticsEnabled = hapticsEnabled,
                         onRollDiceClick = {
                             if (!isAnimatingBoardMove && canRollNow) {
+                                if (currentAnimationsEnabled && !GamePacingConfig.instantForTests) {
+                                    optimisticRollPending = true
+                                }
                                 onRollDice()
                             }
                         },
@@ -655,7 +871,44 @@ fun TajerShahrGameplayScreen(
                                 onUseJailFreeCard()
                             }
                         } else null,
-                        onTileClick = { idx -> inspectedTileIndex = idx }
+                        canEndTurn = !isAnimatingBoardMove && canEndTurnNow && boardSelectionMode == null,
+                        onEndTurnClick = {
+                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                            onEndTurn()
+                        },
+                        onTileClick = { idx ->
+                            val mode = boardSelectionMode
+                            if (mode != null) {
+                                if (idx in highlightedTileBadges) {
+                                    when (mode) {
+                                        TajerDockActionMode.BUILD -> {
+                                            GameSfxSynthesizer.play(GameSfxCue.COIN_PAY, enabled = soundEnabled)
+                                            onBuildHouse(idx)
+                                        }
+                                        TajerDockActionMode.SELL -> {
+                                            GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = soundEnabled)
+                                            onSellHouse(idx)
+                                        }
+                                        TajerDockActionMode.MORTGAGE -> {
+                                            GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = soundEnabled)
+                                            onMortgageProperty(idx)
+                                        }
+                                        TajerDockActionMode.UNMORTGAGE -> {
+                                            GameSfxSynthesizer.play(GameSfxCue.COIN_PAY, enabled = soundEnabled)
+                                            onUnmortgageProperty(idx)
+                                        }
+                                        TajerDockActionMode.ALL -> Unit
+                                    }
+                                } else {
+                                    activeDockMode = null
+                                }
+                            } else {
+                                inspectedTileIndex = idx
+                            }
+                        },
+                        boardAspectRatio = aspectRatio,
+                        isSelectionModeActive = boardSelectionMode != null,
+                        highlightedTileBadges = highlightedTileBadges
                     )
                     if (deltaPopupTrigger > 0) {
                         FloatingDeltaPopup(
@@ -664,7 +917,7 @@ fun TajerShahrGameplayScreen(
                             positive = deltaPopupPositive,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(bottom = 52.dp)
+                                .padding(bottom = 44.dp)
                         )
                     }
                 }
@@ -677,28 +930,18 @@ fun TajerShahrGameplayScreen(
                     canSell = sellableTiles.isNotEmpty(),
                     canMortgage = mortgageableTiles.isNotEmpty(),
                     canUnmortgage = unmortgageableTiles.isNotEmpty(),
+                    activeDockMode = boardSelectionMode,
                     canEndTurn = !isAnimatingBoardMove && canEndTurnNow,
                     hasDoublesRoll = hasDoublesRoll,
                     onTradeClick = {
                         GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                        activeDockMode = null
                         showTradeComposer = true
                     },
-                    onBuildClick = {
-                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                        activeDockMode = TajerDockActionMode.BUILD
-                    },
-                    onSellClick = {
-                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                        activeDockMode = TajerDockActionMode.SELL
-                    },
-                    onMortgageClick = {
-                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                        activeDockMode = TajerDockActionMode.MORTGAGE
-                    },
-                    onUnmortgageClick = {
-                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                        activeDockMode = TajerDockActionMode.UNMORTGAGE
-                    },
+                    onBuildClick = { toggleDockMode(TajerDockActionMode.BUILD) },
+                    onSellClick = { toggleDockMode(TajerDockActionMode.SELL) },
+                    onMortgageClick = { toggleDockMode(TajerDockActionMode.MORTGAGE) },
+                    onUnmortgageClick = { toggleDockMode(TajerDockActionMode.UNMORTGAGE) },
                     onEndTurnClick = {
                         GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
                         onEndTurn()
@@ -709,48 +952,56 @@ fun TajerShahrGameplayScreen(
 
             if (isLandscape) {
                 // =============================================================
-                // Primary Authentic Landscape Wooden Tabletop Layout (LTR outer: Board Left/Center, Sidebar Right)
+                // Reference-Exact Landscape Honey-Wood Tabletop Layout
                 // =============================================================
-                val sidebarWidth = (maxWidth * 0.25f).coerceIn(184.dp, 232.dp)
+                val sidebarWidth = (maxWidth * 0.20f).coerceIn(154.dp, 204.dp)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Left/Center Main Stage: Square 40-Tile Board + Bottom 5-Button Wooden Dock
-                        Column(
+                        // Left/Center Main Stage: Full-Width Adaptive 2.5D Board + Flush-Width 5-Button Dock
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                .fillMaxHeight()
                         ) {
-                            boardComposable(
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            )
-                            dockComposable(
-                                Modifier
-                                    .widthIn(max = 580.dp)
-                                    .fillMaxWidth()
-                            )
+                            val dockH = 48.dp
+                            val vGap = 4.dp
+                            val availBoardH = (maxHeight - dockH - vGap - 2.dp).coerceAtLeast(180.dp)
+                            val availBoardW = (maxWidth - 2.dp).coerceAtLeast(240.dp)
+                            val adaptiveRatio = (availBoardW / availBoardH).coerceIn(1.0f, 1.72f)
+                            val matchedBoardW = minOf(availBoardW, availBoardH * adaptiveRatio)
+
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(vGap, Alignment.CenterVertically)
+                            ) {
+                                boardComposable(
+                                    Modifier
+                                        .width(matchedBoardW)
+                                        .weight(1f)
+                                        .padding(top = 1.dp, bottom = 2.dp),
+                                    adaptiveRatio
+                                )
+                                dockComposable(
+                                    Modifier.width(matchedBoardW)
+                                )
+                            }
                         }
 
-                        // Right-Side Carved Wooden Sidebar
+                        // Right-Side Caramel-Wood Sidebar (Menu left, Exit right matching 1000031122.jpg)
                         WoodenRightSidebar(
                             state = state,
                             botPlayerIds = botPlayerIds,
                             displayedCashMap = displayedCashMap,
+                            sidebarCashDeltas = sidebarCashDeltas,
                             canActNow = canActNow,
                             activeIsBot = activeIsBot,
                             onOpenMenu = {
                                 GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
                                 showMenuDialog = true
-                            },
-                            onOpenGuide = {
-                                GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                showGuideDialog = true
                             },
                             onExit = {
                                 GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
@@ -796,14 +1047,11 @@ fun TajerShahrGameplayScreen(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                WoodenCircleIconButton(onClick = { showMenuDialog = true }, size = 30.dp) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "منو", tint = TajerShahrPalette.SoftGold, modifier = Modifier.size(16.dp))
+                                WoodenCircleIconButton(onClick = { showMenuDialog = true }, size = 48.dp) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "منو", tint = Color(0xFF351B09), modifier = Modifier.size(22.dp))
                                 }
-                                WoodenCircleIconButton(onClick = { showGuideDialog = true }, size = 30.dp) {
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "راهنما", tint = TajerShahrPalette.SoftGold, modifier = Modifier.size(16.dp))
-                                }
-                                WoodenCircleIconButton(onClick = onExit, size = 30.dp) {
-                                    Icon(Icons.Filled.Close, contentDescription = "خروج", tint = Color(0xFFFCA5A5), modifier = Modifier.size(16.dp))
+                                WoodenCircleIconButton(onClick = onExit, size = 48.dp) {
+                                    Icon(Icons.Filled.Close, contentDescription = "خروج", tint = Color(0xFF351B09), modifier = Modifier.size(22.dp))
                                 }
                             }
                         }
@@ -812,7 +1060,8 @@ fun TajerShahrGameplayScreen(
                     boardComposable(
                         Modifier
                             .fillMaxWidth()
-                            .weight(1f)
+                            .weight(1f),
+                        1f
                     )
 
                     dockComposable(Modifier.fillMaxWidth())
@@ -842,20 +1091,74 @@ fun TajerShahrGameplayScreen(
                 }
             }
 
-            // Optional floating error toast
-            if (!errorFa.isNullOrBlank()) {
+            // Direct-on-Board Selection Mode Top Parchment Instruction Banner (+ × close button)
+            AnimatedVisibility(
+                visible = boardSelectionMode != null,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(140)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+            ) {
+                boardSelectionMode?.let { mode ->
+                    val instructionText = when (mode) {
+                        TajerDockActionMode.BUILD -> "برای ساخت خانه یا هتل، روی زمین‌های درخشان ضربه بزنید"
+                        TajerDockActionMode.SELL -> "برای فروش خانه یا هتل، روی زمین درخشان ضربه بزنید"
+                        TajerDockActionMode.MORTGAGE -> "برای رهن دادن، روی ملک درخشان ضربه بزنید"
+                        TajerDockActionMode.UNMORTGAGE -> "برای فک رهن، روی ملک درخشان ضربه بزنید"
+                        TajerDockActionMode.ALL -> ""
+                    }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xF5F7E6BE),
+                            border = BorderStroke(1.8.dp, Color(0xFFB45309)),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.testTag("tajer_selection_banner")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                            ) {
+                                Text(
+                                    text = instructionText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF3A1E08)
+                                )
+                                IconButton(
+                                    onClick = { activeDockMode = null },
+                                    modifier = Modifier.testTag("tajer_selection_close_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "بستن حالت انتخاب",
+                                        tint = Color(0xFF5A2A0A),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Optional floating info/error toast
+            val bannerToast = errorFa?.takeIf { it.isNotBlank() } ?: infoToastText
+            if (bannerToast != null && boardSelectionMode == null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xEE7F1D1D),
-                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                    color = if (!errorFa.isNullOrBlank()) Color(0xEE7F1D1D) else Color(0xF2F7E6BE),
+                    border = BorderStroke(1.2.dp, if (!errorFa.isNullOrBlank()) Color(0xFFFCA5A5) else Color(0xFF92400E)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 6.dp)
                 ) {
                     Text(
-                        text = errorFa,
+                        text = bannerToast,
                         fontSize = 11.sp,
-                        color = Color.White,
+                        color = if (!errorFa.isNullOrBlank()) Color.White else Color(0xFF3A1E08),
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
@@ -864,7 +1167,7 @@ fun TajerShahrGameplayScreen(
 
             // Rent Transfer Parabolic Banknote Overlay
             AnimatedVisibility(
-                visible = activeRentOverlay != null,
+                visible = !isAnimatingBoardMove && activeRentOverlay != null,
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f),
                 exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.9f),
                 modifier = Modifier.align(Alignment.Center)
@@ -878,6 +1181,47 @@ fun TajerShahrGameplayScreen(
                     )
                 }
             }
+
+            // Bright «ملک خریداری شد» trailer overlay card (for bot & human purchases)
+            AnimatedVisibility(
+                visible = !isAnimatingBoardMove && purchasedCardInfo != null && activeRentOverlay == null && displayedCard == null,
+                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.86f),
+                exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.92f),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                purchasedCardInfo?.let { (tileIdx, ownerId) ->
+                    val tile = TajerShahrBoardAndDecks.tileAt(tileIdx)
+                    val buyer = state.playerById(ownerId)
+                    val buyerIdx = playerIndexById[ownerId] ?: 0
+                    PropertyPurchasedCard(
+                        tile = tile,
+                        buyerName = cleanPlayerDisplayName(buyer?.displayName.orEmpty()),
+                        buyerIndex = buyerIdx,
+                        onDismiss = { purchasedCardInfo = null }
+                    )
+                }
+            }
+
+            // Unobtrusive bot thinking badge (replaces gloomy full-screen dark blocking modal during bot buy decision)
+            if (!isAnimatingBoardMove && state.phase == TajerTurnPhase.AWAITING_BUY_DECISION && (!canActNow || activeIsBot)) {
+                val actorName = cleanPlayerDisplayName(activePlayer?.displayName.orEmpty())
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xF2F7E6BE),
+                    border = BorderStroke(1.5.dp, Color(0xFFB45309)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                ) {
+                    Text(
+                        text = "در حال بررسی خرید توسط $actorName...",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF3A1E08),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            }
         }
 
         // Celebratory Confetti Overlay on game win
@@ -885,14 +1229,35 @@ fun TajerShahrGameplayScreen(
             active = state.phase == TajerTurnPhase.MATCH_FINISHED,
             modifier = Modifier.fillMaxSize()
         )
+
+        val anyModalOpen = (!isAnimatingBoardMove && (
+            (state.phase == TajerTurnPhase.AWAITING_BUY_DECISION && canActNow && !activeIsBot) ||
+                (state.phase == TajerTurnPhase.AWAITING_AUCTION && state.pendingAuction != null) ||
+                (state.phase == TajerTurnPhase.AWAITING_TRADE_RESPONSE && state.pendingTrade != null) ||
+                (state.phase == TajerTurnPhase.AWAITING_DEBT_RESOLUTION && state.pendingDebt != null) ||
+                state.phase == TajerTurnPhase.MATCH_FINISHED
+            )) ||
+            (showTradeComposer && activePlayer != null && tradeTargets.isNotEmpty() && canTrade) ||
+            inspectedTileIndex != null ||
+            (activeDockMode == TajerDockActionMode.ALL && activePlayer != null) ||
+            showMenuDialog ||
+            showGuideDialog
+        if (anyModalOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xB80D0703))
+                    .testTag("tajer_modal_scrim")
+            )
+        }
     }
 
     // -------------------------------------------------------------------------
     // Signature Phase 65 Modals
     // -------------------------------------------------------------------------
 
-    // 1a. Buy Property Title Deed Modal
-    if (!isAnimatingBoardMove && state.phase == TajerTurnPhase.AWAITING_BUY_DECISION) {
+    // 1a. Buy Property Title Deed Modal (human turn only — bots show unobtrusive top badge + bright purchased card)
+    if (!isAnimatingBoardMove && state.phase == TajerTurnPhase.AWAITING_BUY_DECISION && canActNow && !activeIsBot) {
         val tile = state.pendingBuyTileIndex?.let { TajerShahrBoardAndDecks.tileAt(it) }
         if (tile != null) {
             BuyPropertyDeedDialog(
@@ -994,21 +1359,19 @@ fun TajerShahrGameplayScreen(
         )
     }
 
-    // 5b. Focused Build / Sell / Mortgage / Unmortgage Action Sheet
-    activeDockMode?.let { mode ->
-        if (activePlayer != null) {
-            PropertyActionListDialog(
-                mode = mode,
-                player = activePlayer,
-                state = state,
-                canActNow = canActNow && !activeIsBot,
-                onBuildHouse = onBuildHouse,
-                onSellHouse = onSellHouse,
-                onMortgageProperty = onMortgageProperty,
-                onUnmortgageProperty = onUnmortgageProperty,
-                onDismiss = { activeDockMode = null }
-            )
-        }
+    // 5b. Portfolio Action Sheet (ONLY when opened via Menu -> Portfolio; dock buttons use direct-on-board glow mode!)
+    if (activeDockMode == TajerDockActionMode.ALL && activePlayer != null) {
+        PropertyActionListDialog(
+            mode = TajerDockActionMode.ALL,
+            player = activePlayer,
+            state = state,
+            canActNow = canActNow && !activeIsBot,
+            onBuildHouse = onBuildHouse,
+            onSellHouse = onSellHouse,
+            onMortgageProperty = onMortgageProperty,
+            onUnmortgageProperty = onUnmortgageProperty,
+            onDismiss = { activeDockMode = null }
+        )
     }
 
     // Menu dialog
@@ -1056,89 +1419,81 @@ private fun WoodenRightSidebar(
     state: TajerShahrState,
     botPlayerIds: Set<String>,
     displayedCashMap: Map<String, Int>,
+    sidebarCashDeltas: Map<String, Pair<Int, Int>>,
     canActNow: Boolean,
     activeIsBot: Boolean,
     onOpenMenu: () -> Unit,
-    onOpenGuide: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(
             modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar: Circular carved wooden Menu / Guide / Exit buttons + Round pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xCC2E1A0C),
-                    border = BorderStroke(1.dp, TajerShahrPalette.BrassGold.copy(alpha = 0.65f))
+            // Reference-exact top bar: Menu (≡) on LEFT, Exit (×) on RIGHT matching 1000031122.jpg
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
                 ) {
-                    Text(
-                        text = roundLabelText(state),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black,
-                        color = TajerShahrPalette.SoftGold,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .testTag("tajer_round_label")
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    WoodenCircleIconButton(onClick = onOpenMenu, size = 32.dp) {
+                    WoodenCircleIconButton(onClick = onOpenMenu, size = 52.dp) {
                         Icon(
                             imageVector = Icons.Filled.Menu,
                             contentDescription = "منو",
-                            tint = TajerShahrPalette.SoftGold,
-                            modifier = Modifier.size(16.dp)
+                            tint = Color(0xFF351B09),
+                            modifier = Modifier.size(26.dp)
                         )
                     }
-                    WoodenCircleIconButton(onClick = onOpenGuide, size = 32.dp) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                            contentDescription = "راهنما",
-                            tint = TajerShahrPalette.SoftGold,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    WoodenCircleIconButton(onClick = onExit, size = 32.dp) {
+                    WoodenCircleIconButton(onClick = onExit, size = 52.dp) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "خروج",
-                            tint = Color(0xFFFCA5A5),
-                            modifier = Modifier.size(16.dp)
+                            tint = Color(0xFF351B09),
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
             }
 
-            // Stacked Wooden Player Cards
+            // Stacked Caramel-Wood Player Plaques with simultaneous floating -$XXX / +$XXX delta badges
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 state.players.forEachIndexed { idx, player ->
                     val isActive = idx == state.activePlayerIndex && state.phase != TajerTurnPhase.MATCH_FINISHED
-                    WoodenPlayerCard(
-                        player = player,
-                        playerIndex = idx,
-                        displayedCash = displayedCashMap[player.playerId] ?: player.cash,
-                        isActive = isActive,
-                        isBot = player.playerId in botPlayerIds,
-                        ownedCount = state.propertiesOwnedBy(player.playerId).size,
-                        compact = state.players.size >= 4,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val deltaPair = sidebarCashDeltas[player.playerId]
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        WoodenPlayerCard(
+                            player = player,
+                            playerIndex = idx,
+                            displayedCash = displayedCashMap[player.playerId] ?: player.cash,
+                            isActive = isActive,
+                            isBot = player.playerId in botPlayerIds,
+                            ownedCount = state.propertiesOwnedBy(player.playerId).size,
+                            compact = state.players.size >= 4,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (deltaPair != null && deltaPair.first != 0) {
+                            val d = deltaPair.first
+                            FloatingDeltaPopup(
+                                text = (if (d > 0) "+" else "-") + formatDollarFa(kotlin.math.abs(d)),
+                                trigger = deltaPair.second,
+                                positive = d > 0,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 6.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1163,6 +1518,24 @@ private fun WoodenRightSidebar(
                     )
                 }
             }
+
+            // Discreet bottom footer round label preserving tajer_round_label testTag
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0x55291507),
+                modifier = Modifier.padding(bottom = 1.dp)
+            ) {
+                Text(
+                    text = roundLabelText(state),
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xDDEED9A8),
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .testTag("tajer_round_label")
+                )
+            }
         }
     }
 }
@@ -1179,43 +1552,62 @@ private fun WoodenPlayerCard(
     modifier: Modifier = Modifier
 ) {
     val cleanName = remember(player.displayName) { cleanPlayerDisplayName(player.displayName) }
+    val shape = RoundedCornerShape(10.dp)
+    val highlighted = isActive && !player.isBankrupt
 
-    WoodenPanelCard(
-        highlighted = isActive && !player.isBankrupt,
-        enabled = !player.isBankrupt,
-        cornerRadius = 10.dp,
-        modifier = modifier.testTag("tajer_player_chip_${player.playerId}")
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFC88B51),
+                        Color(0xFFAC6E38),
+                        Color(0xFF8C5324)
+                    )
+                )
+            )
+            .border(
+                width = if (highlighted) 2.6.dp else 1.4.dp,
+                brush = if (highlighted) {
+                    Brush.linearGradient(listOf(Color(0xFFFFF566), Color(0xFFF5B800), Color(0xFFFFF566)))
+                } else {
+                    Brush.verticalGradient(listOf(Color(0xFFE0B17A), Color(0xFF47250C)))
+                },
+                shape = shape
+            )
+            .alpha(if (player.isBankrupt) 0.45f else 1f)
+            .testTag("tajer_player_chip_${player.playerId}")
     ) {
+        // Subtle horizontal wood plank highlight stripe
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 6.dp),
+                .padding(horizontal = 7.dp, vertical = if (compact) 5.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Glossy 3D Pawn Sprite
+            // Dark-wood inset Human / Robot portrait tile (matching reference)
             Box(
                 modifier = Modifier
-                    .size(if (compact) 28.dp else 34.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0x55FDE68A), Color(0x22000000))
-                        )
-                    )
-                    .border(1.dp, Color(0x55FFFFFF), CircleShape),
+                    .size(if (compact) 30.dp else 36.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFF6B3E1C))
+                    .border(1.dp, Color(0xFF43240C), RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                MonopolyPawnSprite(
-                    playerIndex = playerIndex,
-                    size = if (compact) 24.dp else 30.dp,
-                    dimmed = player.isBankrupt
+                Icon(
+                    imageVector = if (isBot) Icons.Filled.SmartToy else Icons.Filled.Person,
+                    contentDescription = if (isBot) "ربات" else "بازیکن",
+                    tint = Color(0xFF311808),
+                    modifier = Modifier.size(if (compact) 21.dp else 25.dp)
                 )
             }
 
+            // Bold white name + large golden $ balance (no «۰ ملک» sub-badge clutter)
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1223,25 +1615,31 @@ private fun WoodenPlayerCard(
                 ) {
                     Text(
                         text = cleanName,
-                        fontSize = if (compact) 10.5.sp else 12.sp,
+                        fontSize = if (compact) 11.sp else 12.5.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (isActive) Color(0xFFFEF9C3) else Color.White,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (isBot) {
-                        Icon(
-                            imageVector = Icons.Filled.SmartToy,
-                            contentDescription = "ربات",
-                            tint = Color(0xFF93C5FD),
-                            modifier = Modifier.size(12.dp)
-                        )
+                    if (player.inJail && !player.isBankrupt) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = Color(0xDD991B1B)
+                        ) {
+                            Text(
+                                text = "زندان",
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
 
-                // Cash balance in bold golden Persian digits
                 AnimatedContent(
                     targetState = displayedCash,
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
@@ -1249,51 +1647,23 @@ private fun WoodenPlayerCard(
                 ) { cashVal ->
                     Text(
                         text = if (player.isBankrupt) "ورشکسته" else formatDollarFa(cashVal),
-                        fontSize = if (compact) 11.5.sp else 14.sp,
+                        fontSize = if (compact) 12.5.sp else 15.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (player.isBankrupt) Color(0xFFFCA5A5) else TajerShahrPalette.ActiveGlow,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                        color = if (player.isBankrupt) Color(0xFFFCA5A5) else Color(0xFFFFF04D),
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            fontFeatureSettings = "tnum"
+                        )
                     )
                 }
-
-                // Status / property count chips
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!player.isBankrupt) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0x55000000),
-                            border = BorderStroke(0.6.dp, Color(0x55FDE68A))
-                        ) {
-                            Text(
-                                text = "${PersianDigits.format(ownedCount)} ملک",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFEF3C7),
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
-                            )
-                        }
-                    }
-                    if (player.inJail && !player.isBankrupt) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xCC991B1B)
-                        ) {
-                            Text(
-                                text = "زندان",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
-                            )
-                        }
-                    }
-                }
             }
+
+            // 3D Pawn Sprite on the end edge
+            MonopolyPawnSprite(
+                playerIndex = playerIndex,
+                size = if (compact) 26.dp else 32.dp,
+                dimmed = player.isBankrupt
+            )
         }
     }
 }
@@ -1309,6 +1679,7 @@ private fun WoodenManagementDock(
     canSell: Boolean,
     canMortgage: Boolean,
     canUnmortgage: Boolean,
+    activeDockMode: TajerDockActionMode? = null,
     canEndTurn: Boolean,
     hasDoublesRoll: Boolean,
     onTradeClick: () -> Unit,
@@ -1319,16 +1690,27 @@ private fun WoodenManagementDock(
     onEndTurnClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Unified 5-button carved wooden dock aligned flush below the board (>= 48.dp touch target)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Row(
-            modifier = modifier.height(34.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = modifier
+                .height(48.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF9F6332), Color(0xFF77451D), Color(0xFF562F11))
+                    )
+                )
+                .border(1.3.dp, Color(0xFF2D1607), RoundedCornerShape(9.dp))
+                .padding(horizontal = 3.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             DockWoodButton(
                 label = "معامله",
                 icon = Icons.Filled.SwapHoriz,
                 enabled = canTrade,
+                selected = false,
                 onClick = onTradeClick,
                 modifier = Modifier
                     .weight(1f)
@@ -1339,6 +1721,7 @@ private fun WoodenManagementDock(
                 label = "ساختن",
                 icon = Icons.Filled.HomeWork,
                 enabled = canBuild,
+                selected = activeDockMode == TajerDockActionMode.BUILD,
                 onClick = onBuildClick,
                 modifier = Modifier
                     .weight(1f)
@@ -1349,6 +1732,7 @@ private fun WoodenManagementDock(
                 label = "فروختن",
                 icon = Icons.Filled.Sell,
                 enabled = canSell,
+                selected = activeDockMode == TajerDockActionMode.SELL,
                 onClick = onSellClick,
                 modifier = Modifier
                     .weight(1f)
@@ -1359,61 +1743,24 @@ private fun WoodenManagementDock(
                 label = "رهن دادن",
                 icon = Icons.Filled.AccountBalance,
                 enabled = canMortgage,
+                selected = activeDockMode == TajerDockActionMode.MORTGAGE,
                 onClick = onMortgageClick,
                 modifier = Modifier
-                    .weight(1.08f)
+                    .weight(1f)
                     .fillMaxHeight()
                     .testTag("tajer_dock_mortgage_button")
             )
             DockWoodButton(
-                label = "از رهن خارج کردن",
+                label = "فک رهن",
                 icon = Icons.Filled.LockOpen,
                 enabled = canUnmortgage,
+                selected = activeDockMode == TajerDockActionMode.UNMORTGAGE,
                 onClick = onUnmortgageClick,
                 modifier = Modifier
-                    .weight(1.38f)
+                    .weight(1f)
                     .fillMaxHeight()
                     .testTag("tajer_dock_unmortgage_button")
             )
-
-            if (canEndTurn) {
-                Surface(
-                    onClick = onEndTurnClick,
-                    shape = RoundedCornerShape(9.dp),
-                    color = if (hasDoublesRoll) Color(0xFFF59E0B) else Color(0xFF16A34A),
-                    border = BorderStroke(1.6.dp, TajerShahrPalette.SoftGold),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .weight(1.15f)
-                        .fillMaxHeight()
-                        .testTag("tajer_end_turn_button")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = if (hasDoublesRoll) Color(0xFF1C1005) else Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = if (hasDoublesRoll) "تاس مجدد" else "پایان نوبت",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = if (hasDoublesRoll) Color(0xFF1C1005) else Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -1423,40 +1770,66 @@ private fun DockWoodButton(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     enabled: Boolean,
+    selected: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    WoodenPanelCard(
-        highlighted = false,
-        enabled = enabled,
-        cornerRadius = 9.dp,
+    Surface(
         onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(7.dp),
+        color = Color.Transparent,
         modifier = modifier
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled || selected) 1f else 0.56f)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        when {
+                            selected -> listOf(Color(0xFFF59E0B), Color(0xFFB45309))
+                            enabled -> listOf(Color(0xFFBC7B43), Color(0xFF8B5224))
+                            else -> listOf(Color(0xFF7D502B), Color(0xFF5D391C))
+                        }
+                    )
+                )
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    brush = Brush.verticalGradient(
+                        when {
+                            selected -> listOf(Color(0xFFFEF08A), Color(0xFFFDE047))
+                            else -> listOf(Color(0xFFD9A66E).copy(alpha = if (enabled) 0.85f else 0.35f), Color(0xFF3E200B))
+                        }
+                    ),
+                    shape = RoundedCornerShape(7.dp)
+                )
                 .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) TajerShahrPalette.SoftGold else Color(0xFFCBBBA0),
-                modifier = Modifier.size(13.dp)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-                text = label,
-                fontSize = if (label.length > 10) 7.8.sp else 9.sp,
-                fontWeight = FontWeight.Black,
-                color = if (enabled) Color.White else Color(0xFFD6C7B2),
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) Color(0xFF2B1304) else if (enabled) Color(0xFFFEF3C7) else Color(0xFFCBBBA0),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = label,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (selected) Color(0xFF2B1304) else if (enabled) Color.White else Color(0xFFE0D2BF),
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                )
+            }
         }
     }
 }
@@ -1483,122 +1856,140 @@ private fun BuyPropertyDeedDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            WoodenPanelCard(
-                highlighted = true,
-                cornerRadius = 16.dp,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF7B4820),
+                border = BorderStroke(2.2.dp, Color(0xFFE0B17A)),
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth(0.9f)
                     .padding(12.dp)
                     .testTag("tajer_buy_offer_card")
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFFF6E7C1),
+                    border = BorderStroke(1.2.dp, Color(0xFFB0844D)),
+                    modifier = Modifier.padding(6.dp)
                 ) {
-                    // Left side: Physical Persian Title Deed Card
-                    TajerTitleDeedCard(
-                        tile = tile,
-                        modifier = Modifier.weight(1.05f)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Left side: Physical Persian Title Deed Card
+                        TajerTitleDeedCard(
+                            tile = tile,
+                            modifier = Modifier.weight(1.05f)
+                        )
 
-                    // Right side: Actions
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "پیشنهاد خرید: ${tile.nameFa}",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                color = TajerShahrPalette.SoftGold,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "موجودی شما: ${formatDollarFa(activePlayer?.cash ?: 0)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE7D8C1)
-                            )
-
-                            if (!canActNow || activeIsBot) {
+                        // Right side: Actions
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Text(
-                                    text = "در حال تصمیم‌گیری ${cleanPlayerDisplayName(activePlayer?.displayName.orEmpty())}...",
-                                    fontSize = 11.sp,
-                                    color = Color.White,
+                                    text = "پیشنهاد خرید: ${tile.nameFa}",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF3A1E08),
                                     textAlign = TextAlign.Center
                                 )
-                            } else {
-                                BeveledGameButton(
-                                    text = "خرید (${formatDollarFa(tile.price)})",
-                                    icon = Icons.Filled.Add,
-                                    enabled = canAfford,
-                                    topColor = TajerShahrPalette.EmeraldBtnTop,
-                                    bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                    onClick = {
-                                        GameSfxSynthesizer.play(GameSfxCue.COIN_PAY, enabled = soundEnabled)
-                                        onBuyProperty()
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("tajer_buy_property_button")
-                                )
-
-                                // Auction button with wooden gavel sprite
                                 Surface(
-                                    onClick = {
-                                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                        onStartAuction()
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFD97706),
-                                    border = BorderStroke(1.5.dp, Color(0xFFFEF08A)),
-                                    shadowElevation = 5.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(44.dp)
-                                        .testTag("tajer_start_auction_button")
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Image(
-                                            painter = painterResource(R.drawable.ic_mp_gavel),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "مزایده",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = Color(0xFF1F1206)
-                                        )
-                                    }
-                                }
-
-                                TextButton(
-                                    onClick = {
-                                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                        onSkipBuyProperty()
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("tajer_skip_buy_button")
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFFFDF7),
+                                    border = BorderStroke(1.dp, Color(0xFFC49B63))
                                 ) {
                                     Text(
-                                        text = "رد کردن",
-                                        color = Color(0xFFE7D8C1),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
+                                        text = "موجودی شما: ${formatDollarFa(activePlayer?.cash ?: 0)}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF4A250B),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
+                                }
+
+                                if (!canActNow || activeIsBot) {
+                                    Text(
+                                        text = "در حال تصمیم‌گیری ${cleanPlayerDisplayName(activePlayer?.displayName.orEmpty())}...",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF5A2E0E),
+                                        textAlign = TextAlign.Center
+                                    )
+                                } else {
+                                    BeveledGameButton(
+                                        text = "خرید (${formatDollarFa(tile.price)})",
+                                        icon = Icons.Filled.Add,
+                                        enabled = canAfford,
+                                        topColor = TajerShahrPalette.EmeraldBtnTop,
+                                        bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        onClick = {
+                                            GameSfxSynthesizer.play(GameSfxCue.COIN_PAY, enabled = soundEnabled)
+                                            onBuyProperty()
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("tajer_buy_property_button")
+                                    )
+
+                                    // Auction button with wooden gavel sprite
+                                    Surface(
+                                        onClick = {
+                                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                            onStartAuction()
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFD97706),
+                                        border = BorderStroke(1.5.dp, Color(0xFFFEF08A)),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("tajer_start_auction_button")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Image(
+                                                painter = painterResource(R.drawable.ic_mp_gavel),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "مزایده",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color(0xFF1F1206)
+                                            )
+                                        }
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                            onSkipBuyProperty()
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("tajer_skip_buy_button")
+                                    ) {
+                                        Text(
+                                            text = "رد کردن",
+                                            color = Color(0xFF5A2E0E),
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1625,165 +2016,239 @@ private fun LiveAuctionDeedDialog(
     val highestBidder = auction.highestBidderId?.let { state.playerById(it) }
     val highestIdx = auction.highestBidderId?.let { playerIndexById[it] } ?: 0
 
+    val bidderCash = bidder?.cash ?: 0
+    val minSliderBid = auction.currentBid + 10
+    val canSlideBid = bidderCash >= minSliderBid
+    var sliderBid by remember(auction.currentBid, auction.currentBidderIndex) {
+        mutableIntStateOf(minSliderBid.coerceAtMost(bidderCash.coerceAtLeast(minSliderBid)))
+    }
+
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            WoodenPanelCard(
-                highlighted = true,
-                cornerRadius = 16.dp,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF7B4820),
+                border = BorderStroke(2.2.dp, Color(0xFFE0B17A)),
+                shadowElevation = 0.dp,
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth(0.92f)
-                    .padding(12.dp)
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth(0.94f)
+                    .padding(10.dp)
                     .testTag("tajer_auction_banner")
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFFF6E7C1),
+                    border = BorderStroke(1.2.dp, Color(0xFFB0844D)),
+                    modifier = Modifier.padding(6.dp)
                 ) {
-                    TajerTitleDeedCard(tile = tile, compact = true, modifier = Modifier.weight(0.92f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TajerTitleDeedCard(tile = tile, compact = true, modifier = Modifier.weight(0.88f))
 
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Column(
-                            modifier = Modifier.weight(1.15f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_mp_gavel),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Text(
-                                    text = "مزایده زنده: ${tile.nameFa}",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = TajerShahrPalette.SoftGold
-                                )
-                            }
-
-                            // Highest bid badge
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0x88000000),
-                                border = BorderStroke(1.2.dp, TajerShahrPalette.ActiveGlow),
-                                modifier = Modifier.fillMaxWidth()
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Column(
+                                modifier = Modifier.weight(1.22f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_mp_gavel),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Text(
+                                        text = "مزایده زنده: ${tile.nameFa}",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF3A1E08)
+                                    )
+                                }
+
+                                // Highest bid bright parchment badge
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFFFFDF7),
+                                    border = BorderStroke(1.6.dp, Color(0xFFD97706)),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        if (highestBidder != null) {
-                                            MonopolyPawnSprite(playerIndex = highestIdx, size = 24.dp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (highestBidder != null) {
+                                                MonopolyPawnSprite(playerIndex = highestIdx, size = 24.dp)
+                                                Text(
+                                                    text = cleanPlayerDisplayName(highestBidder.displayName),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color(0xFF3A1E08)
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = "بدون پیشنهاد",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF78512A)
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(7.dp),
+                                            color = Color(0xFF15803D)
+                                        ) {
                                             Text(
-                                                text = cleanPlayerDisplayName(highestBidder.displayName),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            )
-                                        } else {
-                                            Text(
-                                                text = "بدون پیشنهاد",
-                                                fontSize = 10.5.sp,
-                                                color = Color(0xFFD6C7B2)
+                                                text = formatDollarFa(auction.currentBid),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
+                                }
+
+                                // Active bidder queue
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    auction.activeBidderIds.forEachIndexed { idx, pid ->
+                                        val isTurn = idx == auction.currentBidderIndex
+                                        val pIdx = playerIndexById[pid] ?: 0
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isTurn) Color(0xFFFDE047) else Color(0xFFE7D3A3))
+                                                .border(
+                                                    if (isTurn) 2.dp else 1.dp,
+                                                    if (isTurn) Color(0xFF92400E) else Color(0xFFB0844D),
+                                                    CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            MonopolyPawnSprite(playerIndex = pIdx, size = 21.dp)
+                                        }
+                                    }
+                                }
+
+                                if (!canActNow || actingIsBot) {
                                     Text(
-                                        text = formatDollarFa(auction.currentBid),
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = TajerShahrPalette.ActiveGlow
+                                        text = "نوبت پیشنهاد: ${cleanPlayerDisplayName(bidder?.displayName.orEmpty())}...",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF5A2E0E)
+                                    )
+                                } else {
+                                    Text(
+                                        text = "نوبت شما (${formatDollarFa(bidderCash)})",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF5A2E0E)
+                                    )
+                                    // Interactive custom bid slider
+                                    if (canSlideBid) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Slider(
+                                                value = sliderBid.toFloat(),
+                                                onValueChange = { raw ->
+                                                    val snapped = ((raw / 10f).roundToInt() * 10)
+                                                        .coerceIn(minSliderBid, bidderCash)
+                                                    sliderBid = snapped
+                                                },
+                                                valueRange = minSliderBid.toFloat()..bidderCash.coerceAtLeast(minSliderBid + 10).toFloat(),
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = Color(0xFFD97706),
+                                                    activeTrackColor = Color(0xFF15803D),
+                                                    inactiveTrackColor = Color(0xFFD5BE90)
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(28.dp)
+                                                    .testTag("tajer_auction_bid_slider")
+                                            )
+                                            Surface(
+                                                onClick = {
+                                                    GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                                    onPlaceAuctionBid(sliderBid)
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFF15803D),
+                                                border = BorderStroke(1.dp, Color(0xFFDCFCE7)),
+                                                modifier = Modifier.testTag("tajer_auction_slider_submit_button")
+                                            ) {
+                                                Text(
+                                                    text = formatDollarFa(sliderBid),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(10, 50, 100).forEach { step ->
+                                            val nextBid = auction.currentBid + step
+                                            val enabled = bidder != null && bidder.cash >= nextBid
+                                            BeveledGameButton(
+                                                text = "+${PersianDigits.format(step)}$",
+                                                enabled = enabled,
+                                                topColor = TajerShahrPalette.EmeraldBtnTop,
+                                                bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                                onClick = {
+                                                    GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                                    onPlaceAuctionBid(nextBid)
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("tajer_auction_bid_${step}_button")
+                                            )
+                                        }
+                                    }
+                                    BeveledGameButton(
+                                        text = "انصراف",
+                                        topColor = Color(0xFFDC2626),
+                                        bottomLipColor = Color(0xFF991B1B),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        onClick = {
+                                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                            onPassAuction()
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.75f)
+                                            .testTag("tajer_auction_pass_button")
                                     )
                                 }
-                            }
-
-                            // Active bidder queue
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                auction.activeBidderIds.forEachIndexed { idx, pid ->
-                                    val isTurn = idx == auction.currentBidderIndex
-                                    val pIdx = playerIndexById[pid] ?: 0
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isTurn) Color(0x88FACC15) else Color(0x44000000))
-                                            .border(if (isTurn) 1.5.dp else 0.5.dp, if (isTurn) Color.White else Color.Transparent, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        MonopolyPawnSprite(playerIndex = pIdx, size = 22.dp)
-                                    }
-                                }
-                            }
-
-                            if (!canActNow || actingIsBot) {
-                                Text(
-                                    text = "نوبت پیشنهاد: ${cleanPlayerDisplayName(bidder?.displayName.orEmpty())}...",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFFEF3C7)
-                                )
-                            } else {
-                                Text(
-                                    text = "نوبت شما (${formatDollarFa(bidder?.cash ?: 0)})",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD6C7B2)
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf(10, 50, 100).forEach { step ->
-                                        val nextBid = auction.currentBid + step
-                                        val enabled = bidder != null && bidder.cash >= nextBid
-                                        BeveledGameButton(
-                                            text = "+${PersianDigits.format(step)}$",
-                                            enabled = enabled,
-                                            topColor = TajerShahrPalette.EmeraldBtnTop,
-                                            bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
-                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp),
-                                            onClick = {
-                                                GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                                onPlaceAuctionBid(nextBid)
-                                            },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("tajer_auction_bid_${step}_button")
-                                        )
-                                    }
-                                }
-                                BeveledGameButton(
-                                    text = "انصراف",
-                                    topColor = Color(0xFF64748B),
-                                    bottomLipColor = Color(0xFF334155),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    onClick = {
-                                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                        onPassAuction()
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.75f)
-                                        .testTag("tajer_auction_pass_button")
-                                )
                             }
                         }
                     }
@@ -1837,139 +2302,150 @@ private fun TradeComposerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            WoodenPanelCard(
-                highlighted = true,
-                cornerRadius = 16.dp,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF7B4820),
+                border = BorderStroke(2.2.dp, Color(0xFFE0B17A)),
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.95f)
                     .fillMaxHeight(0.90f)
                     .testTag("tajer_trade_composer_dialog")
             ) {
-                Column(
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFFF6E7C1),
+                    border = BorderStroke(1.2.dp, Color(0xFFB0844D)),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(6.dp)
                 ) {
-                    // Header + target tabs
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "معامله",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            color = TajerShahrPalette.SoftGold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            targets.forEach { t ->
-                                val isSel = t.playerId == target.playerId
-                                Surface(
-                                    onClick = { selectedTargetId = t.playerId },
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (isSel) Color(0xFFD97706) else Color(0x55000000),
-                                    border = BorderStroke(1.dp, if (isSel) TajerShahrPalette.SoftGold else Color(0x55D6C7B2))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        // Header + target tabs
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "معامله",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF3A1E08)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                targets.forEach { t ->
+                                    val isSel = t.playerId == target.playerId
+                                    Surface(
+                                        onClick = { selectedTargetId = t.playerId },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isSel) Color(0xFFD97706) else Color(0xFFFFF8E8),
+                                        border = BorderStroke(1.2.dp, if (isSel) Color(0xFF78350F) else Color(0xFFB0844D))
                                     ) {
-                                        MonopolyPawnSprite(playerIndex = playerIndexById[t.playerId] ?: 0, size = 16.dp)
-                                        Text(
-                                            text = cleanPlayerDisplayName(t.displayName),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = if (isSel) Color(0xFF1F1206) else Color.White
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            MonopolyPawnSprite(playerIndex = playerIndexById[t.playerId] ?: 0, size = 16.dp)
+                                            Text(
+                                                text = cleanPlayerDisplayName(t.displayName),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (isSel) Color.White else Color(0xFF3A1E08)
+                                            )
+                                        }
                                     }
                                 }
                             }
+                            WoodenCircleIconButton(onClick = onDismiss, size = 48.dp) {
+                                Icon(Icons.Filled.Close, contentDescription = "بستن", tint = Color(0xFF351B09), modifier = Modifier.size(20.dp))
+                            }
                         }
-                        WoodenCircleIconButton(onClick = onDismiss, size = 28.dp) {
-                            Icon(Icons.Filled.Close, contentDescription = "بستن", tint = Color.White, modifier = Modifier.size(15.dp))
-                        }
-                    }
 
-                    // Two balanced columns + center action buttons
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Your side
-                        val proposerClean = cleanPlayerDisplayName(proposer.displayName)
-                        TradeSideColumn(
-                            title = if (proposerClean == "شما") "شما" else "$proposerClean (شما)",
-                            playerIndex = playerIndexById[proposer.playerId] ?: 0,
-                            cashAvailable = proposer.cash,
-                            tradable = proposerTradable,
-                            selectedMap = offeredTiles,
-                            cashOffer = offeredCash,
-                            onCashOfferChange = { offeredCash = it },
+                        // Two balanced columns + center action buttons
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-
-                        // Center Confirm / Cancel buttons
-                        Column(
-                            modifier = Modifier
-                                .width(104.dp)
-                                .fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.SwapHoriz,
-                                contentDescription = null,
-                                tint = TajerShahrPalette.ActiveGlow,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            BeveledGameButton(
-                                text = "پیشنهاد دادن",
-                                enabled = hasAnyItem,
-                                topColor = TajerShahrPalette.EmeraldBtnTop,
-                                bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 9.dp),
-                                onClick = {
-                                    GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                    onProposeTrade(target.playerId, chosenOfferedIds, chosenRequestedIds, offeredCash, requestedCash)
-                                },
+                            // Your side
+                            val proposerClean = cleanPlayerDisplayName(proposer.displayName)
+                            TradeSideColumn(
+                                title = if (proposerClean == "شما") "شما" else "$proposerClean (شما)",
+                                playerIndex = playerIndexById[proposer.playerId] ?: 0,
+                                cashAvailable = proposer.cash,
+                                tradable = proposerTradable,
+                                selectedMap = offeredTiles,
+                                cashOffer = offeredCash,
+                                onCashOfferChange = { offeredCash = it },
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("tajer_trade_submit_button")
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            BeveledGameButton(
-                                text = "لغو کردن",
-                                topColor = Color(0xFF64748B),
-                                bottomLipColor = Color(0xFF334155),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                onClick = onDismiss,
+
+                            // Center Confirm / Cancel buttons
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("tajer_trade_cancel_button")
+                                    .width(106.dp)
+                                    .fillMaxHeight(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = Color(0xFF15803D),
+                                    modifier = Modifier.size(30.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                BeveledGameButton(
+                                    text = "پیشنهاد دادن",
+                                    enabled = hasAnyItem,
+                                    topColor = TajerShahrPalette.EmeraldBtnTop,
+                                    bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 9.dp),
+                                    onClick = {
+                                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                        onProposeTrade(target.playerId, chosenOfferedIds, chosenRequestedIds, offeredCash, requestedCash)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("tajer_trade_submit_button")
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                BeveledGameButton(
+                                    text = "لغو کردن",
+                                    topColor = Color(0xFFDC2626),
+                                    bottomLipColor = Color(0xFF991B1B),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                    onClick = onDismiss,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("tajer_trade_cancel_button")
+                                )
+                            }
+
+                            // Target side
+                            TradeSideColumn(
+                                title = cleanPlayerDisplayName(target.displayName),
+                                playerIndex = playerIndexById[target.playerId] ?: 0,
+                                cashAvailable = target.cash,
+                                tradable = targetTradable,
+                                selectedMap = requestedTiles,
+                                cashOffer = requestedCash,
+                                onCashOfferChange = { requestedCash = it },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
-
-                        // Target side
-                        TradeSideColumn(
-                            title = cleanPlayerDisplayName(target.displayName),
-                            playerIndex = playerIndexById[target.playerId] ?: 0,
-                            cashAvailable = target.cash,
-                            tradable = targetTradable,
-                            selectedMap = requestedTiles,
-                            cashOffer = requestedCash,
-                            onCashOfferChange = { requestedCash = it },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
                     }
                 }
             }
@@ -1990,8 +2466,8 @@ private fun TradeSideColumn(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0x551F1108),
-        border = BorderStroke(1.dp, Color(0x66D6A46F)),
+        color = Color(0xFFFFF8E8),
+        border = BorderStroke(1.2.dp, Color(0xFFB0844D)),
         modifier = modifier
     ) {
         Column(
@@ -2006,8 +2482,8 @@ private fun TradeSideColumn(
             ) {
                 MonopolyPawnSprite(playerIndex = playerIndex, size = 24.dp)
                 Column {
-                    Text(title, fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("موجودی: ${formatDollarFa(cashAvailable)}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TajerShahrPalette.SoftGold)
+                    Text(title, fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A1E08), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("موجودی: ${formatDollarFa(cashAvailable)}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
                 }
             }
 
@@ -2022,7 +2498,8 @@ private fun TradeSideColumn(
                     Text(
                         text = "ملک قابل معامله ندارد",
                         fontSize = 10.sp,
-                        color = Color(0xFFD6C7B2),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF78512A),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -2056,8 +2533,8 @@ private fun TradeSideColumn(
                 Text(
                     text = "انتقال پول",
                     fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFE7D8C1)
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF4A250B)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -2077,9 +2554,9 @@ private fun TradeSideColumn(
                 onValueChange = { onCashOfferChange((it / 10f).roundToInt() * 10) },
                 valueRange = 0f..cashAvailable.coerceAtLeast(0).toFloat(),
                 colors = SliderDefaults.colors(
-                    thumbColor = TajerShahrPalette.ActiveGlow,
-                    activeTrackColor = TajerShahrPalette.EmeraldBtnTop,
-                    inactiveTrackColor = Color(0x66FFFFFF)
+                    thumbColor = Color(0xFFD97706),
+                    activeTrackColor = Color(0xFF15803D),
+                    inactiveTrackColor = Color(0xFFD5BE90)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2110,118 +2587,129 @@ private fun IncomingTradeDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            WoodenPanelCard(
-                highlighted = true,
-                cornerRadius = 16.dp,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF7B4820),
+                border = BorderStroke(2.2.dp, Color(0xFFE0B17A)),
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth(0.92f)
                     .padding(12.dp)
                     .testTag("tajer_trade_banner")
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFFF6E7C1),
+                    border = BorderStroke(1.2.dp, Color(0xFFB0844D)),
+                    modifier = Modifier.padding(6.dp)
                 ) {
-                    Text(
-                        text = "معامله: $propName ← $targName",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black,
-                        color = TajerShahrPalette.SoftGold
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Offered
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0x551F1108),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    MonopolyPawnSprite(playerIndex = playerIndexById[trade.proposerId] ?: 0, size = 20.dp)
-                                    Text("پیشنهاد $propName", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                                if (trade.offeredCash > 0) {
-                                    Text(formatDollarFa(trade.offeredCash), fontSize = 12.sp, fontWeight = FontWeight.Black, color = TajerShahrPalette.ActiveGlow)
-                                }
-                                trade.offeredTileIds.forEach { tid ->
-                                    val t = TajerShahrBoardAndDecks.tileAt(tid)
-                                    MiniTradeDeedCard(tile = t, selected = false, isMortgaged = state.properties[tid]?.isMortgaged == true, onClick = {})
-                                }
-                            }
-                        }
+                        Text(
+                            text = "معامله: $propName ← $targName",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF3A1E08)
+                        )
 
-                        Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = TajerShahrPalette.ActiveGlow, modifier = Modifier.size(26.dp))
-
-                        // Requested
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0x551F1108),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    MonopolyPawnSprite(playerIndex = playerIndexById[trade.targetPlayerId] ?: 0, size = 20.dp)
-                                    Text("درخواست از $targName", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                                if (trade.requestedCash > 0) {
-                                    Text(formatDollarFa(trade.requestedCash), fontSize = 12.sp, fontWeight = FontWeight.Black, color = TajerShahrPalette.ActiveGlow)
-                                }
-                                trade.requestedTileIds.forEach { tid ->
-                                    val t = TajerShahrBoardAndDecks.tileAt(tid)
-                                    MiniTradeDeedCard(tile = t, selected = false, isMortgaged = state.properties[tid]?.isMortgaged == true, onClick = {})
-                                }
-                            }
-                        }
-                    }
-
-                    if (canAcceptOrReject) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            BeveledGameButton(
-                                text = "رد معامله ✕",
-                                topColor = Color(0xFFDC2626),
-                                bottomLipColor = Color(0xFF991B1B),
-                                onClick = {
-                                    GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
-                                    onRejectTrade()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("tajer_trade_reject_button")
-                            )
-                            BeveledGameButton(
-                                text = "قبول معامله ✓",
-                                topColor = TajerShahrPalette.EmeraldBtnTop,
-                                bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
-                                onClick = {
-                                    GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = soundEnabled)
-                                    onAcceptTrade()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("tajer_trade_accept_button")
-                            )
+                            // Offered
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFFF8E8),
+                                border = BorderStroke(1.dp, Color(0xFFB0844D)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        MonopolyPawnSprite(playerIndex = playerIndexById[trade.proposerId] ?: 0, size = 20.dp)
+                                        Text("پیشنهاد $propName", fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A1E08))
+                                    }
+                                    if (trade.offeredCash > 0) {
+                                        Text(formatDollarFa(trade.offeredCash), fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color(0xFF15803D))
+                                    }
+                                    trade.offeredTileIds.forEach { tid ->
+                                        val t = TajerShahrBoardAndDecks.tileAt(tid)
+                                        MiniTradeDeedCard(tile = t, selected = true, isMortgaged = state.properties[tid]?.isMortgaged == true, onClick = {})
+                                    }
+                                }
+                            }
+
+                            Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(28.dp))
+
+                            // Requested
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFFF8E8),
+                                border = BorderStroke(1.dp, Color(0xFFB0844D)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        MonopolyPawnSprite(playerIndex = playerIndexById[trade.targetPlayerId] ?: 0, size = 20.dp)
+                                        Text("درخواست از $targName", fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A1E08))
+                                    }
+                                    if (trade.requestedCash > 0) {
+                                        Text(formatDollarFa(trade.requestedCash), fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color(0xFF15803D))
+                                    }
+                                    trade.requestedTileIds.forEach { tid ->
+                                        val t = TajerShahrBoardAndDecks.tileAt(tid)
+                                        MiniTradeDeedCard(tile = t, selected = true, isMortgaged = state.properties[tid]?.isMortgaged == true, onClick = {})
+                                    }
+                                }
+                            }
                         }
-                    } else {
-                        TextButton(onClick = onCancelTrade) {
-                            Text("لغو پیشنهاد", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+
+                        if (canAcceptOrReject) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                BeveledGameButton(
+                                    text = "رد معامله ✕",
+                                    topColor = Color(0xFFDC2626),
+                                    bottomLipColor = Color(0xFF991B1B),
+                                    onClick = {
+                                        GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP, enabled = soundEnabled)
+                                        onRejectTrade()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("tajer_trade_reject_button")
+                                )
+                                BeveledGameButton(
+                                    text = "قبول معامله ✓",
+                                    topColor = TajerShahrPalette.EmeraldBtnTop,
+                                    bottomLipColor = TajerShahrPalette.EmeraldBtnBottom,
+                                    onClick = {
+                                        GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN, enabled = soundEnabled)
+                                        onAcceptTrade()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("tajer_trade_accept_button")
+                                )
+                            }
+                        } else {
+                            TextButton(onClick = onCancelTrade, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("لغو پیشنهاد", color = Color(0xFFB91C1C), fontWeight = FontWeight.Black)
+                            }
                         }
                     }
                 }
@@ -2233,6 +2721,80 @@ private fun IncomingTradeDialog(
 // =============================================================================
 // Overlay 3: Rent Transfer Parabolic Banknote Animation Overlay
 // =============================================================================
+
+@Composable
+private fun PropertyPurchasedCard(
+    tile: TajerBoardTile,
+    buyerName: String,
+    buyerIndex: Int,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        onClick = onDismiss,
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFF6E7C1),
+        border = BorderStroke(2.2.dp, Color(0xFF92400E)),
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .widthIn(max = 360.dp)
+            .testTag("tajer_property_purchased_card")
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TajerTitleDeedCard(tile = tile, compact = true, modifier = Modifier.width(124.dp))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "ملک خریداری شد",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF4A250B)
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DoubleArrow,
+                                contentDescription = null,
+                                tint = Color(0xFF15803D),
+                                modifier = Modifier.size(22.dp)
+                            )
+                            MonopolyPawnSprite(playerIndex = buyerIndex, size = 34.dp)
+                        }
+                        Text(
+                            text = buyerName,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF3B1E08)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFDC2626),
+                            border = BorderStroke(1.2.dp, Color(0xFFFECACA)),
+                            modifier = Modifier.graphicsLayer { rotationZ = -6f }
+                        ) {
+                            Text(
+                                text = formatDollarFa(tile.price),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun RentBanknoteOverlayCard(
@@ -2261,9 +2823,9 @@ private fun RentBanknoteOverlayCard(
     Surface(
         onClick = onDismiss,
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xEE2B180B),
-        border = BorderStroke(2.dp, TajerShahrPalette.ActiveGlow),
-        shadowElevation = 14.dp,
+        color = Color(0xF6F7E7C4),
+        border = BorderStroke(2.2.dp, Color(0xFF92400E)),
+        shadowElevation = 0.dp,
         modifier = Modifier
             .width(340.dp)
             .height(148.dp)
@@ -2276,7 +2838,7 @@ private fun RentBanknoteOverlayCard(
                     text = "اجاره",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
-                    color = TajerShahrPalette.SoftGold,
+                    color = Color(0xFF4A250B),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 8.dp)
@@ -2294,9 +2856,9 @@ private fun RentBanknoteOverlayCard(
                         MonopolyPawnSprite(playerIndex = payerIdx, size = 46.dp)
                         Text(
                             text = cleanPlayerDisplayName(payer?.displayName.orEmpty()),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF3B1E08),
                             maxLines = 1
                         )
                     }
@@ -2305,7 +2867,7 @@ private fun RentBanknoteOverlayCard(
                         Icon(
                             imageVector = Icons.Filled.DoubleArrow,
                             contentDescription = null,
-                            tint = Color(0xFF4ADE80),
+                            tint = Color(0xFF15803D),
                             modifier = Modifier.size(30.dp)
                         )
                         Surface(
@@ -2327,9 +2889,9 @@ private fun RentBanknoteOverlayCard(
                         MonopolyPawnSprite(playerIndex = receiverIdx, size = 46.dp)
                         Text(
                             text = cleanPlayerDisplayName(receiver?.displayName.orEmpty()),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF3B1E08),
                             maxLines = 1
                         )
                     }
@@ -2349,7 +2911,7 @@ private fun RentBanknoteOverlayCard(
                         val y = baseY - sin(PI * localT).toFloat() * (arcPeak + (i % 3) * 14f)
                         val rot = -25f + localT * 55f + (i % 4) * 9f
                         Image(
-                            painter = painterResource(R.drawable.ic_mp_banknote),
+                            painter = painterResource(R.drawable.ic_mp_cash_bill),
                             contentDescription = null,
                             modifier = Modifier
                                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
@@ -2696,15 +3258,19 @@ private fun ActionChipBtn(
         shape = RoundedCornerShape(8.dp),
         color = color,
         border = BorderStroke(1.dp, Color.White.copy(alpha = if (enabled) 0.6f else 0.25f)),
-        modifier = modifier
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Black,
-            color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.55f)
+            )
+        }
     }
 }
 
@@ -2764,19 +3330,31 @@ private fun PropertyActionListDialog(
                             Text(mode.titleFa, fontSize = 15.sp, fontWeight = FontWeight.Black, color = TajerShahrPalette.SoftGold)
                             Text("موجودی: ${formatDollarFa(player.cash)}", fontSize = 10.sp, color = Color(0xFFE7D8C1))
                         }
-                        WoodenCircleIconButton(onClick = onDismiss, size = 28.dp) {
-                            Icon(Icons.Filled.Close, contentDescription = "بستن", tint = Color.White, modifier = Modifier.size(15.dp))
+                        WoodenCircleIconButton(onClick = onDismiss, size = 48.dp) {
+                            Icon(Icons.Filled.Close, contentDescription = "بستن", tint = Color(0xFF351B09), modifier = Modifier.size(20.dp))
                         }
                     }
 
                     if (filtered.isEmpty()) {
+                        val emptyHint = when (mode) {
+                            TajerDockActionMode.BUILD -> "برای ساختن خانه باید همه زمین‌های یک گروه رنگی بدون رهن را داشته باشید."
+                            TajerDockActionMode.SELL -> "هنوز خانه یا هتلی برای فروش روی املاک شما ساخته نشده است."
+                            TajerDockActionMode.MORTGAGE -> "ملک بدون رهن و بدون ساختمان واجد شرایط رهن ندارید."
+                            TajerDockActionMode.UNMORTGAGE -> "در حال حاضر هیچ ملکی در رهن ندارید."
+                            TajerDockActionMode.ALL -> "هنوز ملکی در اختیار ندارید."
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                                .padding(vertical = 24.dp, horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("مورد واجد شرایطی وجود ندارد.", fontSize = 12.sp, color = Color(0xFFE7D8C1))
+                            Text(
+                                text = emptyHint,
+                                fontSize = 12.sp,
+                                color = Color(0xFFE7D8C1),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     } else {
                         Column(
@@ -2822,12 +3400,12 @@ private fun PropertyActionListDialog(
                                                     when {
                                                         own.isMortgaged -> Text("در رهن", fontSize = 9.5.sp, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
                                                         own.level >= TajerShahrConstants.MAX_BUILDING_LEVEL -> {
-                                                            Image(painter = painterResource(R.drawable.ic_mp_hotel), contentDescription = null, modifier = Modifier.size(13.dp))
+                                                            Image(painter = painterResource(R.drawable.ic_mp_hotel_3d), contentDescription = null, modifier = Modifier.size(14.dp))
                                                             Text("هتل", fontSize = 9.5.sp, color = TajerShahrPalette.SoftGold)
                                                         }
                                                         own.level > 0 -> {
                                                             repeat(own.level) {
-                                                                Image(painter = painterResource(R.drawable.ic_mp_house), contentDescription = null, modifier = Modifier.size(12.dp))
+                                                                Image(painter = painterResource(R.drawable.ic_mp_house_3d), contentDescription = null, modifier = Modifier.size(13.dp))
                                                             }
                                                         }
                                                         else -> Text("بدون خانه", fontSize = 9.5.sp, color = Color(0xFFD6C7B2))
@@ -2898,6 +3476,34 @@ private fun MonopolyMenuDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("منوی مونوپولی", fontSize = 16.sp, fontWeight = FontWeight.Black, color = TajerShahrPalette.SoftGold)
+                    val speedPct = LocalGameSpeedPercent.current
+                    val onSpeedPctChange = LocalOnGameSpeedPercentChange.current
+                    if (onSpeedPctChange != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0x33000000), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "سرعت بازی: ${PersianDigits.format(speedPct)}٪ — ${GamePacingConfig.speedPresetLabelFa(speedPct)}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFDE68A)
+                            )
+                            androidx.compose.material3.Slider(
+                                value = speedPct.toFloat(),
+                                onValueChange = { raw ->
+                                    onSpeedPctChange(GamePacingConfig.clampSpeedPercent(raw.roundToInt()))
+                                },
+                                valueRange = GamePacingConfig.MIN_SPEED_PERCENT.toFloat()..GamePacingConfig.MAX_SPEED_PERCENT.toFloat(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("monopoly_menu_speed_slider")
+                            )
+                        }
+                    }
                     BeveledGameButton(text = "مدیریت املاک", topColor = Color(0xFF2563EB), bottomLipColor = Color(0xFF1E3A8A), onClick = onOpenPortfolio, modifier = Modifier.fillMaxWidth())
                     BeveledGameButton(text = "راهنمای سریع", topColor = Color(0xFFD97706), bottomLipColor = Color(0xFF92400E), onClick = onOpenGuide, modifier = Modifier.fillMaxWidth())
                     BeveledGameButton(text = "شروع مجدد بازی", topColor = TajerShahrPalette.EmeraldBtnTop, bottomLipColor = TajerShahrPalette.EmeraldBtnBottom, onClick = onRematch, modifier = Modifier.fillMaxWidth())

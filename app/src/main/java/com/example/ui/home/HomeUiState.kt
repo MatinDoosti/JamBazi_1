@@ -11,6 +11,7 @@ import com.example.domain.model.PartyTournamentArchive
 import com.example.domain.model.PlayerStatsArchive
 import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.TableThemeOverride
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.navigation.AppDestination
 import com.example.ui.theme.AppThemeMode
 
@@ -23,7 +24,8 @@ data class HomeUiState(
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val tabletopAnimationsEnabled: Boolean = true,
-    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL,
+    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW,
+    val gameSpeedPercent: Int = GamePacingConfig.DEFAULT_SPEED_PERCENT,
     val cardBackStyle: CardBackStyle = CardBackStyle.CLASSIC_RED,
     val chaharBargTableStyle: ChaharBargTableStyle = ChaharBargTableStyle.CRIMSON_CARPET,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,

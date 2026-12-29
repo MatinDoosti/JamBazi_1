@@ -216,7 +216,7 @@ fun ChessGameplayScreen(
             val durationMs = if (!animationsEnabled || GamePacingConfig.instantForTests) {
                 0
             } else {
-                animationSpeed.scaleDurationMs(300).coerceIn(110, 480)
+                animationSpeed.scaleDurationMs(300).coerceAtLeast(110)
             }
             if (durationMs > 0) {
                 glideProgress.snapTo(0f)

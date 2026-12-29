@@ -17,6 +17,7 @@ import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.SavedPartyRostersJsonCodec
 import com.example.domain.model.TableThemeOverride
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,22 @@ class InMemoryAppPreferencesRepository(
     }
 
     override suspend fun setAnimationSpeed(speed: GameAnimationSpeed) {
-        state.update { it.copy(animationSpeed = speed) }
+        state.update {
+            it.copy(
+                animationSpeed = speed,
+                gameSpeedPercent = speed.toDefaultPercent()
+            )
+        }
+    }
+
+    override suspend fun setGameSpeedPercent(percent: Int) {
+        val clamped = GamePacingConfig.clampSpeedPercent(percent)
+        state.update {
+            it.copy(
+                gameSpeedPercent = clamped,
+                animationSpeed = GameAnimationSpeed.fromSpeedPercent(clamped)
+            )
+        }
     }
 
     override suspend fun setCardBackStyle(style: CardBackStyle) {

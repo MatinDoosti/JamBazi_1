@@ -71,6 +71,10 @@ fun Dice3D(
     crimsonFaces: Set<Int> = setOf(1, 4),
     hapticsEnabled: Boolean = true,
     spinSeed: Int = 0,
+    isometricBlackPipStyle: Boolean = false,
+    restPitchRad: Float? = null,
+    restYawRad: Float? = null,
+    restRollRad: Float? = null,
     onRollFinished: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
@@ -141,6 +145,11 @@ fun Dice3D(
         Modifier
     }
 
+    val resolvedBody = if (isometricBlackPipStyle) Color(0xFFF8FAFC) else bodyColor
+    val resolvedEdge = if (isometricBlackPipStyle) Color(0xFFBAC3CE) else edgeColor
+    val resolvedDarkPip = if (isometricBlackPipStyle) Color(0xFF101318) else darkPipColor
+    val resolvedCrimsonFaces = if (isometricBlackPipStyle) emptySet() else crimsonFaces
+
     Box(
         modifier = modifier
             .size(size)
@@ -153,9 +162,10 @@ fun Dice3D(
 
             // ۳ پرش میراشونده فیزیکی (بلند -> متوسط -> نشیمن ریز)
             val airHeight = if (isResting) 0f else computeDampedBounceHeight(t)
+            val driftAmp = if (isometricBlackPipStyle) 0.075f else 0.14f
             val driftX = if (isResting) 0f else {
                 val damp = (1f - t).pow(1.6f)
-                sin(t * 2.5f * PI).toFloat() * this.size.width * 0.14f * damp * spinDirY
+                sin(t * 2.5f * PI).toFloat() * this.size.width * driftAmp * damp * spinDirY
             }
 
             // کاهش تدریجی سرعت چرخش حول سه محور + تکان ظریف در پرش سوم
@@ -167,18 +177,22 @@ fun Dice3D(
                 0f
             }
 
-            // زاویه ملایم سه‌بعدی در حالت سکون تا لبه‌ها و عمق مکعب دیده شوند
-            val restPitch = -0.22f
-            val restYaw = 0.18f
-            val restRoll = 0.03f
+            // زاویه سه‌بعدی در حالت سکون تا سه وجه سایه‌خورده مکعب دیده شوند
+            val restPitch = restPitchRad ?: if (isometricBlackPipStyle) -0.44f else -0.22f
+            val restYaw = restYawRad ?: if (isometricBlackPipStyle) 0.56f else 0.18f
+            val restRoll = restRollRad ?: if (isometricBlackPipStyle) -0.10f else 0.03f
 
             val pitch = restPitch + spinDirX * (4f * PI.toFloat()) * (1f - rotEase) + wobbleEnv * 0.8f
             val yaw = restYaw + spinDirY * (4f * PI.toFloat()) * (1f - rotEase) - wobbleEnv * 0.5f
             val roll = restRoll + spinDirZ * (2f * PI.toFloat()) * (1f - rotEase) + wobbleEnv * 0.35f
 
-            val maxLiftPx = this.size.height * 0.52f
+            val maxLiftPx = if (isometricBlackPipStyle) {
+                minOf(this.size.height * 0.19f, 15f * density)
+            } else {
+                this.size.height * 0.52f
+            }
             val dieLiftPx = airHeight * maxLiftPx
-            val dieScale = 1f + airHeight * 0.18f
+            val dieScale = 1f + airHeight * (if (isometricBlackPipStyle) 0.10f else 0.18f)
 
             // ۱. سایه زمینی مستقل روی سطح میز (با اوج گرفتن تاس کوچک‌تر، محوتر و کمی به راست-پایین می‌رود)
             drawDynamicDieGroundShadow(
@@ -195,16 +209,17 @@ fun Dice3D(
             )
             drawPerspectiveDieCube(
                 center = cubeCenter,
-                halfExtent = this.size.minDimension * 0.31f * dieScale,
+                halfExtent = this.size.minDimension * (if (isometricBlackPipStyle) 0.31f else 0.31f) * dieScale,
                 frontFaceValue = safeValue,
                 pitchRad = pitch,
                 yawRad = yaw,
                 rollRad = roll,
-                bodyColor = bodyColor,
-                edgeColor = edgeColor,
+                bodyColor = resolvedBody,
+                edgeColor = resolvedEdge,
                 crimsonPipColor = crimsonPipColor,
-                darkPipColor = darkPipColor,
-                crimsonFaces = crimsonFaces
+                darkPipColor = resolvedDarkPip,
+                crimsonFaces = resolvedCrimsonFaces,
+                isometricMetallicStyle = isometricBlackPipStyle
             )
         }
     }
@@ -273,6 +288,7 @@ fun DualDice3D(
     rollTrigger: Any? = Pair(dieOne, dieTwo),
     animateOnMount: Boolean = false,
     hapticsEnabled: Boolean = true,
+    isometricBlackPipStyle: Boolean = false,
     onRollFinished: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
@@ -288,6 +304,10 @@ fun DualDice3D(
             animateOnMount = animateOnMount,
             hapticsEnabled = hapticsEnabled,
             spinSeed = 0,
+            isometricBlackPipStyle = isometricBlackPipStyle,
+            restPitchRad = if (isometricBlackPipStyle) -0.46f else null,
+            restYawRad = if (isometricBlackPipStyle) 0.56f else null,
+            restRollRad = if (isometricBlackPipStyle) -0.14f else null,
             onRollFinished = onRollFinished,
             onClick = onClick,
             modifier = Modifier.testTag("die_3d_first")
@@ -299,6 +319,10 @@ fun DualDice3D(
             animateOnMount = animateOnMount,
             hapticsEnabled = false,
             spinSeed = 1,
+            isometricBlackPipStyle = isometricBlackPipStyle,
+            restPitchRad = if (isometricBlackPipStyle) -0.38f else null,
+            restYawRad = if (isometricBlackPipStyle) -0.52f else null,
+            restRollRad = if (isometricBlackPipStyle) 0.16f else null,
             onClick = onClick,
             modifier = Modifier.testTag("die_3d_second")
         )
@@ -423,14 +447,16 @@ private fun DrawScope.drawDynamicDieGroundShadow(
         x = size.width / 2f + driftX * 0.55f + airHeight * dieSize * 0.22f + 1.5f * density,
         y = size.height * 0.80f + airHeight * dieSize * 0.10f
     )
+    val outerAlpha = (alpha * 0.42f).coerceIn(0.05f, 0.24f)
     drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.Black.copy(alpha = alpha), Color.Black.copy(alpha = alpha * 0.42f), Color.Transparent),
-            center = shadowCenter,
-            radius = (w * 0.58f).coerceAtLeast(1f)
-        ),
+        color = Color.Black.copy(alpha = outerAlpha),
         topLeft = Offset(shadowCenter.x - w / 2f, shadowCenter.y - h / 2f),
         size = Size(w, h)
+    )
+    drawOval(
+        color = Color.Black.copy(alpha = (alpha * 0.72f).coerceIn(0.08f, 0.36f)),
+        topLeft = Offset(shadowCenter.x - w * 0.34f, shadowCenter.y - h * 0.34f),
+        size = Size(w * 0.68f, h * 0.68f)
     )
 }
 
@@ -445,9 +471,15 @@ private fun DrawScope.drawPerspectiveDieCube(
     edgeColor: Color,
     crimsonPipColor: Color,
     darkPipColor: Color,
-    crimsonFaces: Set<Int>
+    crimsonFaces: Set<Int>,
+    isometricMetallicStyle: Boolean = false
 ) {
-    val lightDir = Vec3(-0.44f, -0.58f, 0.68f).normalized()
+    val lightDir = if (isometricMetallicStyle) {
+        Vec3(-0.30f, -0.78f, 0.55f).normalized()
+    } else {
+        Vec3(-0.44f, -0.58f, 0.68f).normalized()
+    }
+    val focalLen = if (isometricMetallicStyle) 5.4f else 4.6f
     val faces = buildStandardDieFaces(frontFaceValue)
 
     data class VisibleFace(
@@ -470,33 +502,64 @@ private fun DrawScope.drawPerspectiveDieCube(
         )
     }.sortedBy { it.rotCenter.z }
 
-    val bevelStrokePx = (halfExtent * 0.24f).coerceAtLeast(2.2f)
-    val rimColor = lerp(edgeColor, Color(0xFF7B6548), 0.55f)
+    val bevelStrokePx = (halfExtent * if (isometricMetallicStyle) 0.44f else 0.24f).coerceAtLeast(2.6f)
+    val rimColor = if (isometricMetallicStyle) {
+        Color(0xFF9EA8B5)
+    } else {
+        lerp(edgeColor, Color(0xFF7B6548), 0.55f)
+    }
+
+    val scratchCavityPath = Path()
+    val scratchPipPath = Path()
 
     visible.forEach { vf ->
         val diffuse = vf.rotNormal.dot(lightDir).coerceIn(0f, 1f)
-        val aoShade = (0.35f + 0.65f * diffuse)
-        val topLit = lerp(edgeColor, Color.White, 0.52f + 0.36f * aoShade)
-        val baseFace = lerp(lerp(edgeColor, Color(0xFF9C8664), 0.40f), bodyColor, aoShade)
-        val shadowCorner = lerp(lerp(edgeColor, Color(0xFF7E684A), 0.55f), edgeColor, aoShade * 0.85f)
+        val aoShade = if (isometricMetallicStyle) {
+            (0.32f + 0.68f * diffuse)
+        } else {
+            (0.35f + 0.65f * diffuse)
+        }
+        val topLit = if (isometricMetallicStyle) {
+            lerp(Color(0xFFE5EAF0), Color.White, 0.64f + 0.36f * aoShade)
+        } else {
+            lerp(edgeColor, Color.White, 0.52f + 0.36f * aoShade)
+        }
+        val baseFace = if (isometricMetallicStyle) {
+            lerp(Color(0xFFB4BDC9), Color(0xFFF6F8FA), aoShade)
+        } else {
+            lerp(lerp(edgeColor, Color(0xFF9C8664), 0.40f), bodyColor, aoShade)
+        }
+        val shadowCorner = if (isometricMetallicStyle) {
+            lerp(Color(0xFF7B8594), Color(0xFFC5CDD8), aoShade * 0.88f)
+        } else {
+            lerp(lerp(edgeColor, Color(0xFF7E684A), 0.55f), edgeColor, aoShade * 0.85f)
+        }
 
         // ۴ گوشه بیرونی وجه برای بدنه گرد لبه‌تراش‌شده
         val outerCorners = listOf(
-            projectVec3(vf.rotCenter - vf.rotU - vf.rotV, center, halfExtent),
-            projectVec3(vf.rotCenter + vf.rotU - vf.rotV, center, halfExtent),
-            projectVec3(vf.rotCenter + vf.rotU + vf.rotV, center, halfExtent),
-            projectVec3(vf.rotCenter - vf.rotU + vf.rotV, center, halfExtent)
+            projectVec3(vf.rotCenter - vf.rotU - vf.rotV, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter + vf.rotU - vf.rotV, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter + vf.rotU + vf.rotV, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter - vf.rotU + vf.rotV, center, halfExtent, focalLen)
         )
-        val outerPath = Path().apply {
-            moveTo(outerCorners[0].x, outerCorners[0].y)
-            lineTo(outerCorners[1].x, outerCorners[1].y)
-            lineTo(outerCorners[2].x, outerCorners[2].y)
-            lineTo(outerCorners[3].x, outerCorners[3].y)
-            close()
+        val outerPath = if (isometricMetallicStyle) {
+            buildRoundedQuadPath(outerCorners, cornerRadiusFraction = 0.24f)
+        } else {
+            Path().apply {
+                moveTo(outerCorners[0].x, outerCorners[0].y)
+                lineTo(outerCorners[1].x, outerCorners[1].y)
+                lineTo(outerCorners[2].x, outerCorners[2].y)
+                lineTo(outerCorners[3].x, outerCorners[3].y)
+                close()
+            }
         }
 
-        // دیواره لبه‌تراش (بِوِل) عاجی-گرم برای عمق سه‌بعدی واقعی
-        val bevelColor = lerp(rimColor, edgeColor, aoShade * 0.72f)
+        // دیواره لبه‌تراش گرد (Rounded Bevel) مرواریدی-نقره‌ای برای عمق پف‌دار سه‌بعدی
+        val bevelColor = if (isometricMetallicStyle) {
+            lerp(Color(0xFF9AA3B0), Color(0xFFE7ECF2), aoShade * 0.78f)
+        } else {
+            lerp(rimColor, edgeColor, aoShade * 0.72f)
+        }
         drawPath(
             path = outerPath,
             color = bevelColor,
@@ -504,93 +567,105 @@ private fun DrawScope.drawPerspectiveDieCube(
         )
         drawPath(path = outerPath, color = bevelColor)
 
-        // سطح براق داخلی وجه
-        val inset = 0.90f
+        // سطح براق داخلی وجه با انحنای گوشه‌ها
+        val inset = if (isometricMetallicStyle) 0.90f else 0.90f
         val innerCorners = listOf(
-            projectVec3(vf.rotCenter - vf.rotU * inset - vf.rotV * inset, center, halfExtent),
-            projectVec3(vf.rotCenter + vf.rotU * inset - vf.rotV * inset, center, halfExtent),
-            projectVec3(vf.rotCenter + vf.rotU * inset + vf.rotV * inset, center, halfExtent),
-            projectVec3(vf.rotCenter - vf.rotU * inset + vf.rotV * inset, center, halfExtent)
+            projectVec3(vf.rotCenter - vf.rotU * inset - vf.rotV * inset, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter + vf.rotU * inset - vf.rotV * inset, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter + vf.rotU * inset + vf.rotV * inset, center, halfExtent, focalLen),
+            projectVec3(vf.rotCenter - vf.rotU * inset + vf.rotV * inset, center, halfExtent, focalLen)
         )
-        val innerPath = Path().apply {
-            moveTo(innerCorners[0].x, innerCorners[0].y)
-            lineTo(innerCorners[1].x, innerCorners[1].y)
-            lineTo(innerCorners[2].x, innerCorners[2].y)
-            lineTo(innerCorners[3].x, innerCorners[3].y)
-            close()
+        val innerPath = if (isometricMetallicStyle) {
+            buildRoundedQuadPath(innerCorners, cornerRadiusFraction = 0.30f)
+        } else {
+            Path().apply {
+                moveTo(innerCorners[0].x, innerCorners[0].y)
+                lineTo(innerCorners[1].x, innerCorners[1].y)
+                lineTo(innerCorners[2].x, innerCorners[2].y)
+                lineTo(innerCorners[3].x, innerCorners[3].y)
+                close()
+            }
         }
 
-        drawPath(
-            path = innerPath,
-            brush = Brush.linearGradient(
-                colors = listOf(topLit, baseFace, shadowCorner),
-                start = innerCorners[0],
-                end = innerCorners[2]
-            )
-        )
-
-        // نوار ظریف انعکاس نور بالا-چپ روی وجه روبه‌رو
-        if (vf.rotNormal.z > 0.3f) {
+        if (isometricMetallicStyle) {
             drawPath(
                 path = innerPath,
-                color = Color.White.copy(alpha = (0.38f * diffuse).coerceIn(0.08f, 0.42f)),
-                style = Stroke(width = (halfExtent * 0.08f).coerceAtLeast(1.0f), join = StrokeJoin.Round)
+                brush = Brush.linearGradient(
+                    colors = listOf(topLit, baseFace, shadowCorner),
+                    start = innerCorners[0],
+                    end = innerCorners[2]
+                )
+            )
+        } else {
+            drawPath(
+                path = innerPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(topLit, baseFace, shadowCorner),
+                    start = innerCorners[0],
+                    end = innerCorners[2]
+                )
             )
         }
 
-        // نقاط گود پرسپکتیو‌شده (فقط روی وجوهی که به اندازه کافی رو به دوربین هستند)
-        if (vf.rotNormal.z > 0.14f) {
+        // نوار ظریف انعکاس نور بالا-چپ روی وجه روبه‌رو
+        if (vf.rotNormal.z > 0.18f) {
+            drawPath(
+                path = innerPath,
+                color = Color.White.copy(alpha = (if (isometricMetallicStyle) 0.58f else 0.38f) * diffuse.coerceIn(0.25f, 1f)),
+                style = Stroke(width = (halfExtent * if (isometricMetallicStyle) 0.10f else 0.085f).coerceAtLeast(1.0f), join = StrokeJoin.Round)
+            )
+        }
+
+        // نقاط گود پرسپکتیو‌شده با رندر سبک و پرسرعت (بدون تخصیص شیدر radialGradient برای هر نقطه)
+        val minPipNormalZ = if (isometricMetallicStyle) 0.06f else 0.14f
+        if (vf.rotNormal.z > minPipNormalZ) {
             val pipColor = if (vf.def.value in crimsonFaces) crimsonPipColor else darkPipColor
-            val pipRadiusFactor = if (vf.def.value == 1) 0.255f else 0.18f
+            val pipRadiusFactor = if (vf.def.value == 1) {
+                if (isometricMetallicStyle) 0.23f else 0.255f
+            } else {
+                if (isometricMetallicStyle) 0.175f else 0.18f
+            }
             val pipOffsets = dieFacePipUvOffsets(vf.def.value)
+            val solidPipFill = lerp(pipColor, Color.Black, if (isometricMetallicStyle) 0.28f else 0.18f)
 
             pipOffsets.forEach { (pu, pv) ->
                 val pipCenter3 = vf.rotCenter + vf.rotU * pu + vf.rotV * pv
-                val pipCenterPx = projectVec3(pipCenter3, center, halfExtent)
 
-                // حلقه سایه گودی (کمی رو به بالا-چپ)
-                val cavityPath = buildProjectedDiscPath(
+                // حلقه سایه گودی
+                fillProjectedDiscPath(
+                    target = scratchCavityPath,
                     center3 = pipCenter3,
                     uAxis = vf.rotU,
                     vAxis = vf.rotV,
-                    radius = pipRadiusFactor * 1.12f,
+                    radius = pipRadiusFactor * 1.15f,
                     screenCenter = center,
-                    scale = halfExtent
+                    scale = halfExtent,
+                    focal = focalLen
                 )
                 drawPath(
-                    path = cavityPath,
-                    color = Color.Black.copy(alpha = 0.24f * vf.rotNormal.z.coerceIn(0.3f, 1f))
+                    path = scratchCavityPath,
+                    color = Color.Black.copy(alpha = (if (isometricMetallicStyle) 0.32f else 0.22f) * vf.rotNormal.z.coerceIn(0.35f, 1f))
                 )
 
-                // بدنه اصلی نقطه با گرادیان براق یاقوتی/ذغالی
-                val pipPath = buildProjectedDiscPath(
+                // بدنه اصلی نقطه با رنگ ذغالی براق
+                fillProjectedDiscPath(
+                    target = scratchPipPath,
                     center3 = pipCenter3,
                     uAxis = vf.rotU,
                     vAxis = vf.rotV,
                     radius = pipRadiusFactor,
                     screenCenter = center,
-                    scale = halfExtent
+                    scale = halfExtent,
+                    focal = focalLen
                 )
-                val rimR = (halfExtent * pipRadiusFactor * 1.35f).coerceAtLeast(1.5f)
-                drawPath(
-                    path = pipPath,
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            lerp(pipColor, Color.Black, 0.36f),
-                            pipColor,
-                            lerp(pipColor, Color.White, 0.12f)
-                        ),
-                        center = Offset(pipCenterPx.x - rimR * 0.16f, pipCenterPx.y - rimR * 0.16f),
-                        radius = rimR
-                    )
-                )
+                drawPath(path = scratchPipPath, color = solidPipFill)
 
                 // نقطه برق ظریف داخل حفره پایین-راست
-                if (vf.rotNormal.z > 0.42f) {
-                    val catch3 = pipCenter3 + vf.rotU * (pipRadiusFactor * 0.30f) + vf.rotV * (pipRadiusFactor * 0.30f)
-                    val catchPx = projectVec3(catch3, center, halfExtent)
+                if (vf.rotNormal.z > 0.36f) {
+                    val catch3 = pipCenter3 + vf.rotU * (pipRadiusFactor * 0.28f) + vf.rotV * (pipRadiusFactor * 0.28f)
+                    val catchPx = projectVec3(catch3, center, halfExtent, focalLen)
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.34f * vf.rotNormal.z),
+                        color = Color.White.copy(alpha = 0.28f * vf.rotNormal.z),
                         radius = (halfExtent * pipRadiusFactor * 0.22f).coerceAtLeast(0.8f),
                         center = catchPx
                     )
@@ -600,24 +675,56 @@ private fun DrawScope.drawPerspectiveDieCube(
     }
 }
 
-private fun buildProjectedDiscPath(
+private fun buildRoundedQuadPath(
+    corners: List<Offset>,
+    cornerRadiusFraction: Float = 0.26f
+): Path {
+    val path = Path()
+    val count = corners.size
+    if (count < 3) return path
+    val f = cornerRadiusFraction.coerceIn(0.05f, 0.45f)
+    for (i in 0 until count) {
+        val prev = corners[(i - 1 + count) % count]
+        val curr = corners[i]
+        val next = corners[(i + 1) % count]
+        val start = Offset(
+            curr.x + (prev.x - curr.x) * f,
+            curr.y + (prev.y - curr.y) * f
+        )
+        val end = Offset(
+            curr.x + (next.x - curr.x) * f,
+            curr.y + (next.y - curr.y) * f
+        )
+        if (i == 0) {
+            path.moveTo(start.x, start.y)
+        } else {
+            path.lineTo(start.x, start.y)
+        }
+        path.quadraticTo(curr.x, curr.y, end.x, end.y)
+    }
+    path.close()
+    return path
+}
+
+private fun fillProjectedDiscPath(
+    target: Path,
     center3: Vec3,
     uAxis: Vec3,
     vAxis: Vec3,
     radius: Float,
     screenCenter: Offset,
     scale: Float,
-    segments: Int = 12
-): Path {
-    val path = Path()
+    segments: Int = 8,
+    focal: Float = 4.6f
+) {
+    target.reset()
     for (i in 0 until segments) {
         val a = (2.0 * PI * i / segments).toFloat()
         val p3 = center3 + uAxis * (cos(a) * radius) + vAxis * (sin(a) * radius)
-        val pt = projectVec3(p3, screenCenter, scale)
-        if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+        val pt = projectVec3(p3, screenCenter, scale, focal)
+        if (i == 0) target.moveTo(pt.x, pt.y) else target.lineTo(pt.x, pt.y)
     }
-    path.close()
-    return path
+    target.close()
 }
 
 private fun dieFacePipUvOffsets(value: Int): List<Pair<Float, Float>> {

@@ -8,13 +8,25 @@ enum class GameAnimationSpeed(
     val titleFa: String,
     val durationMultiplier: Float
 ) {
-    SLOW("SLOW", "آرام", 1.45f),
-    NORMAL("NORMAL", "متعادل", 1.0f),
-    FAST("FAST", "سریع", 0.62f);
+    SLOW("SLOW", "آرام", 1.80f),
+    NORMAL("NORMAL", "متعادل", 1.15f),
+    FAST("FAST", "سریع", 0.80f);
 
-    fun scaleDurationMs(baseMs: Int): Int =
-        if (GamePacingConfig.instantForTests) 0
-        else (baseMs * durationMultiplier).toInt().coerceAtLeast(80)
+    fun scaleDurationMs(baseMs: Int): Int {
+        if (GamePacingConfig.instantForTests) return 0
+        val pct = GamePacingConfig.globalSpeedPercent
+        return if (pct != null) {
+            (baseMs * GamePacingConfig.timeStretchFactor(pct)).toInt().coerceAtLeast(80)
+        } else {
+            (baseMs * durationMultiplier).toInt().coerceAtLeast(80)
+        }
+    }
+
+    fun toDefaultPercent(): Int = when (this) {
+        SLOW -> 50
+        NORMAL -> 100
+        FAST -> 200
+    }
 
     fun botDelayAfterDropMs(): Long = GamePacingConfig.botDelayAfterDropMs(this)
 
@@ -26,7 +38,16 @@ enum class GameAnimationSpeed(
 
     companion object {
         fun fromWireCode(raw: String?): GameAnimationSpeed =
-            entries.firstOrNull { it.wireCode == raw } ?: NORMAL
+            entries.firstOrNull { it.wireCode == raw } ?: SLOW
+
+        fun fromSpeedPercent(percent: Int): GameAnimationSpeed {
+            val clamped = GamePacingConfig.clampSpeedPercent(percent)
+            return when {
+                clamped <= 69 -> SLOW
+                clamped <= 139 -> NORMAL
+                else -> FAST
+            }
+        }
     }
 }
 
@@ -114,7 +135,8 @@ data class AppPreferences(
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val tabletopAnimationsEnabled: Boolean = true,
-    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.NORMAL,
+    val animationSpeed: GameAnimationSpeed = GameAnimationSpeed.SLOW,
+    val gameSpeedPercent: Int = GamePacingConfig.DEFAULT_SPEED_PERCENT,
     val cardBackStyle: CardBackStyle = CardBackStyle.CLASSIC_RED,
     val chaharBargTableStyle: ChaharBargTableStyle = ChaharBargTableStyle.CRIMSON_CARPET,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
