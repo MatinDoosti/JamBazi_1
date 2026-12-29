@@ -1103,13 +1103,15 @@ fun RoomLobbyScreen(
                                         isMensch -> {
                                             val threeRollsText = if (menschConfig.threeRollsWhenEmpty) "۳ تاس در زمین خالی" else "تک‌تاس"
                                             val safeText = if (menschConfig.safeStartSquares) "خانه شروع امن" else "زدن در همه خانه‌ها"
+                                            val fastText = if (menschConfig.fastStartOnePawnOut) " • شروع سریع" else ""
+                                            val captureBonusText = if (menschConfig.bonusRollOnCapture) " • جایزه زدن" else ""
                                             val timerText = if (menschConfig.turnTimerSeconds > 0) {
                                                 "تایمر ${PersianDigits.format(menschConfig.turnTimerSeconds)} ثانیه"
                                             } else {
                                                 "بدون تایمر"
                                             }
                                             Text(
-                                                text = "صفحه ۴۰ خانه‌ای • $threeRollsText • $safeText • $timerText",
+                                                text = "صفحه ۴۰ خانه‌ای • $threeRollsText • $safeText$fastText$captureBonusText • $timerText",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.testTag("lobby_mensch_summary")

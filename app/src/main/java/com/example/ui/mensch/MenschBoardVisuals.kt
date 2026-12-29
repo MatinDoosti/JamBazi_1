@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -12,6 +13,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -19,10 +21,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.R
 import com.example.game.mensch.MenschColor
 import com.example.game.mensch.MenschConstants
 import com.example.ui.motion.drawTurnedPawn3D
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -50,6 +58,34 @@ internal fun menschRichHighlight(color: MenschColor): Color = when (color) {
 }
 
 /**
+ * کش سبک ۴ اسپرایت مهره سه‌بعدی، تاج مرکزی، ستاره امن و انفجار ضربه منچ.
+ */
+internal class MenschSpritePack(
+    val pawnByColor: Map<MenschColor, ImageBitmap>,
+    val centerCrown: ImageBitmap,
+    val safeStar: ImageBitmap,
+    val captureBurst: ImageBitmap
+)
+
+@Composable
+internal fun rememberMenschSpritePack(): MenschSpritePack {
+    val resources = LocalContext.current.resources
+    return remember(resources) {
+        MenschSpritePack(
+            pawnByColor = mapOf(
+                MenschColor.RED to ImageBitmap.imageResource(resources, R.drawable.ic_mensch_pawn_red),
+                MenschColor.BLUE to ImageBitmap.imageResource(resources, R.drawable.ic_mensch_pawn_blue),
+                MenschColor.GREEN to ImageBitmap.imageResource(resources, R.drawable.ic_mensch_pawn_green),
+                MenschColor.YELLOW to ImageBitmap.imageResource(resources, R.drawable.ic_mensch_pawn_yellow)
+            ),
+            centerCrown = ImageBitmap.imageResource(resources, R.drawable.ic_mensch_center_crown),
+            safeStar = ImageBitmap.imageResource(resources, R.drawable.ic_mensch_safe_star),
+            captureBurst = ImageBitmap.imageResource(resources, R.drawable.ic_mensch_capture_burst)
+        )
+    }
+}
+
+/**
  * لایه ایستا و تماماً کش‌شده‌ی صفحه چوب گردو و لاکی منچ ایرانی (`drawWithCache`).
  * صفر تخصیص حافظه هنگام انیمیشن پرش مهره‌ها و چرخش تاس!
  */
@@ -59,6 +95,7 @@ internal fun MenschStaticBoardCanvas(
     homeYardSlots: Map<MenschColor, List<Pair<Float, Float>>>,
     finishLaneCoords: Map<MenschColor, List<Pair<Float, Float>>>,
     safeStartSquares: Boolean,
+    spritePack: MenschSpritePack,
     modifier: Modifier = Modifier
 ) {
     Spacer(
@@ -180,8 +217,6 @@ internal fun MenschStaticBoardCanvas(
                     center = Offset(center.x - medallionR * 0.25f, center.y - medallionR * 0.25f),
                     radius = medallionR * 1.4f
                 )
-                val shamsehOuterPath = buildStarPath(center, medallionR * 0.72f, medallionR * 0.42f, 8)
-                val shamsehInnerPath = buildStarPath(center, medallionR * 0.34f, medallionR * 0.17f, 4)
 
                 // Cache yard data
                 val yards = listOf(
@@ -276,11 +311,18 @@ internal fun MenschStaticBoardCanvas(
                 }
 
                 onDrawBehind {
-                    // ۱. سایه نرم زیر کل تخته
+                    // ۱. لبه حجمی سه‌بعدی چوب گردوی پایین صفحه (تخته‌بازی واقعی روی میز)
+                    val slabDepth = cell * 0.16f
                     drawRoundRect(
                         color = Color(0x66000000),
-                        topLeft = Offset(cell * 0.04f, cell * 0.11f),
+                        topLeft = Offset(cell * 0.02f, slabDepth + cell * 0.06f),
                         size = Size(side - cell * 0.04f, side - cell * 0.02f),
+                        cornerRadius = outerCorner
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF231107),
+                        topLeft = Offset(0f, slabDepth * 0.72f),
+                        size = Size(side, side),
                         cornerRadius = outerCorner
                     )
 
@@ -385,10 +427,20 @@ internal fun MenschStaticBoardCanvas(
                                 center = node.center,
                                 style = Stroke(width = entryStrokeW)
                             )
-                            node.shieldPath?.let {
+                            if (node.shieldPath != null) {
+                                val starPx = (tileRadius * 1.48f).roundToInt().coerceAtLeast(8)
+                                drawImage(
+                                    image = spritePack.safeStar,
+                                    dstOffset = IntOffset(
+                                        (node.center.x - starPx / 2f).roundToInt(),
+                                        (node.center.y - starPx / 2f).roundToInt()
+                                    ),
+                                    dstSize = IntSize(starPx, starPx),
+                                    alpha = 0.36f
+                                )
                                 drawPath(
-                                    path = it,
-                                    color = Color.White.copy(alpha = 0.44f),
+                                    path = node.shieldPath,
+                                    color = Color.White.copy(alpha = 0.56f),
                                     style = Stroke(width = 1.4f, join = StrokeJoin.Round)
                                 )
                             }
@@ -397,17 +449,23 @@ internal fun MenschStaticBoardCanvas(
                             }
                         } else {
                             drawCircle(
-                                color = Color(0xFF8C704D),
+                                color = Color(0xFF4E341C),
                                 radius = tileRadius,
                                 center = node.center,
                                 style = Stroke(width = nodeStrokeW)
                             )
                             if (node.pointerColor != null && node.arrowPath != null) {
                                 drawPath(path = node.arrowPath, color = menschRichPrimary(node.pointerColor))
-                            } else if (node.isSafeStar && node.starPath != null && node.starShadowPath != null) {
-                                drawPath(path = node.starShadowPath, color = Color(0x4A5E3E0B))
-                                drawPath(path = node.starPath, color = Color(0xFFE5B13B))
-                                drawCircle(color = Color(0xFFFFF6C2), radius = tileRadius * 0.14f, center = node.center)
+                            } else if (node.isSafeStar) {
+                                val starPx = (tileRadius * 1.56f).roundToInt().coerceAtLeast(8)
+                                drawImage(
+                                    image = spritePack.safeStar,
+                                    dstOffset = IntOffset(
+                                        (node.center.x - starPx / 2f).roundToInt(),
+                                        (node.center.y - starPx / 2f).roundToInt()
+                                    ),
+                                    dstSize = IntSize(starPx, starPx)
+                                )
                             }
                         }
                     }
@@ -475,29 +533,24 @@ internal fun MenschStaticBoardCanvas(
                         style = Stroke(width = 2.0f)
                     )
                     drawCircle(
-                        color = Color(0x5A000000),
-                        radius = medallionR,
+                        color = Color(0xFF4A2E08),
+                        radius = medallionR * 1.18f,
                         center = Offset(center.x + 1f, center.y + 2f)
                     )
-                    drawCircle(brush = medallionBrush, radius = medallionR, center = center)
                     drawCircle(
-                        color = Color(0xFF5A390B),
-                        radius = medallionR,
+                        brush = medallionBrush,
+                        radius = medallionR * 1.06f,
                         center = center,
-                        style = Stroke(width = 1.8f)
+                        alpha = 0.35f
                     )
-                    drawCircle(
-                        color = Color(0x99FFF7C2),
-                        radius = medallionR * 0.84f,
-                        center = center,
-                        style = Stroke(width = 1.0f)
-                    )
-                    drawPath(path = shamsehOuterPath, color = Color(0xFF6E470D))
-                    drawPath(path = shamsehInnerPath, color = Color(0xFFFFF3B0))
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.72f),
-                        radius = medallionR * 0.13f,
-                        center = Offset(center.x - medallionR * 0.22f, center.y - medallionR * 0.22f)
+                    val crownPx = (cell * 1.44f).roundToInt().coerceAtLeast(16)
+                    drawImage(
+                        image = spritePack.centerCrown,
+                        dstOffset = IntOffset(
+                            (center.x - crownPx / 2f).roundToInt(),
+                            (center.y - crownPx / 2f).roundToInt()
+                        ),
+                        dstSize = IntSize(crownPx, crownPx)
                     )
                 }
             }
@@ -669,6 +722,62 @@ private fun buildStarPath(center: Offset, outerR: Float, innerR: Float, points: 
     }
     path.close()
     return path
+}
+
+/**
+ * مهره سه‌بعدی واقعی و براق منچ با اسپرایت اختصاصی WebP، سایه نرم زمینی و حلقه طلایی ضربان انتخاب.
+ */
+internal fun DrawScope.drawMenschPawnSprite(
+    center: Offset,
+    cell: Float,
+    color: MenschColor,
+    pawnBitmap: ImageBitmap,
+    isLegal: Boolean,
+    legalHaloScale: Float,
+    liftPx: Float = 0f,
+    scaleMultiplier: Float = 1f
+) {
+    val spriteSize = cell * 1.12f * scaleMultiplier
+    val shadowScale = (1f - (liftPx / (cell * 2.4f)).coerceIn(0f, 0.45f))
+    val shadowAlpha = (0.44f - (liftPx / (cell * 4.2f)).coerceIn(0f, 0.26f))
+    val footY = center.y + cell * 0.28f
+
+    // حلقه طلایی درخشان دور پایه مهره مجاز (فقط در فاز رسم اجرا می‌شود)
+    if (isLegal) {
+        val pulseR = cell * 0.42f * legalHaloScale.coerceIn(0.92f, 1.24f)
+        val glowTint = lerp(Color(0xFFFDE047), menschRichPrimary(color), 0.18f)
+        drawCircle(
+            color = glowTint.copy(alpha = 0.30f),
+            radius = pulseR * 1.08f,
+            center = Offset(center.x, center.y + cell * 0.08f)
+        )
+        drawCircle(
+            color = Color(0xFFFDE047),
+            radius = pulseR,
+            center = Offset(center.x, center.y + cell * 0.08f),
+            style = Stroke(width = (cell * 0.075f).coerceIn(2.0f, 4.0f))
+        )
+    }
+
+    // سایه بیضی نرم روی تخته که با اوج گرفتن مهره کوچک‌تر و محوتر می‌شود
+    val shadowW = spriteSize * 0.60f * shadowScale
+    val shadowH = spriteSize * 0.24f * shadowScale
+    drawOval(
+        color = Color.Black.copy(alpha = shadowAlpha),
+        topLeft = Offset(center.x - shadowW / 2f + liftPx * 0.14f, footY - shadowH / 2f + liftPx * 0.06f),
+        size = Size(shadowW, shadowH)
+    )
+
+    // رسم اسپرایت مهره با لنگربندی در کف پایه (ایستاده و سه‌بعدی روی تخته)
+    val dstW = spriteSize.roundToInt().coerceAtLeast(8)
+    val dstH = spriteSize.roundToInt().coerceAtLeast(8)
+    val dstLeft = (center.x - dstW / 2f).roundToInt()
+    val dstTop = (footY - liftPx - dstH * 0.89f).roundToInt()
+    drawImage(
+        image = pawnBitmap,
+        dstOffset = IntOffset(dstLeft, dstTop),
+        dstSize = IntSize(dstW, dstH)
+    )
 }
 
 /**

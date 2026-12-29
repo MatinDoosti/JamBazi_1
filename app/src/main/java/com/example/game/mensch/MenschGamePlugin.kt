@@ -91,6 +91,28 @@ class MenschGamePlugin : EngineBackedGamePlugin<MenschMatchState, MenschCommand>
                 )
             ),
             GameSettingSpec(
+                key = MenschConstants.KEY_FAST_START_ONE_PAWN_OUT,
+                titleFa = "شروع سریع با یک مهره بیرون",
+                whatItDoesFa = "در ابتدای مسابقه، هر بازیکن یک مهره خود را روی خانه شروع دارد و نیازی به انتظار برای اولین ۶ نیست.",
+                gameplayEffectFa = "سرعت و هیجان دورهمی‌های کوتاه را به‌طرز چشمگیری بالا می‌برد.",
+                recommendedValueFa = "غیرفعال (کلاسیک)",
+                controlType = SettingControlType.Toggle(
+                    onLabelFa = "یک مهره بیرون",
+                    offLabelFa = "همه در حیاط"
+                )
+            ),
+            GameSettingSpec(
+                key = MenschConstants.KEY_BONUS_ROLL_ON_CAPTURE,
+                titleFa = "تاس جایزه پس از زدن حریف",
+                whatItDoesFa = "زدن مهره حریف یک تاس جایزه فوری می‌دهد و این جایزه در شمارش محدودیت ۳ تا ۶ پیاپی لحاظ نمی‌شود.",
+                gameplayEffectFa = "حملات تاکتیکی و هیجان برگشت بازی را افزایش می‌دهد.",
+                recommendedValueFa = "غیرفعال (کلاسیک)",
+                controlType = SettingControlType.Toggle(
+                    onLabelFa = "فعال",
+                    offLabelFa = "غیرفعال"
+                )
+            ),
+            GameSettingSpec(
                 key = MenschConstants.KEY_TURN_TIME_LIMIT_SEC,
                 titleFa = "تایمر هر نوبت",
                 whatItDoesFa = "زمان مجاز برای تاس ریختن یا حرکت دادن مهره در هر نوبت؛ پس از اتمام زمان نوبت به‌طور خودکار به نفر بعدی می‌رود.",

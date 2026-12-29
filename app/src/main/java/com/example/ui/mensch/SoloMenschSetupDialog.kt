@@ -60,6 +60,8 @@ fun SoloMenschSetupDialog(
     var threeRollsWhenEmpty by remember { mutableStateOf(true) }
     var tripleSixForfeitsTurn by remember { mutableStateOf(true) }
     var safeStartSquares by remember { mutableStateOf(false) }
+    var fastStartOnePawnOut by remember { mutableStateOf(false) }
+    var bonusRollOnCapture by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -85,6 +87,71 @@ fun SoloMenschSetupDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Text(
+                    text = "قالب آماده",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val isClassic = threeRollsWhenEmpty && tripleSixForfeitsTurn && !safeStartSquares && !fastStartOnePawnOut && !bonusRollOnCapture
+                    val isFastParty = threeRollsWhenEmpty && tripleSixForfeitsTurn && safeStartSquares && fastStartOnePawnOut && bonusRollOnCapture
+                    listOf(
+                        Triple("منچ کلاسیک ایرانی", isClassic, "solo_mensch_preset_classic") to MenschConfig.CLASSIC_IRANIAN,
+                        Triple("منچ سریع دورهمی", isFastParty, "solo_mensch_preset_fast") to MenschConfig.FAST_PARTY
+                    ).forEach { (meta, preset) ->
+                        val (label, selected, tag) = meta
+                        Surface(
+                            selected = selected,
+                            onClick = {
+                                threeRollsWhenEmpty = preset.threeRollsWhenEmpty
+                                tripleSixForfeitsTurn = preset.tripleSixForfeitsTurn
+                                safeStartSquares = preset.safeStartSquares
+                                fastStartOnePawnOut = preset.fastStartOnePawnOut
+                                bonusRollOnCapture = preset.bonusRollOnCapture
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag(tag),
+                            shape = MaterialTheme.shapes.small,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            contentColor = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Text(
                     text = "تعداد بازیکنان",
                     style = MaterialTheme.typography.titleSmall,
@@ -157,6 +224,18 @@ fun SoloMenschSetupDialog(
                     onCheckedChange = { safeStartSquares = it },
                     testTag = "solo_mensch_safe_start_switch"
                 )
+                SoloMenschOptionRow(
+                    label = "شروع سریع با یک مهره بیرون",
+                    checked = fastStartOnePawnOut,
+                    onCheckedChange = { fastStartOnePawnOut = it },
+                    testTag = "solo_mensch_fast_start_switch"
+                )
+                SoloMenschOptionRow(
+                    label = "تاس جایزه پس از زدن حریف",
+                    checked = bonusRollOnCapture,
+                    onCheckedChange = { bonusRollOnCapture = it },
+                    testTag = "solo_mensch_bonus_capture_switch"
+                )
                 if (onSaveAsTable != null) {
                     TextButton(
                         onClick = {
@@ -176,7 +255,9 @@ fun SoloMenschSetupDialog(
                                     gameConfigEntries = MenschConfig(
                                         threeRollsWhenEmpty = threeRollsWhenEmpty,
                                         tripleSixForfeitsTurn = tripleSixForfeitsTurn,
-                                        safeStartSquares = safeStartSquares
+                                        safeStartSquares = safeStartSquares,
+                                        fastStartOnePawnOut = fastStartOnePawnOut,
+                                        bonusRollOnCapture = bonusRollOnCapture
                                     ).toRawConfigMap()
                                 )
                             )
@@ -205,7 +286,9 @@ fun SoloMenschSetupDialog(
                         MenschConfig(
                             threeRollsWhenEmpty = threeRollsWhenEmpty,
                             tripleSixForfeitsTurn = tripleSixForfeitsTurn,
-                            safeStartSquares = safeStartSquares
+                            safeStartSquares = safeStartSquares,
+                            fastStartOnePawnOut = fastStartOnePawnOut,
+                            bonusRollOnCapture = bonusRollOnCapture
                         )
                     )
                 },

@@ -2,7 +2,11 @@ package com.example.ui.mensch
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -183,7 +187,7 @@ fun MenschWoodTableShell(
             .background(MenschPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_mensch_walnut_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -484,9 +488,23 @@ internal fun MenschCompactDiceTrayButton(
 ) {
     val dieSize = if (compact) 34.dp else 44.dp
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val idleBreath = if (enabled && animationsEnabled && !com.example.ui.motion.GamePacingConfig.instantForTests) {
+        val infinite = rememberInfiniteTransition(label = "mensch_die_idle_breath")
+        infinite.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mensch_die_idle_scale"
+        )
+    } else {
+        null
+    }
     val tactileScale by animateFloatAsState(
         targetValue = when {
-            enabled -> 1.03f
+            enabled -> 1.02f
             isLocalTurn && isAwaitingMove -> 1.0f
             else -> 0.97f
         },
@@ -506,13 +524,14 @@ internal fun MenschCompactDiceTrayButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) Color(0xFFFFF3C4) else Color(0x45FFFFFF)
         ),
-        shadowElevation = if (enabled) 6.dp else 2.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .graphicsLayer {
-                scaleX = tactileScale
-                scaleY = tactileScale
+                val s = tactileScale * (idleBreath?.value ?: 1f)
+                scaleX = s
+                scaleY = s
             }
-            .heightIn(min = 48.dp, max = if (compact) 48.dp else 56.dp)
+            .heightIn(min = 48.dp, max = if (compact) 50.dp else 58.dp)
             .testTag("mensch_roll_dice_button")
     ) {
         Row(
@@ -531,7 +550,8 @@ internal fun MenschCompactDiceTrayButton(
                         size = dieSize,
                         rollTrigger = if (animationsEnabled) rollCounter else null,
                         crimsonFaces = setOf(1),
-                        hapticsEnabled = false
+                        hapticsEnabled = false,
+                        isometricBlackPipStyle = true
                     )
                 }
             }
@@ -570,6 +590,20 @@ internal fun MenschLandscapeDiceTrayPanel(
     modifier: Modifier = Modifier
 ) {
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val idleBreath = if (enabled && animationsEnabled && !com.example.ui.motion.GamePacingConfig.instantForTests) {
+        val infinite = rememberInfiniteTransition(label = "mensch_land_die_idle")
+        infinite.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mensch_land_die_scale"
+        )
+    } else {
+        null
+    }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MenschPalette.ObsidianSurface,
@@ -577,7 +611,7 @@ internal fun MenschLandscapeDiceTrayPanel(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) SaffronGold.copy(alpha = 0.9f) else MenschPalette.BrassMid.copy(alpha = 0.45f)
         ),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -597,13 +631,22 @@ internal fun MenschLandscapeDiceTrayPanel(
                     feltEdgeColor = MenschPalette.FeltDeep,
                     accentGoldColor = if (enabled) MenschPalette.BrassBright else MenschPalette.BrassMid.copy(alpha = 0.6f)
                 ) {
-                    Box(modifier = Modifier.padding(4.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .graphicsLayer {
+                                val s = idleBreath?.value ?: 1f
+                                scaleX = s
+                                scaleY = s
+                            }
+                    ) {
                         Dice3D(
                             value = rollValue,
-                            size = 54.dp,
+                            size = 56.dp,
                             rollTrigger = if (animationsEnabled) rollCounter else null,
                             crimsonFaces = setOf(1),
-                            hapticsEnabled = false
+                            hapticsEnabled = false,
+                            isometricBlackPipStyle = true
                         )
                     }
                 }

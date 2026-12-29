@@ -48,7 +48,9 @@ class MenschStateMachine(
         val pawnsByPlayer = LinkedHashMap<PlayerId, List<PawnPosition>>(turnOrder.size)
         val capturesByPlayer = LinkedHashMap<PlayerId, Int>(turnOrder.size)
         for (pid in turnOrder) {
-            pawnsByPlayer[pid] = List(MenschConstants.PAWNS_PER_PLAYER) { PawnPosition.HomeBase }
+            pawnsByPlayer[pid] = List(MenschConstants.PAWNS_PER_PLAYER) { idx ->
+                if (config.fastStartOnePawnOut && idx == 0) PawnPosition.Track(0) else PawnPosition.HomeBase
+            }
             capturesByPlayer[pid] = 0
         }
 
@@ -382,12 +384,17 @@ class MenschStateMachine(
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
         val nextTurnSeq = current.turnSequenceNumber + 1L
 
+        val captureBonusGranted = !actorWon &&
+            capturedPlayerId != null &&
+            current.config.bonusRollOnCapture
+
         val isTripleSixForfeit = !actorWon &&
             rolled == 6 &&
+            !captureBonusGranted &&
             current.config.tripleSixForfeitsTurn &&
             current.consecutiveSixes >= MenschConstants.MAX_CONSECUTIVE_SIXES
 
-        val bonusRollGranted = !actorWon && rolled == 6 && !isTripleSixForfeit
+        val bonusRollGranted = !actorWon && ((rolled == 6 && !isTripleSixForfeit) || captureBonusGranted)
 
         val nextPhase: MenschPhase
         val nextTurnPlayer: PlayerId?
@@ -401,7 +408,7 @@ class MenschStateMachine(
             bonusRollGranted -> {
                 nextPhase = MenschPhase.AWAITING_ROLL
                 nextTurnPlayer = cmd.playerId
-                nextConsecutiveSixes = current.consecutiveSixes
+                nextConsecutiveSixes = if (captureBonusGranted) 0 else current.consecutiveSixes
             }
             else -> {
                 nextPhase = MenschPhase.AWAITING_ROLL
@@ -421,6 +428,7 @@ class MenschStateMachine(
             capturedPlayerId = capturedPlayerId,
             capturedPawnIndex = capturedPawnIndex,
             bonusRollGranted = bonusRollGranted,
+            bonusRollFromCapture = captureBonusGranted,
             forfeitedTripleSix = isTripleSixForfeit,
             enteredFinishLane = fromPos !is PawnPosition.FinishLane && toPos is PawnPosition.FinishLane
         )

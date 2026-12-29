@@ -20,6 +20,8 @@ object MenschConstants {
     const val KEY_THREE_ROLLS_WHEN_EMPTY: String = "three_rolls_when_empty"
     const val KEY_TRIPLE_SIX_FORFEITS_TURN: String = "triple_six_forfeits_turn"
     const val KEY_SAFE_START_SQUARES: String = "safe_start_squares"
+    const val KEY_FAST_START_ONE_PAWN_OUT: String = "fast_start_one_pawn_out"
+    const val KEY_BONUS_ROLL_ON_CAPTURE: String = "bonus_roll_on_capture"
     const val KEY_TURN_TIME_LIMIT_SEC: String = "turn_time_limit_sec"
 
     val ALLOWED_TURN_TIMERS_SEC: List<Int> = listOf(0, 15, 30, 45, 60)
@@ -83,6 +85,8 @@ data class MenschConfig(
     val threeRollsWhenEmpty: Boolean = true,
     val tripleSixForfeitsTurn: Boolean = true,
     val safeStartSquares: Boolean = false,
+    val fastStartOnePawnOut: Boolean = false,
+    val bonusRollOnCapture: Boolean = false,
     val turnTimerSeconds: Int = MenschConstants.DEFAULT_TURN_TIMER_SEC
 ) {
     val turnTimeLimitMs: Long?
@@ -103,20 +107,42 @@ data class MenschConfig(
         MenschConstants.KEY_THREE_ROLLS_WHEN_EMPTY to threeRollsWhenEmpty.toString(),
         MenschConstants.KEY_TRIPLE_SIX_FORFEITS_TURN to tripleSixForfeitsTurn.toString(),
         MenschConstants.KEY_SAFE_START_SQUARES to safeStartSquares.toString(),
+        MenschConstants.KEY_FAST_START_ONE_PAWN_OUT to fastStartOnePawnOut.toString(),
+        MenschConstants.KEY_BONUS_ROLL_ON_CAPTURE to bonusRollOnCapture.toString(),
         MenschConstants.KEY_TURN_TIME_LIMIT_SEC to turnTimerSeconds.toString()
     )
 
     companion object {
+        val CLASSIC_IRANIAN = MenschConfig(
+            threeRollsWhenEmpty = true,
+            tripleSixForfeitsTurn = true,
+            safeStartSquares = false,
+            fastStartOnePawnOut = false,
+            bonusRollOnCapture = false
+        )
+
+        val FAST_PARTY = MenschConfig(
+            threeRollsWhenEmpty = true,
+            tripleSixForfeitsTurn = true,
+            safeStartSquares = true,
+            fastStartOnePawnOut = true,
+            bonusRollOnCapture = true
+        )
+
         fun fromRawConfigMap(raw: Map<String, String>): Result<MenschConfig> = runCatching {
             val threeRolls = parseStrictBoolean(raw[MenschConstants.KEY_THREE_ROLLS_WHEN_EMPTY], default = true)
             val tripleSix = parseStrictBoolean(raw[MenschConstants.KEY_TRIPLE_SIX_FORFEITS_TURN], default = true)
             val safeStart = parseStrictBoolean(raw[MenschConstants.KEY_SAFE_START_SQUARES], default = false)
+            val fastStart = parseStrictBoolean(raw[MenschConstants.KEY_FAST_START_ONE_PAWN_OUT], default = false)
+            val bonusOnCapture = parseStrictBoolean(raw[MenschConstants.KEY_BONUS_ROLL_ON_CAPTURE], default = false)
             val timerSec = raw[MenschConstants.KEY_TURN_TIME_LIMIT_SEC]?.trim()?.toInt()
                 ?: MenschConstants.DEFAULT_TURN_TIMER_SEC
             MenschConfig(
                 threeRollsWhenEmpty = threeRolls,
                 tripleSixForfeitsTurn = tripleSix,
                 safeStartSquares = safeStart,
+                fastStartOnePawnOut = fastStart,
+                bonusRollOnCapture = bonusOnCapture,
                 turnTimerSeconds = timerSec
             )
         }
@@ -157,6 +183,7 @@ data class MenschMoveEvent(
     val capturedPlayerId: PlayerId? = null,
     val capturedPawnIndex: Int? = null,
     val bonusRollGranted: Boolean = false,
+    val bonusRollFromCapture: Boolean = false,
     val forfeitedTripleSix: Boolean = false,
     val noLegalMoves: Boolean = false,
     val emptyAttemptNumber: Int = 0,

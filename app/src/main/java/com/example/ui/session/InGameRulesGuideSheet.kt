@@ -299,6 +299,8 @@ fun InGameRulesGuideSheet(
                             GuideScoreRow("۳ بار تاس در زمین خالی", if (cfg.threeRollsWhenEmpty) "فعال" else "غیرفعال", highlight = cfg.threeRollsWhenEmpty)
                             GuideScoreRow("محدودیت ۳ تا ۶ پیاپی", if (cfg.tripleSixForfeitsTurn) "فعال" else "غیرفعال")
                             GuideScoreRow("امن بودن خانه شروع حریف", if (cfg.safeStartSquares) "امن" else "قابل زدن (کلاسیک)")
+                            GuideScoreRow("شروع سریع (یک مهره بیرون)", if (cfg.fastStartOnePawnOut) "فعال" else "غیرفعال", highlight = cfg.fastStartOnePawnOut)
+                            GuideScoreRow("تاس جایزه پس از زدن حریف", if (cfg.bonusRollOnCapture) "فعال" else "غیرفعال", highlight = cfg.bonusRollOnCapture)
                             GuideScoreRow("تایمر هر نوبت", timerText)
                         }
                     }

@@ -762,4 +762,125 @@ class MenschUiRobolectricTest {
         composeRule.onNodeWithTag("mensch_pawn_red_0").assertIsDisplayed()
         composeRule.onNodeWithTag("mensch_pawn_blue_0").assertIsDisplayed()
     }
+
+    @Test
+    fun soloSetupDialog_iranianPresetsToggleFastPartyAndClassicRules() {
+        var startedConfig: MenschConfig? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SoloMenschSetupDialog(
+                        onStartSoloMatch = { _, cfg -> startedConfig = cfg },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        // Apply Fast Party preset -> enables safeStart, fastStart, bonusRollOnCapture
+        composeRule.onNodeWithTag("solo_mensch_preset_fast").performScrollTo().performClick()
+        composeRule.onNodeWithTag("solo_mensch_start_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(true, startedConfig?.safeStartSquares)
+        assertEquals(true, startedConfig?.fastStartOnePawnOut)
+        assertEquals(true, startedConfig?.bonusRollOnCapture)
+
+        // Apply Classic Iranian preset -> disables those three
+        composeRule.onNodeWithTag("solo_mensch_preset_classic").performScrollTo().performClick()
+        composeRule.onNodeWithTag("solo_mensch_start_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(false, startedConfig?.safeStartSquares)
+        assertEquals(false, startedConfig?.fastStartOnePawnOut)
+        assertEquals(false, startedConfig?.bonusRollOnCapture)
+    }
+
+    @Test
+    fun settingsSheet_presetsAndCustomRuleSwitchesSaveExpectedConfig() {
+        var saved: MenschConfig? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    com.example.ui.mensch.MenschSettingsSheet(
+                        initialConfig = MenschConfig.CLASSIC_IRANIAN,
+                        playerCountForValidation = 4,
+                        onSave = { saved = it },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("mensch_settings_list")
+            .performScrollToNode(hasTestTag("mensch_preset_fast"))
+        composeRule.onNodeWithTag("mensch_preset_fast").assertIsDisplayed().performClick()
+
+        // Toggle off fastStart manually to verify individual switch works too
+        composeRule.onNodeWithTag("mensch_settings_list")
+            .performScrollToNode(hasTestTag("mensch_fast_start_switch"))
+        composeRule.onNodeWithTag("mensch_fast_start_switch").performClick()
+
+        composeRule.onNodeWithTag("mensch_settings_list")
+            .performScrollToNode(hasTestTag("mensch_settings_save_button"))
+        composeRule.onNodeWithTag("mensch_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(true, saved?.safeStartSquares)
+        assertEquals(false, saved?.fastStartOnePawnOut)
+        assertEquals(true, saved?.bonusRollOnCapture)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun compactPortrait_menuButtonMeetsMin48dpTouchTarget() {
+        val (seats, participants) = make4PParticipants()
+        val state = sampleMenschState(seats, participants, phase = MenschPhase.AWAITING_ROLL, currentRoll = 1)
+        val snapshot = LiveSessionUiSnapshot(
+            phase = LiveSessionPhase.ACTIVE,
+            localPeerId = PeerId("p1"),
+            localPlayerId = seats.first(),
+            localDisplayName = "متین",
+            roomId = RoomId("room-mensch-touch"),
+            transportKind = TransportKind.TCP_LAN,
+            roomState = baseRoomState(RoomPhase.IN_MATCH, seats, participants),
+            activeGameId = MenschConstants.GAME_ID,
+            activeMenschState = state
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    LiveSessionScreen(
+                        uiState = SessionScreenUiState(liveSnapshot = snapshot),
+                        onConfirmPeerSas = {},
+                        onRejectPeerSas = {},
+                        onDismissSecurityAlert = {},
+                        onToggleReady = {},
+                        onOpenEsmFamilSettings = {},
+                        onCloseEsmFamilSettings = {},
+                        onSaveEsmFamilConfig = {},
+                        onStartMatch = {},
+                        onKickPlayer = {},
+                        onTransferHost = {},
+                        onDraftChanged = { _, _ -> },
+                        onPressStop = {},
+                        onSetWordScore = { _, _, _ -> },
+                        onApproveScores = {},
+                        onNextRound = {},
+                        onReturnToLobby = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onLeaveRoomGracefully = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val bounds = composeRule.onNodeWithTag("mensch_menu_button").getUnclippedBoundsInRoot()
+        assertTrue("Menu width ${bounds.right - bounds.left} must be >= 48.dp", (bounds.right - bounds.left).value >= 48f)
+        assertTrue("Menu height ${bounds.bottom - bounds.top} must be >= 48.dp", (bounds.bottom - bounds.top).value >= 48f)
+    }
 }
+

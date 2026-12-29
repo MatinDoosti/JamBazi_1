@@ -226,9 +226,11 @@ object SavedTableSummaryBuilder {
             }
             MenschConstants.GAME_ID -> {
                 val cfg = MenschConfig.fromRawConfigMap(clean).getOrElse { MenschConfig() }
+                if (cfg.fastStartOnePawnOut) chips += "شروع سریع"
+                if (cfg.bonusRollOnCapture) chips += "جایزه زدن"
                 chips += if (cfg.threeRollsWhenEmpty) "۳ تاس در زمین خالی" else "تک‌تاس"
                 chips += if (cfg.safeStartSquares) "شروع امن" else "زدن آزاد"
-                if (cfg.tripleSixForfeitsTurn) chips += "سوختن با سه ۶"
+                if (cfg.tripleSixForfeitsTurn && chips.size < 4) chips += "سوختن با سه ۶"
             }
             DotsAndBoxesConstants.GAME_ID -> {
                 val cfg = DotsAndBoxesConfig.fromRawConfigMap(clean).getOrElse { DotsAndBoxesConfig() }

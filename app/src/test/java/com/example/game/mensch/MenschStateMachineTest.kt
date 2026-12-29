@@ -463,4 +463,155 @@ class MenschStateMachineTest {
         assertEquals(p2, standings[1].playerId)
         assertEquals(2, standings[1].rank)
     }
+
+    @Test
+    fun fastStartOnePawnOut_placesFirstPawnOnEntryAndOthersInHomeBase() {
+        val players = participants(4)
+        val sm = MenschStateMachine(
+            MenschConfig(fastStartOnePawnOut = true),
+            players,
+            seed(11)
+        )
+        players.forEach { p ->
+            assertEquals(
+                listOf(
+                    PawnPosition.Track(0),
+                    PawnPosition.HomeBase,
+                    PawnPosition.HomeBase,
+                    PawnPosition.HomeBase
+                ),
+                sm.state.pawnsByPlayer.getValue(p.playerId)
+            )
+        }
+    }
+
+    @Test
+    fun bonusRollOnCapture_grantsBonusWithoutCountingTowardTripleSix_andSkipsForfeit() {
+        val c = ctx()
+        val players = participants(2)
+
+        // 1) Non-6 roll capture (fastStartOnePawnOut = true puts both pawn 0s on their entries: 0 and global 20):
+        // P1: 6 (0->6), 6 (6->12), 5 (12->17, turn->P2)
+        // P2: 1 (20->21, turn->P1)
+        // P1: 4 (17->21 = CAPTURE on non-6 roll 4!)
+        val nonSixCapSeed = findSeedForRollSequence(listOf(6, 6, 5, 1, 4))
+        val smNonSix = MenschStateMachine(
+            MenschConfig(
+                fastStartOnePawnOut = true,
+                bonusRollOnCapture = true,
+                safeStartSquares = false,
+                tripleSixForfeitsTurn = true
+            ),
+            players,
+            nonSixCapSeed
+        )
+        val p1 = smNonSix.state.currentTurnPlayerId!!
+        val p2 = smNonSix.state.turnOrder.first { it != p1 }
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-r1"), MenschCommand.RollDice(p1, 10L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-m1"), MenschCommand.MovePawn(p1, 0, 20L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-r2"), MenschCommand.RollDice(p1, 30L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-m2"), MenschCommand.MovePawn(p1, 0, 40L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-r3"), MenschCommand.RollDice(p1, 50L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-m3"), MenschCommand.MovePawn(p1, 0, 60L)) is GameTransitionOutcome.Applied)
+        assertEquals(p2, smNonSix.state.currentTurnPlayerId)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-r4"), MenschCommand.RollDice(p2, 70L)) is GameTransitionOutcome.Applied)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-m4"), MenschCommand.MovePawn(p2, 0, 80L)) is GameTransitionOutcome.Applied)
+        assertEquals(p1, smNonSix.state.currentTurnPlayerId)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-r5"), MenschCommand.RollDice(p1, 90L)) is GameTransitionOutcome.Applied)
+        assertEquals(4, smNonSix.state.currentRoll)
+        assertTrue(smNonSix.applyCommand(c, ActionId("ns-m5"), MenschCommand.MovePawn(p1, 0, 100L)) is GameTransitionOutcome.Applied)
+        val capEvt = smNonSix.state.lastMoveEvent!!
+        assertEquals(p2, capEvt.capturedPlayerId)
+        assertTrue(capEvt.bonusRollGranted)
+        assertTrue(capEvt.bonusRollFromCapture)
+        assertFalse(capEvt.forfeitedTripleSix)
+        assertEquals(p1, smNonSix.state.currentTurnPlayerId)
+        assertEquals(0, smNonSix.state.consecutiveSixes)
+
+        // 2) Capturing on the 3rd consecutive 6 skips triple-6 forfeit and resets consecutiveSixes to 0:
+        // P1: 3 (0->3, turn->P2)
+        // P2: 1 (20->21, turn->P1)
+        // P1: 6 (3->9), 6 (9->15), 6 (15->21 = CAPTURE on 3rd consecutive 6!)
+        val thirdSixCapSeed = findSeedForRollSequence(listOf(3, 1, 6, 6, 6))
+        val smThirdSix = MenschStateMachine(
+            MenschConfig(
+                fastStartOnePawnOut = true,
+                bonusRollOnCapture = true,
+                tripleSixForfeitsTurn = true,
+                safeStartSquares = false
+            ),
+            players,
+            thirdSixCapSeed
+        )
+        val t1 = smThirdSix.state.currentTurnPlayerId!!
+        val t2 = smThirdSix.state.turnOrder.first { it != t1 }
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-r1"), MenschCommand.RollDice(t1, 10L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-m1"), MenschCommand.MovePawn(t1, 0, 20L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-r2"), MenschCommand.RollDice(t2, 30L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-m2"), MenschCommand.MovePawn(t2, 0, 40L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-r3"), MenschCommand.RollDice(t1, 50L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-m3"), MenschCommand.MovePawn(t1, 0, 60L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-r4"), MenschCommand.RollDice(t1, 70L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-m4"), MenschCommand.MovePawn(t1, 0, 80L)) is GameTransitionOutcome.Applied)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-r5"), MenschCommand.RollDice(t1, 90L)) is GameTransitionOutcome.Applied)
+        assertEquals(3, smThirdSix.state.consecutiveSixes)
+        assertTrue(smThirdSix.applyCommand(c, ActionId("t-m5"), MenschCommand.MovePawn(t1, 0, 100L)) is GameTransitionOutcome.Applied)
+        val cap6Evt = smThirdSix.state.lastMoveEvent!!
+        assertEquals(t2, cap6Evt.capturedPlayerId)
+        assertTrue(cap6Evt.bonusRollGranted)
+        assertTrue(cap6Evt.bonusRollFromCapture)
+        assertFalse(cap6Evt.forfeitedTripleSix)
+        assertEquals(t1, smThirdSix.state.currentTurnPlayerId)
+        assertEquals(0, smThirdSix.state.consecutiveSixes)
+
+        // 3) Disabled bonusRollOnCapture does NOT grant bonus on non-6 capture
+        val smOff = MenschStateMachine(
+            MenschConfig(
+                fastStartOnePawnOut = true,
+                bonusRollOnCapture = false,
+                safeStartSquares = false,
+                tripleSixForfeitsTurn = true
+            ),
+            players,
+            nonSixCapSeed
+        )
+        val o1 = smOff.state.currentTurnPlayerId!!
+        val o2 = smOff.state.turnOrder.first { it != o1 }
+        smOff.applyCommand(c, ActionId("off-r1"), MenschCommand.RollDice(o1, 10L))
+        smOff.applyCommand(c, ActionId("off-m1"), MenschCommand.MovePawn(o1, 0, 20L))
+        smOff.applyCommand(c, ActionId("off-r2"), MenschCommand.RollDice(o1, 30L))
+        smOff.applyCommand(c, ActionId("off-m2"), MenschCommand.MovePawn(o1, 0, 40L))
+        smOff.applyCommand(c, ActionId("off-r3"), MenschCommand.RollDice(o1, 50L))
+        smOff.applyCommand(c, ActionId("off-m3"), MenschCommand.MovePawn(o1, 0, 60L))
+        smOff.applyCommand(c, ActionId("off-r4"), MenschCommand.RollDice(o2, 70L))
+        smOff.applyCommand(c, ActionId("off-m4"), MenschCommand.MovePawn(o2, 0, 80L))
+        smOff.applyCommand(c, ActionId("off-r5"), MenschCommand.RollDice(o1, 90L))
+        smOff.applyCommand(c, ActionId("off-m5"), MenschCommand.MovePawn(o1, 0, 100L))
+        assertEquals(o2, smOff.state.lastMoveEvent!!.capturedPlayerId)
+        assertFalse(smOff.state.lastMoveEvent!!.bonusRollGranted)
+        assertFalse(smOff.state.lastMoveEvent!!.bonusRollFromCapture)
+        assertEquals(o2, smOff.state.currentTurnPlayerId)
+    }
+
+    @Test
+    fun configFromRawMap_defaultsNewIranianFlagsAndParsesStrictly() {
+        val legacyMap = mapOf(
+            MenschConstants.KEY_THREE_ROLLS_WHEN_EMPTY to "true",
+            MenschConstants.KEY_TRIPLE_SIX_FORFEITS_TURN to "true",
+            MenschConstants.KEY_SAFE_START_SQUARES to "false",
+            MenschConstants.KEY_TURN_TIME_LIMIT_SEC to "30"
+        )
+        val legacy = MenschConfig.fromRawConfigMap(legacyMap).getOrThrow()
+        assertFalse(legacy.fastStartOnePawnOut)
+        assertFalse(legacy.bonusRollOnCapture)
+
+        val fastRoundTrip = MenschConfig.fromRawConfigMap(MenschConfig.FAST_PARTY.toRawConfigMap()).getOrThrow()
+        assertEquals(MenschConfig.FAST_PARTY, fastRoundTrip)
+
+        val badFast = legacyMap + (MenschConstants.KEY_FAST_START_ONE_PAWN_OUT to "maybe")
+        assertTrue(MenschConfig.fromRawConfigMap(badFast).isFailure)
+        val badBonus = legacyMap + (MenschConstants.KEY_BONUS_ROLL_ON_CAPTURE to "1")
+        assertTrue(MenschConfig.fromRawConfigMap(badBonus).isFailure)
+    }
 }
+

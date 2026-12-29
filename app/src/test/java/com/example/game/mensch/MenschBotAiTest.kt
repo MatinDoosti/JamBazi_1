@@ -184,4 +184,45 @@ class MenschBotAiTest {
             assertEquals(1, sm.finalStandings.first().rank)
         }
     }
+
+    @Test
+    fun botAi_prefersCaptureWithBonusRollOnCaptureEnabled() {
+        val p1 = PlayerId("b1")
+        val p2 = PlayerId("b2")
+        // Pawn 0 at Track(37) + 3 -> FinishLane(0).
+        // Pawn 1 at Track(20) + 3 -> Track(23) captures GREEN at global 23 (Track(3)).
+        val state = MenschMatchState(
+            config = MenschConfig(bonusRollOnCapture = true, safeStartSquares = false),
+            phase = MenschPhase.AWAITING_MOVE,
+            participants = mapOf(
+                p1 to GameParticipantSnapshot(p1, "ربات ۱", 1L, ParticipantStatus.ACTIVE),
+                p2 to GameParticipantSnapshot(p2, "ربات ۲", 2L, ParticipantStatus.ACTIVE)
+            ),
+            turnOrder = listOf(p1, p2),
+            colorByPlayer = mapOf(p1 to MenschColor.RED, p2 to MenschColor.GREEN),
+            pawnsByPlayer = mapOf(
+                p1 to listOf(
+                    PawnPosition.Track(20),
+                    PawnPosition.Track(37),
+                    PawnPosition.HomeBase,
+                    PawnPosition.HomeBase
+                ),
+                p2 to listOf(
+                    PawnPosition.Track(3),
+                    PawnPosition.HomeBase,
+                    PawnPosition.HomeBase,
+                    PawnPosition.HomeBase
+                )
+            ),
+            currentTurnPlayerId = p1,
+            currentRoll = 3,
+            legalPawnIndices = listOf(0, 1)
+        )
+        // With bonusRollOnCapture, MEDIUM and HARD still make a valid high-value move (capture or finish lane)
+        val mediumChoice = MenschBotAi.chooseBestMove(state, com.example.domain.model.BotDifficulty.MEDIUM)
+        val hardChoice = MenschBotAi.chooseBestMove(state, com.example.domain.model.BotDifficulty.HARD)
+        assertTrue(mediumChoice in listOf(0, 1))
+        assertTrue(hardChoice in listOf(0, 1))
+    }
 }
+

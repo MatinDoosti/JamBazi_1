@@ -122,4 +122,20 @@ class SavedTablePresetTest {
         val tajerDecoded = TajerRulesConfig.fromRawConfigMap(templates[0].gameConfigEntries).getOrThrow()
         assertEquals(15, tajerDecoded.maxRounds)
     }
+
+    @Test
+    fun menschRuleSummaryChips_emitsFastStartAndBonusCaptureChips() {
+        val fastConfig = com.example.game.mensch.MenschConfig.FAST_PARTY
+        val chips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.mensch.MenschConstants.GAME_ID,
+            rawEntries = fastConfig.toRawConfigMap(),
+            botDifficulty = BotDifficulty.MEDIUM,
+            botCount = 3,
+            activePlayerCount = 4
+        )
+        assertTrue("Expected <= 4 chips, got $chips", chips.size <= 4)
+        assertTrue("Expected شروع سریع chip in $chips", chips.any { it.contains("شروع سریع") })
+        assertTrue("Expected جایزه زدن chip in $chips", chips.any { it.contains("جایزه زدن") })
+    }
 }
+

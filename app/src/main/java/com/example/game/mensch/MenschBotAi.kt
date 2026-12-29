@@ -125,7 +125,7 @@ object MenschBotAi {
                 }
             }
             if (bestVictimSteps >= 0) {
-                score += 100 + bestVictimSteps
+                score += 100 + bestVictimSteps + if (state.config.bonusRollOnCapture) 35 else 0
             }
         }
 
@@ -240,7 +240,7 @@ object MenschBotAi {
                 }
             }
             if (capturedAny) {
-                ev += 450 + bestVictimValue
+                ev += 450 + bestVictimValue + if (state.config.bonusRollOnCapture) 220 else 0
             }
         }
 

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -123,6 +124,83 @@ fun MenschSettingsSheet(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "mensch_iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "حالت‌های آماده منچ ایرانی",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val isClassic = config.threeRollsWhenEmpty &&
+                                    config.tripleSixForfeitsTurn &&
+                                    !config.safeStartSquares &&
+                                    !config.fastStartOnePawnOut &&
+                                    !config.bonusRollOnCapture
+                                val isFastParty = config.threeRollsWhenEmpty &&
+                                    config.tripleSixForfeitsTurn &&
+                                    config.safeStartSquares &&
+                                    config.fastStartOnePawnOut &&
+                                    config.bonusRollOnCapture
+                                FilterChip(
+                                    selected = isClassic,
+                                    onClick = {
+                                        config = MenschConfig.CLASSIC_IRANIAN.copy(
+                                            turnTimerSeconds = config.turnTimerSeconds
+                                        )
+                                    },
+                                    leadingIcon = if (isClassic) {
+                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
+                                    label = { Text("منچ کلاسیک ایرانی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("mensch_preset_classic")
+                                )
+                                FilterChip(
+                                    selected = isFastParty,
+                                    onClick = {
+                                        config = MenschConfig.FAST_PARTY.copy(
+                                            turnTimerSeconds = config.turnTimerSeconds
+                                        )
+                                    },
+                                    leadingIcon = if (isFastParty) {
+                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
+                                    label = { Text("منچ سریع دورهمی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("mensch_preset_fast")
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (presetsSection != null) {
                     item(key = "presets_section") {
                         presetsSection(config.toRawConfigMap()) { entries ->
@@ -211,6 +289,20 @@ fun MenschSettingsSheet(
                                 checked = config.safeStartSquares,
                                 onCheckedChange = { config = config.copy(safeStartSquares = it) },
                                 testTag = "mensch_safe_start_switch"
+                            )
+                            MenschSwitchRow(
+                                title = "شروع سریع با یک مهره بیرون",
+                                subtitle = "هر بازیکن از ابتدای بازی یک مهره روی خانه شروع خود دارد تا هیجان از دور اول آغاز شود.",
+                                checked = config.fastStartOnePawnOut,
+                                onCheckedChange = { config = config.copy(fastStartOnePawnOut = it) },
+                                testTag = "mensch_fast_start_switch"
+                            )
+                            MenschSwitchRow(
+                                title = "تاس جایزه پس از زدن حریف",
+                                subtitle = "زدن مهره حریف یک تاس جایزه فوری می‌دهد و در شمارش ۳ تا ۶ پیاپی حساب نمی‌شود.",
+                                checked = config.bonusRollOnCapture,
+                                onCheckedChange = { config = config.copy(bonusRollOnCapture = it) },
+                                testTag = "mensch_bonus_capture_switch"
                             )
                         }
                     }
