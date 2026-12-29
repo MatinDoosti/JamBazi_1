@@ -11,6 +11,9 @@ import com.example.domain.model.BotDifficulty
 import com.example.domain.model.GameAnimationSpeed
 import com.example.domain.model.PartyMatchRecord
 import com.example.domain.model.SavedGameConfigPreset
+import com.example.domain.model.SavedTablePlayMode
+import com.example.domain.model.SavedTablePreset
+import com.example.domain.model.SavedTableSummaryBuilder
 import com.example.domain.repository.AppPreferencesRepository
 import com.example.domain.repository.GameConfigPresetRepository
 import com.example.domain.repository.LocalPlayerProfileRepository
@@ -85,6 +88,7 @@ data class SessionScreenUiState(
     val selectedAvatarId: String = PlayerAvatarCatalog.DEFAULT_AVATAR_ID,
     val selectedFrameId: String = PlayerAvatarCatalog.DEFAULT_FRAME_ID,
     val activeGamePresets: List<SavedGameConfigPreset> = emptyList(),
+    val allSavedTables: List<SavedTablePreset> = emptyList(),
     val selectedGameId: String = EsmFamilConstants.GAME_ID,
     val selectedGovernanceMode: RoomGovernanceMode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
     val selectedMaxPlayers: Int = 8,
@@ -200,6 +204,17 @@ class SessionViewModel(
             }
         }
         observePresetsForGame(_uiState.value.selectedGameId)
+        if (gameConfigPresetRepository != null) {
+            viewModelScope.launch {
+                gameConfigPresetRepository.observeAllPresets().collectLatest { list ->
+                    val tables = list
+                        .filter { SavedTablePreset.isTablePreset(it) }
+                        .map { SavedTablePreset.fromSavedGameConfigPreset(it) }
+                        .sortedByDescending { it.updatedAtEpochMs }
+                    _uiState.update { it.copy(allSavedTables = tables) }
+                }
+            }
+        }
         if (partyStatsRepository != null) {
             viewModelScope.launch {
                 partyStatsRepository.observeMatchHistory().collectLatest { matches ->
@@ -2423,6 +2438,82 @@ class SessionViewModel(
         val repo = gameConfigPresetRepository ?: return
         viewModelScope.launch {
             runCatching { repo.deletePreset(presetId) }
+        }
+    }
+
+    fun saveCurrentRoomAsTable(nameFa: String?, botDifficulty: BotDifficulty = BotDifficulty.MEDIUM) {
+        val repo = gameConfigPresetRepository ?: return
+        val snap = _uiState.value.liveSnapshot ?: return
+        val room = snap.roomState
+        val settings = room.settings ?: return
+        val gameId = settings.selectedGameId
+        val gameTitle = gameRegistry.findById(gameId)?.metadata?.titleFa ?: gameId
+        val playersCount = room.seatedParticipants.size.coerceAtLeast(1)
+        val botsCount = room.seatedParticipants.count {
+            com.example.game.bot.BotPlayerCatalog.isBotPlayerId(it.playerId)
+        }
+        val tableName = nameFa?.trim()?.takeIf { it.isNotEmpty() }
+            ?: SavedTableSummaryBuilder.defaultTableNameFa(
+                gameId = gameId,
+                gameTitleFa = gameTitle,
+                playMode = SavedTablePlayMode.LAN_HOST,
+                playerCount = playersCount
+            )
+        val now = System.currentTimeMillis()
+        val table = SavedTablePreset(
+            id = 0L,
+            gameId = gameId,
+            tableNameFa = tableName.take(40),
+            playMode = SavedTablePlayMode.LAN_HOST,
+            playerCount = playersCount,
+            botCount = botsCount,
+            botDifficulty = botDifficulty,
+            configSchemaVersion = 1,
+            gameConfigEntries = SavedTablePreset.stripTableMetadata(settings.customOptions),
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        viewModelScope.launch {
+            runCatching {
+                repo.savePreset(table.toSavedGameConfigPreset(), nowEpochMs = now)
+            }.onSuccess {
+                _uiState.update { it.copy(statusMessageFa = "میز «${table.tableNameFa}» در میزهای آماده ذخیره شد.") }
+            }.onFailure { err ->
+                _uiState.update { it.copy(localErrorFa = "خطا در ذخیره میز: ${err.message}") }
+            }
+        }
+    }
+
+    fun applySavedTableToLobby(table: SavedTablePreset) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val plugin = gameRegistry.findById(table.gameId)
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = table.gameId,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val cleanEntries = SavedTablePreset.stripTableMetadata(table.gameConfigEntries)
+        val mergedOptions = plugin?.defaultConfig().orEmpty() + cleanEntries
+        val updated = existingSettings.copy(
+            selectedGameId = table.gameId,
+            customOptions = mergedOptions
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updated)
+            if (res.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        selectedGameId = table.gameId,
+                        localErrorFa = null,
+                        statusMessageFa = "تنظیمات میز «${table.tableNameFa}» روی اتاق اعمال شد."
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        localErrorFa = res.exceptionOrNull()?.message ?: "امکان اعمال تنظیمات میز وجود ندارد."
+                    )
+                }
+            }
         }
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -189,11 +190,15 @@ fun RoomLobbyScreen(
     onRemoveBotPlayer: ((PlayerId) -> Unit)? = null,
     botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
     onBotDifficultySelected: (BotDifficulty) -> Unit = {},
-    onOpenQuickSettings: (() -> Unit)? = null
+    onOpenQuickSettings: (() -> Unit)? = null,
+    savedTables: List<com.example.domain.model.SavedTablePreset> = emptyList(),
+    onSaveCurrentAsTable: ((tableNameFa: String) -> Unit)? = null,
+    onApplySavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
+    val lobbyListState = rememberLazyListState()
     var showLeaveConfirm by remember { mutableStateOf(false) }
     var showQrDialog by remember { mutableStateOf(false) }
     var showQuickGuideDialog by remember { mutableStateOf(false) }
@@ -456,6 +461,7 @@ fun RoomLobbyScreen(
                         filteredLobbyGames.chunked(lobbyGamesPerRow)
                     }
                     LazyColumn(
+                        state = lobbyListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = if (isLandscape) 980.dp else 720.dp)
@@ -873,109 +879,131 @@ fun RoomLobbyScreen(
                 }
 
                 item(key = "game_summary_card") {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp),
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
+                    val isDotsAndBoxes = selectedGameId == DotsAndBoxesConstants.GAME_ID
+                    val isSpy = selectedGameId == SpyConstants.GAME_ID
+                    val isMafia = selectedGameId == MafiaConstants.GAME_ID
+                    val isCodenames = selectedGameId == CodenamesConstants.GAME_ID
+                    val isUno = selectedGameId == UnoConstants.GAME_ID
+                    val isHaftKhabis = selectedGameId == HaftKhabisConstants.GAME_ID
+                    val isChaharBarg = selectedGameId == ChaharBargConstants.GAME_ID
+                    val isHokm = selectedGameId == HokmConstants.GAME_ID
+                    val isKhafashi = selectedGameId == KhafashiConstants.GAME_ID
+                    val isYogi = selectedGameId == YogiConstants.GAME_ID
+                    val isMensch = selectedGameId == MenschConstants.GAME_ID
+                    val isSnakesAndLadders = selectedGameId == SnakesAndLaddersConstants.GAME_ID
+                    val isSherYadetNare = selectedGameId == SherYadetNareConstants.GAME_ID
+                    val isTajerShahr = selectedGameId == TajerShahrConstants.GAME_ID
+                    val isChess = selectedGameId == ChessConstants.GAME_ID
+                    val isBattleship = selectedGameId == BattleshipConstants.GAME_ID
+                    val chessConfig = remember(room.settings?.customOptions) {
+                        ChessRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { ChessRulesConfig() }
+                    }
+                    val battleshipConfig = remember(room.settings?.customOptions) {
+                        BattleshipRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { BattleshipRulesConfig() }
+                    }
+                    val isFootball = selectedGameId == FootballConstants.GAME_ID
+                    val footballConfig = remember(room.settings?.customOptions) {
+                        FootballRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { FootballRulesConfig() }
+                    }
+                    val isBluff = selectedGameId == BluffConstants.GAME_ID
+                    val bluffConfig = remember(room.settings?.customOptions) {
+                        BluffRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { BluffRulesConfig() }
+                    }
+                    val isGolYaPooch = selectedGameId == GolYaPoochConstants.GAME_ID
+                    val golYaPoochConfig = remember(room.settings?.customOptions) {
+                        GolYaPoochRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { GolYaPoochRulesConfig() }
+                    }
+                    val isDaberna = selectedGameId == DabernaConstants.GAME_ID
+                    val dabernaConfig = remember(room.settings?.customOptions) {
+                        DabernaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { DabernaRulesConfig() }
+                    }
+                    val isKahroba = selectedGameId == KahrobaConstants.GAME_ID
+                    val kahrobaConfig = remember(room.settings?.customOptions) {
+                        KahrobaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { KahrobaRulesConfig() }
+                    }
+                    val isTrivia = selectedGameId == TriviaConstants.GAME_ID
+                    val triviaConfig = remember(room.settings?.customOptions) {
+                        TriviaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
+                            .getOrElse { TriviaRulesConfig() }
+                    }
+                    val fallbackTitle = when {
+                        isTajerShahr -> "مونوپولی"
+                        isChess -> "شطرنج"
+                        isBattleship -> "نبرد دریایی"
+                        isFootball -> "فوتبال انگشتی"
+                        isBluff -> "بلوف"
+                        isGolYaPooch -> "گل یا پوچ"
+                        isDaberna -> "دبرنا"
+                        isKahroba -> "کهربا"
+                        isTrivia -> "اطلاعات عمومی"
+                        isSherYadetNare -> "شعر یادت نره"
+                        isSnakesAndLadders -> "مار و پله"
+                        isMensch -> "منچ"
+                        isYogi -> "یوگی"
+                        isKhafashi -> "خفاشی"
+                        isHokm -> "حکم"
+                        isChaharBarg -> "چهاربرگ / پاسور"
+                        isHaftKhabis -> "هفت خبیث"
+                        isUno -> "اونو"
+                        isCodenames -> "کدنیمز"
+                        isSpy -> "جاسوس"
+                        isMafia -> "مافیا"
+                        isDotsAndBoxes -> "نقطه و خط"
+                        else -> "اسم فامیل"
+                    }
+                    val spotlightChips = remember(
+                        selectedGameId,
+                        room.settings?.customOptions,
+                        botDifficulty,
+                        activeParticipants.size,
+                        participants
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val isDotsAndBoxes = selectedGameId == DotsAndBoxesConstants.GAME_ID
-                            val isSpy = selectedGameId == SpyConstants.GAME_ID
-                            val isMafia = selectedGameId == MafiaConstants.GAME_ID
-                            val isCodenames = selectedGameId == CodenamesConstants.GAME_ID
-                            val isUno = selectedGameId == UnoConstants.GAME_ID
-                            val isHaftKhabis = selectedGameId == HaftKhabisConstants.GAME_ID
-                            val isChaharBarg = selectedGameId == ChaharBargConstants.GAME_ID
-                            val isHokm = selectedGameId == HokmConstants.GAME_ID
-                            val isKhafashi = selectedGameId == KhafashiConstants.GAME_ID
-                            val isYogi = selectedGameId == YogiConstants.GAME_ID
-                            val isMensch = selectedGameId == MenschConstants.GAME_ID
-                            val isSnakesAndLadders = selectedGameId == SnakesAndLaddersConstants.GAME_ID
-                            val isSherYadetNare = selectedGameId == SherYadetNareConstants.GAME_ID
-                            val isTajerShahr = selectedGameId == TajerShahrConstants.GAME_ID
-                            val isChess = selectedGameId == ChessConstants.GAME_ID
-                            val isBattleship = selectedGameId == BattleshipConstants.GAME_ID
-                            val chessConfig = remember(room.settings?.customOptions) {
-                                ChessRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { ChessRulesConfig() }
-                            }
-                            val battleshipConfig = remember(room.settings?.customOptions) {
-                                BattleshipRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { BattleshipRulesConfig() }
-                            }
-                            val isFootball = selectedGameId == FootballConstants.GAME_ID
-                            val footballConfig = remember(room.settings?.customOptions) {
-                                FootballRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { FootballRulesConfig() }
-                            }
-                            val isBluff = selectedGameId == BluffConstants.GAME_ID
-                            val bluffConfig = remember(room.settings?.customOptions) {
-                                BluffRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { BluffRulesConfig() }
-                            }
-                            val isGolYaPooch = selectedGameId == GolYaPoochConstants.GAME_ID
-                            val golYaPoochConfig = remember(room.settings?.customOptions) {
-                                GolYaPoochRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { GolYaPoochRulesConfig() }
-                            }
-                            val isDaberna = selectedGameId == DabernaConstants.GAME_ID
-                            val dabernaConfig = remember(room.settings?.customOptions) {
-                                DabernaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { DabernaRulesConfig() }
-                            }
-                            val isKahroba = selectedGameId == KahrobaConstants.GAME_ID
-                            val kahrobaConfig = remember(room.settings?.customOptions) {
-                                KahrobaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { KahrobaRulesConfig() }
-                            }
-                            val isTrivia = selectedGameId == TriviaConstants.GAME_ID
-                            val triviaConfig = remember(room.settings?.customOptions) {
-                                TriviaRulesConfig.fromRawConfigMap(room.settings?.customOptions.orEmpty())
-                                    .getOrElse { TriviaRulesConfig() }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "بازی انتخاب‌شده: ${selectedGameMeta?.titleFa ?: when {
-                                            isTajerShahr -> "مونوپولی"
-                                            isChess -> "شطرنج"
-                                            isBattleship -> "نبرد دریایی"
-                                            isFootball -> "فوتبال انگشتی"
-                                            isBluff -> "بلوف"
-                                            isGolYaPooch -> "گل یا پوچ"
-                                            isDaberna -> "دبرنا"
-                                            isKahroba -> "کهربا"
-                                            isTrivia -> "اطلاعات عمومی"
-                                            isSherYadetNare -> "شعر یادت نره"
-                                            isSnakesAndLadders -> "مار و پله"
-                                            isMensch -> "منچ"
-                                            isYogi -> "یوگی"
-                                            isKhafashi -> "خفاشی"
-                                            isHokm -> "حکم"
-                                            isChaharBarg -> "چهاربرگ / پاسور"
-                                            isHaftKhabis -> "هفت خبیث"
-                                            isUno -> "اونو"
-                                            isCodenames -> "کدنیمز"
-                                            isSpy -> "جاسوس"
-                                            isMafia -> "مافیا"
-                                            isDotsAndBoxes -> "نقطه و خط"
-                                            else -> "اسم فامیل"
-                                        }}",
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    when {
+                        val botsCount = participants.count { BotPlayerCatalog.isBotPlayerId(it.playerId) }
+                        com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+                            gameId = selectedGameId,
+                            rawEntries = room.settings?.customOptions.orEmpty(),
+                            botDifficulty = if (botsCount > 0) botDifficulty else null,
+                            botCount = botsCount,
+                            activePlayerCount = activeParticipants.size
+                        )
+                    }
+                    val rulesBtnTag = when {
+                        isMensch -> "open_mensch_settings_button"
+                        isYogi -> "open_yogi_settings_button"
+                        isKhafashi -> "open_khafashi_settings_button"
+                        isHokm -> "open_hokm_settings_button"
+                        isChaharBarg -> "open_chahar_barg_settings_button"
+                        isHaftKhabis -> "open_haft_khabis_settings_button"
+                        isUno -> "open_uno_settings_button"
+                        isCodenames -> "open_codenames_settings_button"
+                        isSpy -> "open_spy_settings_button"
+                        isDotsAndBoxes -> "open_dots_and_boxes_settings_button"
+                        else -> "open_esm_famil_settings_button"
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LobbyActiveGameSpotlightCard(
+                            gameMeta = selectedGameMeta,
+                            fallbackTitleFa = fallbackTitle,
+                            seatedCount = participants.size,
+                            maxPlayers = maxPlayers,
+                            ruleChips = spotlightChips,
+                            canEditSettings = canEditSettings,
+                            showRulesButton = !isSnakesAndLadders && !isSherYadetNare && !isTajerShahr,
+                            rulesButtonTestTag = rulesBtnTag,
+                            onOpenGameSettings = onOpenGameSettings,
+                            onChangeGameClick = if (availableGames.size > 1 && canEditSettings) {
+                                { uiScope.launch { lobbyListState.animateScrollToItem(1) } }
+                            } else null,
+                            onSaveCurrentAsTable = onSaveCurrentAsTable,
+                            summaryContent = {
+                                when {
                                         isChess -> {
                                             Text(
                                                 text = "گونه «${chessConfig.variant.titleFa}» (${chessConfig.variant.subtitleFa}) • ۲ بازیکن",
@@ -1282,81 +1310,64 @@ fun RoomLobbyScreen(
                                             )
                                         }
                                     }
-                                }
-                                if (!isSnakesAndLadders && !isSherYadetNare && !isTajerShahr) {
-                                    FilledTonalButton(
-                                        onClick = onOpenGameSettings,
-                                        enabled = canEditSettings,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag(
-                                                when {
-                                                    isMensch -> "open_mensch_settings_button"
-                                                    isYogi -> "open_yogi_settings_button"
-                                                    isKhafashi -> "open_khafashi_settings_button"
-                                                    isHokm -> "open_hokm_settings_button"
-                                                    isChaharBarg -> "open_chahar_barg_settings_button"
-                                                    isHaftKhabis -> "open_haft_khabis_settings_button"
-                                                    isUno -> "open_uno_settings_button"
-                                                    isCodenames -> "open_codenames_settings_button"
-                                                    isSpy -> "open_spy_settings_button"
-                                                    isDotsAndBoxes -> "open_dots_and_boxes_settings_button"
-                                                    else -> "open_esm_famil_settings_button"
-                                                }
-                                            )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Tune,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                            },
+                            footerContent = {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (isOverSelectedGameLimit) {
+                                        ErrorMessageCard(
+                                            message = "بازی «${selectedGameMeta?.titleFa ?: selectedGameId}» حداکثر برای ${PersianDigits.format(selectedGameMaxPlayers)} بازیکن است؛ اکنون ${PersianDigits.format(activeParticipants.size)} بازیکن فعال در اتاق حضور دارند. برای شروع، بازی دیگری انتخاب کنید یا تعداد بازیکنان را کاهش دهید.",
+                                            testTag = "lobby_player_limit_warning"
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("تنظیمات بازی")
+                                    } else if (isUnderSelectedGameMin) {
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("lobby_min_players_guidance"),
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                                        ) {
+                                            Text(
+                                                text = "برای شروع بازی «${selectedGameMeta?.titleFa ?: selectedGameId}» حداقل ${PersianDigits.format(minPlayers)} بازیکن فعال لازم است (اکنون ${PersianDigits.format(activeParticipants.size)} نفر متصل هستند).",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
+                                    }
+
+                                    if (com.example.domain.model.GameQuickGuideCatalog.guideFor(selectedGameId) != null) {
+                                        OutlinedButton(
+                                            onClick = { showQuickGuideDialog = true },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("lobby_quick_guide_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "آموزش سریع",
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
+                        )
 
-                            if (isOverSelectedGameLimit) {
-                                ErrorMessageCard(
-                                    message = "بازی «${selectedGameMeta?.titleFa ?: selectedGameId}» حداکثر برای ${PersianDigits.format(selectedGameMaxPlayers)} بازیکن است؛ اکنون ${PersianDigits.format(activeParticipants.size)} بازیکن فعال در اتاق حضور دارند. برای شروع، بازی دیگری انتخاب کنید یا تعداد بازیکنان را کاهش دهید.",
-                                    testTag = "lobby_player_limit_warning"
-                                )
-                            } else if (isUnderSelectedGameMin) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("lobby_min_players_guidance"),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                                ) {
-                                    Text(
-                                        text = "برای شروع بازی «${selectedGameMeta?.titleFa ?: selectedGameId}» حداقل ${PersianDigits.format(minPlayers)} بازیکن فعال لازم است (اکنون ${PersianDigits.format(activeParticipants.size)} نفر متصل هستند).",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            }
-
-                            if (com.example.domain.model.GameQuickGuideCatalog.guideFor(selectedGameId) != null) {
-                                OutlinedButton(
-                                    onClick = { showQuickGuideDialog = true },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("lobby_quick_guide_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "آموزش سریع",
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                        if (onApplySavedTable != null && savedTables.isNotEmpty() && canEditSettings) {
+                            LobbySavedTablesStrip(
+                                savedTables = savedTables,
+                                availableGames = availableGames,
+                                enabled = canEditSettings,
+                                onApplyTable = onApplySavedTable
+                            )
                         }
                     }
                 }
@@ -1561,10 +1572,8 @@ fun RoomLobbyScreen(
                     }
                 }
 
-                items(
-                    items = participants,
-                    key = { it.playerId.value }
-                ) { participant ->
+                val seatColumns = if (isLandscape && maxWidth >= 640.dp) 3 else 2
+                val occupiedSeatModels = participants.map { participant ->
                     val isBot = BotPlayerCatalog.isBotPlayerId(participant.playerId)
                     val resolvedAvatarToken = snapshot.participantAvatars[participant.playerId]
                         ?: BotPlayerCatalog.avatarTokenFor(participant.playerId)
@@ -1573,7 +1582,7 @@ fun RoomLobbyScreen(
                         (room.mode == RoomGovernanceMode.HOSTLESS_READY_LOCK || isLocalHumanHost)
                     val isYou = participant.playerId == snapshot.localPlayerId
                     val isSasVerified = !isBot && !isYou && participant.nodeId.value in verifiedPeerIds
-                    ParticipantRosterRow(
+                    LobbySeatSlot.Occupied(
                         participant = participant,
                         avatarToken = resolvedAvatarToken,
                         isYou = isYou,
@@ -1583,11 +1592,50 @@ fun RoomLobbyScreen(
                             room.humanHostPlayerId == participant.playerId,
                         isTechnicalLeader = !isBot && snapshot.technicalRaftLeaderId == participant.nodeId,
                         canManagePlayer = !isBot && isLocalHumanHost && !isYou,
-                        canRemoveBot = canRemoveBot,
-                        onKick = { onKickPlayer(participant.playerId) },
-                        onTransferHost = { onTransferHost(participant.playerId) },
-                        onRemoveBot = { onRemoveBotPlayer?.invoke(participant.playerId) }
+                        canRemoveBot = canRemoveBot
                     )
+                }
+                val seatSlotRows = buildLobbySeatSlots(
+                    occupied = occupiedSeatModels,
+                    maxPlayers = maxPlayers,
+                    maxVisibleSlots = 8
+                ).chunked(seatColumns)
+
+                items(
+                    items = seatSlotRows,
+                    key = { row -> "seat_row_" + row.joinToString("_") { it.stableKey } }
+                ) { rowSlots ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        rowSlots.forEach { slot ->
+                            when (slot) {
+                                is LobbySeatSlot.Occupied -> LobbyOccupiedSeatCard(
+                                    seat = slot,
+                                    botDifficulty = botDifficulty,
+                                    onKick = { onKickPlayer(slot.participant.playerId) },
+                                    onTransferHost = { onTransferHost(slot.participant.playerId) },
+                                    onRemoveBot = { onRemoveBotPlayer?.invoke(slot.participant.playerId) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                is LobbySeatSlot.EmptyInvite -> LobbyEmptySeatCard(
+                                    seatNumber = slot.seatNumber,
+                                    onInviteClick = { showQrDialog = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                is LobbySeatSlot.OverflowCount -> LobbyOverflowSeatCard(
+                                    hiddenSeatsCount = slot.hiddenSeatsCount,
+                                    onInviteClick = { showQrDialog = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        repeat(seatColumns - rowSlots.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
 
                 if (!statusMessageFa.isNullOrBlank()) {
@@ -1810,239 +1858,6 @@ fun RoomLobbyScreen(
             gameId = selectedGameId,
             onDismiss = { showQuickGuideDialog = false }
         )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ParticipantRosterRow(
-    participant: RoomParticipant,
-    avatarToken: String?,
-    isYou: Boolean,
-    isBot: Boolean = false,
-    isSasVerified: Boolean = false,
-    isHumanHost: Boolean,
-    isTechnicalLeader: Boolean,
-    canManagePlayer: Boolean,
-    canRemoveBot: Boolean = false,
-    onKick: () -> Unit,
-    onTransferHost: () -> Unit,
-    onRemoveBot: () -> Unit = {}
-) {
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("participant_row_${participant.playerId.value}"),
-        shape = MaterialTheme.shapes.large,
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isYou || isHumanHost) 3.dp else 1.5.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isYou) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PlayerAvatarBadge(
-                    avatarToken = avatarToken,
-                    displayName = participant.displayName,
-                    fallbackSeed = participant.playerId.value,
-                    size = 44.dp,
-                    isTurn = participant.isReady || isHumanHost
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = participant.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (isYou || isHumanHost) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val connStatusLabel = when (participant.status) {
-                        ParticipantStatus.ACTIVE -> "متصل"
-                        ParticipantStatus.DISCONNECTED -> "قطع ارتباط موقت"
-                        ParticipantStatus.LEFT -> "خارج شده"
-                        ParticipantStatus.KICKED -> "اخراج شده"
-                    }
-                    Text(
-                        text = connStatusLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (participant.status == ParticipantStatus.ACTIVE) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        }
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = if (participant.isReady) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    border = if (participant.isReady) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
-                    } else {
-                        null
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (participant.isReady) {
-                                Icons.Filled.CheckCircle
-                            } else {
-                                Icons.Filled.RadioButtonUnchecked
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(13.dp),
-                            tint = if (participant.isReady) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                        Text(
-                            text = if (participant.isReady) "آماده ✓" else "در انتظار",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (participant.isReady) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (participant.isReady) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
-                }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (isYou) {
-                    SmallRoleTag(label = "شما", highlight = true)
-                }
-                if (isBot) {
-                    SmallRoleTag(label = "ربات هوشمند", highlight = false, icon = Icons.Filled.SmartToy)
-                }
-                if (isHumanHost) {
-                    SmallRoleTag(label = "میزبان", highlight = true, icon = Icons.Filled.Star)
-                }
-                if (isTechnicalLeader) {
-                    SmallRoleTag(label = "هماهنگ‌کننده فنی", highlight = false, icon = Icons.Filled.Gavel)
-                }
-                if (isSasVerified) {
-                    SmallRoleTag(label = "تأیید‌شده SAS", highlight = true, icon = Icons.Filled.Shield)
-                }
-            }
-
-            if (canRemoveBot) {
-                OutlinedButton(
-                    onClick = onRemoveBot,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("lobby_remove_bot_${participant.playerId.value}")
-                ) {
-                    Icon(Icons.Filled.PersonRemove, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("حذف ربات از میز", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-
-            if (canManagePlayer) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onTransferHost,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("transfer_host_${participant.playerId.value}")
-                    ) {
-                        Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("انتقال میزبانی", style = MaterialTheme.typography.labelMedium)
-                    }
-                    OutlinedButton(
-                        onClick = onKick,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("kick_player_${participant.playerId.value}")
-                    ) {
-                        Icon(Icons.Filled.PersonRemove, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("اخراج", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SmallRoleTag(
-    label: String,
-    highlight: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (highlight) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = if (highlight) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (highlight) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
     }
 }
 

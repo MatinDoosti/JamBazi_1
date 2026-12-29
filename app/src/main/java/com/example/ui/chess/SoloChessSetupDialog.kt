@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
@@ -42,7 +43,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.BotDifficulty
+import com.example.domain.model.SavedTablePlayMode
+import com.example.domain.model.SavedTablePreset
+import com.example.domain.model.SavedTableSummaryBuilder
 import com.example.game.chess.ChessColorPreference
+import com.example.game.chess.ChessConstants
 import com.example.game.chess.ChessRulesConfig
 import com.example.game.chess.ChessVariant
 import com.example.ui.session.BotDifficultyPillRow
@@ -57,7 +62,8 @@ import com.example.ui.theme.SaffronGoldLight
 fun SoloChessSetupDialog(
     onStartSoloMatch: (config: ChessRulesConfig, difficulty: BotDifficulty) -> Unit,
     onDismiss: () -> Unit,
-    initialDifficulty: BotDifficulty = BotDifficulty.MEDIUM
+    initialDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+    onSaveAsTable: ((SavedTablePreset) -> Unit)? = null
 ) {
     var selectedVariant by remember { mutableStateOf(ChessVariant.CLASSIC) }
     var selectedColor by remember { mutableStateOf(ChessColorPreference.WHITE) }
@@ -160,6 +166,44 @@ fun SoloChessSetupDialog(
                     onSelected = { difficulty = it },
                     testTagPrefix = "solo_chess_difficulty_"
                 )
+                if (onSaveAsTable != null) {
+                    TextButton(
+                        onClick = {
+                            onSaveAsTable(
+                                SavedTablePreset(
+                                    gameId = ChessConstants.GAME_ID,
+                                    tableNameFa = SavedTableSummaryBuilder.defaultTableNameFa(
+                                        gameId = ChessConstants.GAME_ID,
+                                        gameTitleFa = "شطرنج",
+                                        playMode = SavedTablePlayMode.SOLO_AI,
+                                        playerCount = 2
+                                    ),
+                                    playMode = SavedTablePlayMode.SOLO_AI,
+                                    playerCount = 2,
+                                    botCount = 1,
+                                    botDifficulty = difficulty,
+                                    gameConfigEntries = ChessRulesConfig(
+                                        variant = selectedVariant,
+                                        firstPlayerColor = selectedColor
+                                    ).toRawConfigMap()
+                                )
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("solo_chess_save_table_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.BookmarkAdd,
+                            contentDescription = null,
+                            tint = SaffronGoldLight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("ذخیره این میز در میزهای آماده", color = SaffronGoldLight)
+                    }
+                }
             }
         },
         confirmButton = {

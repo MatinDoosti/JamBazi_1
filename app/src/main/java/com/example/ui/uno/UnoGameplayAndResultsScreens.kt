@@ -2155,6 +2155,27 @@ fun UnoResultsScreen(
                             }
                         }
 
+                        if (isMatchFinished && unoState.standings.isNotEmpty()) {
+                            item(key = "uno_unified_podium") {
+                                val unoPodium = remember(snapshot, unoState) {
+                                    com.example.session.MatchAwardResolver.buildPayload(
+                                        gameId = com.example.game.uno.UnoConstants.GAME_ID,
+                                        standings = unoState.standings,
+                                        displayNames = room.participants.mapValues { it.value.displayName },
+                                        avatars = snapshot.participantAvatars,
+                                        localPlayerId = snapshot.localPlayerId,
+                                        localAvatarToken = snapshot.localAvatarToken
+                                    )
+                                }
+                                if (unoPodium != null) {
+                                    com.example.ui.components.UnifiedVictoryPodiumCard(
+                                        payload = unoPodium,
+                                        compact = isCompactViewport
+                                    )
+                                }
+                            }
+                        }
+
                         // کارت‌های باقی‌مانده حریفان در این راند
                         if (lastRound != null && lastRound.revealedRemainingHands.isNotEmpty()) {
                             item(key = "uno_revealed_hands") {

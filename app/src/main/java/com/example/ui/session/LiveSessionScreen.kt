@@ -98,12 +98,21 @@ import com.example.ui.codenames.CodenamesBoardScreen
 import com.example.ui.codenames.CodenamesDealingPendingScreen
 import com.example.ui.codenames.CodenamesSettingsSheet
 import com.example.ui.codenames.CodenamesTeamSetupScreen
+import com.example.session.ContextualQuickPhrase
+import com.example.session.FloatingTabletopEmote
+import com.example.session.MatchAwardResolver
+import com.example.session.social.BotReactionMilestone
+import com.example.session.social.BotReactionTrigger
 import com.example.ui.components.GameConfigPresetsCard
 import com.example.ui.components.GameQuickGuideSheet
 import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.components.LocalTabletopBanterBubble
 import com.example.ui.components.LocalTabletopEmotes
 import com.example.ui.components.PostMatchFinalCardHoldOverlay
 import com.example.ui.components.TabletopEmotesHostState
+import com.example.ui.components.UnifiedPodiumFloatingTrigger
+import com.example.ui.components.UnifiedVictoryPodiumOverlayModal
 import com.example.ui.components.VictoryCelebrationOverlay
 import com.example.ui.components.rememberLiveMonotonicClockMs
 import com.example.ui.components.rememberPostMatchResultsHold
@@ -267,6 +276,8 @@ fun LiveSessionScreen(
     modifier: Modifier = Modifier,
     availableGames: List<GameMetadata> = DefaultGameRegistry.create().catalogGames(),
     onSelectLobbyGame: (String) -> Unit = {},
+    onSaveCurrentAsTable: ((tableNameFa: String) -> Unit)? = null,
+    onApplySavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
     onSaveDotsAndBoxesConfig: (DotsAndBoxesConfig) -> Unit = {},
     onClaimDotsAndBoxesEdge: (BoardEdge) -> Unit = {},
     onSaveSpyConfig: (SpyConfig) -> Unit = {},
@@ -544,6 +555,38 @@ fun LiveSessionScreen(
         if (isSoloAiMode) resolvedReplaySoloMatch else onReturnToLobby
 
     val resolvedGameId = snapshot.activeGameId ?: room.settings?.selectedGameId.orEmpty()
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val podiumPayload = remember(snapshot, isMatchFinishedNow) {
+        if (isMatchFinishedNow) MatchAwardResolver.extractPodiumPayload(snapshot) else null
+    }
+    var showUnifiedPodiumModal by remember(resolvedGameId, room.completedMatchCount) { mutableStateOf(false) }
+    var localBanterBubble by remember(resolvedGameId) { mutableStateOf<FloatingTabletopEmote?>(null) }
+    val botReactionTrigger = remember(resolvedGameId) { BotReactionTrigger() }
+    LaunchedEffect(isMatchFinishedNow) {
+        if (!isMatchFinishedNow) {
+            showUnifiedPodiumModal = false
+            return@LaunchedEffect
+        }
+        if (isSoloAiMode && podiumPayload != null) {
+            val botEntry = podiumPayload.entries.firstOrNull { it.isBot }
+            if (botEntry != null) {
+                val botWon = botEntry.rank == 1
+                val bubble = botReactionTrigger.maybeCreateBubble(
+                    gameId = podiumPayload.gameId,
+                    botPlayerId = botEntry.playerId,
+                    botDisplayName = botEntry.displayNameFa,
+                    milestone = if (botWon) BotReactionMilestone.MATCH_WON_BY_BOT else BotReactionMilestone.MATCH_LOST_BY_BOT,
+                    turnOrMoveCount = 1,
+                    nowMs = System.currentTimeMillis(),
+                    animationsEnabled = animationsEnabled,
+                    hasActiveBotBubble = localBanterBubble != null
+                )
+                if (bubble != null) {
+                    localBanterBubble = bubble
+                }
+            }
+        }
+    }
     val showSessionChatTrigger = (room.phase == RoomPhase.LOBBY || room.phase == RoomPhase.IN_MATCH) && !anySettingsSheetOpen
     val chatActionSlot: (@Composable () -> Unit)? = if (showSessionChatTrigger) {
         {
@@ -1497,6 +1540,9 @@ fun LiveSessionScreen(
             botDifficulty = inGamePreferences.botDifficulty,
             onBotDifficultySelected = onBotDifficultySelected,
             onOpenQuickSettings = { isQuickSettingsOpen = true },
+            savedTables = uiState.allSavedTables,
+            onSaveCurrentAsTable = onSaveCurrentAsTable,
+            onApplySavedTable = onApplySavedTable,
             modifier = modifier
         )
     }
@@ -1512,6 +1558,26 @@ fun LiveSessionScreen(
     }
 
     VictoryCelebrationOverlay(visible = isMatchFinishedNow)
+
+    UnifiedPodiumFloatingTrigger(
+        visible = podiumPayload != null && !showUnifiedPodiumModal,
+        onClick = { showUnifiedPodiumModal = true }
+    )
+
+    LocalTabletopBanterBubble(
+        bubble = localBanterBubble,
+        onExpired = { localBanterBubble = null }
+    )
+
+    if (showUnifiedPodiumModal && podiumPayload != null) {
+        UnifiedVictoryPodiumOverlayModal(
+            payload = podiumPayload,
+            returnButtonLabelFa = if (isSoloAiMode) "بازگشت به خانه" else "بازگشت به لابی",
+            onRematch = effectiveRematchAction,
+            onReturnToLobby = effectiveReturnToLobby,
+            onDismiss = { showUnifiedPodiumModal = false }
+        )
+    }
     }
     }
 
@@ -1522,6 +1588,22 @@ fun LiveSessionScreen(
             onSendReaction = onSendReaction,
             onSendChatMessage = onSendChatMessage,
             isSoloMode = isSoloAiMode,
+            gameId = resolvedGameId,
+            onSendQuickPhrase = { phrase: ContextualQuickPhrase ->
+                if (isSoloAiMode) {
+                    localBanterBubble = FloatingTabletopEmote(
+                        id = "local-phrase-${phrase.id}-${System.currentTimeMillis()}",
+                        senderPlayerId = snapshot.localPlayerId,
+                        senderDisplayName = snapshot.localDisplayName.ifBlank { "شما" },
+                        emoteId = phrase.id,
+                        emoji = phrase.emoji,
+                        phraseFa = phrase.textFa,
+                        receivedAtMonotonicMs = System.currentTimeMillis()
+                    )
+                } else {
+                    onSendChatMessage(phrase.wireTextFa)
+                }
+            },
             onDismiss = onCloseChatSheet
         )
     }

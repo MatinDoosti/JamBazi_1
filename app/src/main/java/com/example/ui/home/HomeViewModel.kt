@@ -17,8 +17,10 @@ import com.example.domain.model.PartyTournamentArchiveJsonCodec
 import com.example.domain.model.PlayerStatsArchiveJsonCodec
 import com.example.domain.model.SavedPartyRoster
 import com.example.domain.model.SavedPartyRostersJsonCodec
+import com.example.domain.model.SavedTablePreset
 import com.example.domain.model.TableThemeOverride
 import com.example.domain.repository.AppPreferencesRepository
+import com.example.domain.repository.GameConfigPresetRepository
 import com.example.domain.repository.LocalPlayerProfileRepository
 import com.example.domain.repository.PartyStatsRepository
 import com.example.ui.motion.GamePacingConfig
@@ -40,7 +42,8 @@ class HomeViewModel(
     private val gameRegistry: GameRegistry = DefaultGameRegistry.create(),
     private val appPreferencesRepository: AppPreferencesRepository = InMemoryAppPreferencesRepository(),
     private val partyStatsRepository: PartyStatsRepository = InMemoryPartyStatsRepository(),
-    private val localPlayerProfileRepository: LocalPlayerProfileRepository? = null
+    private val localPlayerProfileRepository: LocalPlayerProfileRepository? = null,
+    private val gameConfigPresetRepository: GameConfigPresetRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -90,6 +93,17 @@ class HomeViewModel(
                             )
                         }
                     }
+                }
+            }
+        }
+        if (gameConfigPresetRepository != null) {
+            viewModelScope.launch {
+                gameConfigPresetRepository.observeAllPresets().collectLatest { presets ->
+                    val tables = presets
+                        .filter { SavedTablePreset.isTablePreset(it) }
+                        .map { SavedTablePreset.fromSavedGameConfigPreset(it) }
+                        .sortedByDescending { it.updatedAtEpochMs }
+                    _uiState.update { it.copy(savedTables = tables) }
                 }
             }
         }
@@ -325,6 +339,33 @@ class HomeViewModel(
         }
     }
 
+    fun saveTablePreset(table: SavedTablePreset, onSaved: ((Long) -> Unit)? = null) {
+        val repo = gameConfigPresetRepository ?: return
+        val now = System.currentTimeMillis()
+        val normalized = table.copy(
+            id = 0L,
+            isStarterTemplate = false,
+            tableNameFa = table.tableNameFa.trim().ifBlank { "میز آماده" }.take(40),
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        viewModelScope.launch {
+            runCatching {
+                repo.savePreset(normalized.toSavedGameConfigPreset(), nowEpochMs = now)
+            }.onSuccess { id ->
+                onSaved?.invoke(id)
+            }
+        }
+    }
+
+    fun deleteSavedTable(presetId: Long) {
+        val repo = gameConfigPresetRepository ?: return
+        if (presetId <= 0L) return
+        viewModelScope.launch {
+            runCatching { repo.deletePreset(presetId) }
+        }
+    }
+
     fun findGameMetadata(gameId: String): GameMetadata? {
         return gameRegistry.findById(gameId)?.metadata
     }
@@ -334,7 +375,8 @@ class HomeViewModel(
             gameRegistry: GameRegistry,
             appPreferencesRepository: AppPreferencesRepository = InMemoryAppPreferencesRepository(),
             partyStatsRepository: PartyStatsRepository = InMemoryPartyStatsRepository(),
-            localPlayerProfileRepository: LocalPlayerProfileRepository? = null
+            localPlayerProfileRepository: LocalPlayerProfileRepository? = null,
+            gameConfigPresetRepository: GameConfigPresetRepository? = null
         ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -343,7 +385,8 @@ class HomeViewModel(
                         gameRegistry = gameRegistry,
                         appPreferencesRepository = appPreferencesRepository,
                         partyStatsRepository = partyStatsRepository,
-                        localPlayerProfileRepository = localPlayerProfileRepository
+                        localPlayerProfileRepository = localPlayerProfileRepository,
+                        gameConfigPresetRepository = gameConfigPresetRepository
                     ) as T
                 }
             }

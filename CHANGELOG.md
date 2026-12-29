@@ -46,3 +46,17 @@ All notable milestones and release changes for **JamBazi (`com.jambazi.app`)** a
 - **Regression Tests:** Added `Phase102CDeepAuditRegressionTest`, extended `SongGuessGameControllerTest` and `SessionSnapshotBuilderTest` redaction assertions, and updated legacy tests (`KhafashiStateMachineAndCodecTest`, `KhafashiLoopbackTcpIntegrationTest`, `YogiStateMachineAndCodecTest`, `TriviaRulesEngineTest`, `SherYadetNareLanSessionTest`) to enforce non-accused refereeing, redacted LAN payloads, and permanent-leave semantics.
 - **Verification:** **1,007/1,007** tests passing across **196 suites** (`failures=0, errors=0, skipped=0`), **0 Lint errors** (69 non-blocking warnings), **0 Kotlin compiler warnings**, `:app:assembleDebug` green.
 
+## Phase 103 (A/B) — Unified Victory Podium, Contextual Banter, Live Tabletop Lobby & Saved Tables
+
+- **Phase 103A — Victory Podium & Contextual Social Juice:**
+  - Added `UnifiedVictoryPodium`, `MatchAwardResolver`, and `ContextualBanterAndPodiumHosts` wired into `LiveSessionScreen`, `PassAndPlayHostScreen`, and compact post-match podium cards on `UnoResultsScreen`, `HokmResultsScreen`, and `ChaharBargResultsScreen`.
+  - Added `ContextualQuickPhraseCatalog` chips inside `SessionChatAndReactionsSheet`, `BotReactionTrigger`, and `LocalTabletopBanterBubble` while respecting `LocalTabletopAnimationsEnabled` and `GamePacingConfig.instantForTests = true`.
+  - Tests: `MatchAwardResolverTest`, `ContextualQuickPhraseCatalogTest`, `UnifiedVictoryPodiumRobolectricTest` (**1,015/1,015** tests passing across **199 suites**).
+- **Phase 103B — Live Tabletop Lobby & One-Tap Saved Tables (`میزهای آماده من`):**
+  - Added `SavedTablePreset`, `SavedTablePlayMode`, and `SavedTableSummaryBuilder` (24-game Persian rule chips + 3 curated starter templates) stored atop the existing `GameConfigPresetRepository` / `SavedGameConfigPreset` layer via reserved entry keys (`__table_mode`, `__table_players`, `__table_bots`, `__table_difficulty`) with **zero Room DB schema migration**.
+  - Added `observeAllPresets()` query to `SavedGameConfigPresetDao` and `RoomGameConfigPresetRepository` (plus default method on `GameConfigPresetRepository`).
+  - Upgraded `RoomLobbyScreen` with carved-walnut/brass `LobbyActiveGameSpotlightCard`, collapsible `LobbySavedTablesStrip`, and adaptive 2-column tabletop seats (`LobbyOccupiedSeatCard`, dashed QR-invite `LobbyEmptySeatCard`, and `LobbyOverflowSeatCard`), preserving all existing `testTag`s and single-instance `"تأیید‌شده SAS"` badge semantics.
+  - Added `SavedTablesHomeSection` on `HomeScreen` (horizontal saved-table cards when populated; compact 1-row starter template strip when empty) and optional `ذخیره این میز در میزهای آماده` action across the 5 flagship solo setup dialogs (`SoloCardGameSetupDialog`, `SoloHokmSetupDialog`, `SoloMenschSetupDialog`, `SoloTajerShahrSetupDialog`, `SoloChessSetupDialog`).
+  - Updated `HomeShellRobolectricTest` to re-measure `hokm` bounds in the same scroll frame as `chahar_barg` after adding `saved_tables`.
+  - Tests: Added `SavedTablePresetTest` and `LobbyAndSavedTablesRobolectricTest`.
+- **Verification:** **1,023/1,023** tests passing across **201 suites** (`failures=0, errors=0, skipped=0`), **0 Lint errors** (69 non-blocking warnings), **0 Kotlin compiler warnings**, `:app:assembleDebug` green.

@@ -129,9 +129,12 @@ import com.example.game.uno.UnoConstants
 import com.example.game.uno.UnoPhase
 import com.example.game.yogi.YogiConstants
 import com.example.game.yogi.YogiPhase
+import com.example.session.MatchAwardResolver
 import com.example.ui.chaharbarg.ChaharBargDealingPendingScreen
 import com.example.ui.chaharbarg.ChaharBargGameplayScreen
 import com.example.ui.chaharbarg.ChaharBargResultsScreen
+import com.example.ui.components.UnifiedPodiumFloatingTrigger
+import com.example.ui.components.UnifiedVictoryPodiumOverlayModal
 import com.example.ui.codenames.CodenamesBoardScreen
 import com.example.ui.codenames.CodenamesDealingPendingScreen
 import com.example.ui.codenames.CodenamesTeamSetupScreen
@@ -925,6 +928,15 @@ fun PassAndPlayHostScreen(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    val pnpPodiumPayload = remember(uiState.snapshot, uiState.isMatchFinished, uiState.playerNames) {
+                        if (uiState.isMatchFinished) {
+                            MatchAwardResolver.extractPodiumPayload(uiState.snapshot, uiState.playerNames)
+                        } else {
+                            null
+                        }
+                    }
+                    var showPnpPodium by remember(uiState.gameId, uiState.isMatchFinished) { mutableStateOf(false) }
+
                     PassAndPlayGameContent(
                         uiState = uiState,
                         controller = controller,
@@ -941,6 +953,21 @@ fun PassAndPlayHostScreen(
                         soundEffectsEnabled = inGamePreferences.soundEffectsEnabled,
                         onToggleSound = { onSoundEffectsToggled(!inGamePreferences.soundEffectsEnabled) }
                     )
+
+                    UnifiedPodiumFloatingTrigger(
+                        visible = pnpPodiumPayload != null && !showPnpPodium,
+                        onClick = { showPnpPodium = true }
+                    )
+
+                    if (showPnpPodium && pnpPodiumPayload != null) {
+                        UnifiedVictoryPodiumOverlayModal(
+                            payload = pnpPodiumPayload,
+                            returnButtonLabelFa = if (isTournamentLeg) "بازگشت به جدول جام" else "بازگشت به خانه",
+                            onRematch = null,
+                            onReturnToLobby = onExitToHome,
+                            onDismiss = { showPnpPodium = false }
+                        )
+                    }
                 }
             }
         }

@@ -502,6 +502,27 @@ fun ChaharBargResultsScreen(
                             }
                         }
 
+                        if (isMatchFinished && cbState.standings.isNotEmpty()) {
+                            item(key = "cb_unified_podium") {
+                                val cbPodium = remember(snapshot, cbState) {
+                                    com.example.session.MatchAwardResolver.buildPayload(
+                                        gameId = com.example.game.chaharbarg.ChaharBargConstants.GAME_ID,
+                                        standings = cbState.standings,
+                                        displayNames = room.participants.mapValues { it.value.displayName },
+                                        avatars = snapshot.participantAvatars,
+                                        localPlayerId = snapshot.localPlayerId,
+                                        localAvatarToken = snapshot.localAvatarToken
+                                    )
+                                }
+                                if (cbPodium != null) {
+                                    com.example.ui.components.UnifiedVictoryPodiumCard(
+                                        payload = cbPodium,
+                                        compact = isCompactViewport
+                                    )
+                                }
+                            }
+                        }
+
                         // جزئیات کلاسیک امتیازات دست: خاج، ۱۰ خشت، ۲ خاج، سربازها، آس‌ها و سورها
                         if (lastHand != null) {
                             item(key = "cb_hand_breakdown") {

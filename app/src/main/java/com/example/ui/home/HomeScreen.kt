@@ -226,7 +226,10 @@ fun HomeScreen(
     onOpenPassAndPlayPicker: (() -> Unit)? = null,
     onOpenTournament: (() -> Unit)? = null,
     hasActiveTournament: Boolean = false,
-    activeTournamentSubtitleFa: String? = null
+    activeTournamentSubtitleFa: String? = null,
+    onLaunchSavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
+    onDeleteSavedTable: ((Long) -> Unit)? = null,
+    onSaveStarterTemplate: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null
 ) {
     var showSoloDialog by remember { mutableStateOf(false) }
     var selectedCategoryFilter by remember { mutableStateOf(HomeCatalogCategoryFilter.ALL) }
@@ -393,6 +396,18 @@ fun HomeScreen(
                             onSoloClick = resolvedSoloClick,
                             onPassAndPlayClick = onOpenPassAndPlayPicker
                         )
+                    }
+
+                    if (onLaunchSavedTable != null) {
+                        item(key = "saved_tables") {
+                            SavedTablesHomeSection(
+                                savedTables = uiState.savedTables,
+                                catalogGames = uiState.catalogGames,
+                                onLaunchTable = onLaunchSavedTable,
+                                onDeleteTable = { id -> onDeleteSavedTable?.invoke(id) },
+                                onSaveStarterTemplate = { tpl -> onSaveStarterTemplate?.invoke(tpl) }
+                            )
+                        }
                     }
 
                     if (onOpenTournament != null) {

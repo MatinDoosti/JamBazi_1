@@ -10,6 +10,7 @@ import com.example.domain.model.PartyMatchRecord
 import com.example.domain.model.PartyTournamentArchive
 import com.example.domain.model.PlayerStatsArchive
 import com.example.domain.model.SavedPartyRoster
+import com.example.domain.model.SavedTablePreset
 import com.example.domain.model.TableThemeOverride
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.navigation.AppDestination
@@ -37,6 +38,7 @@ data class HomeUiState(
     val playerAvatarToken: String = "",
     val playerStatsArchive: PlayerStatsArchive = PlayerStatsArchive(),
     val savedPartyRosters: List<SavedPartyRoster> = emptyList(),
+    val savedTables: List<SavedTablePreset> = emptyList(),
     val partyTournamentArchive: PartyTournamentArchive = PartyTournamentArchive(),
     val destination: AppDestination = AppDestination.Home
 )

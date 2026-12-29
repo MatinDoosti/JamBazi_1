@@ -1,0 +1,125 @@
+package com.example.domain
+
+import com.example.core.gameapi.DefaultGameRegistry
+import com.example.domain.model.BotDifficulty
+import com.example.domain.model.SavedGameConfigPreset
+import com.example.domain.model.SavedTablePlayMode
+import com.example.domain.model.SavedTablePreset
+import com.example.domain.model.SavedTableSummaryBuilder
+import com.example.game.hokm.HokmConfig
+import com.example.game.hokm.HokmConstants
+import com.example.game.tajershahr.TajerRulesConfig
+import com.example.game.tajershahr.TajerShahrConstants
+import com.example.game.uno.UnoConfig
+import com.example.game.uno.UnoConstants
+import com.example.game.uno.UnoMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SavedTablePresetTest {
+
+    @Test
+    fun roundTrip_preservesMetadataAndStripsReservedKeysFromGameConfig() {
+        val original = SavedTablePreset(
+            id = 42L,
+            gameId = UnoConstants.GAME_ID,
+            tableNameFa = "دورهمی جمعه اونو",
+            playMode = SavedTablePlayMode.SOLO_AI,
+            playerCount = 4,
+            botCount = 3,
+            botDifficulty = BotDifficulty.HARD,
+            configSchemaVersion = 2,
+            gameConfigEntries = UnoConfig(
+                mode = UnoMode.PARTY_STACKING,
+                targetWinScore = 250
+            ).toRawConfigMap() + mapOf(
+                SavedTablePreset.KEY_TABLE_MODE to "SHOULD_NOT_LEAK"
+            ),
+            isDefault = true,
+            createdAtEpochMs = 1000L,
+            updatedAtEpochMs = 2000L
+        )
+
+        val entityPreset = original.toSavedGameConfigPreset()
+        assertTrue(SavedTablePreset.isTablePreset(entityPreset))
+        assertEquals("SOLO_AI", entityPreset.entries[SavedTablePreset.KEY_TABLE_MODE])
+        assertEquals("4", entityPreset.entries[SavedTablePreset.KEY_TABLE_PLAYERS])
+        assertEquals("3", entityPreset.entries[SavedTablePreset.KEY_TABLE_BOTS])
+        assertEquals("HARD", entityPreset.entries[SavedTablePreset.KEY_TABLE_DIFFICULTY])
+
+        val restored = SavedTablePreset.fromSavedGameConfigPreset(entityPreset)
+        assertEquals(42L, restored.id)
+        assertEquals(UnoConstants.GAME_ID, restored.gameId)
+        assertEquals("دورهمی جمعه اونو", restored.tableNameFa)
+        assertEquals(SavedTablePlayMode.SOLO_AI, restored.playMode)
+        assertEquals(4, restored.playerCount)
+        assertEquals(3, restored.botCount)
+        assertEquals(BotDifficulty.HARD, restored.botDifficulty)
+        assertTrue(restored.isDefault)
+        assertFalse(restored.isStarterTemplate)
+        SavedTablePreset.RESERVED_KEYS.forEach { reservedKey ->
+            assertFalse("Reserved key $reservedKey must be stripped", restored.gameConfigEntries.containsKey(reservedKey))
+        }
+        val decodedUno = UnoConfig.fromRawConfigMap(restored.gameConfigEntries).getOrThrow()
+        assertEquals(UnoMode.PARTY_STACKING, decodedUno.mode)
+        assertEquals(250, decodedUno.targetWinScore)
+    }
+
+    @Test
+    fun plainConfigPresetWithoutTableMode_isNotClassifiedAsTablePreset() {
+        val rawPreset = SavedGameConfigPreset(
+            id = 7L,
+            gameId = HokmConstants.GAME_ID,
+            presetNameFa = "تنظیم عادی",
+            configSchemaVersion = 1,
+            entries = HokmConfig(targetMatchPoints = 5).toRawConfigMap()
+        )
+        assertFalse(SavedTablePreset.isTablePreset(rawPreset))
+    }
+
+    @Test
+    fun defaultTableNameFa_formatsPersianTitleModeAndCount() {
+        val name = SavedTableSummaryBuilder.defaultTableNameFa(
+            gameId = TajerShahrConstants.GAME_ID,
+            gameTitleFa = "مونوپولی",
+            playMode = SavedTablePlayMode.SOLO_AI,
+            playerCount = 4
+        )
+        assertTrue(name.contains("مونوپولی"))
+        assertTrue(name.contains("۴"))
+        assertTrue(name.contains("تک‌نفره"))
+    }
+
+    @Test
+    fun ruleSummaryChips_producesNonEmptyChipsAcrossAllRegisteredGames() {
+        val registry = DefaultGameRegistry.create()
+        val plugins = registry.allVerifiedPlugins()
+        assertEquals(24, plugins.size)
+        plugins.forEach { plugin ->
+            val chips = SavedTableSummaryBuilder.ruleSummaryChips(
+                gameId = plugin.metadata.id,
+                rawEntries = plugin.defaultConfig(),
+                botDifficulty = BotDifficulty.MEDIUM,
+                botCount = 2,
+                activePlayerCount = 4
+            )
+            assertTrue("Expected non-empty chips for ${plugin.metadata.id}", chips.isNotEmpty())
+            assertTrue("Chips should stay compact (<=4) for ${plugin.metadata.id}", chips.size <= 4)
+        }
+    }
+
+    @Test
+    fun starterTemplates_containsThreeValidCuratedPresets() {
+        val templates = SavedTableSummaryBuilder.STARTER_TEMPLATES
+        assertEquals(3, templates.size)
+        assertTrue(templates.all { it.isStarterTemplate })
+        assertEquals(
+            setOf(TajerShahrConstants.GAME_ID, UnoConstants.GAME_ID, HokmConstants.GAME_ID),
+            templates.map { it.gameId }.toSet()
+        )
+        val tajerDecoded = TajerRulesConfig.fromRawConfigMap(templates[0].gameConfigEntries).getOrThrow()
+        assertEquals(15, tajerDecoded.maxRounds)
+    }
+}

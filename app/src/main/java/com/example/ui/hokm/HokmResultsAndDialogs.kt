@@ -599,6 +599,27 @@ fun HokmResultsScreen(
                             }
                         }
 
+                        if (isMatchFinished && hokmState.standings.isNotEmpty()) {
+                            item(key = "hokm_unified_podium") {
+                                val hokmPodium = remember(snapshot, hokmState) {
+                                    com.example.session.MatchAwardResolver.buildPayload(
+                                        gameId = com.example.game.hokm.HokmConstants.GAME_ID,
+                                        standings = hokmState.standings,
+                                        displayNames = room.participants.mapValues { it.value.displayName },
+                                        avatars = snapshot.participantAvatars,
+                                        localPlayerId = snapshot.localPlayerId,
+                                        localAvatarToken = snapshot.localAvatarToken
+                                    )
+                                }
+                                if (hokmPodium != null) {
+                                    com.example.ui.components.UnifiedVictoryPodiumCard(
+                                        payload = hokmPodium,
+                                        compact = isCompact
+                                    )
+                                }
+                            }
+                        }
+
                         // جزئیات ۳ نفره (فقط وقتی ۲ تیم نداریم)
                         if (lastHand != null && lastHand.tricksByScorer.size != 2) {
                             item(key = "hokm_hand_breakdown_3p") {

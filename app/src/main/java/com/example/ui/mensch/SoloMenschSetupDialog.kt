@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
@@ -38,7 +39,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.util.PersianDigits
+import com.example.domain.model.BotDifficulty
+import com.example.domain.model.SavedTablePlayMode
+import com.example.domain.model.SavedTablePreset
+import com.example.domain.model.SavedTableSummaryBuilder
 import com.example.game.mensch.MenschConfig
+import com.example.game.mensch.MenschConstants
 
 /**
  * پنجره راه‌اندازی فوری بازی تک‌نفره «منچ» با هوش مصنوعی (۲، ۳ یا ۴ نفره).
@@ -46,7 +52,9 @@ import com.example.game.mensch.MenschConfig
 @Composable
 fun SoloMenschSetupDialog(
     onStartSoloMatch: (botCount: Int, config: MenschConfig) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+    onSaveAsTable: ((SavedTablePreset) -> Unit)? = null
 ) {
     var botCount by remember { mutableIntStateOf(3) }
     var threeRollsWhenEmpty by remember { mutableStateOf(true) }
@@ -149,6 +157,44 @@ fun SoloMenschSetupDialog(
                     onCheckedChange = { safeStartSquares = it },
                     testTag = "solo_mensch_safe_start_switch"
                 )
+                if (onSaveAsTable != null) {
+                    TextButton(
+                        onClick = {
+                            onSaveAsTable(
+                                SavedTablePreset(
+                                    gameId = MenschConstants.GAME_ID,
+                                    tableNameFa = SavedTableSummaryBuilder.defaultTableNameFa(
+                                        gameId = MenschConstants.GAME_ID,
+                                        gameTitleFa = "منچ",
+                                        playMode = SavedTablePlayMode.SOLO_AI,
+                                        playerCount = botCount + 1
+                                    ),
+                                    playMode = SavedTablePlayMode.SOLO_AI,
+                                    playerCount = botCount + 1,
+                                    botCount = botCount,
+                                    botDifficulty = initialDifficulty,
+                                    gameConfigEntries = MenschConfig(
+                                        threeRollsWhenEmpty = threeRollsWhenEmpty,
+                                        tripleSixForfeitsTurn = tripleSixForfeitsTurn,
+                                        safeStartSquares = safeStartSquares
+                                    ).toRawConfigMap()
+                                )
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("solo_mensch_save_table_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.BookmarkAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("ذخیره این میز در میزهای آماده")
+                    }
+                }
             }
         },
         confirmButton = {

@@ -22,6 +22,12 @@ class RoomGameConfigPresetRepository(
         }
     }
 
+    override fun observeAllPresets(): Flow<List<SavedGameConfigPreset>> {
+        return dao.observeAllPresets().map { list ->
+            list.map { it.toDomain() }
+        }
+    }
+
     override suspend fun getPresetById(presetId: Long): SavedGameConfigPreset? = withContext(ioDispatcher) {
         dao.getPresetById(presetId)?.toDomain()
     }

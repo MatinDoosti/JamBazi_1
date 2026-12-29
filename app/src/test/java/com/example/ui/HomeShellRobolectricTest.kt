@@ -345,7 +345,8 @@ class HomeShellRobolectricTest {
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("game_card_${MenschConstants.GAME_ID}"))
         val menschBounds = composeRule.onNodeWithTag("game_card_${MenschConstants.GAME_ID}").getUnclippedBoundsInRoot()
         assertTrue("Mensch should sit beside ChaharBarg on the left in RTL", menschBounds.right <= cbBounds.left)
-        assertTrue("ChaharBarg row should sit below Hokm row", cbBounds.top >= hokmBounds.bottom)
+        val hokmBoundsAfterScroll = composeRule.onNodeWithTag("game_card_${HokmConstants.GAME_ID}").getUnclippedBoundsInRoot()
+        assertTrue("ChaharBarg row should sit below Hokm row", cbBounds.top >= hokmBoundsAfterScroll.bottom)
     }
 
     @Test

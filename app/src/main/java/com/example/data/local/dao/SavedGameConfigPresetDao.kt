@@ -25,6 +25,15 @@ interface SavedGameConfigPresetDao {
     fun observePresetsForGame(gameId: String): Flow<List<SavedGameConfigPresetWithEntries>>
 
     @Transaction
+    @Query(
+        """
+        SELECT * FROM saved_game_config_presets
+        ORDER BY is_default DESC, updated_at_epoch_ms DESC, preset_id ASC
+        """
+    )
+    fun observeAllPresets(): Flow<List<SavedGameConfigPresetWithEntries>>
+
+    @Transaction
     @Query("SELECT * FROM saved_game_config_presets WHERE preset_id = :presetId LIMIT 1")
     suspend fun getPresetById(presetId: Long): SavedGameConfigPresetWithEntries?
 

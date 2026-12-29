@@ -156,7 +156,8 @@ fun AppRoot(
             gameRegistry = resolvedRegistry,
             appPreferencesRepository = resolvedPreferencesRepository,
             partyStatsRepository = appContainer?.partyStatsRepository ?: com.example.data.repository.InMemoryPartyStatsRepository(),
-            localPlayerProfileRepository = appContainer?.localPlayerProfileRepository
+            localPlayerProfileRepository = appContainer?.localPlayerProfileRepository,
+            gameConfigPresetRepository = appContainer?.gameConfigPresetRepository
         )
     )
     val resolvedSessionViewModel = sessionViewModel ?: viewModel(
@@ -330,7 +331,108 @@ fun AppRoot(
                     onOpenPassAndPlayPicker = { showPassAndPlayPicker = true },
                     onOpenTournament = resolvedHomeViewModel::onOpenTournament,
                     hasActiveTournament = hasActiveUnfinishedTournament,
-                    activeTournamentSubtitleFa = activeTournamentSubtitleFa
+                    activeTournamentSubtitleFa = activeTournamentSubtitleFa,
+                    onLaunchSavedTable = { table ->
+                        val humanName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
+                        val cleanEntries = com.example.domain.model.SavedTablePreset.stripTableMetadata(table.gameConfigEntries)
+                        when (table.playMode) {
+                            com.example.domain.model.SavedTablePlayMode.LAN_HOST -> {
+                                resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                resolvedHomeViewModel.onCreateRoomForGame(table.gameId)
+                            }
+                            com.example.domain.model.SavedTablePlayMode.PASS_AND_PLAY -> {
+                                selectedPassAndPlayGameId = table.gameId
+                            }
+                            com.example.domain.model.SavedTablePlayMode.SOLO_AI -> {
+                                resolvedHomeViewModel.onBotDifficultySelected(table.botDifficulty)
+                                val bots = table.botCount.coerceIn(1, 3)
+                                when (table.gameId) {
+                                    com.example.game.tajershahr.TajerShahrConstants.GAME_ID -> {
+                                        val cfg = com.example.game.tajershahr.TajerRulesConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.tajershahr.TajerRulesConfig() }
+                                        resolvedPassAndPlayViewModel.startSoloTajerShahrMatch(
+                                            botCount = bots,
+                                            rulesConfig = cfg,
+                                            botDifficulty = table.botDifficulty,
+                                            humanDisplayName = humanName
+                                        )
+                                    }
+                                    UnoConstants.GAME_ID -> {
+                                        val cfg = com.example.game.uno.UnoConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.uno.UnoConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloUnoRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    HokmConstants.GAME_ID -> {
+                                        val cfg = com.example.game.hokm.HokmConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.hokm.HokmConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloHokmRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    HaftKhabisConstants.GAME_ID -> {
+                                        val cfg = com.example.game.haftkhabis.HaftKhabisConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.haftkhabis.HaftKhabisConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloHaftKhabisRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    ChaharBargConstants.GAME_ID -> {
+                                        val cfg = com.example.game.chaharbarg.ChaharBargConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.chaharbarg.ChaharBargConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloChaharBargRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    MenschConstants.GAME_ID -> {
+                                        val cfg = com.example.game.mensch.MenschConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.mensch.MenschConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloMenschRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    DotsAndBoxesConstants.GAME_ID -> {
+                                        val cfg = com.example.game.dotsandboxes.DotsAndBoxesConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.dotsandboxes.DotsAndBoxesConfig() }
+                                        resolvedSessionViewModel.onPreselectGame(table.gameId)
+                                        resolvedSessionViewModel.createSoloDotsAndBoxesRoom(
+                                            botCount = bots,
+                                            config = cfg,
+                                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                                        )
+                                    }
+                                    ChessConstants.GAME_ID -> {
+                                        val cfg = com.example.game.chess.ChessRulesConfig.fromRawConfigMap(cleanEntries)
+                                            .getOrElse { com.example.game.chess.ChessRulesConfig() }
+                                        resolvedPassAndPlayViewModel.startSoloChessMatch(
+                                            rulesConfig = cfg,
+                                            botDifficulty = table.botDifficulty,
+                                            humanDisplayName = humanName
+                                        )
+                                    }
+                                    else -> selectedSoloGameId = table.gameId
+                                }
+                            }
+                        }
+                    },
+                    onDeleteSavedTable = resolvedHomeViewModel::deleteSavedTable,
+                    onSaveStarterTemplate = { tpl -> resolvedHomeViewModel.saveTablePreset(tpl) }
                 )
             }
             AppDestination.PartyStats -> {
@@ -714,6 +816,7 @@ fun AppRoot(
         when (val soloGameId = selectedSoloGameId) {
             HokmConstants.GAME_ID -> {
                 SoloHokmSetupDialog(
+                    initialDifficulty = homeState.botDifficulty,
                     onStartSoloMatch = { botCount, config ->
                         selectedSoloGameId = null
                         resolvedSessionViewModel.onPreselectGame(soloGameId)
@@ -723,11 +826,13 @@ fun AppRoot(
                             onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
             MenschConstants.GAME_ID -> {
                 SoloMenschSetupDialog(
+                    initialDifficulty = homeState.botDifficulty,
                     onStartSoloMatch = { botCount, config ->
                         selectedSoloGameId = null
                         resolvedSessionViewModel.onPreselectGame(soloGameId)
@@ -737,6 +842,7 @@ fun AppRoot(
                             onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
@@ -757,6 +863,7 @@ fun AppRoot(
             HaftKhabisConstants.GAME_ID -> {
                 SoloCardGameSetupDialog(
                     gameId = HaftKhabisConstants.GAME_ID,
+                    initialDifficulty = homeState.botDifficulty,
                     onStartSoloHaftKhabis = { botCount, config ->
                         selectedSoloGameId = null
                         resolvedSessionViewModel.onPreselectGame(soloGameId)
@@ -766,12 +873,14 @@ fun AppRoot(
                             onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
             UnoConstants.GAME_ID -> {
                 SoloCardGameSetupDialog(
                     gameId = UnoConstants.GAME_ID,
+                    initialDifficulty = homeState.botDifficulty,
                     onStartSoloUno = { botCount, config ->
                         selectedSoloGameId = null
                         resolvedSessionViewModel.onPreselectGame(soloGameId)
@@ -781,12 +890,14 @@ fun AppRoot(
                             onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
             DotsAndBoxesConstants.GAME_ID -> {
                 SoloCardGameSetupDialog(
                     gameId = DotsAndBoxesConstants.GAME_ID,
+                    initialDifficulty = homeState.botDifficulty,
                     onStartSoloDotsAndBoxes = { botCount, config ->
                         selectedSoloGameId = null
                         resolvedSessionViewModel.onPreselectGame(soloGameId)
@@ -796,6 +907,7 @@ fun AppRoot(
                             onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
@@ -854,6 +966,7 @@ fun AppRoot(
                             humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
@@ -869,6 +982,7 @@ fun AppRoot(
                             humanDisplayName = sessionState.displayNameInput.trim().ifEmpty { "شما" }
                         )
                     },
+                    onSaveAsTable = { table -> resolvedHomeViewModel.saveTablePreset(table) },
                     onDismiss = { selectedSoloGameId = null }
                 )
             }
@@ -1208,6 +1322,13 @@ private fun LiveSessionScreenRoute(
         },
         availableGames = resolvedRegistry.catalogGames(),
         onSelectLobbyGame = resolvedSessionViewModel::selectLobbyGame,
+        onSaveCurrentAsTable = { tableName ->
+            resolvedSessionViewModel.saveCurrentRoomAsTable(
+                nameFa = tableName,
+                botDifficulty = inGamePreferences.botDifficulty
+            )
+        },
+        onApplySavedTable = resolvedSessionViewModel::applySavedTableToLobby,
         onSaveDotsAndBoxesConfig = resolvedSessionViewModel::saveDotsAndBoxesConfig,
         onClaimDotsAndBoxesEdge = resolvedSessionViewModel::claimDotsAndBoxesEdge,
         onSaveSpyConfig = resolvedSessionViewModel::saveSpyConfig,

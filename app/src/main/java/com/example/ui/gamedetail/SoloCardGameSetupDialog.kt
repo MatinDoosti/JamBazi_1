@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Button
@@ -46,6 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.core.util.PersianDigits
+import com.example.domain.model.BotDifficulty
+import com.example.domain.model.SavedTablePlayMode
+import com.example.domain.model.SavedTablePreset
+import com.example.domain.model.SavedTableSummaryBuilder
 import com.example.game.dotsandboxes.DotsAndBoxesConfig
 import com.example.game.dotsandboxes.DotsAndBoxesConstants
 import com.example.game.dotsandboxes.DotsAndBoxesGridPreset
@@ -72,6 +77,8 @@ fun SoloCardGameSetupDialog(
     onStartSoloHaftKhabis: (botCount: Int, config: HaftKhabisConfig) -> Unit = { _, _ -> },
     onStartSoloUno: (botCount: Int, config: UnoConfig) -> Unit = { _, _ -> },
     onStartSoloDotsAndBoxes: (botCount: Int, config: DotsAndBoxesConfig) -> Unit = { _, _ -> },
+    onSaveAsTable: ((SavedTablePreset) -> Unit)? = null,
+    initialDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
     onDismiss: () -> Unit
 ) {
     val haptics = rememberTabletopHaptics()
@@ -362,6 +369,65 @@ fun SoloCardGameSetupDialog(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    if (onSaveAsTable != null) {
+                        TextButton(
+                            onClick = {
+                                haptics.lightTap()
+                                val gameTitle = when {
+                                    isUno -> "اونو"
+                                    isDotsAndBoxes -> "نقطه و خط"
+                                    else -> "هفت خبیث"
+                                }
+                                val entries = when {
+                                    isDotsAndBoxes -> DotsAndBoxesConfig(
+                                        dotsRows = dbGridPreset.dotsPerSide,
+                                        dotsCols = dbGridPreset.dotsPerSide
+                                    ).toRawConfigMap()
+                                    isUno -> UnoConfig(
+                                        mode = unoMode,
+                                        targetWinScore = unoTargetScore
+                                    ).toRawConfigMap()
+                                    else -> HaftKhabisConfig.presetForMode(hkMode)
+                                        .copy(penaltyLimit = hkPenaltyLimit)
+                                        .toRawConfigMap()
+                                }
+                                onSaveAsTable(
+                                    SavedTablePreset(
+                                        gameId = gameId,
+                                        tableNameFa = SavedTableSummaryBuilder.defaultTableNameFa(
+                                            gameId = gameId,
+                                            gameTitleFa = gameTitle,
+                                            playMode = SavedTablePlayMode.SOLO_AI,
+                                            playerCount = botCount + 1
+                                        ),
+                                        playMode = SavedTablePlayMode.SOLO_AI,
+                                        playerCount = botCount + 1,
+                                        botCount = botCount,
+                                        botDifficulty = initialDifficulty,
+                                        gameConfigEntries = entries
+                                    )
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("solo_card_save_table_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.BookmarkAdd,
+                                contentDescription = null,
+                                tint = AppShellSalonPalette.BrassBright,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "ذخیره این میز در میزهای آماده",
+                                color = AppShellSalonPalette.BrassBright,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 

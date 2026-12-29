@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.PersianDigits
 import com.example.governance.PlayerId
+import com.example.session.ContextualQuickPhrase
+import com.example.session.ContextualQuickPhraseCatalog
 import com.example.session.FloatingRoomReaction
 import com.example.session.RoomChatMessage
 import com.example.session.RoomSocialLimits
@@ -161,7 +165,9 @@ fun SessionChatAndReactionsSheet(
     onSendReaction: (String) -> Unit,
     onSendChatMessage: (String) -> Unit,
     onDismiss: () -> Unit,
-    isSoloMode: Boolean = false
+    isSoloMode: Boolean = false,
+    gameId: String = "",
+    onSendQuickPhrase: ((ContextualQuickPhrase) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
@@ -170,6 +176,9 @@ fun SessionChatAndReactionsSheet(
     var draftText by remember { mutableStateOf("") }
     val filteredMessages = remember(chatMessages) {
         chatMessages.filterNot { TabletopEmotes.isEmotePayload(it.text) }
+    }
+    val contextualPhrases = remember(gameId) {
+        ContextualQuickPhraseCatalog.phrasesForGame(gameId)
     }
 
     LaunchedEffect(filteredMessages.size) {
@@ -225,6 +234,53 @@ fun SessionChatAndReactionsSheet(
                 }
             }
 
+            if (contextualPhrases.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("contextual_banter_row"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    contextualPhrases.forEach { phrase ->
+                        Surface(
+                            onClick = {
+                                feedback?.playCue(JamBaziSoundEffect.CARD_DEAL_FLICK, view = view)
+                                if (onSendQuickPhrase != null) {
+                                    onSendQuickPhrase(phrase)
+                                } else {
+                                    onSendChatMessage(phrase.wireTextFa)
+                                }
+                                if (isSoloMode) onDismiss()
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("contextual_phrase_${phrase.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(text = phrase.emoji, fontSize = 15.sp)
+                                Text(
+                                    text = phrase.textFa,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (isSoloMode) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -234,7 +290,7 @@ fun SessionChatAndReactionsSheet(
                         .testTag("solo_quick_reactions_hint")
                 ) {
                     Text(
-                        text = "روی یکی از ایموجی‌ها بزنید تا روی میز نمایش داده شود — ربات‌ها هم گاهی با ایموجی جواب می‌دهند!",
+                        text = "روی ایموجی یا جمله‌های سریع بزنید تا روی میز نمایش داده شوند — ربات‌ها هم گاهی جواب می‌دهند!",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
