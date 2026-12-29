@@ -14,9 +14,14 @@ object TriviaRulesEngine {
     /**
      * آیا این سوال در گونه سرعتی مشمول امتیاز دوبرابر است؟ (۵ سوال آخر: اندیس ۱۰ تا ۱۴)
      */
-    fun isDoublePointsQuestion(variant: TriviaVariant, questionIndex: Int): Boolean =
+    fun isDoublePointsQuestion(
+        variant: TriviaVariant,
+        questionIndex: Int,
+        totalPlannedQuestions: Int = variant.totalQuestions
+    ): Boolean =
         variant == TriviaVariant.SPEED_BLITZ &&
-            questionIndex >= TriviaConstants.BLITZ_DOUBLE_START_INDEX
+            totalPlannedQuestions > 0 &&
+            questionIndex >= (totalPlannedQuestions * 2) / 3
 
     /**
      * پاداش زنجیره پاسخ‌های درست متوالی (Streak Bonus).
@@ -99,9 +104,33 @@ object TriviaRulesEngine {
                 .thenBy { avgTimeMs(it) }
                 .thenBy { it.seatIndex }
         }
-        return players.sortedWith(comparator).mapIndexed { index, p ->
-            TriviaStanding(
-                rank = index + 1,
+        val sorted = players.sortedWith(comparator)
+        val result = ArrayList<TriviaStanding>(sorted.size)
+        var currentRank = 1
+        var prevKey: List<Long>? = null
+        sorted.forEachIndexed { index, p ->
+            val avg = avgTimeMs(p)
+            val key = if (variant == TriviaVariant.SURVIVAL_3_LIVES) {
+                listOf(
+                    if (p.isEliminated) 1L else 0L,
+                    p.livesRemaining.toLong(),
+                    p.score.toLong(),
+                    p.correctCount.toLong(),
+                    avg
+                )
+            } else {
+                listOf(
+                    p.score.toLong(),
+                    p.correctCount.toLong(),
+                    p.bestStreak.toLong(),
+                    avg
+                )
+            }
+            if (prevKey != null && key != prevKey) {
+                currentRank = index + 1
+            }
+            result += TriviaStanding(
+                rank = currentRank,
                 playerId = p.playerId,
                 displayName = p.displayName,
                 score = p.score,
@@ -110,9 +139,11 @@ object TriviaRulesEngine {
                 bestStreak = p.bestStreak,
                 livesRemaining = p.livesRemaining,
                 isEliminated = p.isEliminated,
-                avgAnswerTimeMs = avgTimeMs(p)
+                avgAnswerTimeMs = avg
             )
+            prevKey = key
         }
+        return result
     }
 
     fun toPlayerMatchStandings(standings: List<TriviaStanding>): List<PlayerMatchStanding> =

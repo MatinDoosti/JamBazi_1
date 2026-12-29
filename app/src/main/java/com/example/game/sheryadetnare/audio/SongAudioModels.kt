@@ -266,6 +266,11 @@ data class SongTrackItem(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SongTrackItem) return false
+        val sameArtwork = when {
+            artworkBytes === other.artworkBytes -> true
+            artworkBytes == null || other.artworkBytes == null -> false
+            else -> artworkBytes.contentEquals(other.artworkBytes)
+        }
         return id == other.id &&
             title == other.title &&
             artist == other.artist &&
@@ -273,6 +278,7 @@ data class SongTrackItem(
             sourceType == other.sourceType &&
             audioUriOrUrl == other.audioUriOrUrl &&
             albumArtUriOrUrl == other.albumArtUriOrUrl &&
+            sameArtwork &&
             lrcUriString == other.lrcUriString &&
             parsedLrc == other.parsedLrc &&
             analysis == other.analysis &&
@@ -287,6 +293,11 @@ data class SongTrackItem(
         result = 31 * result + durationMs.hashCode()
         result = 31 * result + sourceType.hashCode()
         result = 31 * result + audioUriOrUrl.hashCode()
+        result = 31 * result + (albumArtUriOrUrl?.hashCode() ?: 0)
+        result = 31 * result + (artworkBytes?.contentHashCode() ?: 0)
+        result = 31 * result + (lrcUriString?.hashCode() ?: 0)
+        result = 31 * result + (parsedLrc?.hashCode() ?: 0)
+        result = 31 * result + (analysis?.hashCode() ?: 0)
         result = 31 * result + sizeBytes.hashCode()
         result = 31 * result + lastModifiedMs.hashCode()
         return result

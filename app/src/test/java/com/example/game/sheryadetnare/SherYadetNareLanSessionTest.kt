@@ -169,7 +169,13 @@ class SherYadetNareLanSessionTest {
             }
 
             val prompt1 = node1.uiState.value.activeSherYadetNareState!!.currentPrompt!!
-            turn1Actor.submitSherYadetNareChoice(prompt1.correctOptionIndex).getOrThrow()
+            assertEquals(-1, prompt1.correctOptionIndex)
+            assertEquals("", prompt1.couplet.missingPhraseFa)
+            val realAnswer1 = PersianPoetryBank.allCouplets.first {
+                it.id == prompt1.couplet.id
+            }.missingPhraseFa
+            val realIndex1 = prompt1.optionsFa.indexOf(realAnswer1)
+            turn1Actor.submitSherYadetNareChoice(realIndex1).getOrThrow()
 
             awaitCondition(description = "turn 1 transitions to TURN_REVEAL on both nodes") {
                 allNodes.all { n ->
@@ -205,13 +211,19 @@ class SherYadetNareLanSessionTest {
                     }
                     SherYadetNarePhase.AWAITING_ANSWER -> {
                         val prompt = cur.currentPrompt!!
+                        assertEquals(-1, prompt.correctOptionIndex)
+                        assertEquals("", prompt.couplet.missingPhraseFa)
+                        val realAnswer = PersianPoetryBank.allCouplets.first {
+                            it.id == prompt.couplet.id
+                        }.missingPhraseFa
+                        val realCorrectIdx = prompt.optionsFa.indexOf(realAnswer)
                         val actorNode = allNodes.first { it.localPlayerId == cur.activePlayerId }
                         val timerMs = actorNode.uiState.value.syncedTimerRemainingMsByKey[SyncedTimerKeys.SHER_YADET_NARE_TURN]
                         assertNotNull("Synced turn timer must be present during AWAITING_ANSWER", timerMs)
                         val pickIndex = if (cur.turnNumber % 2 == 0) {
-                            prompt.correctOptionIndex
+                            realCorrectIdx
                         } else {
-                            (0..3).first { it != prompt.correctOptionIndex }
+                            (0..3).first { it != realCorrectIdx }
                         }
                         actorNode.submitSherYadetNareChoice(pickIndex).getOrThrow()
                         awaitCondition(description = "answer for turn ${cur.turnNumber} replicates") {

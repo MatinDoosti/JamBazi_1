@@ -252,4 +252,63 @@ class SongGuessGameControllerTest {
         assertEquals("Prefetched Title", controller.state.currentRound.track.title)
         assertEquals(19_500L, controller.state.currentRound.cutoffMs)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun emptyTrackPool_throwsIllegalArgumentInsteadOfDivideByZero() {
+        SongGuessGameController(
+            trackPool = emptyList(),
+            selectedMode = SongChallengeMode.GUESS_SINGER,
+            playStyle = SongPlayStyle.MULTIPLE_CHOICE,
+            playerNames = listOf("علی")
+        )
+    }
+
+    @Test
+    fun judgeAwardPointTo_resetsOtherPlayersStreaksAndBlocksAfterMultipleChoiceAnswer() {
+        val controller = SongGuessGameController(
+            trackPool = sampleTracks(),
+            selectedMode = SongChallengeMode.GUESS_SINGER,
+            playStyle = SongPlayStyle.PARTY_JUDGE,
+            playerNames = listOf("علی", "سارا"),
+            maxRounds = 4,
+            random = Random(3)
+        )
+        controller.judgeAwardPointTo(0)
+        assertEquals(1, controller.state.players[0].streak)
+        controller.nextRound()
+        controller.judgeAwardPointTo(1)
+        assertEquals(0, controller.state.players[0].streak)
+        assertEquals(1, controller.state.players[1].streak)
+
+        // Multiple choice round answered -> judgeAwardPointTo cannot double-award
+        val mc = SongGuessGameController(
+            trackPool = sampleTracks(),
+            selectedMode = SongChallengeMode.GUESS_SINGER,
+            playStyle = SongPlayStyle.MULTIPLE_CHOICE,
+            playerNames = listOf("علی", "سارا"),
+            maxRounds = 2,
+            random = Random(5)
+        )
+        val wrong = (0..3).first { it != mc.state.currentRound.correctOptionIndex }
+        mc.submitMultipleChoice(wrong)
+        mc.judgeAwardPointTo(1)
+        assertEquals(0, mc.state.players[1].score)
+    }
+
+    @Test
+    fun songTrackItemEqualsAndHashCode_andDownloadUrlSchemeGuard() {
+        val base = sampleTracks().first().copy(artworkBytes = byteArrayOf(1, 2, 3))
+        val sameBytes = base.copy(artworkBytes = byteArrayOf(1, 2, 3))
+        val diffBytes = base.copy(artworkBytes = byteArrayOf(1, 2, 4))
+        assertEquals(base, sameBytes)
+        assertEquals(base.hashCode(), sameBytes.hashCode())
+        assertFalse(base == diffBytes)
+        assertFalse(base == base.copy(albumArtUriOrUrl = "https://example.com/art.jpg"))
+
+        assertTrue(SongAudioPlaybackManager.isAllowedDownloadUrl("https://cdn.example.com/song.mp3"))
+        assertTrue(SongAudioPlaybackManager.isAllowedDownloadUrl("http://cdn.example.com/song.mp3"))
+        assertFalse(SongAudioPlaybackManager.isAllowedDownloadUrl("file:///etc/passwd"))
+        assertFalse(SongAudioPlaybackManager.isAllowedDownloadUrl("content://media/external/audio/1"))
+        assertFalse(SongAudioPlaybackManager.isAllowedDownloadUrl("javascript:alert(1)"))
+    }
 }

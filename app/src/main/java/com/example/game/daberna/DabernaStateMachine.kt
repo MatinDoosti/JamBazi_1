@@ -37,32 +37,119 @@ class DabernaStateMachine(
     override val finalStandings: List<PlayerMatchStanding>
         get() = internalState.standings
 
+    private val appliedActionIds = LinkedHashSet<ActionId>()
+
     override fun applyCommand(
         context: GameSessionContext,
         actionId: ActionId,
         command: DabernaCommand
     ): GameTransitionOutcome {
+        if (actionId in appliedActionIds) {
+            return GameTransitionOutcome.Rejected("فرمان تکراری رد شد.")
+        }
         val actor = resolveActorFromActionId(actionId, context)
             ?: return GameTransitionOutcome.Rejected("فرستنده فرمان مشخص نیست.")
-        return applyCommandForActor(actor, command)
+        val requiresHost = command is DabernaCommand.SelectVariant ||
+            command is DabernaCommand.ToggleAutoDraw ||
+            command is DabernaCommand.DrawNextTile
+        if (requiresHost) {
+            val hostId = context.humanHostPlayerId
+                ?: internalState.participants.firstOrNull {
+                    it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+                }?.playerId
+            if (hostId != null && actor != hostId) {
+                return GameTransitionOutcome.Rejected("فقط میزبان مجاز به اجرای این فرمان است.")
+            }
+        }
+        appliedActionIds.add(actionId)
+        val outcome = applyCommandForActor(actor, command)
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
         context: GameSessionContext,
         playerId: PlayerId,
         newStatus: ParticipantStatus
-    ): GameTransitionOutcome? = null
+    ): GameTransitionOutcome? {
+        val current = internalState
+        if (current.participants.none { it.playerId == playerId }) return null
+        val updatedParticipants = current.participants.map { p ->
+            if (p.playerId == playerId) p.copy(status = newStatus) else p
+        }
+        val updatedState = current.copy(participants = updatedParticipants)
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
+        if (!isPermanentLeave || current.phase == DabernaPhase.MATCH_FINISHED) {
+            internalState = updatedState
+            return null
+        }
+
+        val remainingActiveIds = updatedParticipants
+            .filter { it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED }
+            .map { it.playerId }
+            .toSet()
+        val departedIds = updatedParticipants
+            .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+            .map { it.playerId }
+            .toSet()
+        if (!current.config.partyCallerMode && initialParticipants.size >= 2 && remainingActiveIds.size < 2) {
+            val eligiblePlayers = updatedState.players.filter { it.playerId in remainingActiveIds }
+            val topWinner = eligiblePlayers
+                .minWithOrNull(
+                    compareByDescending<DabernaPlayerState> { it.score }
+                        .thenBy { it.closestRemainingToDaberna() }
+                        .thenBy { it.seatIndex }
+                )?.playerId
+            internalState = updatedState.copy(
+                phase = DabernaPhase.MATCH_FINISHED,
+                autoDrawEnabled = false,
+                winnerPlayerId = topWinner,
+                standings = DabernaRulesEngine.buildStandings(
+                    players = updatedState.players,
+                    winnerPlayerId = topWinner,
+                    departedPlayerIds = departedIds
+                ),
+                lastActionEventFa = "تعداد بازیکنان فعال برای ادامه «دبرنا» کافی نیست.",
+                sequenceNumber = current.sequenceNumber + 1L,
+                lastEventLogicalMs = current.lastEventLogicalMs + 1L
+            )
+            return GameTransitionOutcome.Applied(summary = "match_finished_insufficient_players")
+        }
+
+        internalState = updatedState.copy(
+            standings = DabernaRulesEngine.buildStandings(
+                players = updatedState.players,
+                winnerPlayerId = updatedState.winnerPlayerId,
+                departedPlayerIds = departedIds
+            ),
+            sequenceNumber = current.sequenceNumber + 1L,
+            lastEventLogicalMs = current.lastEventLogicalMs + 1L
+        )
+        return GameTransitionOutcome.Applied(summary = "participant_left")
+    }
 
     override fun onEarlyTermination(context: GameSessionContext): GameTransitionOutcome {
         val current = internalState
         if (current.phase == DabernaPhase.MATCH_FINISHED) {
             return GameTransitionOutcome.Applied(summary = "already_finished")
         }
-        val topWinner = current.players.maxByOrNull { it.score }?.playerId
+        val departedIds = current.participants
+            .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+            .map { it.playerId }
+            .toSet()
+        val eligiblePlayers = current.players.filter { it.playerId !in departedIds }.ifEmpty { current.players }
+        val topWinner = eligiblePlayers
+            .minWithOrNull(
+                compareByDescending<DabernaPlayerState> { it.score }
+                    .thenBy { it.closestRemainingToDaberna() }
+                    .thenBy { it.seatIndex }
+            )?.playerId
         internalState = current.copy(
             phase = DabernaPhase.MATCH_FINISHED,
             winnerPlayerId = topWinner,
-            standings = DabernaRulesEngine.buildStandings(current.players, topWinner),
+            standings = DabernaRulesEngine.buildStandings(current.players, topWinner, departedIds),
             lastActionEventFa = "مسابقه زودتر از موعد به پایان رسید.",
             sequenceNumber = current.sequenceNumber + 1L
         )
@@ -122,6 +209,7 @@ class DabernaStateMachine(
     }
 
     fun reset() {
+        appliedActionIds.clear()
         internalState = DabernaRulesEngine.createInitialState(
             config = config,
             participants = initialParticipants,
@@ -147,13 +235,12 @@ class DabernaStateMachine(
         val raw = actionId.value
         val marker = "-actor:"
         val idx = raw.indexOf(marker)
-        if (idx >= 0) {
-            val start = idx + marker.length
-            val end = raw.indexOf('|', start).takeIf { it > start } ?: raw.length
-            val candidate = raw.substring(start, end).trim()
-            if (candidate.isNotEmpty()) return PlayerId(candidate)
-        }
-        return context.participants.keys.firstOrNull()
-            ?: initialParticipants.firstOrNull()?.playerId
+        if (idx < 0) return null
+        val start = idx + marker.length
+        val end = raw.indexOf('|', start).takeIf { it > start } ?: raw.length
+        val candidate = raw.substring(start, end).trim()
+        if (candidate.isEmpty()) return null
+        val pid = PlayerId(candidate)
+        return if (pid in context.participants || internalState.participants.any { it.playerId == pid }) pid else null
     }
 }

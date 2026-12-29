@@ -30,6 +30,7 @@ class KhafashiStateMachine(
     override val gameId: String = KhafashiConstants.GAME_ID
 
     private var _state: KhafashiMatchState
+    private val appliedActionIds = LinkedHashSet<ActionId>()
 
     init {
         val sortedParticipants = initialParticipants
@@ -138,15 +139,22 @@ class KhafashiStateMachine(
         actionId: ActionId,
         command: KhafashiCommand
     ): GameTransitionOutcome {
-        return when (command) {
-            is KhafashiCommand.StartCountingRound -> handleStartCountingRound(command)
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("DUPLICATE_ACTION_IGNORED")
+        }
+        val outcome = when (command) {
+            is KhafashiCommand.StartCountingRound -> handleStartCountingRound(context, command)
             is KhafashiCommand.CompleteCountStep -> handleCompleteCountStep(command)
             is KhafashiCommand.ReportMistake -> handleReportMistake(command)
             is KhafashiCommand.ExpireStepTimer -> handleExpireStepTimer(command)
             is KhafashiCommand.ConfirmMistake -> handleConfirmMistake(command)
             is KhafashiCommand.DismissMistake -> handleDismissMistake(command)
-            is KhafashiCommand.AcknowledgeNewRule -> handleAcknowledgeNewRule(command)
+            is KhafashiCommand.AcknowledgeNewRule -> handleAcknowledgeNewRule(context, command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -158,16 +166,18 @@ class KhafashiStateMachine(
         val existing = current.participants[playerId] ?: return null
         if (existing.status == newStatus) return null
 
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
         val updatedParticipants = LinkedHashMap(current.participants)
         updatedParticipants[playerId] = existing.copy(status = newStatus)
+        val departedIds = departedIds(updatedParticipants)
 
         if (current.phase == KhafashiPhase.MATCH_FINISHED) {
             _state = current.copy(participants = updatedParticipants)
             return GameTransitionOutcome.Applied("PARTICIPANT_STATUS_UPDATED_POST_MATCH")
         }
 
-        val activeCount = updatedParticipants.values.count { it.isActive }
-        if (activeCount < KhafashiConstants.MIN_PLAYERS) {
+        val nonDepartedCount = updatedParticipants.size - departedIds.size
+        if (nonDepartedCount < KhafashiConstants.MIN_PLAYERS) {
             _state = current.copy(
                 phase = KhafashiPhase.MATCH_FINISHED,
                 participants = updatedParticipants,
@@ -180,24 +190,24 @@ class KhafashiStateMachine(
                     participants = updatedParticipants,
                     soleLoserPlayerId = current.soleLoserPlayerId,
                     completedRunsCount = current.completedRunsCount,
-                    mistakeLimit = current.config.mistakeLimit
+                    mistakeLimit = current.config.mistakeLimit,
+                    departedPlayerIds = departedIds
                 ),
                 finishReason = KhafashiFinishReason.INSUFFICIENT_ACTIVE_PLAYERS
             )
             return GameTransitionOutcome.Applied("MATCH_FINISHED_INSUFFICIENT_PLAYERS")
         }
 
-        if (current.currentTurnPlayerId == playerId && newStatus != ParticipantStatus.ACTIVE) {
+        val activeCount = updatedParticipants.values.count { it.isActive }
+        if (current.currentTurnPlayerId == playerId &&
+            (isPermanentLeave || (newStatus != ParticipantStatus.ACTIVE && activeCount >= KhafashiConstants.MIN_PLAYERS))
+        ) {
             val nextPlayer = nextActivePlayerAfter(current.turnOrder, updatedParticipants, playerId)
             _state = current.copy(
                 participants = updatedParticipants,
                 currentTurnPlayerId = nextPlayer,
                 turnSequenceNumber = current.turnSequenceNumber + 1L,
-                turnStartedAtLogicalMs = if (current.phase == KhafashiPhase.COUNTING) {
-                    current.lastEventLogicalMs
-                } else {
-                    null
-                }
+                turnStartedAtLogicalMs = null
             )
             return GameTransitionOutcome.Applied("TURN_HANDOFF_ON_PLAYER_LEAVE")
         }
@@ -222,7 +232,8 @@ class KhafashiStateMachine(
                 participants = current.participants,
                 soleLoserPlayerId = current.soleLoserPlayerId,
                 completedRunsCount = current.completedRunsCount,
-                mistakeLimit = current.config.mistakeLimit
+                mistakeLimit = current.config.mistakeLimit,
+                departedPlayerIds = departedIds(current.participants)
             ),
             endedEarly = true,
             finishReason = KhafashiFinishReason.EARLY_TERMINATION
@@ -230,7 +241,10 @@ class KhafashiStateMachine(
         return GameTransitionOutcome.Applied("MATCH_EARLY_TERMINATED")
     }
 
-    private fun handleStartCountingRound(cmd: KhafashiCommand.StartCountingRound): GameTransitionOutcome {
+    private fun handleStartCountingRound(
+        context: GameSessionContext,
+        cmd: KhafashiCommand.StartCountingRound
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != KhafashiPhase.INITIAL_SWAP_PREVIEW) {
             return GameTransitionOutcome.Rejected("NOT_IN_INITIAL_SWAP_PREVIEW")
@@ -239,6 +253,10 @@ class KhafashiStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        val hostId = context.humanHostPlayerId
+        if (hostId != null && cmd.actorPlayerId != hostId && cmd.actorPlayerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("ONLY_HOST_OR_FIRST_PLAYER_CAN_START")
         }
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
         val activeTurnPlayer = current.currentTurnPlayerId?.takeIf {
@@ -300,7 +318,8 @@ class KhafashiStateMachine(
                 participants = current.participants,
                 soleLoserPlayerId = null,
                 completedRunsCount = nextCompletedRuns,
-                mistakeLimit = current.config.mistakeLimit
+                mistakeLimit = current.config.mistakeLimit,
+                departedPlayerIds = departedIds(current.participants)
             )
             _state = current.copy(
                 phase = KhafashiPhase.MATCH_FINISHED,
@@ -345,7 +364,10 @@ class KhafashiStateMachine(
         return GameTransitionOutcome.Applied("NEW_RULE_UNLOCKED_$nextUnlockOrder")
     }
 
-    private fun handleAcknowledgeNewRule(cmd: KhafashiCommand.AcknowledgeNewRule): GameTransitionOutcome {
+    private fun handleAcknowledgeNewRule(
+        context: GameSessionContext,
+        cmd: KhafashiCommand.AcknowledgeNewRule
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != KhafashiPhase.NEW_RULE_REVEAL) {
             return GameTransitionOutcome.Rejected("NOT_IN_NEW_RULE_REVEAL")
@@ -354,6 +376,10 @@ class KhafashiStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!actor.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        val hostId = context.humanHostPlayerId
+        if (hostId != null && cmd.actorPlayerId != hostId && cmd.actorPlayerId != current.currentTurnPlayerId) {
+            return GameTransitionOutcome.Rejected("ONLY_HOST_OR_ACTIVE_PLAYER_CAN_ACK")
         }
         if (cmd.completedRunIndex != current.completedRunsCount) {
             return GameTransitionOutcome.Rejected("STALE_RUN_ACKNOWLEDGEMENT")
@@ -462,6 +488,9 @@ class KhafashiStateMachine(
         }
         val pending = current.pendingMistake
             ?: return GameTransitionOutcome.Rejected("NO_PENDING_MISTAKE")
+        if (pending.accusedPlayerId == cmd.actorPlayerId) {
+            return GameTransitionOutcome.Rejected("ACCUSED_CANNOT_JUDGE_SELF")
+        }
 
         val accused = pending.accusedPlayerId
         val updatedMistakes = LinkedHashMap(current.mistakesByPlayer)
@@ -477,7 +506,8 @@ class KhafashiStateMachine(
                 participants = current.participants,
                 soleLoserPlayerId = soleLoser,
                 completedRunsCount = current.completedRunsCount,
-                mistakeLimit = current.config.mistakeLimit
+                mistakeLimit = current.config.mistakeLimit,
+                departedPlayerIds = departedIds(current.participants)
             )
             _state = current.copy(
                 phase = KhafashiPhase.MATCH_FINISHED,
@@ -526,6 +556,11 @@ class KhafashiStateMachine(
         }
         if (cmd.expectedTurnSeq != current.turnSequenceNumber) {
             return GameTransitionOutcome.Rejected("STALE_MISTAKE_DECISION")
+        }
+        val pending = current.pendingMistake
+            ?: return GameTransitionOutcome.Rejected("NO_PENDING_MISTAKE")
+        if (pending.accusedPlayerId == cmd.actorPlayerId) {
+            return GameTransitionOutcome.Rejected("ACCUSED_CANNOT_JUDGE_SELF")
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
@@ -608,26 +643,39 @@ class KhafashiStateMachine(
             return (unsigned % boundExclusive.toLong()).toInt()
         }
 
+        private fun departedIds(participants: Map<PlayerId, GameParticipantSnapshot>): Set<PlayerId> =
+            participants.values
+                .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+                .mapTo(HashSet()) { it.playerId }
+
         fun computeStandings(
             scoringMode: KhafashiScoringMode,
             mistakesByPlayer: Map<PlayerId, Int>,
             participants: Map<PlayerId, GameParticipantSnapshot>,
             soleLoserPlayerId: PlayerId?,
             completedRunsCount: Int,
-            mistakeLimit: Int
+            mistakeLimit: Int,
+            departedPlayerIds: Set<PlayerId> = emptySet()
         ): List<PlayerMatchStanding> {
             if (scoringMode == KhafashiScoringMode.FRIENDLY) {
                 val sorted = participants.values.sortedWith(
-                    compareBy<GameParticipantSnapshot> { if (it.playerId == soleLoserPlayerId) 1 else 0 }
+                    compareBy<GameParticipantSnapshot> { if (it.playerId == soleLoserPlayerId) 2 else if (it.playerId in departedPlayerIds) 1 else 0 }
                         .thenBy { mistakesByPlayer[it.playerId] ?: 0 }
                         .thenBy { it.joinOrder }
                         .thenBy { it.playerId.value }
                 )
+                val firstDepartedRank = (sorted.count { it.playerId != soleLoserPlayerId && it.playerId !in departedPlayerIds } + 1)
+                    .coerceAtMost(participants.size.coerceAtLeast(1))
                 return sorted.map { p ->
                     val mistakes = mistakesByPlayer[p.playerId] ?: 0
                     val isLoser = p.playerId == soleLoserPlayerId
-                    val rank = if (isLoser) participants.size else 1
-                    val score = if (isLoser) 0 else (mistakeLimit - mistakes).coerceAtLeast(1) + completedRunsCount
+                    val isDeparted = p.playerId in departedPlayerIds
+                    val rank = when {
+                        isLoser -> participants.size
+                        isDeparted -> firstDepartedRank
+                        else -> 1
+                    }
+                    val score = if (isLoser || isDeparted) 0 else (mistakeLimit - mistakes).coerceAtLeast(1) + completedRunsCount
                     PlayerMatchStanding(
                         playerId = p.playerId,
                         totalScore = score,
@@ -636,28 +684,30 @@ class KhafashiStateMachine(
                 }
             }
 
-            // حالت رقابتی: کمترین خطا = رتبه بهتر با رتبه‌بندی مسابقه‌ای (1, 1, 3)
+            // حالت رقابتی: بازیکنان باقی‌مانده بالاتر از خارج‌شده‌ها، کمترین خطا = رتبه بهتر (1, 1, 3)
             val sorted = participants.values.sortedWith(
-                compareBy<GameParticipantSnapshot> { mistakesByPlayer[it.playerId] ?: 0 }
+                compareBy<GameParticipantSnapshot> { it.playerId in departedPlayerIds }
+                    .thenBy { mistakesByPlayer[it.playerId] ?: 0 }
                     .thenBy { it.joinOrder }
                     .thenBy { it.playerId.value }
             )
             val standings = ArrayList<PlayerMatchStanding>(sorted.size)
             var currentRank = 1
-            var prevMistakes: Int? = null
+            var prevKey: Pair<Boolean, Int>? = null
             sorted.forEachIndexed { index, p ->
                 val mistakes = mistakesByPlayer[p.playerId] ?: 0
-                val prev = prevMistakes
-                if (prev != null && mistakes > prev) {
+                val isDeparted = p.playerId in departedPlayerIds
+                val key = isDeparted to mistakes
+                if (prevKey != null && key != prevKey) {
                     currentRank = index + 1
                 }
-                val score = (mistakeLimit - mistakes).coerceAtLeast(0) * 10 + completedRunsCount
+                val score = if (isDeparted) 0 else (mistakeLimit - mistakes).coerceAtLeast(0) * 10 + completedRunsCount
                 standings += PlayerMatchStanding(
                     playerId = p.playerId,
                     totalScore = score,
                     rank = currentRank
                 )
-                prevMistakes = mistakes
+                prevKey = key
             }
             return standings
         }

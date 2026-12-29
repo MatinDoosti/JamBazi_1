@@ -95,7 +95,8 @@ class TriviaRulesEngineTest {
             assertTrue(sm.applyCommandForActor(p1, TriviaCommand.SubmitAnswer(round, wrongIdx, 1000L)) is GameTransitionOutcome.Applied)
             assertTrue(sm.applyCommandForActor(p2, TriviaCommand.SubmitAnswer(round, q.correctIndex, 1000L)) is GameTransitionOutcome.Applied)
             assertEquals(TriviaPhase.ANSWER_REVEAL, sm.state.phase)
-            assertTrue(sm.applyCommandForActor(p1, TriviaCommand.AdvanceRound()) is GameTransitionOutcome.Applied)
+            val advancer = sm.state.alivePlayerIds.first()
+            assertTrue(sm.applyCommandForActor(advancer, TriviaCommand.AdvanceRound()) is GameTransitionOutcome.Applied)
         }
 
         assertEquals(TriviaPhase.MATCH_FINISHED, sm.state.phase)

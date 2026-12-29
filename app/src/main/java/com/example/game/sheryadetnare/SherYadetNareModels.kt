@@ -348,4 +348,32 @@ data class SherYadetNareState(
         val ms = remainingTurnMs(nowLogicalMs) ?: return null
         return ((ms + 999L) / 1_000L).toInt().coerceIn(0, config.turnDurationSec)
     }
+
+    /**
+     * سانسور پاسخ درست در فاز [SherYadetNarePhase.AWAITING_ANSWER]:
+     * - در حالت ۴گزینه‌ای، پاسخ صحیح و متن راهنما (پیش از مصرف) برای همه بازیکنان مخفی می‌شود.
+     * - در حالت دورهمی شفاهی، پاسخ برای بازیکن نوبت‌دار مخفی و صرفاً برای داوران غیرفعال قابل مشاهده می‌ماند.
+     */
+    fun redactedForViewer(viewerPlayerId: PlayerId?): SherYadetNareState {
+        if (phase != SherYadetNarePhase.AWAITING_ANSWER) return this
+        val prompt = currentPrompt ?: return this
+        val shouldRedactAnswer = when (config.mode) {
+            SherYadetNareMode.MISSING_WORD_CHOICE -> true
+            SherYadetNareMode.PARTY_RECITE -> viewerPlayerId == null || viewerPlayerId == activePlayerId
+        }
+        if (!shouldRedactAnswer) return this
+        val redactedCouplet = prompt.couplet.copy(
+            firstHemistichFa = prompt.maskedFirstHemistichFa,
+            secondHemistichFa = prompt.maskedSecondHemistichFa,
+            missingPhraseFa = "",
+            distractorsFa = emptyList(),
+            hintTextFa = if (usedHintThisTurn) prompt.couplet.hintTextFa else ""
+        )
+        return copy(
+            currentPrompt = prompt.copy(
+                couplet = redactedCouplet,
+                correctOptionIndex = -1
+            )
+        )
+    }
 }

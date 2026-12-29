@@ -25,6 +25,8 @@ internal class TriviaLifecycleDriver(
     private val botCoordinator: SessionBotCoordinator
 ) {
     private var lastObservedMatchKey: String? = null
+    private var lastObservedQuestionKey: String? = null
+    private var questionDeadlineMs: Long = 0L
 
     fun drive(
         roomId: RoomId,
@@ -74,6 +76,34 @@ internal class TriviaLifecycleDriver(
 
             TriviaPhase.QUESTION_ACTIVE -> {
                 val question = state.currentQuestion ?: return
+                val qKey = "$matchKey:q${state.currentQuestionIndex}:${question.id}"
+                val pendingAlive = state.alivePlayerIds.filter { it !in state.currentAnswers }
+                val maxTimerMs = if (pendingAlive.isNotEmpty()) {
+                    pendingAlive.maxOf { state.effectiveTimerSecondsFor(it) * 1000L }
+                } else {
+                    state.timerDurationSeconds * 1000L
+                }
+                if (lastObservedQuestionKey != qKey) {
+                    lastObservedQuestionKey = qKey
+                    questionDeadlineMs = nowMs + maxTimerMs + 1_000L
+                } else if (nowMs >= questionDeadlineMs) {
+                    val hostActor = state.alivePlayerIds.firstOrNull() ?: state.seatOrder.firstOrNull() ?: return
+                    val timeoutActionId = ActionId(
+                        "trivia-to-${roomId.value}-m$completedMatchCount-q${state.currentQuestionIndex}-actor:${hostActor.value}|"
+                    )
+                    if (!isActionPendingOrApplied(timeoutActionId)) {
+                        enqueueCommand(
+                            timeoutActionId,
+                            TriviaWireCodec.encodeToEnvelope(
+                                TriviaCommand.TimeoutRound(
+                                    questionIndex = state.currentQuestionIndex,
+                                    nowLogicalMs = logicalMs
+                                )
+                            )
+                        )
+                        return
+                    }
+                }
                 val pendingBots = state.alivePlayerIds.filter { pid ->
                     BotPlayerCatalog.isBotPlayerId(pid) && pid !in state.currentAnswers
                 }
@@ -114,7 +144,7 @@ internal class TriviaLifecycleDriver(
                         if (GamePacingConfig.instantForTests) 0L else 3_200L
                     }
                 ) return
-                val hostActor = state.seatOrder.firstOrNull() ?: return
+                val hostActor = state.alivePlayerIds.firstOrNull() ?: state.seatOrder.firstOrNull() ?: return
                 val actionId = ActionId(
                     "trivia-adv-${roomId.value}-m$completedMatchCount-q${state.currentQuestionIndex}-actor:${hostActor.value}|"
                 )
@@ -134,5 +164,7 @@ internal class TriviaLifecycleDriver(
 
     fun reset() {
         lastObservedMatchKey = null
+        lastObservedQuestionKey = null
+        questionDeadlineMs = 0L
     }
 }

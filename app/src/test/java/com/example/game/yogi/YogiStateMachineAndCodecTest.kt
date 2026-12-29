@@ -399,12 +399,18 @@ class YogiStateMachineAndCodecTest {
         assertEquals(YogiPhase.SUDDEN_DEATH_HOLD, sdSm.state.phase)
         assertTrue(sdSm.state.deckRemaining.isEmpty())
 
-        val sharedOutcome = sdSm.applyCommand(
-            ctx,
-            ActionId("sd-win"),
-            YogiCommand.DeclareSharedTieVictory(sdSm.state.livingPlayerIds.first(), sdSm.state.turnSequenceNumber, t)
-        )
-        assertTrue(sharedOutcome is GameTransitionOutcome.Applied)
+        val living = sdSm.state.livingPlayerIds
+        living.forEachIndexed { idx, pid ->
+            val sharedOutcome = sdSm.applyCommand(
+                ctx,
+                ActionId("sd-win-$idx"),
+                YogiCommand.DeclareSharedTieVictory(pid, sdSm.state.turnSequenceNumber, t + idx)
+            )
+            assertTrue(sharedOutcome is GameTransitionOutcome.Applied)
+            if (idx < living.lastIndex) {
+                assertFalse(sdSm.isMatchFinished)
+            }
+        }
         assertTrue(sdSm.isMatchFinished)
         assertEquals(YogiFinishReason.SHARED_ENDURANCE_VICTORY, sdSm.state.finishReason)
         assertEquals(3, sdSm.state.winnerPlayerIds.size)
@@ -417,6 +423,8 @@ class YogiStateMachineAndCodecTest {
         assertNotEquals(curTurn, dcSm.state.currentTurnPlayerId)
         val nextTurn = requireNotNull(dcSm.state.currentTurnPlayerId)
         dcSm.onParticipantStatusChanged(ctx, nextTurn, ParticipantStatus.DISCONNECTED)
+        assertFalse(dcSm.isMatchFinished)
+        dcSm.onParticipantStatusChanged(ctx, nextTurn, ParticipantStatus.KICKED)
         assertTrue(dcSm.isMatchFinished)
 
         val earlySm = YogiStateMachine(YogiConfig(), list, seed)

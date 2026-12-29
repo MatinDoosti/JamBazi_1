@@ -20,6 +20,13 @@ import com.example.game.pantomime.PantomimeCommand
 import com.example.game.pantomime.PantomimeDifficulty
 import com.example.game.pantomime.PantomimeRulesConfig
 import com.example.game.pantomime.PantomimeStateMachine
+import com.example.game.sheryadetnare.SherYadetNareMode
+import com.example.game.sheryadetnare.SherYadetNareRulesConfig
+import com.example.game.sheryadetnare.SherYadetNareStateMachine
+import com.example.game.trivia.TriviaCategory
+import com.example.game.trivia.TriviaCommand
+import com.example.game.trivia.TriviaPhase
+import com.example.game.trivia.TriviaStateMachine
 import com.example.raft.model.ActionId
 import com.example.governance.LobbySettings
 import com.example.governance.ParticipantStatus
@@ -448,5 +455,62 @@ class SessionSnapshotBuilderTest {
         )
         assertNull(snapForPmNonActor.activePantomimeState!!.currentWord)
         assertTrue(snapForPmActor.activePantomimeState!!.currentWord != null)
+
+        // 6. Trivia: hides correctIndex & funFact during QUESTION_ACTIVE
+        val trSm = TriviaStateMachine(initialParticipants = twoParticipants, matchSeed = seed)
+        if (trSm.state.phase == TriviaPhase.CATEGORY_SELECTION) {
+            trSm.applyCommandForActor(trSm.state.categoryPickerPlayerId, TriviaCommand.PickCategory(TriviaCategory.entries.first(), 1_000L))
+        }
+        val snapForTrivia = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(p2.value),
+                localPlayerId = p2,
+                activeTriviaState = trSm.state
+            )
+        )
+        val redactedQ = checkNotNull(snapForTrivia.activeTriviaState?.currentQuestion)
+        assertEquals(-1, redactedQ.correctIndex)
+        assertEquals("", redactedQ.funFact)
+
+        // 7. SherYadetNare: hides answer from all viewers in MISSING_WORD_CHOICE, and from active player only in PARTY_RECITE
+        val synChoiceSm = SherYadetNareStateMachine(
+            config = SherYadetNareRulesConfig(mode = SherYadetNareMode.MISSING_WORD_CHOICE),
+            initialParticipants = twoParticipants,
+            matchSeed = seed
+        )
+        val snapChoice = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(p1.value),
+                localPlayerId = p1,
+                activeSherYadetNareState = synChoiceSm.state
+            )
+        )
+        val synChoicePrompt = checkNotNull(snapChoice.activeSherYadetNareState?.currentPrompt)
+        assertEquals(-1, synChoicePrompt.correctOptionIndex)
+        assertEquals("", synChoicePrompt.couplet.missingPhraseFa)
+
+        val synReciteSm = SherYadetNareStateMachine(
+            config = SherYadetNareRulesConfig(mode = SherYadetNareMode.PARTY_RECITE),
+            initialParticipants = twoParticipants,
+            matchSeed = seed
+        )
+        val reciteActive = synReciteSm.state.activePlayerId!!
+        val reciteJudge = twoParticipants.first { it.playerId != reciteActive }.playerId
+        val snapReciteActive = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(reciteActive.value),
+                localPlayerId = reciteActive,
+                activeSherYadetNareState = synReciteSm.state
+            )
+        )
+        val snapReciteJudge = SessionSnapshotBuilder.build(
+            SessionSnapshotInput(
+                localPeerId = PeerId(reciteJudge.value),
+                localPlayerId = reciteJudge,
+                activeSherYadetNareState = synReciteSm.state
+            )
+        )
+        assertEquals("", snapReciteActive.activeSherYadetNareState!!.currentPrompt!!.couplet.missingPhraseFa)
+        assertTrue(snapReciteJudge.activeSherYadetNareState!!.currentPrompt!!.couplet.missingPhraseFa.isNotEmpty())
     }
 }

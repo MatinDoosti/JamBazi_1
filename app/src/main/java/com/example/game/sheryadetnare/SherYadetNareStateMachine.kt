@@ -38,6 +38,7 @@ class SherYadetNareStateMachine(
     }
 
     private var _state: SherYadetNareState
+    private val appliedActionIds = LinkedHashSet<ActionId>()
 
     init {
         val sortedParticipants = initialParticipants
@@ -141,13 +142,20 @@ class SherYadetNareStateMachine(
         actionId: ActionId,
         command: SherYadetNareCommand
     ): GameTransitionOutcome {
-        return when (command) {
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("DUPLICATE_ACTION_IGNORED")
+        }
+        val outcome = when (command) {
             is SherYadetNareCommand.UseHint -> handleUseHint(command)
             is SherYadetNareCommand.SubmitChoice -> handleSubmitChoice(command)
             is SherYadetNareCommand.JudgeReciteOutcome -> handleJudgeReciteOutcome(command)
             is SherYadetNareCommand.ExpireTurnTimer -> handleExpireTurnTimer(command)
             is SherYadetNareCommand.AdvanceNextTurn -> handleAdvanceNextTurn(command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -160,6 +168,7 @@ class SherYadetNareStateMachine(
         if (existing.status == newStatus) return null
 
         val isActive = newStatus == ParticipantStatus.ACTIVE
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
         val updatedParticipants = LinkedHashMap(current.participants)
         updatedParticipants[playerId] = existing.copy(status = newStatus)
 
@@ -173,8 +182,10 @@ class SherYadetNareStateMachine(
             return GameTransitionOutcome.Applied("PARTICIPANT_STATUS_UPDATED_POST_MATCH")
         }
 
-        val activeCount = updatedParticipants.values.count { it.isActive }
-        if (activeCount < SherYadetNareConstants.MIN_PLAYERS) {
+        val nonDepartedCount = updatedParticipants.values.count {
+            it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+        }
+        if (nonDepartedCount < SherYadetNareConstants.MIN_PLAYERS) {
             _state = finalizeMatch(
                 base = current.copy(participants = updatedParticipants, players = updatedPlayers),
                 reason = SherYadetNareFinishReason.INSUFFICIENT_ACTIVE_PLAYERS,
@@ -183,18 +194,27 @@ class SherYadetNareStateMachine(
             return GameTransitionOutcome.Applied("MATCH_FINISHED_INSUFFICIENT_PLAYERS")
         }
 
-        if (!isActive && current.activePlayerId == playerId && current.phase == SherYadetNarePhase.AWAITING_ANSWER) {
+        val activeCount = updatedParticipants.values.count { it.isActive }
+        val shouldHandoff = isPermanentLeave || (!isActive && activeCount >= SherYadetNareConstants.MIN_PLAYERS)
+        if (shouldHandoff && current.activePlayerId == playerId && current.phase == SherYadetNarePhase.AWAITING_ANSWER) {
             val replacementIndex = nextActiveTurnIndex(
                 turnOrder = current.turnOrder,
                 participants = updatedParticipants,
                 startIndex = (current.activeTurnOrderIndex + 1) % current.turnOrder.size
             ) ?: return GameTransitionOutcome.Applied("PARTICIPANT_STATUS_UPDATED")
             val replacementPlayer = current.turnOrder[replacementIndex]
+            val resetStart = current.lastEventLogicalMs
             _state = current.copy(
                 participants = updatedParticipants,
                 players = updatedPlayers,
                 activeTurnOrderIndex = replacementIndex,
-                activePlayerId = replacementPlayer
+                activePlayerId = replacementPlayer,
+                usedHintThisTurn = false,
+                eliminatedOptionIndices = emptySet(),
+                revealedHintTextFa = null,
+                revealedFirstLetterFa = null,
+                turnStartedAtLogicalMs = resetStart,
+                turnDeadlineLogicalMs = resetStart + current.config.turnDurationSec * 1_000L
             )
             return GameTransitionOutcome.Applied("ACTIVE_PLAYER_HANDOFF_ON_LEAVE")
         }
@@ -322,6 +342,9 @@ class SherYadetNareStateMachine(
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
         if (!judge.isActive) {
             return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        }
+        if (cmd.judgePlayerId == current.activePlayerId) {
+            return GameTransitionOutcome.Rejected("ACTIVE_PLAYER_CANNOT_JUDGE_SELF")
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
@@ -515,8 +538,12 @@ class SherYadetNareStateMachine(
         reason: SherYadetNareFinishReason,
         endedEarly: Boolean
     ): SherYadetNareState {
+        val departedIds = base.participants.values
+            .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+            .mapTo(HashSet()) { it.playerId }
         val sortedParticipants = base.participants.values.sortedWith(
-            compareByDescending<GameParticipantSnapshot> { base.players[it.playerId]?.score ?: 0 }
+            compareBy<GameParticipantSnapshot> { it.playerId in departedIds }
+                .thenByDescending { base.players[it.playerId]?.score ?: 0 }
                 .thenByDescending { base.players[it.playerId]?.correctCount ?: 0 }
                 .thenByDescending { base.players[it.playerId]?.bestStreak ?: 0 }
                 .thenBy { it.joinOrder }
@@ -525,11 +552,11 @@ class SherYadetNareStateMachine(
 
         val standings = ArrayList<PlayerMatchStanding>(sortedParticipants.size)
         var currentRank = 1
-        var prevScore: Int? = null
+        var prevKey: Pair<Boolean, Int>? = null
         sortedParticipants.forEachIndexed { index, snap ->
             val score = base.players[snap.playerId]?.score ?: 0
-            val prev = prevScore
-            if (prev != null && score < prev) {
+            val key = (snap.playerId in departedIds) to score
+            if (prevKey != null && key != prevKey) {
                 currentRank = index + 1
             }
             standings += PlayerMatchStanding(
@@ -537,7 +564,7 @@ class SherYadetNareStateMachine(
                 totalScore = score,
                 rank = currentRank
             )
-            prevScore = score
+            prevKey = key
         }
 
         val winningPlayerIds = standings

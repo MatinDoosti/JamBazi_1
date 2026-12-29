@@ -128,7 +128,9 @@ internal class PassAndPlayTriviaRunner(
     }
 
     fun advanceRound(): Boolean {
-        val actor = sm.state.seatOrder.firstOrNull() ?: sm.state.activePlayerId
+        val actor = sm.state.alivePlayerIds.firstOrNull()
+            ?: sm.state.seatOrder.firstOrNull()
+            ?: sm.state.activePlayerId
         val outcome = sm.applyCommandForActor(
             actorPlayerId = actor,
             command = TriviaCommand.AdvanceRound(
@@ -136,11 +138,19 @@ internal class PassAndPlayTriviaRunner(
             )
         )
         onOutcome(outcome)
+        if (outcome is GameTransitionOutcome.Applied && isSoloMode) {
+            val humanEliminated = humanPlayerId?.let { sm.state.playersById[it]?.isEliminated == true } == true
+            if (humanEliminated && sm.state.phase == TriviaPhase.QUESTION_ACTIVE) {
+                flushPendingBotsForCurrentQuestion()
+            }
+        }
         return outcome is GameTransitionOutcome.Applied
     }
 
     fun timeoutCurrentQuestion(questionIndex: Int): Boolean {
-        val actor = sm.state.seatOrder.firstOrNull() ?: sm.state.activePlayerId
+        val actor = sm.state.alivePlayerIds.firstOrNull()
+            ?: sm.state.seatOrder.firstOrNull()
+            ?: sm.state.activePlayerId
         val outcome = sm.applyCommandForActor(
             actorPlayerId = actor,
             command = TriviaCommand.TimeoutRound(
@@ -162,7 +172,14 @@ internal class PassAndPlayTriviaRunner(
             offered = st.offeredCategories,
             rng = Random(st.currentQuestionIndex * 131L xor botId.value.hashCode().toLong())
         )
-        return pickCategory(chosen)
+        val ok = pickCategory(chosen)
+        if (ok && isSoloMode) {
+            val humanEliminated = humanPlayerId?.let { sm.state.playersById[it]?.isEliminated == true } == true
+            if (humanEliminated && sm.state.phase == TriviaPhase.QUESTION_ACTIVE) {
+                flushPendingBotsForCurrentQuestion()
+            }
+        }
+        return ok
     }
 
     fun flushPendingBotsForCurrentQuestion() {

@@ -119,7 +119,7 @@ object TriviaWireCodec : GameCommandCodec<TriviaCommand> {
         if (ver != schemaVersion) {
             throw PayloadEnvelopeCodecException("Unsupported Trivia wire schemaVersion: $ver")
         }
-        return when (val tag = reader.readByte()) {
+        val cmd = when (val tag = reader.readByte()) {
             TAG_SUBMIT_ANSWER -> {
                 val qIdx = reader.readInt()
                 val optIdx = reader.readByte().toInt()
@@ -160,5 +160,9 @@ object TriviaWireCodec : GameCommandCodec<TriviaCommand> {
             }
             else -> throw PayloadEnvelopeCodecException("Unknown Trivia command tag: $tag")
         }
+        if (reader.hasRemaining()) {
+            throw PayloadEnvelopeCodecException("Trailing bytes in Trivia payload: ${reader.remaining()} bytes left")
+        }
+        return cmd
     }
 }

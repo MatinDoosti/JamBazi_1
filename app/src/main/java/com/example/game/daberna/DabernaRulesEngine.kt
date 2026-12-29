@@ -3,6 +3,7 @@ package com.example.game.daberna
 import com.example.game.core.PlayerMatchStanding
 import com.example.core.util.PersianDigits
 import com.example.game.core.GameParticipantSnapshot
+import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
 import java.nio.ByteBuffer
 import kotlin.random.Random
@@ -87,11 +88,21 @@ object DabernaRulesEngine {
             return TransitionResult.Rejected("مسابقه به پایان رسیده است.")
         }
         if (state.drawPool.isEmpty()) {
-            val topWinner = state.players.maxByOrNull { it.score }?.playerId
+            val departedIds = state.participants
+                .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+                .map { it.playerId }
+                .toSet()
+            val eligiblePlayers = state.players.filter { it.playerId !in departedIds }.ifEmpty { state.players }
+            val topWinner = eligiblePlayers
+                .minWithOrNull(
+                    compareByDescending<DabernaPlayerState> { it.score }
+                        .thenBy { it.closestRemainingToDaberna() }
+                        .thenBy { it.seatIndex }
+                )?.playerId
             val finished = state.copy(
                 phase = DabernaPhase.MATCH_FINISHED,
                 winnerPlayerId = topWinner,
-                standings = buildStandings(state.players, topWinner),
+                standings = buildStandings(state.players, topWinner, departedIds),
                 lastActionEventFa = "تمام مهره‌های کیسه خارج شدند! بازی به پایان رسید.",
                 sequenceNumber = state.sequenceNumber + 1L,
                 lastEventLogicalMs = logicalMs
@@ -160,10 +171,7 @@ object DabernaRulesEngine {
         val currentMarks = player.markedSetFor(cardIndex)
         if (number in currentMarks) {
             return TransitionResult.Ok(
-                state.copy(
-                    sequenceNumber = state.sequenceNumber + 1L,
-                    lastEventLogicalMs = logicalMs
-                ),
+                state,
                 "عدد ${PersianDigits.format(number)} قبلاً علامت خورده است."
             )
         }
@@ -277,6 +285,9 @@ object DabernaRulesEngine {
         enabled: Boolean,
         logicalMs: Long
     ): TransitionResult {
+        if (state.phase == DabernaPhase.MATCH_FINISHED) {
+            return TransitionResult.Rejected("مسابقه به پایان رسیده است.")
+        }
         val updated = state.copy(
             autoDrawEnabled = enabled,
             lastActionEventFa = if (enabled) "مهره‌کشی خودکار فعال شد." else "مهره‌کشی متوقف شد.",
@@ -294,6 +305,9 @@ object DabernaRulesEngine {
         matchSeed: ByteArray,
         logicalMs: Long
     ): TransitionResult {
+        if (state.phase == DabernaPhase.MATCH_FINISHED) {
+            return TransitionResult.Rejected("مسابقه به پایان رسیده است.")
+        }
         if (state.drawnNumbers.isNotEmpty()) {
             return TransitionResult.Rejected("تغییر گونه فقط پیش از کشیدن اولین مهره مجاز است.")
         }
@@ -316,20 +330,35 @@ object DabernaRulesEngine {
 
     fun buildStandings(
         players: List<DabernaPlayerState>,
-        winnerPlayerId: PlayerId?
+        winnerPlayerId: PlayerId?,
+        departedPlayerIds: Set<PlayerId> = emptySet()
     ): List<PlayerMatchStanding> {
         val sorted = players.sortedWith(
             compareByDescending<DabernaPlayerState> { it.playerId == winnerPlayerId }
+                .thenBy { it.playerId in departedPlayerIds }
                 .thenByDescending { it.score }
                 .thenBy { it.closestRemainingToDaberna() }
                 .thenBy { it.seatIndex }
         )
-        return sorted.mapIndexed { idx, p ->
-            PlayerMatchStanding(
+        val standings = ArrayList<PlayerMatchStanding>(sorted.size)
+        var currentRank = 1
+        var prevKey: Triple<Boolean, Boolean, Pair<Int, Int>>? = null
+        sorted.forEachIndexed { idx, p ->
+            val key = Triple(
+                p.playerId == winnerPlayerId,
+                p.playerId in departedPlayerIds,
+                p.score to p.closestRemainingToDaberna()
+            )
+            if (prevKey != null && key != prevKey) {
+                currentRank = idx + 1
+            }
+            standings += PlayerMatchStanding(
                 playerId = p.playerId,
                 totalScore = p.score,
-                rank = idx + 1
+                rank = currentRank
             )
+            prevKey = key
         }
+        return standings
     }
 }

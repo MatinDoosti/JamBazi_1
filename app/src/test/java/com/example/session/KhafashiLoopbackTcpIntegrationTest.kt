@@ -241,8 +241,9 @@ class KhafashiLoopbackTcpIntegrationTest {
 
             val accusedPlayer = requireNotNull(node1.uiState.value.activeKhafashiState?.pendingMistake?.accusedPlayerId)
 
-            // Confirm mistake #1 -> restarts at step 1 with accusedPlayer
-            node1.confirmKhafashiMistake().getOrThrow()
+            // Confirm mistake #1 -> restarts at step 1 with accusedPlayer (non-accused referee)
+            val firstReferee = allNodes.first { it.localPlayerId != accusedPlayer }
+            firstReferee.confirmKhafashiMistake().getOrThrow()
             awaitCondition(description = "mistake #1 confirmed on all nodes") {
                 allNodes.all {
                     val kh = it.uiState.value.activeKhafashiState
@@ -260,7 +261,8 @@ class KhafashiLoopbackTcpIntegrationTest {
                     allNodes.all { it.uiState.value.activeKhafashiState?.phase == KhafashiPhase.MISTAKE_REVIEW }
                 }
                 val expectedSeq = node1.uiState.value.activeKhafashiState!!.turnSequenceNumber
-                node3.confirmKhafashiMistake().getOrThrow()
+                val referee = allNodes.first { it.localPlayerId != accusedPlayer }
+                referee.confirmKhafashiMistake().getOrThrow()
                 if (m < 3) {
                     awaitCondition(description = "mistake #$m confirmed on all nodes") {
                         allNodes.all {

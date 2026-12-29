@@ -79,9 +79,9 @@ internal class PassAndPlaySherYadetNareRunner(
     fun judgeRecite(outcome: ReciteJudgeOutcome, nowLogicalMs: Long) {
         val st = sm.state
         if (st.phase != SherYadetNarePhase.AWAITING_ANSWER) return
-        val judge = orderedPlayerIds.firstOrNull { it != st.activePlayerId }
-            ?: st.activePlayerId
-            ?: return
+        val judge = orderedPlayerIds.firstOrNull {
+            it != st.activePlayerId && st.players[it]?.isActive == true
+        } ?: return
         apply(
             SherYadetNareCommand.JudgeReciteOutcome(
                 judgePlayerId = judge,
@@ -111,7 +111,9 @@ internal class PassAndPlaySherYadetNareRunner(
     fun advanceNextTurn(nowLogicalMs: Long) {
         val st = sm.state
         if (st.phase != SherYadetNarePhase.TURN_REVEAL) return
-        val actor = st.activePlayerId ?: orderedPlayerIds.firstOrNull() ?: return
+        val actor = st.activePlayerId?.takeIf { st.players[it]?.isActive == true }
+            ?: orderedPlayerIds.firstOrNull { st.players[it]?.isActive == true }
+            ?: return
         apply(
             SherYadetNareCommand.AdvanceNextTurn(
                 actorPlayerId = actor,

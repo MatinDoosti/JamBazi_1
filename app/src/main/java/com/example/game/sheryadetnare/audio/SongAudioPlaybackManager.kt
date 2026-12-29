@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -53,6 +54,7 @@ class SongAudioPlaybackManager(
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val generation = AtomicLong(0L)
+    private val isReleased = AtomicBoolean(false)
 
     @Volatile
     private var mediaPlayer: MediaPlayer? = null
@@ -79,6 +81,7 @@ class SongAudioPlaybackManager(
         cutoffMs: Long?,
         stopAtCutoff: Boolean = true
     ) {
+        if (isReleased.get()) return
         val gen = generation.incrementAndGet()
         activePrepJob?.cancel()
         cutoffWatcherJob?.cancel()
@@ -163,6 +166,7 @@ class SongAudioPlaybackManager(
     }
 
     fun pause() {
+        if (isReleased.get()) return
         val gen = generation.incrementAndGet()
         activePrepJob?.cancel()
         cutoffWatcherJob?.cancel()
@@ -192,6 +196,7 @@ class SongAudioPlaybackManager(
     }
 
     fun release() {
+        if (!isReleased.compareAndSet(false, true)) return
         generation.incrementAndGet()
         activePrepJob?.cancel()
         cutoffWatcherJob?.cancel()
@@ -201,10 +206,13 @@ class SongAudioPlaybackManager(
         seekFallbackJob = null
         activeCutoffMs = null
         notifyCutoffEnabled = false
-        notifyBuffering(false, "")
+        mainHandler.removeCallbacksAndMessages(null)
+        ioScope.cancel()
 
         mediaScope.launch {
             releaseCurrentLocked()
+        }.invokeOnCompletion {
+            mediaScope.cancel()
         }
     }
 
@@ -507,19 +515,23 @@ class SongAudioPlaybackManager(
     }
 
     private fun notifyProgress(positionMs: Long, durationMs: Long, isPlaying: Boolean) {
-        mainHandler.post { onProgress(positionMs, durationMs, isPlaying) }
+        if (isReleased.get()) return
+        mainHandler.post { if (!isReleased.get()) onProgress(positionMs, durationMs, isPlaying) }
     }
 
     private fun notifyCutoffReached() {
-        mainHandler.post { onCutoffReached() }
+        if (isReleased.get()) return
+        mainHandler.post { if (!isReleased.get()) onCutoffReached() }
     }
 
     private fun notifyError(messageFa: String) {
-        mainHandler.post { onError(messageFa) }
+        if (isReleased.get()) return
+        mainHandler.post { if (!isReleased.get()) onError(messageFa) }
     }
 
     private fun notifyBuffering(isBuffering: Boolean, messageFa: String) {
-        mainHandler.post { onBufferingChanged(isBuffering, messageFa) }
+        if (isReleased.get()) return
+        mainHandler.post { if (!isReleased.get()) onBufferingChanged(isBuffering, messageFa) }
     }
 
     companion object {
@@ -538,6 +550,16 @@ class SongAudioPlaybackManager(
         fun getCacheDir(context: Context): File =
             File(context.applicationContext.cacheDir, CACHE_DIR_NAME).apply { mkdirs() }
 
+        internal fun isAllowedDownloadUrl(url: String): Boolean {
+            return try {
+                val parsed = URL(url.trim())
+                val protocol = parsed.protocol.lowercase(Locale.US)
+                (protocol == "http" || protocol == "https") && !parsed.host.isNullOrBlank()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
         /**
          * دانلود ناهمگام فایل صوتی آنلاین به `context.cacheDir/song_quiz_cache/` با پشتیبانی از لغو،
          * جلوگیری از فایل ناقص و پاک‌سازی خودکار کش قدیمی.
@@ -545,7 +567,7 @@ class SongAudioPlaybackManager(
         suspend fun downloadToCacheIfNeeded(context: Context, track: SongTrackItem): File? {
             if (track.sourceType != SongSourceType.ONLINE_PREVIEW) return null
             val urlStr = track.audioUriOrUrl.trim()
-            if (urlStr.isEmpty()) return null
+            if (!isAllowedDownloadUrl(urlStr)) return null
             return withContext(Dispatchers.IO) {
                 val cacheDir = getCacheDir(context)
                 val targetFile = File(cacheDir, buildCacheFileName(urlStr))
@@ -578,12 +600,14 @@ class SongAudioPlaybackManager(
             cacheDir: File,
             targetFile: File
         ): File? {
+            if (!isAllowedDownloadUrl(initialUrl)) return null
             var currentUrl = initialUrl
             var connection: HttpURLConnection? = null
             val tmpFile = File(cacheDir, "${targetFile.name}.${System.nanoTime()}.tmp")
             return try {
                 repeat(MAX_REDIRECTS) {
                     currentCoroutineContext().ensureActive()
+                    if (!isAllowedDownloadUrl(currentUrl)) return null
                     val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = CONNECT_TIMEOUT_MS
@@ -594,12 +618,15 @@ class SongAudioPlaybackManager(
                     }
                     connection = conn
                     val code = conn.responseCode
+                    currentCoroutineContext().ensureActive()
                     if (code in 300..399) {
                         val location = conn.getHeaderField("Location")?.trim()
                         conn.disconnect()
                         connection = null
                         if (location.isNullOrEmpty()) return null
-                        currentUrl = URL(URL(currentUrl), location).toString()
+                        val resolved = URL(URL(currentUrl), location).toString()
+                        if (!isAllowedDownloadUrl(resolved)) return null
+                        currentUrl = resolved
                     } else if (code in 200..299) {
                         val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
                         if (contentType.contains("text/html")) {

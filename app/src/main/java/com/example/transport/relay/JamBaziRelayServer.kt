@@ -132,11 +132,15 @@ class JamBaziRelayServer(
         acceptJob?.cancel()
         acceptJob = null
 
-        val roomSnapshot = rooms.values.toList()
+        val roomSnapshot = ArrayList<RelayRoom>(rooms.size).also { out ->
+            for (room in rooms.values) out.add(room)
+        }
         rooms.clear()
         roomSnapshot.forEach { it.guests.clear() }
 
-        val clientsSnapshot = allClients.toList()
+        val clientsSnapshot = ArrayList<ClientConnection>(allClients.size).also { out ->
+            for (client in allClients) out.add(client)
+        }
         allClients.clear()
         clientsPerIp.clear()
         totalClientsCount.set(0)

@@ -6,6 +6,7 @@ import com.example.game.daberna.DabernaCommand
 import com.example.game.daberna.DabernaMatchState
 import com.example.game.daberna.DabernaPhase
 import com.example.game.daberna.DabernaWireCodec
+import com.example.governance.ParticipantStatus
 import com.example.governance.PlayerId
 import com.example.governance.RoomId
 import com.example.governance.RoomPhase
@@ -53,7 +54,12 @@ internal class DabernaLifecycleDriver(
 
         // ۱) بررسی تصمیم ربات‌ها (مهره‌گذاری یا ادعای تک‌خط/دوخط/دبرنا)
         if (state.phase == DabernaPhase.PLAYING) {
+            val departedIds = state.participants
+                .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+                .map { it.playerId }
+                .toSet()
             for (player in state.players) {
+                if (player.playerId in departedIds) continue
                 if (!BotPlayerCatalog.isBotPlayerId(player.playerId)) continue
                 val botKey = "db-bot:$matchKey:${player.playerId.value}:s${state.sequenceNumber}"
                 val cmd = DabernaBotAi.chooseNextAction(
@@ -89,7 +95,9 @@ internal class DabernaLifecycleDriver(
             val drawKey = "db-draw:$matchKey:d${state.drawnNumbers.size}"
             val interval = if (state.drawnNumbers.isEmpty()) 600L else DabernaBotAi.drawIntervalMs(speed)
             if (!botCoordinator.isTurnReady(drawKey, nowMs) { interval }) return
-            val leaderActor = state.participants.firstOrNull()?.playerId ?: return
+            val leaderActor = state.participants.firstOrNull {
+                it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+            }?.playerId ?: return
             val actionId = ActionId(
                 "db-draw-${roomId.value}-m$completedMatchCount-d${state.drawnNumbers.size}-actor:${leaderActor.value}|"
             )

@@ -225,7 +225,8 @@ data class TriviaQuestion(
 ) {
     init {
         require(options.size == 4) { "Question $id must have exactly 4 options" }
-        require(correctIndex in 0..3) { "Question $id correctIndex out of range: $correctIndex" }
+        // -1 represents a viewer-redacted answer in TriviaMatchState.redactedForViewer.
+        require(correctIndex in -1..3) { "Question $id correctIndex out of range: $correctIndex" }
     }
 }
 
@@ -359,11 +360,17 @@ data class TriviaMatchState(
         get() = seatOrder.mapNotNull { playersById[it] }
 
     val alivePlayerIds: List<PlayerId>
-        get() = seatOrder.filter { playersById[it]?.isEliminated != true }
+        get() {
+            val departedIds = participants
+                .filter { it.status == com.example.governance.ParticipantStatus.LEFT || it.status == com.example.governance.ParticipantStatus.KICKED }
+                .map { it.playerId }
+                .toSet()
+            return seatOrder.filter { it !in departedIds && playersById[it]?.isEliminated != true }
+        }
 
     /**
-     * نمای سانسورشده امن برای شبکه محلی: پاسخ‌های سایر بازیکنان تا فاز `ANSWER_REVEAL`
-     * مخفی می‌مانند تا هیچ بازیکنی نتواند از روی پاسخ دیگران تقلب کند!
+     * نمای سانسورشده امن برای شبکه محلی: پاسخ‌های سایر بازیکنان و پاسخ صحیح/نکته جالب
+     * تا فاز `ANSWER_REVEAL` مخفی می‌مانند تا هیچ بازیکنی نتواند تقلب کند!
      */
     fun redactedForViewer(viewerPlayerId: PlayerId?): TriviaMatchState {
         if (phase != TriviaPhase.QUESTION_ACTIVE) return this
@@ -377,7 +384,9 @@ data class TriviaMatchState(
         } else {
             emptyMap()
         }
+        val maskedQuestion = currentQuestion?.copy(correctIndex = -1, funFact = "")
         return copy(
+            currentQuestion = maskedQuestion,
             currentAnswers = maskedAnswers,
             eliminatedOptionIndicesByPlayer = maskedEliminated,
             submittedPlayerIds = submittedPlayerIds.ifEmpty { currentAnswers.keys }

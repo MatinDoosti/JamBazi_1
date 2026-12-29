@@ -30,6 +30,9 @@ class YogiStateMachine(
     override val gameId: String = YogiConstants.GAME_ID
 
     private var _state: YogiMatchState
+    private val appliedActionIds = LinkedHashSet<ActionId>()
+    private val sharedTieVotes = LinkedHashSet<PlayerId>()
+    private var pausedPoseElapsedMs: Long? = null
 
     init {
         val sortedParticipants = initialParticipants
@@ -119,7 +122,10 @@ class YogiStateMachine(
         actionId: ActionId,
         command: YogiCommand
     ): GameTransitionOutcome {
-        return when (command) {
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("DUPLICATE_ACTION_IGNORED")
+        }
+        val outcome = when (command) {
             is YogiCommand.DrawConstraintCard -> handleDrawConstraintCard(command)
             is YogiCommand.ConfirmPoseAdopted -> handleConfirmPoseAdopted(command)
             is YogiCommand.ForfeitPose -> handleForfeitPose(command)
@@ -127,8 +133,12 @@ class YogiStateMachine(
             is YogiCommand.ReportViolation -> handleReportViolation(command)
             is YogiCommand.ConfirmViolation -> handleConfirmViolation(command)
             is YogiCommand.DismissViolation -> handleDismissViolation(command)
-            is YogiCommand.DeclareSharedTieVictory -> handleDeclareSharedTieVictory(command)
+            is YogiCommand.DeclareSharedTieVictory -> handleDeclareSharedTieVictory(context, command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -158,21 +168,34 @@ class YogiStateMachine(
             if (playerId !in updatedEliminatedOrder) {
                 updatedEliminatedOrder += playerId
             }
+            sharedTieVotes.remove(playerId)
         }
 
+        val nonDepartedCount = updatedParticipants.values.count {
+            it.status != ParticipantStatus.LEFT && it.status != ParticipantStatus.KICKED
+        }
+        val nonDepartedLiving = current.turnOrder.filter { pid ->
+            val status = updatedParticipants[pid]?.status
+            status != null &&
+                status != ParticipantStatus.LEFT &&
+                status != ParticipantStatus.KICKED &&
+                (updatedLives[pid] ?: 0) > 0 &&
+                pid !in updatedEliminatedOrder
+        }
         val activeLiving = current.turnOrder.filter { pid ->
             updatedParticipants[pid]?.isActive == true &&
                 (updatedLives[pid] ?: 0) > 0 &&
                 pid !in updatedEliminatedOrder
         }
 
-        val activeCount = updatedParticipants.values.count { it.isActive }
-        if (activeCount < YogiConstants.MIN_PLAYERS || activeLiving.size <= 1) {
-            val finishReason = if (activeLiving.size == 1 && activeCount >= YogiConstants.MIN_PLAYERS) {
+        if (nonDepartedCount < YogiConstants.MIN_PLAYERS || nonDepartedLiving.size <= 1) {
+            val finishReason = if (nonDepartedLiving.size == 1 && nonDepartedCount >= YogiConstants.MIN_PLAYERS) {
                 YogiFinishReason.LAST_SURVIVOR
             } else {
                 YogiFinishReason.INSUFFICIENT_ACTIVE_PLAYERS
             }
+            sharedTieVotes.clear()
+            pausedPoseElapsedMs = null
             _state = current.copy(
                 phase = YogiPhase.MATCH_FINISHED,
                 participants = updatedParticipants,
@@ -195,11 +218,13 @@ class YogiStateMachine(
             return GameTransitionOutcome.Applied("MATCH_FINISHED_ON_PARTICIPANT_LEAVE")
         }
 
+        val shouldHandoff = isPermanentExit || (newStatus != ParticipantStatus.ACTIVE && activeLiving.size >= 2)
         val targetLeftDuringReview = current.phase == YogiPhase.VIOLATION_REVIEW &&
             current.pendingViolation?.targetPlayerId == playerId &&
-            newStatus != ParticipantStatus.ACTIVE
+            shouldHandoff
 
         if (targetLeftDuringReview) {
+            pausedPoseElapsedMs = null
             val nextPlayer = nextLivingActivePlayerAfter(current.turnOrder, updatedParticipants, updatedLives, updatedEliminatedOrder, playerId)
             val resumePhase = if (current.deckRemaining.isEmpty()) YogiPhase.SUDDEN_DEATH_HOLD else YogiPhase.TURN_DRAW
             _state = current.copy(
@@ -217,7 +242,8 @@ class YogiStateMachine(
             return GameTransitionOutcome.Applied("VIOLATION_CLEARED_ON_TARGET_LEAVE")
         }
 
-        if (current.currentTurnPlayerId == playerId && newStatus != ParticipantStatus.ACTIVE) {
+        if (current.currentTurnPlayerId == playerId && shouldHandoff) {
+            pausedPoseElapsedMs = null
             val nextPlayer = nextLivingActivePlayerAfter(current.turnOrder, updatedParticipants, updatedLives, updatedEliminatedOrder, playerId)
             val nextPhase = when {
                 current.phase == YogiPhase.SUDDEN_DEATH_HOLD -> YogiPhase.SUDDEN_DEATH_HOLD
@@ -400,6 +426,7 @@ class YogiStateMachine(
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
+        pausedPoseElapsedMs = current.phaseStartedAtLogicalMs?.let { (effectiveNow - it).coerceAtLeast(0L) }
         _state = current.copy(
             phase = YogiPhase.VIOLATION_REVIEW,
             pendingViolation = YogiPendingViolation(
@@ -435,6 +462,7 @@ class YogiStateMachine(
             ?: return GameTransitionOutcome.Rejected("NO_ACTIVE_TURN_PLAYER")
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
+        pausedPoseElapsedMs = null
         _state = current.copy(
             phase = YogiPhase.VIOLATION_REVIEW,
             pendingViolation = YogiPendingViolation(
@@ -461,8 +489,11 @@ class YogiStateMachine(
         }
         val reporter = current.participants[cmd.reporterPlayerId]
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_REPORTER")
-        if (!reporter.isActive) {
-            return GameTransitionOutcome.Rejected("REPORTER_NOT_ACTIVE")
+        if (!reporter.isActive || current.isPlayerEliminated(cmd.reporterPlayerId)) {
+            return GameTransitionOutcome.Rejected("REPORTER_NOT_LIVING_ACTIVE")
+        }
+        if (cmd.reporterPlayerId == cmd.targetPlayerId) {
+            return GameTransitionOutcome.Rejected("CANNOT_SELF_REPORT")
         }
         val target = current.participants[cmd.targetPlayerId]
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_TARGET")
@@ -474,6 +505,11 @@ class YogiStateMachine(
         }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
+        pausedPoseElapsedMs = if (current.phase == YogiPhase.POSE_ADOPT) {
+            current.phaseStartedAtLogicalMs?.let { (effectiveNow - it).coerceAtLeast(0L) }
+        } else {
+            null
+        }
         _state = current.copy(
             phase = YogiPhase.VIOLATION_REVIEW,
             pendingViolation = YogiPendingViolation(
@@ -497,14 +533,15 @@ class YogiStateMachine(
         }
         val actor = current.participants[cmd.actorPlayerId]
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
-        if (!actor.isActive) {
-            return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        if (!actor.isActive || current.isPlayerEliminated(cmd.actorPlayerId)) {
+            return GameTransitionOutcome.Rejected("PLAYER_NOT_LIVING_ACTIVE")
         }
         if (cmd.expectedTurnSeq != current.turnSequenceNumber) {
             return GameTransitionOutcome.Rejected("STALE_VIOLATION_DECISION")
         }
         val pending = current.pendingViolation
             ?: return GameTransitionOutcome.Rejected("NO_PENDING_VIOLATION")
+        pausedPoseElapsedMs = null
 
         val target = pending.targetPlayerId
         val updatedLives = LinkedHashMap(current.livesRemainingByPlayer)
@@ -687,28 +724,42 @@ class YogiStateMachine(
         }
         val actor = current.participants[cmd.actorPlayerId]
             ?: return GameTransitionOutcome.Rejected("UNKNOWN_PLAYER")
-        if (!actor.isActive) {
-            return GameTransitionOutcome.Rejected("PLAYER_NOT_ACTIVE")
+        if (!actor.isActive || current.isPlayerEliminated(cmd.actorPlayerId)) {
+            return GameTransitionOutcome.Rejected("PLAYER_NOT_LIVING_ACTIVE")
         }
         if (cmd.expectedTurnSeq != current.turnSequenceNumber) {
             return GameTransitionOutcome.Rejected("STALE_VIOLATION_DECISION")
         }
         val pending = current.pendingViolation
             ?: return GameTransitionOutcome.Rejected("NO_PENDING_VIOLATION")
+        if (pending.targetPlayerId == cmd.actorPlayerId) {
+            return GameTransitionOutcome.Rejected("TARGET_CANNOT_DISMISS_SELF")
+        }
 
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
         val resumePhase = pending.returnPhase
+        val savedElapsed = pausedPoseElapsedMs
+        pausedPoseElapsedMs = null
+        val resumedStartMs = when {
+            resumePhase != YogiPhase.POSE_ADOPT -> null
+            pending.reason == YogiViolationReason.TIMER_EXPIRED -> effectiveNow
+            savedElapsed != null -> (effectiveNow - savedElapsed).coerceAtLeast(0L)
+            else -> effectiveNow
+        }
         _state = current.copy(
             phase = resumePhase,
             pendingViolation = null,
             turnSequenceNumber = current.turnSequenceNumber + 1L,
-            phaseStartedAtLogicalMs = if (resumePhase == YogiPhase.POSE_ADOPT) effectiveNow else null,
+            phaseStartedAtLogicalMs = resumedStartMs,
             lastEventLogicalMs = effectiveNow
         )
         return GameTransitionOutcome.Applied("VIOLATION_DISMISSED")
     }
 
-    private fun handleDeclareSharedTieVictory(cmd: YogiCommand.DeclareSharedTieVictory): GameTransitionOutcome {
+    private fun handleDeclareSharedTieVictory(
+        context: GameSessionContext,
+        cmd: YogiCommand.DeclareSharedTieVictory
+    ): GameTransitionOutcome {
         val current = _state
         if (current.phase != YogiPhase.SUDDEN_DEATH_HOLD) {
             return GameTransitionOutcome.Rejected("NOT_IN_SUDDEN_DEATH_HOLD")
@@ -722,6 +773,25 @@ class YogiStateMachine(
             return GameTransitionOutcome.Rejected("STALE_TURN_SEQUENCE")
         }
 
+        val hostId = context.humanHostPlayerId
+        if (hostId != null) {
+            if (cmd.actorPlayerId != hostId) {
+                return GameTransitionOutcome.Rejected("ONLY_HOST_CAN_DECLARE_SHARED_VICTORY")
+            }
+        } else {
+            val livingActive = current.turnOrder.filter { pid ->
+                current.participants[pid]?.isActive == true &&
+                    (current.livesRemainingByPlayer[pid] ?: 0) > 0 &&
+                    pid !in current.eliminatedOrder
+            }.toSet()
+            sharedTieVotes.add(cmd.actorPlayerId)
+            if (!sharedTieVotes.containsAll(livingActive)) {
+                return GameTransitionOutcome.Applied("SHARED_VICTORY_VOTE_RECORDED")
+            }
+        }
+
+        sharedTieVotes.clear()
+        pausedPoseElapsedMs = null
         val effectiveNow = maxOf(current.lastEventLogicalMs, cmd.nowLogicalMs)
         val standings = computeStandings(
             participants = current.participants,
@@ -821,7 +891,9 @@ class YogiStateMachine(
             turnsSurvivedByPlayer: Map<PlayerId, Int>
         ): List<PlayerMatchStanding> {
             fun survivalTier(pid: PlayerId): Int {
-                val isLiving = participants[pid]?.isActive == true &&
+                val status = participants[pid]?.status
+                val isDeparted = status == ParticipantStatus.LEFT || status == ParticipantStatus.KICKED
+                val isLiving = status != null && !isDeparted &&
                     (livesRemainingByPlayer[pid] ?: 0) > 0 &&
                     pid !in eliminatedOrder
                 if (isLiving) return Int.MAX_VALUE

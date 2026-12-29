@@ -140,17 +140,20 @@ class SongGuessGameController(
             .mapIndexed { idx, name -> SongQuizPlayerScore(id = "p_$idx", displayName = name) }
             .toMutableList()
 
-    private val orderedDeck: MutableList<SongTrackItem> = buildDeck().toMutableList()
-    private val plannedTotalRounds: Int = maxRounds.coerceIn(1, max(1, orderedDeck.size))
+    private val orderedDeck: MutableList<SongTrackItem>
+    private val plannedTotalRounds: Int
     private val completedRounds = mutableListOf<SongQuizRound>()
 
     private var roundIndex = 0
     private var activePlayerIndex = 0
     private var phase: SongQuizPhase = SongQuizPhase.PLAYING_CLIP
-    private var currentRound: SongQuizRound = buildRound(roundIndex)
+    private var currentRound: SongQuizRound
 
     init {
         require(trackPool.isNotEmpty()) { "trackPool must not be empty" }
+        orderedDeck = buildDeck().toMutableList()
+        plannedTotalRounds = maxRounds.coerceIn(1, max(1, orderedDeck.size))
+        currentRound = buildRound(0)
     }
 
     val state: SongQuizState
@@ -259,7 +262,7 @@ class SongGuessGameController(
      */
     fun nudgeCutoffMs(deltaMs: Long) {
         if (phase == SongQuizPhase.FINISHED) return
-        val maxCutoff = max(MIN_CUTOFF_MS + 1_000L, currentRound.analysis.durationMs - 1_000L)
+        val maxCutoff = max(MIN_CUTOFF_MS, currentRound.analysis.durationMs - 1_000L)
         val newCutoff = (currentRound.cutoffMs + deltaMs).coerceIn(MIN_CUTOFF_MS, maxCutoff)
         val newStart = when (currentRound.challengeMode) {
             SongChallengeMode.INTRO_FIRST_LINE -> 0L
@@ -268,7 +271,7 @@ class SongGuessGameController(
             SongChallengeMode.GUESS_TITLE,
             SongChallengeMode.MIXED -> {
                 val desiredStart = max(0L, newCutoff - HIGHLIGHT_CLIP_DURATION_MS)
-                min(desiredStart, max(0L, newCutoff - 3_000L))
+                min(desiredStart, max(0L, newCutoff - 1_000L))
             }
         }
         val actualDelta = newCutoff - currentRound.cutoffMs
@@ -332,19 +335,24 @@ class SongGuessGameController(
     fun judgeAwardPointTo(playerIndex: Int) {
         if (phase == SongQuizPhase.FINISHED) return
         if (playerIndex !in players.indices) return
-        val alreadyAwarded = currentRound.awardedPlayerId != null
-        if (alreadyAwarded) return
+        if (currentRound.awardedPlayerId != null || currentRound.selectedOptionIndex != null) return
 
         val winner = players[playerIndex]
         val newStreak = winner.streak + 1
         val bonus = if (newStreak >= 2) STREAK_BONUS else 0
         val awarded = BASE_POINTS + bonus
 
-        players[playerIndex] = winner.copy(
-            score = winner.score + awarded,
-            correctCount = winner.correctCount + 1,
-            streak = newStreak
-        )
+        for (i in players.indices) {
+            if (i == playerIndex) {
+                players[i] = winner.copy(
+                    score = winner.score + awarded,
+                    correctCount = winner.correctCount + 1,
+                    streak = newStreak
+                )
+            } else if (players[i].streak != 0) {
+                players[i] = players[i].copy(streak = 0)
+            }
+        }
         currentRound = currentRound.copy(
             answeredCorrectly = true,
             awardedPlayerId = winner.id,

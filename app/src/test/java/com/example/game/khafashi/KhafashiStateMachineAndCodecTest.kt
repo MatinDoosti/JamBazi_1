@@ -316,12 +316,13 @@ class KhafashiStateMachineAndCodecTest {
         assertTrue(expectation is KhafashiStepExpectation.MissionRule)
         assertEquals(rule1.mission, (expectation as KhafashiStepExpectation.MissionRule).mission)
 
-        // Dismiss -> resumes at same step with no penalty added
+        // Dismiss -> resumes at same step with no penalty added (use a non-accused judge)
+        val timeoutJudge = listOf(p1, p2, p3).first { it != sm.state.pendingMistake?.accusedPlayerId }
         assertTrue(
             sm.applyCommand(
                 ctx,
                 ActionId("dismiss"),
-                KhafashiCommand.DismissMistake(p1, sm.state.turnSequenceNumber, timeoutAt + 200L)
+                KhafashiCommand.DismissMistake(timeoutJudge, sm.state.turnSequenceNumber, timeoutAt + 200L)
             ) is GameTransitionOutcome.Applied
         )
         assertEquals(KhafashiPhase.COUNTING, sm.state.phase)
@@ -402,6 +403,8 @@ class KhafashiStateMachineAndCodecTest {
 
         val secondTurn = requireNotNull(sm.state.currentTurnPlayerId)
         sm.onParticipantStatusChanged(ctx, secondTurn, ParticipantStatus.DISCONNECTED)
+        assertFalse(sm.isMatchFinished)
+        sm.onParticipantStatusChanged(ctx, secondTurn, ParticipantStatus.KICKED)
         assertTrue(sm.isMatchFinished)
         assertEquals(KhafashiFinishReason.INSUFFICIENT_ACTIVE_PLAYERS, sm.state.finishReason)
 

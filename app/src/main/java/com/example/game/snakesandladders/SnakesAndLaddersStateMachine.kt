@@ -32,6 +32,7 @@ class SnakesAndLaddersStateMachine(
     override val gameId: String = SnakesAndLaddersConstants.GAME_ID
 
     private var _state: SnakesAndLaddersState
+    private val appliedActionIds = LinkedHashSet<ActionId>()
 
     init {
         val sortedParticipants = initialParticipants
@@ -85,10 +86,17 @@ class SnakesAndLaddersStateMachine(
         actionId: ActionId,
         command: SnakesAndLaddersCommand
     ): GameTransitionOutcome {
-        return when (command) {
+        if (!appliedActionIds.add(actionId)) {
+            return GameTransitionOutcome.Applied("SL_DUPLICATE_ACTION_IGNORED")
+        }
+        val outcome = when (command) {
             is SnakesAndLaddersCommand.RollDice -> handleRollDice(command)
             is SnakesAndLaddersCommand.ChooseSwapTarget -> handleChooseSwapTarget(command)
         }
+        if (outcome is GameTransitionOutcome.Rejected) {
+            appliedActionIds.remove(actionId)
+        }
+        return outcome
     }
 
     override fun onParticipantStatusChanged(
@@ -100,20 +108,24 @@ class SnakesAndLaddersStateMachine(
         val existing = current.participants[playerId] ?: return null
         if (existing.status == newStatus) return null
 
+        val isPermanentLeave = newStatus == ParticipantStatus.LEFT || newStatus == ParticipantStatus.KICKED
         val updatedParticipants = LinkedHashMap(current.participants)
         updatedParticipants[playerId] = existing.copy(status = newStatus)
         val updatedPlayers = current.players.map { p ->
             if (p.playerId == playerId) p.copy(isActive = newStatus == ParticipantStatus.ACTIVE) else p
         }
+        val departedIds = updatedParticipants.values
+            .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+            .mapTo(HashSet()) { it.playerId }
 
         if (current.phase == SnakesAndLaddersPhase.MATCH_FINISHED) {
             _state = current.copy(players = updatedPlayers, participants = updatedParticipants)
             return GameTransitionOutcome.Applied("SL_PARTICIPANT_UPDATED_POST_MATCH")
         }
 
-        val activeCount = updatedPlayers.count { it.isActive }
-        if (activeCount < SnakesAndLaddersConstants.MIN_PLAYERS) {
-            val standings = computeStandings(updatedPlayers, current.winnerPlayerId)
+        val nonDepartedCount = updatedParticipants.size - departedIds.size
+        if (nonDepartedCount < SnakesAndLaddersConstants.MIN_PLAYERS) {
+            val standings = computeStandings(updatedPlayers, current.winnerPlayerId, departedIds)
             _state = current.copy(
                 players = updatedPlayers,
                 participants = updatedParticipants,
@@ -126,13 +138,16 @@ class SnakesAndLaddersStateMachine(
             return GameTransitionOutcome.Applied("SL_FINISHED_INSUFFICIENT_PLAYERS")
         }
 
-        if (current.activePlayer?.playerId == playerId && newStatus != ParticipantStatus.ACTIVE) {
+        val activeCount = updatedPlayers.count { it.isActive }
+        if (current.activePlayer?.playerId == playerId &&
+            (isPermanentLeave || (newStatus != ParticipantStatus.ACTIVE && activeCount >= SnakesAndLaddersConstants.MIN_PLAYERS))
+        ) {
             val (nextSeat, afterFreezePlayers, skippedEvents) = advanceToNextPlayableSeat(
                 players = updatedPlayers,
                 fromSeatIndex = current.activeSeatIndex,
                 lastDiceValue = current.lastDiceValue ?: 0
             )
-            val standings = computeStandings(afterFreezePlayers, winnerId = null)
+            val standings = computeStandings(afterFreezePlayers, winnerId = null, departedPlayerIds = departedIds)
             _state = current.copy(
                 players = afterFreezePlayers,
                 participants = updatedParticipants,
@@ -157,7 +172,10 @@ class SnakesAndLaddersStateMachine(
         if (current.phase == SnakesAndLaddersPhase.MATCH_FINISHED) {
             return GameTransitionOutcome.Rejected("SL_ALREADY_FINISHED")
         }
-        val standings = computeStandings(current.players, current.winnerPlayerId)
+        val departedIds = current.participants.values
+            .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+            .mapTo(HashSet()) { it.playerId }
+        val standings = computeStandings(current.players, current.winnerPlayerId, departedIds)
         _state = current.copy(
             phase = SnakesAndLaddersPhase.MATCH_FINISHED,
             winnerPlayerId = standings.firstOrNull()?.playerId,
@@ -293,13 +311,14 @@ class SnakesAndLaddersStateMachine(
                     won = true
                 )
             )
-            val standings = computeStandings(updatedPlayers, winnerId = actor.playerId)
+            val standings = computeStandings(updatedPlayers, winnerId = actor.playerId, departedPlayerIds = departedIds(current))
             _state = current.copy(
                 players = updatedPlayers,
                 phase = SnakesAndLaddersPhase.MATCH_FINISHED,
                 consecutiveSixes = 0,
                 lastDiceValue = dice,
                 lastEvent = winEvent,
+                turnNumber = current.turnNumber + 1,
                 eventHistory = appendEvents(current.eventHistory, listOf(winEvent)),
                 winnerPlayerId = actor.playerId,
                 rankedPlayerIds = standings.map { it.playerId },
@@ -311,6 +330,8 @@ class SnakesAndLaddersStateMachine(
         }
 
         // 5. Special tile resolution (PARTY_CHALLENGE only)
+        val rolledSix = dice == 6
+        val extraTurnFromSix = rules.extraTurnOnSix && rolledSix
         val activeSpecial = if (climbedLadder == null && bittenBySnake == null && !bouncedBack && finalPos != fromPos) {
             SnakesAndLaddersBoard.specialTileAt(finalPos, rules.mode)
         } else {
@@ -327,8 +348,8 @@ class SnakesAndLaddersStateMachine(
                 grantsBonusRollFromTile = true
             }
             SnakesAndLaddersSpecialTile.FREEZE_TURN -> {
-                // Only apply freeze if at least one other active opponent exists
-                if (current.players.count { it.isActive } > 1) {
+                // Rolling 6 + landing on FREEZE_TURN forfeits the bonus roll cleanly once instead of double-penalizing.
+                if (!extraTurnFromSix && current.players.count { it.isActive } > 1) {
                     frozenTurns += 1
                 }
             }
@@ -353,8 +374,6 @@ class SnakesAndLaddersStateMachine(
             rollCount = actor.rollCount + 1
         )
         val updatedPlayers = replacePlayer(current.players, updatedActor)
-        val rolledSix = dice == 6
-        val extraTurnFromSix = rules.extraTurnOnSix && rolledSix
         val nextConsecutiveSixes = if (rolledSix) current.consecutiveSixes + 1 else 0
         val extraTurnGranted = !entersSwapChoice && activeSpecial != SnakesAndLaddersSpecialTile.FREEZE_TURN &&
             (extraTurnFromSix || grantsBonusRollFromTile)
@@ -635,20 +654,38 @@ class SnakesAndLaddersStateMachine(
             }
         }
 
+        private fun departedIds(state: SnakesAndLaddersState): Set<PlayerId> =
+            state.participants.values
+                .filter { it.status == ParticipantStatus.LEFT || it.status == ParticipantStatus.KICKED }
+                .mapTo(HashSet()) { it.playerId }
+
         fun computeStandings(
             players: List<SnakesAndLaddersPlayerState>,
-            winnerId: PlayerId?
+            winnerId: PlayerId?,
+            departedPlayerIds: Set<PlayerId> = emptySet()
         ): List<PlayerMatchStanding> {
             val sorted = players.sortedWith(
                 compareByDescending<SnakesAndLaddersPlayerState> { it.playerId == winnerId }
+                    .thenBy { it.playerId in departedPlayerIds }
                     .thenByDescending { it.position }
                     .thenByDescending { it.laddersClimbed }
                     .thenBy { it.seatIndex }
             )
+            var currentRank = 1
+            var prevKey: Triple<Boolean, Boolean, Pair<Int, Int>>? = null
             return sorted.mapIndexed { index, p ->
+                val key = Triple(
+                    p.playerId == winnerId,
+                    p.playerId in departedPlayerIds,
+                    p.position to p.laddersClimbed
+                )
+                if (prevKey != null && key != prevKey) {
+                    currentRank = index + 1
+                }
+                prevKey = key
                 PlayerMatchStanding(
                     playerId = p.playerId,
-                    rank = index + 1,
+                    rank = currentRank,
                     totalScore = p.position
                 )
             }

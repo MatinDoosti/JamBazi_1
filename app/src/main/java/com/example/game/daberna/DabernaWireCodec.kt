@@ -117,7 +117,7 @@ object DabernaWireCodec : GameCommandCodec<DabernaCommand> {
             throw PayloadEnvelopeCodecException("Unsupported Daberna wire schemaVersion: $ver")
         }
         val tag = reader.readByte()
-        return when (tag) {
+        val cmd = when (tag) {
             TAG_DRAW_NEXT_TILE -> DabernaCommand.DrawNextTile(nowLogicalMs = reader.readLong())
             TAG_MARK_CELL -> {
                 val cardIndex = reader.readByte().toInt() and 0xFF
@@ -142,14 +142,20 @@ object DabernaWireCodec : GameCommandCodec<DabernaCommand> {
                 DabernaCommand.ClaimPrize(prizeType = prize, nowLogicalMs = reader.readLong())
             }
             TAG_TOGGLE_AUTO_DRAW -> {
-                val enabled = (reader.readByte().toInt() and 0xFF) != 0
-                DabernaCommand.ToggleAutoDraw(enabled = enabled, nowLogicalMs = reader.readLong())
+                val rawBool = reader.readByte().toInt() and 0xFF
+                if (rawBool != 0 && rawBool != 1) {
+                    throw PayloadEnvelopeCodecException("Invalid Daberna boolean byte: $rawBool")
+                }
+                DabernaCommand.ToggleAutoDraw(enabled = rawBool == 1, nowLogicalMs = reader.readLong())
             }
             TAG_SELECT_VARIANT -> {
                 val vOrd = reader.readByte().toInt() and 0xFF
                 val variant = DabernaVariant.entries.getOrNull(vOrd)
                     ?: throw PayloadEnvelopeCodecException("Invalid Daberna variant ordinal: $vOrd")
-                val cardsPerPlayer = (reader.readByte().toInt() and 0xFF).coerceIn(1, 3)
+                val cardsPerPlayer = reader.readByte().toInt() and 0xFF
+                if (cardsPerPlayer !in 1..3) {
+                    throw PayloadEnvelopeCodecException("Invalid Daberna cardsPerPlayer: $cardsPerPlayer")
+                }
                 val dOrd = reader.readByte().toInt() and 0xFF
                 val daubMode = DabernaDaubMode.entries.getOrNull(dOrd)
                     ?: throw PayloadEnvelopeCodecException("Invalid Daberna daubMode ordinal: $dOrd")
@@ -162,5 +168,9 @@ object DabernaWireCodec : GameCommandCodec<DabernaCommand> {
             }
             else -> throw PayloadEnvelopeCodecException("Unknown Daberna command tag: $tag")
         }
+        if (reader.hasRemaining()) {
+            throw PayloadEnvelopeCodecException("Trailing bytes in Daberna payload: ${reader.remaining()} bytes left")
+        }
+        return cmd
     }
 }
