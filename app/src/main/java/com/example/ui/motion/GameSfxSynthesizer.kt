@@ -1,8 +1,14 @@
 package com.example.ui.motion
 
+import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
+import android.media.SoundPool
+import com.example.ui.motion.GameSfxCue.CARD_DEAL_SOFT
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.EnumMap
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
@@ -43,41 +49,242 @@ enum class GameSfxCue {
 }
 
 /**
- * Pure-Android `AudioTrack` procedural PCM sound-effect synthesizer.
+ * Low-latency polyphonic `SoundPool` procedural sound-effect synthesizer.
  * - Zero external audio assets required.
- * - Runs asynchronously off the main thread.
- * - Per-cue rate limiter prevents harsh overlapping staccato bursts.
- * - Safely no-ops under Robolectric / JVM unit tests where `AudioTrack` is unavailable.
+ * - Lazily synthesizes PCM buffers to cached WAV files off the main thread once per cue.
+ * - Plays up to 8 concurrent cues with zero `Thread.sleep` queue blocking.
+ * - Rate-limits identical cues (`>= 35ms`) to prevent clipping.
+ * - Safely no-ops under Robolectric / JVM unit tests where Android audio hardware is absent.
  */
 object GameSfxSynthesizer {
 
     private const val SAMPLE_RATE = 22_050
-    internal const val MIN_CUE_COOLDOWN_MS = 75L
-    private val audioExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "jambazi-sfx-synth").apply { isDaemon = true }
+    private const val MAX_STREAMS = 8
+    private const val CACHE_DIR_NAME = "jambazi_sfx_wav_v1"
+    internal const val MIN_CUE_COOLDOWN_MS = 35L
+    internal const val CARD_DEAL_COOLDOWN_MS = 55L
+
+    private val prepExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "jambazi-sfx-cache").apply { isDaemon = true }
     }
-    private val lastPlayedMsByCue = java.util.concurrent.ConcurrentHashMap<GameSfxCue, Long>()
+    private val lastPlayedMsByCue = ConcurrentHashMap<GameSfxCue, Long>()
+    private val stateLock = Any()
 
     @Volatile
     var isEnabled: Boolean = true
 
+    @Volatile
+    var volume: Float = 1.0f
+
+    @Volatile
+    private var cacheDir: File? = null
+
+    private var soundPool: SoundPool? = null
+    private val soundIdByCue = EnumMap<GameSfxCue, Int>(GameSfxCue::class.java)
+    private val loadedSoundIds = HashSet<Int>()
+    private val loadingCues = HashSet<GameSfxCue>()
+    private val pendingPlayBySampleId = HashMap<Int, Pair<GameSfxCue, Float>>()
+
     /**
-     * Synthesizes and plays [cue] asynchronously if [enabled] and global [isEnabled] are true
-     * and the per-cue cooldown (`>= 75ms`) has elapsed.
+     * Attaches an Android [Context] so procedural cues can be cached as WAV files and loaded
+     * into a polyphonic [SoundPool]. Safe to call multiple times.
      */
-    fun play(cue: GameSfxCue, enabled: Boolean = true) {
+    fun init(context: Context) {
+        val dir = runCatching {
+            File(context.applicationContext.cacheDir, CACHE_DIR_NAME).apply { mkdirs() }
+        }.getOrNull() ?: return
+        synchronized(stateLock) {
+            cacheDir = dir
+            ensureSoundPoolLocked()
+        }
+    }
+
+    /**
+     * Plays [cue] using low-latency polyphonic `SoundPool` if [enabled] and global [isEnabled]
+     * are true and the per-cue cooldown (`>= 35ms`) has elapsed.
+     */
+    fun play(cue: GameSfxCue, enabled: Boolean = true, gainMultiplier: Float = 1.0f) {
         if (!isEnabled || !enabled) return
-        val nowMs = System.currentTimeMillis()
-        val prevMs = lastPlayedMsByCue[cue] ?: 0L
-        val cooldown = if (cue == GameSfxCue.CARD_DEAL_SOFT) 110L else MIN_CUE_COOLDOWN_MS
-        if (nowMs - prevMs < cooldown) return
-        lastPlayedMsByCue[cue] = nowMs
-        audioExecutor.execute {
-            runCatching {
-                val pcm = generatePcm(cue)
-                playPcm(pcm)
+        val effectiveVol = (volume.coerceIn(0f, 1f) * gainMultiplier.coerceIn(0f, 1f))
+        if (effectiveVol <= 0.001f) return
+        if (!shouldAllowPlayNow(cue, System.currentTimeMillis())) return
+
+        val readySampleId: Int?
+        val poolRef: SoundPool?
+        val needsLoad: Boolean
+        val dirRef: File?
+        synchronized(stateLock) {
+            dirRef = cacheDir
+            if (dirRef == null) return
+            poolRef = ensureSoundPoolLocked() ?: return
+            val existingId = soundIdByCue[cue]
+            if (existingId != null && existingId in loadedSoundIds) {
+                readySampleId = existingId
+                needsLoad = false
+            } else if (existingId != null) {
+                pendingPlayBySampleId[existingId] = cue to effectiveVol
+                readySampleId = null
+                needsLoad = false
+            } else {
+                readySampleId = null
+                needsLoad = loadingCues.add(cue)
             }
         }
+
+        if (readySampleId != null && poolRef != null) {
+            runCatching {
+                poolRef.play(readySampleId, effectiveVol, effectiveVol, 1, 0, 1.0f)
+            }
+            return
+        }
+
+        if (needsLoad && dirRef != null) {
+            prepExecutor.execute {
+                loadCueIntoPool(cue = cue, dir = dirRef, playWhenReadyVol = effectiveVol)
+            }
+        }
+    }
+
+    /**
+     * Releases the underlying [SoundPool] and clears in-memory sample handles.
+     * Cached WAV files on disk remain intact for instant reloads.
+     */
+    fun release() {
+        val poolToRelease: SoundPool?
+        synchronized(stateLock) {
+            poolToRelease = soundPool
+            soundPool = null
+            soundIdByCue.clear()
+            loadedSoundIds.clear()
+            loadingCues.clear()
+            pendingPlayBySampleId.clear()
+        }
+        runCatching { poolToRelease?.release() }
+    }
+
+    internal fun shouldAllowPlayNow(cue: GameSfxCue, nowMs: Long): Boolean {
+        val cooldown = if (cue == CARD_DEAL_SOFT) CARD_DEAL_COOLDOWN_MS else MIN_CUE_COOLDOWN_MS
+        while (true) {
+            val prevMs = lastPlayedMsByCue[cue]
+            if (prevMs != null && nowMs >= prevMs && (nowMs - prevMs) < cooldown) {
+                return false
+            }
+            val updated = if (prevMs == null) {
+                lastPlayedMsByCue.putIfAbsent(cue, nowMs) == null
+            } else {
+                lastPlayedMsByCue.replace(cue, prevMs, nowMs)
+            }
+            if (updated) return true
+        }
+    }
+
+    internal fun resetRateLimitsForTesting() {
+        lastPlayedMsByCue.clear()
+    }
+
+    private fun ensureSoundPoolLocked(): SoundPool? {
+        soundPool?.let { return it }
+        return runCatching {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            SoundPool.Builder()
+                .setMaxStreams(MAX_STREAMS)
+                .setAudioAttributes(attrs)
+                .build()
+                .apply {
+                    setOnLoadCompleteListener { pool, sampleId, status ->
+                        val pending: Pair<GameSfxCue, Float>?
+                        synchronized(stateLock) {
+                            if (status == 0) {
+                                loadedSoundIds.add(sampleId)
+                                pending = pendingPlayBySampleId.remove(sampleId)
+                            } else {
+                                pendingPlayBySampleId.remove(sampleId)
+                                pending = null
+                            }
+                        }
+                        if (pending != null && isEnabled) {
+                            val vol = pending.second
+                            runCatching {
+                                pool.play(sampleId, vol, vol, 1, 0, 1.0f)
+                            }
+                        }
+                    }
+                    soundPool = this
+                }
+        }.getOrNull()
+    }
+
+    private fun loadCueIntoPool(cue: GameSfxCue, dir: File, playWhenReadyVol: Float) {
+        val wavFile = File(dir, "${cue.name.lowercase()}.wav")
+        val fileReady = runCatching {
+            if (!wavFile.exists() || wavFile.length() <= 44L) {
+                val pcm = generatePcm(cue)
+                val wavBytes = encodeWavBytes(pcm, SAMPLE_RATE)
+                val tmp = File(dir, "${cue.name.lowercase()}.wav.tmp")
+                tmp.writeBytes(wavBytes)
+                if (!tmp.renameTo(wavFile)) {
+                    wavFile.writeBytes(wavBytes)
+                    tmp.delete()
+                }
+            }
+            wavFile.exists() && wavFile.length() > 44L
+        }.getOrDefault(false)
+
+        if (!fileReady) {
+            synchronized(stateLock) { loadingCues.remove(cue) }
+            return
+        }
+
+        val pool: SoundPool
+        synchronized(stateLock) {
+            pool = soundPool ?: run {
+                loadingCues.remove(cue)
+                return
+            }
+            if (cue in soundIdByCue) {
+                loadingCues.remove(cue)
+                return
+            }
+        }
+
+        val loadedId = runCatching { pool.load(wavFile.absolutePath, 1) }.getOrDefault(0)
+        synchronized(stateLock) {
+            loadingCues.remove(cue)
+            if (soundPool !== pool) return
+            if (loadedId > 0) {
+                soundIdByCue[cue] = loadedId
+                if (loadedId !in loadedSoundIds) {
+                    pendingPlayBySampleId[loadedId] = cue to playWhenReadyVol
+                }
+            }
+        }
+    }
+
+    /**
+     * Encodes 16-bit signed mono PCM samples into a standard RIFF/WAVE container.
+     */
+    internal fun encodeWavBytes(samples: ShortArray, sampleRate: Int = SAMPLE_RATE): ByteArray {
+        val dataBytes = samples.size * 2
+        val totalBytes = 44 + dataBytes
+        val buf = ByteBuffer.allocate(totalBytes).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray(Charsets.US_ASCII))
+        buf.putInt(36 + dataBytes)
+        buf.put("WAVE".toByteArray(Charsets.US_ASCII))
+        buf.put("fmt ".toByteArray(Charsets.US_ASCII))
+        buf.putInt(16) // PCM chunk size
+        buf.putShort(1) // PCM audio format
+        buf.putShort(1) // mono
+        buf.putInt(sampleRate)
+        buf.putInt(sampleRate * 2) // byte rate
+        buf.putShort(2) // block align
+        buf.putShort(16) // bits per sample
+        buf.put("data".toByteArray(Charsets.US_ASCII))
+        buf.putInt(dataBytes)
+        samples.forEach { buf.putShort(it) }
+        return buf.array()
     }
 
     internal fun generatePcm(cue: GameSfxCue): ShortArray = when (cue) {
@@ -479,35 +686,4 @@ object GameSfxSynthesizer {
             stepMs = durationMs / 5,
             gain = gain
         )
-
-    private fun playPcm(samples: ShortArray) {
-        val bufferBytes = samples.size * 2
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(bufferBytes.coerceAtLeast(1024))
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
-        try {
-            track.write(samples, 0, samples.size)
-            track.play()
-        } finally {
-            runCatching {
-                Thread.sleep((samples.size * 1000L / SAMPLE_RATE) + 40L)
-                track.stop()
-                track.release()
-            }
-        }
-    }
 }

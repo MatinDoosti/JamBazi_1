@@ -12,17 +12,23 @@ import com.example.governance.RoomId
 import com.example.governance.RoomPhase
 import com.example.raft.model.ActionId
 import com.example.raft.model.VersionedPayloadEnvelope
+import com.example.session.games.OffloadedBotTask
 import com.example.session.games.SessionBotCoordinator
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.random.Random
 
 /**
  * درایور چرخه حیات «کهربا» روی شبکه محلی (LAN).
- * میزبان (Leader) به صورت قطعی نوبت ربات‌های حاضر در اتاق را با کدگذاری `JBKH` پیش می‌برد.
+ * محاسبات AI روی [computeDispatcher] اجرا می‌شوند تا actor و تایمرهای Raft مسدود نشوند.
  */
 internal class KahrobaLifecycleDriver(
-    private val botCoordinator: SessionBotCoordinator
+    private val botCoordinator: SessionBotCoordinator,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
     private var lastObservedMatchKey: String? = null
+    private val moveTask = OffloadedBotTask<KahrobaCommand?>(computeDispatcher)
 
     fun drive(
         roomId: RoomId,
@@ -38,53 +44,94 @@ internal class KahrobaLifecycleDriver(
             botPlayerId: PlayerId,
             candidateEmoteIds: List<String>,
             nowMs: Long
-        ) -> Unit
+        ) -> Unit,
+        computeScope: CoroutineScope? = null,
+        liveContextProvider: (() -> Triple<RoomPhase, Int, KahrobaMatchState?>)? = null,
+        isStillLeaderWithNoOp: (() -> Boolean)? = null,
+        liveNowMsProvider: (() -> Long)? = null
     ) {
         if (state == null || roomPhase != RoomPhase.IN_MATCH || state.phase == KahrobaPhase.MATCH_FINISHED) {
+            moveTask.cancel()
             return
         }
-        if (!isLeaderWithCommittedNoOp) return
+        if (!isLeaderWithCommittedNoOp) {
+            moveTask.cancel()
+            return
+        }
 
         val matchKey = "${roomId.value}:$completedMatchCount"
         lastObservedMatchKey = matchKey
-        val activeBot = state.activePlayer ?: return
-        if (!BotPlayerCatalog.isBotPlayerId(activeBot.playerId)) return
+        val activeBot = state.activePlayer ?: run {
+            moveTask.cancel()
+            return
+        }
+        if (!BotPlayerCatalog.isBotPlayerId(activeBot.playerId)) {
+            moveTask.cancel()
+            return
+        }
 
         val speed = botCoordinator.currentAnimationSpeed()
         val difficulty = botCoordinator.currentBotDifficulty()
-        val turnKey = "kh-bot:$matchKey:s${state.sequenceNumber}:${activeBot.playerId.value}"
+        val expectedSeq = state.sequenceNumber
+        val expectedBotId = activeBot.playerId
+        val turnKey = "kh-bot:$matchKey:s$expectedSeq:${expectedBotId.value}"
         if (!botCoordinator.isTurnReady(turnKey, nowMs) {
                 KahrobaBotAi.turnThinkDelayMs(difficulty, speed)
             }
         ) return
 
         val actionId = ActionId(
-            "kh-bot-${roomId.value}-m$completedMatchCount-s${state.sequenceNumber}-actor:${activeBot.playerId.value}|"
+            "kh-bot-${roomId.value}-m$completedMatchCount-s$expectedSeq-actor:${expectedBotId.value}|"
         )
         if (isActionPendingOrApplied(actionId)) return
 
-        val cmd = KahrobaBotAi.chooseNextAction(
-            state = state,
-            botPlayerId = activeBot.playerId,
-            difficulty = difficulty,
-            isPaused = false,
-            rng = Random(turnKey.hashCode().toLong())
-        ) ?: return
-
-        if (cmd is KahrobaCommand.PurchaseBoardCard || cmd is KahrobaCommand.PurchaseReservedCard) {
-            if (state.lastEvent.kind == KahrobaEventKind.NOBLE_VISITED) {
-                onBotEmoteEvent(
-                    "kh-emote:$matchKey:s${state.sequenceNumber}",
-                    activeBot.playerId,
-                    listOf("star", "crown"),
-                    nowMs
+        val seed = turnKey.hashCode().toLong()
+        moveTask.launchOrRun(
+            key = turnKey,
+            actorScope = computeScope,
+            compute = {
+                KahrobaBotAi.chooseNextAction(
+                    state = state,
+                    botPlayerId = expectedBotId,
+                    difficulty = difficulty,
+                    isPaused = false,
+                    rng = Random(seed)
                 )
+            },
+            isStillValid = {
+                if (isStillLeaderWithNoOp != null && !isStillLeaderWithNoOp()) return@launchOrRun false
+                val live = liveContextProvider?.invoke()
+                val livePhase = live?.first ?: roomPhase
+                val liveMatchCount = live?.second ?: completedMatchCount
+                val liveState = live?.third ?: state
+                livePhase == RoomPhase.IN_MATCH &&
+                    liveMatchCount == completedMatchCount &&
+                    liveState.phase != KahrobaPhase.MATCH_FINISHED &&
+                    liveState.sequenceNumber == expectedSeq &&
+                    liveState.activePlayer?.playerId == expectedBotId &&
+                    !isActionPendingOrApplied(actionId)
+            },
+            onResult = { cmd ->
+                if (cmd == null) return@launchOrRun
+                val liveState = liveContextProvider?.invoke()?.third ?: state
+                val commitNowMs = liveNowMsProvider?.invoke() ?: nowMs
+                if (cmd is KahrobaCommand.PurchaseBoardCard || cmd is KahrobaCommand.PurchaseReservedCard) {
+                    if (liveState.lastEvent.kind == KahrobaEventKind.NOBLE_VISITED) {
+                        onBotEmoteEvent(
+                            "kh-emote:$matchKey:s$expectedSeq",
+                            expectedBotId,
+                            listOf("star", "crown"),
+                            commitNowMs
+                        )
+                    }
+                }
+                enqueueCommand(actionId, KahrobaWireCodec.encodeToEnvelope(cmd))
             }
-        }
-        enqueueCommand(actionId, KahrobaWireCodec.encodeToEnvelope(cmd))
+        )
     }
 
     fun reset() {
         lastObservedMatchKey = null
+        moveTask.cancel()
     }
 }

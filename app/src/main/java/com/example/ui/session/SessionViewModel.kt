@@ -168,6 +168,8 @@ class SessionViewModel(
     )
     val uiState: StateFlow<SessionScreenUiState> = _uiState.asStateFlow()
 
+    val monotonicClockMs: StateFlow<Long> = sessionGateway.monotonicClockMs
+
     private val _savedRelayEndpoint = MutableStateFlow("")
     val savedRelayEndpoint: StateFlow<String> = _savedRelayEndpoint.asStateFlow()
 

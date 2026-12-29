@@ -12,8 +12,13 @@ import com.example.governance.RoomId
 import com.example.governance.RoomPhase
 import com.example.raft.model.ActionId
 import com.example.raft.model.VersionedPayloadEnvelope
+import com.example.game.dotsandboxes.BoardEdge
+import com.example.session.games.OffloadedBotTask
 import com.example.session.games.SessionBotCoordinator
 import com.example.ui.motion.GamePacingConfig
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 internal object DotsAndBoxesBotPacing {
     fun delayForTurnMs(
@@ -28,14 +33,14 @@ internal object DotsAndBoxesBotPacing {
 
 /**
  * Actor-confined lifecycle driver for Dots & Boxes bot turns and bot emote triggers.
- *
- * Introduces no threads, dispatchers, or coroutine scopes. Must be invoked strictly
- * from the owning actor thread of `LiveSessionRuntimeController`.
+ * Heavy move search is offloaded onto [computeDispatcher] so Raft timers are never stalled.
  */
 internal class DotsAndBoxesLifecycleDriver(
-    private val botCoordinator: SessionBotCoordinator
+    private val botCoordinator: SessionBotCoordinator,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
     private var lastObservedMatchKey: String? = null
+    private val moveTask = OffloadedBotTask<BoardEdge?>(computeDispatcher)
 
     fun drive(
         roomId: RoomId,
@@ -51,12 +56,18 @@ internal class DotsAndBoxesLifecycleDriver(
             botPlayerId: PlayerId,
             candidateEmoteIds: List<String>,
             nowMs: Long
-        ) -> Unit
+        ) -> Unit,
+        computeScope: CoroutineScope? = null,
+        liveContextProvider: (() -> Triple<RoomPhase, Int, DotsAndBoxesMatchState?>)? = null,
+        isStillLeaderWithNoOp: (() -> Boolean)? = null,
+        liveNowMsProvider: (() -> Long)? = null
     ) {
         if (state == null || roomPhase != RoomPhase.IN_MATCH || state.phase != DotsAndBoxesPhase.PLAYING) {
+            moveTask.cancel()
             return
         }
         if (!isLeaderWithCommittedNoOp) {
+            moveTask.cancel()
             return
         }
 
@@ -83,10 +94,13 @@ internal class DotsAndBoxesLifecycleDriver(
         val actingBotId = state.currentTurnPlayerId?.takeIf { BotPlayerCatalog.isBotPlayerId(it) }
         if (actingBotId == null) {
             lastObservedMatchKey = matchKey
+            moveTask.cancel()
             return
         }
 
-        val turnKey = "db:$matchKey:t${state.turnSequenceNumber}:m${state.moveCount}:b${actingBotId.value}"
+        val expectedTurnSeq = state.turnSequenceNumber
+        val expectedMoveCount = state.moveCount
+        val turnKey = "db:$matchKey:t$expectedTurnSeq:m$expectedMoveCount:b${actingBotId.value}"
         if (!botCoordinator.isTurnReady(turnKey, nowMs) {
                 val isChainContinuation = lastObservedMatchKey == matchKey &&
                     state.lastMoveGrantedBonusTurn &&
@@ -99,26 +113,52 @@ internal class DotsAndBoxesLifecycleDriver(
             }
         ) return
 
-        val edge = DotsAndBoxesBotAi.chooseNextMove(
-            state = state,
-            difficulty = botCoordinator.currentBotDifficulty()
-        ) ?: return
-        val eventTime = maxOf(state.lastEventLogicalMs + 1L, nowMs)
-        val cmd = DotsAndBoxesCommand.ClaimEdge(
-            playerId = actingBotId,
-            edge = edge,
-            nowLogicalMs = eventTime
+        val difficulty = botCoordinator.currentBotDifficulty()
+        moveTask.launchOrRun(
+            key = turnKey,
+            actorScope = computeScope,
+            compute = {
+                DotsAndBoxesBotAi.chooseNextMove(
+                    state = state,
+                    difficulty = difficulty
+                )
+            },
+            isStillValid = {
+                if (isStillLeaderWithNoOp != null && !isStillLeaderWithNoOp()) return@launchOrRun false
+                val live = liveContextProvider?.invoke()
+                val livePhase = live?.first ?: roomPhase
+                val liveMatchCount = live?.second ?: completedMatchCount
+                val liveState = live?.third ?: state
+                livePhase == RoomPhase.IN_MATCH &&
+                    liveMatchCount == completedMatchCount &&
+                    liveState.phase == DotsAndBoxesPhase.PLAYING &&
+                    liveState.turnSequenceNumber == expectedTurnSeq &&
+                    liveState.moveCount == expectedMoveCount &&
+                    liveState.currentTurnPlayerId == actingBotId
+            },
+            onResult = { edge ->
+                if (edge == null) return@launchOrRun
+                val liveState = liveContextProvider?.invoke()?.third ?: state
+                val commitNowMs = liveNowMsProvider?.invoke() ?: nowMs
+                val eventTime = maxOf(liveState.lastEventLogicalMs + 1L, commitNowMs)
+                val cmd = DotsAndBoxesCommand.ClaimEdge(
+                    playerId = actingBotId,
+                    edge = edge,
+                    nowLogicalMs = eventTime
+                )
+                val actionId = ActionId(
+                    "db-bot-${roomId.value}-m$completedMatchCount-t$expectedTurnSeq-" +
+                        "${edge.orientation.wireCode}-${edge.row}-${edge.col}-${actingBotId.value}"
+                )
+                if (!isActionPendingOrApplied(actionId)) {
+                    enqueueCommand(actionId, DotsAndBoxesBinaryCodec.encodeToEnvelope(cmd))
+                }
+            }
         )
-        val actionId = ActionId(
-            "db-bot-${roomId.value}-m$completedMatchCount-t${state.turnSequenceNumber}-" +
-                "${edge.orientation.wireCode}-${edge.row}-${edge.col}-${actingBotId.value}"
-        )
-        if (!isActionPendingOrApplied(actionId)) {
-            enqueueCommand(actionId, DotsAndBoxesBinaryCodec.encodeToEnvelope(cmd))
-        }
     }
 
     fun reset() {
         lastObservedMatchKey = null
+        moveTask.cancel()
     }
 }

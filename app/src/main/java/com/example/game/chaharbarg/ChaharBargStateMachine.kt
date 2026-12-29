@@ -77,6 +77,10 @@ class ChaharBargStateMachine(
     override val state: ChaharBargMatchState
         get() = _state
 
+    internal fun overrideStateForTesting(newState: ChaharBargMatchState) {
+        _state = newState
+    }
+
     override val isMatchFinished: Boolean
         get() = _state.phase == ChaharBargPhase.MATCH_FINISHED
 
@@ -625,8 +629,10 @@ class ChaharBargStateMachine(
             (current.config.allowSurOnLastCardOfWave || !isLastCardOfCurrentWave)
 
         if (eligibleForSur) {
+            val surLockApplies = current.config.targetWinScore == 62 ||
+                (current.config.mode == ChaharBargMode.CLASSIC_62 && current.config.targetWinScore in 62..65)
             val blockedBySixtyTwoRule =
-                current.config.targetWinScore == 62 &&
+                surLockApplies &&
                     (current.cumulativeScoresByScorer[scorerKey] ?: 0) >= ChaharBargConstants.SUR_DISABLE_THRESHOLD_62
             if (!blockedBySixtyTwoRule) {
                 if (playedCard.rank == PlayingRank.JACK) {

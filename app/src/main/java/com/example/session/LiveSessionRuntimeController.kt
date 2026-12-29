@@ -420,6 +420,10 @@ class LiveSessionRuntimeController(
     private var tickLoopJob: Job? = null
     private val isShutDown = AtomicBoolean(false)
 
+    private val _monotonicClockMs = MutableStateFlow(clock.nowMs())
+    val monotonicClockMs: StateFlow<Long> = _monotonicClockMs.asStateFlow()
+    private var lastUiClockEmitMs: Long = Long.MIN_VALUE
+
     private val _uiState = MutableStateFlow(buildUiSnapshot())
     val uiState: StateFlow<LiveSessionUiSnapshot> = _uiState.asStateFlow()
 
@@ -1910,7 +1914,8 @@ class LiveSessionRuntimeController(
             lastErrorFa = null
             lastErrorIsTransientSecurity = false
         }
-        publishSnapshot()
+        emitMonotonicClockIfDue(tickNowMs)
+        publishSnapshotIfStateChanged(tickNowMs)
     }
 
     private suspend fun handleTransportEventOnActor(event: TransportEvent) {
@@ -3063,7 +3068,18 @@ class LiveSessionRuntimeController(
                 node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
             },
             enqueueCommand = ::enqueueCommandOnActor,
-            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor,
+            computeScope = actorScope,
+            liveContextProvider = {
+                val sm = stateMachine
+                if (sm == null) Triple(RoomPhase.LOBBY, -1, null) else
+                Triple(sm.roomState.phase, sm.roomState.completedMatchCount, sm.activeGameStateAs(DotsAndBoxesMatchState::class.java))
+            },
+            isStillLeaderWithNoOp = {
+                !isShutDown.get() && activeRoomId == roomId && raftNode === node &&
+                    node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm
+            },
+            liveNowMsProvider = { clock.nowMs() }
         )
     }
 
@@ -3081,7 +3097,18 @@ class LiveSessionRuntimeController(
                 node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
             },
             enqueueCommand = ::enqueueCommandOnActor,
-            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor,
+            computeScope = actorScope,
+            liveContextProvider = {
+                val sm = stateMachine
+                if (sm == null) Triple(RoomPhase.LOBBY, -1, null) else
+                Triple(sm.roomState.phase, sm.roomState.completedMatchCount, sm.activeGameStateAs(ChessMatchState::class.java))
+            },
+            isStillLeaderWithNoOp = {
+                !isShutDown.get() && activeRoomId == roomId && raftNode === node &&
+                    node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm
+            },
+            liveNowMsProvider = { clock.nowMs() }
         )
     }
 
@@ -3099,7 +3126,18 @@ class LiveSessionRuntimeController(
                 node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
             },
             enqueueCommand = ::enqueueCommandOnActor,
-            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor,
+            computeScope = actorScope,
+            liveContextProvider = {
+                val sm = stateMachine
+                if (sm == null) Triple(RoomPhase.LOBBY, -1, null) else
+                Triple(sm.roomState.phase, sm.roomState.completedMatchCount, sm.activeGameStateAs(BattleshipMatchState::class.java))
+            },
+            isStillLeaderWithNoOp = {
+                !isShutDown.get() && activeRoomId == roomId && raftNode === node &&
+                    node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm
+            },
+            liveNowMsProvider = { clock.nowMs() }
         )
     }
 
@@ -3117,7 +3155,18 @@ class LiveSessionRuntimeController(
                 node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
             },
             enqueueCommand = ::enqueueCommandOnActor,
-            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor,
+            computeScope = actorScope,
+            liveContextProvider = {
+                val sm = stateMachine
+                if (sm == null) Triple(RoomPhase.LOBBY, -1, null) else
+                Triple(sm.roomState.phase, sm.roomState.completedMatchCount, sm.activeGameStateAs(FootballMatchState::class.java))
+            },
+            isStillLeaderWithNoOp = {
+                !isShutDown.get() && activeRoomId == roomId && raftNode === node &&
+                    node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm
+            },
+            liveNowMsProvider = { clock.nowMs() }
         )
     }
 
@@ -3207,7 +3256,18 @@ class LiveSessionRuntimeController(
                 node.stateMachine.isActionApplied(actionId) || actionId in pendingForwards
             },
             enqueueCommand = ::enqueueCommandOnActor,
-            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor
+            onBotEmoteEvent = ::maybeTriggerBotEmoteOnActor,
+            computeScope = actorScope,
+            liveContextProvider = {
+                val sm = stateMachine
+                if (sm == null) Triple(RoomPhase.LOBBY, -1, null) else
+                Triple(sm.roomState.phase, sm.roomState.completedMatchCount, sm.activeGameStateAs(KahrobaMatchState::class.java))
+            },
+            isStillLeaderWithNoOp = {
+                !isShutDown.get() && activeRoomId == roomId && raftNode === node &&
+                    node.role == RaftRole.LEADER && node.noOpCommittedInCurrentTerm
+            },
+            liveNowMsProvider = { clock.nowMs() }
         )
     }
 
@@ -3590,12 +3650,36 @@ class LiveSessionRuntimeController(
     private fun nextActionId(prefix: String): ActionId =
         ActionId("$prefix-${localPeerId.value.take(20)}-${actionSeq.incrementAndGet()}")
 
-    private fun publishSnapshot() {
-        _uiState.value = buildUiSnapshot()
+    private fun emitMonotonicClockIfDue(nowMs: Long) {
+        if (lastUiClockEmitMs == Long.MIN_VALUE || nowMs < lastUiClockEmitMs || (nowMs - lastUiClockEmitMs) >= UI_CLOCK_EMIT_INTERVAL_MS) {
+            lastUiClockEmitMs = nowMs
+            _monotonicClockMs.value = nowMs
+        }
     }
 
-    private fun buildUiSnapshot(): LiveSessionUiSnapshot {
+    private fun publishSnapshot() {
         val nowMs = clock.nowMs()
+        emitMonotonicClockIfDue(nowMs)
+        _uiState.value = buildUiSnapshot(nowMs)
+    }
+
+    /**
+     * Publishes a new [LiveSessionUiSnapshot] only when actual session/game/roster/social/security
+     * state changed, preventing 40Hz snapshot churn from clock-only idle ticks.
+     */
+    private fun publishSnapshotIfStateChanged(nowMs: Long) {
+        val prev = _uiState.value
+        val candidate = buildUiSnapshot(nowMs)
+        val normalizedCandidate = candidate.copy(
+            currentMonotonicMs = prev.currentMonotonicMs,
+            syncedTimerRemainingMsByKey = prev.syncedTimerRemainingMsByKey
+        )
+        if (normalizedCandidate != prev) {
+            _uiState.value = candidate
+        }
+    }
+
+    private fun buildUiSnapshot(nowMs: Long = clock.nowMs()): LiveSessionUiSnapshot {
         return SessionSnapshotBuilder.build(
             SessionSnapshotInput(
                 phase = phase,
@@ -3705,5 +3789,6 @@ class LiveSessionRuntimeController(
 
     private companion object {
         const val MAX_SEEN_SOCIAL_EVENT_IDS = 256
+        const val UI_CLOCK_EMIT_INTERVAL_MS = 150L
     }
 }

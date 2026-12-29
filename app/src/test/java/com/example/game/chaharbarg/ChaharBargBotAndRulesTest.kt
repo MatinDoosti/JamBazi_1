@@ -449,4 +449,72 @@ class ChaharBargBotAndRulesTest {
         val second = BotPlayerCatalog.nextAvailableBot(listOf(first!!.playerId))
         assertEquals(BotPlayerCatalog.catalog[1].playerId, second?.playerId)
     }
+
+    @Test
+    fun classic62_defaultTarget64_blocksSoorAtOrAboveFifty_andCompetitive104StillAwards() {
+        val players = makeTwoPlayers()
+        val p1 = players[0].playerId
+        val p2 = players[1].playerId
+        val keys = players.associate { it.playerId to PrivatePayloadSealer.generateRecipientKeyPair() }
+        val pubKeys = keys.mapValues { it.value.exportPublicKey() }
+        val ctx = sessionCtx(players)
+
+        fun playClearTableForP2(
+            config: ChaharBargConfig,
+            initialCumulativeScoreP2: Int
+        ): ChaharBargMatchState {
+            val sm = ChaharBargStateMachine(config, players, matchSeed)
+            val (deal, slots) = syntheticDeal(
+                matchId = sm.state.matchId,
+                wave1Hands = mapOf(
+                    p1 to listOf("H_Q", "S_Q", "D_Q", "C_Q"),
+                    p2 to listOf("S_A", "D_3", "C_K", "S_K")
+                ),
+                openingTableCodes = listOf("H_A", "S_2", "C_3", "D_4"),
+                verifiedKeys = pubKeys
+            )
+            assertTrue(sm.applyCommand(ctx, ActionId("d-lock"), deal) is GameTransitionOutcome.Applied)
+            if (initialCumulativeScoreP2 > 0) {
+                val seededState = sm.state.copy(
+                    cumulativeScoresByScorer = mapOf(p2.value to initialCumulativeScoreP2)
+                )
+                sm.overrideStateForTesting(seededState)
+            }
+            val p2S = sm.state.handSlotRefsByPlayer.getValue(p2)
+            assertTrue(
+                sm.applyCommand(
+                    ctx,
+                    ActionId("m-clear"),
+                    ChaharBargCommand.PlayCard(
+                        p2,
+                        slots.getValue(p2S[0]),
+                        sm.state.tableCards.map { it.slotRef },
+                        2_000L
+                    )
+                ) is GameTransitionOutcome.Applied
+            )
+            return sm.state
+        }
+
+        // CLASSIC_62 default targetWinScore = 64: below 50 awards Soor.
+        val below50 = playClearTableForP2(
+            config = ChaharBargConfig(mode = ChaharBargMode.CLASSIC_62, targetWinScore = 64),
+            initialCumulativeScoreP2 = 49
+        )
+        assertEquals(1, below50.normalSurCountsByScorer[p2.value] ?: 0)
+
+        // CLASSIC_62 default targetWinScore = 64: at 50 blocks Soor.
+        val at50Classic = playClearTableForP2(
+            config = ChaharBargConfig(mode = ChaharBargMode.CLASSIC_62, targetWinScore = 64),
+            initialCumulativeScoreP2 = 50
+        )
+        assertEquals(0, at50Classic.normalSurCountsByScorer[p2.value] ?: 0)
+
+        // COMPETITIVE_104: at 50 still awards Soor.
+        val at50Competitive = playClearTableForP2(
+            config = ChaharBargConfig(mode = ChaharBargMode.COMPETITIVE_104, targetWinScore = 104),
+            initialCumulativeScoreP2 = 50
+        )
+        assertEquals(1, at50Competitive.normalSurCountsByScorer[p2.value] ?: 0)
+    }
 }

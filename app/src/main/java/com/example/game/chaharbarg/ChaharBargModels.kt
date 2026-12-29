@@ -60,7 +60,7 @@ enum class ChaharBargMode(
     CLASSIC_62(
         wireCode = "CLASSIC_62",
         titleFa = "کلاسیک (امتیازی)",
-        shortSummaryFa = "قوانین اصیل چهاربرگ / پاسور با هدف پیشنهادی ۶۴ امتیاز (یا ۶۲/۶۳/۶۵/۱۰۰) و تنظیمات کامل سور."
+        shortSummaryFa = "قوانین اصیل چهاربرگ / پاسور با هدف پیشنهادی ۶۴ امتیاز (یا ۶۲/۶۳/۶۵/۱۰۰) و قفل سور از امتیاز ۵۰."
     ),
     COMPETITIVE_104(
         wireCode = "COMPETITIVE_104",

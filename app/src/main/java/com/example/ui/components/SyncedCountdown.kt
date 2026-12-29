@@ -28,6 +28,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +53,19 @@ import kotlinx.coroutines.delay
  * - اگر [baseRemainingMs] از بیرون بیش از ۸۵۰ میلی‌ثانیه جهش کند (مانند بازنشانی یا تغییر وضعیت آزمون)،
  *   مبنای محلی فوراً با مقدار مرجع جدید هم‌تراز می‌شود.
  */
+val LocalSessionMonotonicClockMs = staticCompositionLocalOf<StateFlow<Long>?> { null }
+
+/**
+ * Leaf-scoped collector for the decoupled session monotonic clock.
+ * Falls back to [fallbackMs] when rendered without a live session clock (e.g. unit tests / static previews).
+ */
+@Composable
+fun rememberLiveMonotonicClockMs(fallbackMs: Long): Long {
+    val flow = LocalSessionMonotonicClockMs.current ?: return fallbackMs
+    val clockMs by flow.collectAsStateWithLifecycle()
+    return maxOf(clockMs, fallbackMs)
+}
+
 @Composable
 fun rememberSyncedCountdownRemainingMs(
     phaseInstanceKey: Any?,

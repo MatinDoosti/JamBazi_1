@@ -73,12 +73,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+private val ZERO_MONOTONIC_CLOCK: StateFlow<Long> = MutableStateFlow(0L).asStateFlow()
+
 /**
  * درگاه یکپارچه نشست زنده برای تزریق در [com.example.ui.session.SessionViewModel]
  * (در تولید به [JamBaziSessionManager] و در آزمون‌های UI به Fake قطعی متصل می‌شود).
  */
 interface SessionGateway {
     val snapshot: StateFlow<LiveSessionUiSnapshot?>
+    val monotonicClockMs: StateFlow<Long>
+        get() = ZERO_MONOTONIC_CLOCK
     val selectedTransportMode: StateFlow<TransportMode>
     val transportSelection: StateFlow<TransportSelectionResult>
     val localNetworkStatus: StateFlow<LocalNetworkStatus>
@@ -556,6 +560,7 @@ class JamBaziSessionManager(
     private var activeOrchestrator: TransportOrchestrator? = null
     private var activeController: LiveSessionRuntimeController? = null
     private var activeSnapshotCollector: Job? = null
+    private var activeClockCollector: Job? = null
     private var activeStorageCloser: (() -> Unit)? = null
     private var activeRaftDatabaseName: String? = null
     private var cachedIdentityHandle: DeviceIdentityHandle? = null
@@ -590,6 +595,9 @@ class JamBaziSessionManager(
 
     private val _snapshot = MutableStateFlow<LiveSessionUiSnapshot?>(null)
     override val snapshot: StateFlow<LiveSessionUiSnapshot?> = _snapshot.asStateFlow()
+
+    private val _monotonicClockMs = MutableStateFlow(0L)
+    override val monotonicClockMs: StateFlow<Long> = _monotonicClockMs.asStateFlow()
 
     private val _foregroundServiceActive = MutableStateFlow(false)
     override val foregroundServiceActive: StateFlow<Boolean> = _foregroundServiceActive.asStateFlow()
@@ -1725,6 +1733,11 @@ class JamBaziSessionManager(
                     _snapshot.value = snap
                 }
             }
+            activeClockCollector = managerScope.launch {
+                controller.monotonicClockMs.collect { nowMs ->
+                    _monotonicClockMs.value = nowMs
+                }
+            }
             controller
         }
     }
@@ -1732,6 +1745,8 @@ class JamBaziSessionManager(
     private suspend fun teardownActiveSessionLocked() {
         activeSnapshotCollector?.cancel()
         activeSnapshotCollector = null
+        activeClockCollector?.cancel()
+        activeClockCollector = null
         val controller = activeController
         activeController = null
         if (controller != null) {
@@ -1748,6 +1763,7 @@ class JamBaziSessionManager(
         cleanupStaleRoomRaftDatabases(appContext)
         stopSessionForegroundService()
         _snapshot.value = null
+        _monotonicClockMs.value = 0L
     }
 
     private fun startSessionForegroundService(roomLabel: String, peerCount: Int) {

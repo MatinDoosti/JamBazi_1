@@ -109,6 +109,7 @@ import com.example.ui.session.SessionViewModel
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.stats.PartyStatsScreen
 import com.example.ui.theme.JamBaziTheme
+import com.example.ui.components.LocalSessionMonotonicClockMs
 import com.example.ui.tournament.ActiveTournamentLegContext
 import com.example.ui.tournament.PartyTournamentHubScreen
 import com.example.ui.tournament.PartyTournamentSetupScreen
@@ -227,6 +228,7 @@ fun AppRoot(
 
     CompositionLocalProvider(
         LocalJamBaziFeedback provides feedbackController,
+        LocalSessionMonotonicClockMs provides resolvedSessionViewModel.monotonicClockMs,
         LocalTabletopAnimationsEnabled provides homeState.tabletopAnimationsEnabled,
         LocalGameAnimationSpeed provides homeState.animationSpeed,
         LocalGameSpeedPercent provides homeState.gameSpeedPercent,

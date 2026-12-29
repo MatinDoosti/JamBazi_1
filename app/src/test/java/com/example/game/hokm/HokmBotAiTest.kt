@@ -1,5 +1,6 @@
 package com.example.game.hokm
 
+import com.example.domain.model.BotDifficulty
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.carddeck.SecretCardSlotEntry
@@ -223,5 +224,71 @@ class HokmBotAiTest {
         simulateFullBotMatch(playerCount = 2, targetMatchPoints = 3, seedOffset = 10L)
         simulateFullBotMatch(playerCount = 3, targetMatchPoints = 3, seedOffset = 20L)
         simulateFullBotMatch(playerCount = 4, targetMatchPoints = 3, seedOffset = 30L)
+    }
+
+    @Test
+    fun chooseCard_mediumDifficulty_neverSabotagesPartnerWinningTrick() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val teams = mapOf(
+            p1 to HokmTeamId.TEAM_A,
+            p2 to HokmTeamId.TEAM_B,
+            p3 to HokmTeamId.TEAM_A,
+            p4 to HokmTeamId.TEAM_B
+        )
+        // Partner p1 leads Ace of Hearts, p2 plays low Heart; bot p3 is void in Hearts with S_A (trump) and D_K, D_3.
+        val hand = listOf(entry(10, "S_A"), entry(11, "D_K"), entry(12, "D_3"))
+        for (turn in 0..40) {
+            val state = HokmMatchState(
+                matchId = "m-med-partner-$turn",
+                config = HokmConfig(),
+                handIndex = 1 + (turn % 5),
+                phase = HokmPhase.PLAYING,
+                seatOrder = listOf(p1, p2, p3, p4),
+                activePlayerIds = setOf(p1, p2, p3, p4),
+                teamAssignmentsByPlayer = teams,
+                trumpSuit = PlayingSuit.SPADES,
+                currentTrick = listOf(
+                    HokmPlayedCard(p1, DeckSlotRef(1, 0), StandardPlayingCard.fromCode("H_A")),
+                    HokmPlayedCard(p2, DeckSlotRef(1, 1), StandardPlayingCard.fromCode("H_4"))
+                ),
+                currentTurnPlayerId = p3
+            )
+            val picked = HokmBotAi.chooseCard(state, p3, hand, difficulty = BotDifficulty.MEDIUM)!!
+            assertEquals(
+                "MEDIUM bot must never trump or waste high card on partner's winning Ace (turn=$turn)",
+                StandardPlayingCard.fromCode("D_3"),
+                picked.card
+            )
+        }
+
+        // Last seat to act where partner p1 is winning with a modest H_7: MEDIUM must still duck with D_3.
+        val lastSeatHand = listOf(entry(20, "S_2"), entry(21, "C_K"), entry(22, "D_3"))
+        for (turn in 0..40) {
+            val state = HokmMatchState(
+                matchId = "m-med-lastseat-$turn",
+                config = HokmConfig(),
+                handIndex = 1 + (turn % 7),
+                phase = HokmPhase.PLAYING,
+                seatOrder = listOf(p1, p2, p4, p3),
+                activePlayerIds = setOf(p1, p2, p3, p4),
+                teamAssignmentsByPlayer = teams,
+                trumpSuit = PlayingSuit.SPADES,
+                currentTrick = listOf(
+                    HokmPlayedCard(p1, DeckSlotRef(1, 0), StandardPlayingCard.fromCode("H_7")),
+                    HokmPlayedCard(p2, DeckSlotRef(1, 1), StandardPlayingCard.fromCode("H_3")),
+                    HokmPlayedCard(p4, DeckSlotRef(1, 2), StandardPlayingCard.fromCode("H_5"))
+                ),
+                currentTurnPlayerId = p3
+            )
+            val picked = HokmBotAi.chooseCard(state, p3, lastSeatHand, difficulty = BotDifficulty.MEDIUM)!!
+            assertEquals(
+                "MEDIUM bot must never sabotage partner's winning last-seat trick (turn=$turn)",
+                StandardPlayingCard.fromCode("D_3"),
+                picked.card
+            )
+        }
     }
 }

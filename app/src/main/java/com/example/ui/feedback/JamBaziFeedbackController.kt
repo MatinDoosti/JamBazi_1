@@ -7,6 +7,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.R
+import com.example.ui.motion.GameSfxSynthesizer
 import java.util.EnumMap
 
 /**
@@ -42,9 +43,17 @@ class JamBaziFeedbackController(context: Context) {
 
     @Volatile
     var soundEnabled: Boolean = true
+        set(value) {
+            field = value
+            GameSfxSynthesizer.isEnabled = value
+        }
 
     @Volatile
     var hapticsEnabled: Boolean = true
+
+    init {
+        GameSfxSynthesizer.init(appContext)
+    }
 
     private var soundPool: SoundPool? = null
     private val soundIds = EnumMap<JamBaziSoundEffect, Int>(JamBaziSoundEffect::class.java)
@@ -138,6 +147,7 @@ class JamBaziFeedbackController(context: Context) {
         soundPool = null
         soundIds.clear()
         initialized = false
+        GameSfxSynthesizer.release()
     }
 }
 

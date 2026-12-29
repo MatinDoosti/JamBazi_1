@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -98,6 +100,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // ── TV Music Game Show Stage Palette ──────────────────────────────────────────
 internal val StageVoid = Color(0xFF0C071E)
@@ -432,13 +436,15 @@ internal fun SpinningVinylDiscCard(
     }
     val effectiveAngle = if (isPlaying) spinAngle else 0f
 
-    val decodedBitmap = remember(track.id, track.artworkBytes) {
+    val decodedBitmap by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = track.id,
+        key2 = track.artworkBytes
+    ) {
         val bytes = track.artworkBytes
-        if (bytes != null && bytes.isNotEmpty()) {
-            try {
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            } catch (_: Throwable) {
-                null
+        value = if (bytes != null && bytes.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                decodeSampledArtwork(bytes, maxDimPx = 512)
             }
         } else {
             null
@@ -549,9 +555,10 @@ internal fun SpinningVinylDiscCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (revealAlbumArt && decodedBitmap != null) {
+                val albumBitmap = decodedBitmap
+                if (revealAlbumArt && albumBitmap != null) {
                     Image(
-                        bitmap = decodedBitmap,
+                        bitmap = albumBitmap,
                         contentDescription = track.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1531,6 +1538,25 @@ internal fun SongAnswerRevealFlipCard(
             }
         }
     )
+}
+
+internal fun decodeSampledArtwork(bytes: ByteArray, maxDimPx: Int = 512): ImageBitmap? {
+    if (bytes.isEmpty()) return null
+    return try {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOpts)
+        val outW = boundsOpts.outWidth
+        val outH = boundsOpts.outHeight
+        if (outW <= 0 || outH <= 0) return null
+        var sampleSize = 1
+        while ((outW / sampleSize) > maxDimPx || (outH / sampleSize) > maxDimPx) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.asImageBitmap()
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 internal fun formatTimeMsFa(ms: Long): String {

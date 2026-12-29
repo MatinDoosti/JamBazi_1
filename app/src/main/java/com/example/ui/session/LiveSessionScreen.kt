@@ -105,6 +105,7 @@ import com.example.ui.components.LocalTabletopEmotes
 import com.example.ui.components.PostMatchFinalCardHoldOverlay
 import com.example.ui.components.TabletopEmotesHostState
 import com.example.ui.components.VictoryCelebrationOverlay
+import com.example.ui.components.rememberLiveMonotonicClockMs
 import com.example.ui.components.rememberPostMatchResultsHold
 import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
 import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
@@ -539,6 +540,8 @@ fun LiveSessionScreen(
     }
 
     val effectiveReturnToLobby: () -> Unit = if (isSoloAiMode) onLeaveRoomGracefully else onReturnToLobby
+    val effectiveRematchAction: () -> Unit =
+        if (isSoloAiMode) resolvedReplaySoloMatch else onReturnToLobby
 
     val resolvedGameId = snapshot.activeGameId ?: room.settings?.selectedGameId.orEmpty()
     val showSessionChatTrigger = (room.phase == RoomPhase.LOBBY || room.phase == RoomPhase.IN_MATCH) && !anySettingsSheetOpen
@@ -827,11 +830,12 @@ fun LiveSessionScreen(
             }
         }
     } else if (room.phase == RoomPhase.IN_MATCH && pantomimeState != null) {
+        val liveNowMs = rememberLiveMonotonicClockMs(snapshot.currentMonotonicMs)
         PantomimeGameplayScreen(
             state = pantomimeState,
             localPlayerId = snapshot.localPlayerId,
             isSharedDevice = false,
-            logicalNowMs = snapshot.currentMonotonicMs,
+            logicalNowMs = liveNowMs,
             onAssignTeam = onAssignPantomimeTeam,
             onChangeTeamCount = onChangePantomimeTeamCount,
             onStartMatch = onStartPantomimeMatch,
@@ -842,7 +846,7 @@ fun LiveSessionScreen(
             onRecordFoul = onRecordPantomimeFoul,
             onSkipTurn = onSkipPantomimeTurn,
             onNextTurn = onNextPantomimeTurn,
-            onRematch = onReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -854,21 +858,22 @@ fun LiveSessionScreen(
             errorFa = uiState.effectiveErrorFa,
             onRollDice = onRollSnakesAndLaddersDice,
             onChooseSwapTarget = onChooseSnakesAndLaddersSwapTarget,
-            onRematch = onReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
     } else if (room.phase == RoomPhase.IN_MATCH && sherState != null) {
+        val liveNowMs = rememberLiveMonotonicClockMs(snapshot.currentMonotonicMs)
         SherYadetNareGameplayScreen(
             state = sherState,
-            logicalNowMs = snapshot.currentMonotonicMs,
+            logicalNowMs = liveNowMs,
             localPlayerId = snapshot.localPlayerId,
             canActThisTurn = sherState.activePlayerId == snapshot.localPlayerId,
             onUseHint = onUseSherYadetNareHint,
             onSubmitChoice = onSubmitSherYadetNareChoice,
             onJudgeRecite = onJudgeSherYadetNareRecite,
             onNextTurn = onNextSherYadetNareTurn,
-            onPlayAgain = onReturnToLobby,
+            onPlayAgain = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -895,7 +900,7 @@ fun LiveSessionScreen(
             onPayDebt = tajerShahrActions.onPayDebt,
             onDeclareBankruptcy = tajerShahrActions.onDeclareBankruptcy,
             onEndTurn = tajerShahrActions.onEndTurn,
-            onRematch = onReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -911,7 +916,7 @@ fun LiveSessionScreen(
             onOfferDraw = chessActions.onOfferDraw,
             onAcceptDraw = chessActions.onAcceptDraw,
             onDeclineDraw = chessActions.onDeclineDraw,
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -927,7 +932,7 @@ fun LiveSessionScreen(
             onFireSalvo = battleshipActions.onFireSalvo,
             onUseSonar = battleshipActions.onUseSonar,
             onResign = battleshipActions.onResign,
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -940,7 +945,7 @@ fun LiveSessionScreen(
             soundEnabled = inGamePreferences.soundEffectsEnabled,
             onFlickShot = footballActions.onFlickShot,
             onResign = footballActions.onResign,
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -954,7 +959,7 @@ fun LiveSessionScreen(
             onNextRound = golYaPoochActions.onNextRound,
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -970,7 +975,7 @@ fun LiveSessionScreen(
             onClaimPrize = { _, prize -> dabernaActions.onClaimPrize(prize) },
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -990,7 +995,7 @@ fun LiveSessionScreen(
             onSelectNoble = kahrobaActions.onSelectNoble,
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -1004,7 +1009,7 @@ fun LiveSessionScreen(
             onAcknowledgeReveal = bluffActions.onAcknowledgeReveal,
             onOpenGuide = { isQuickGuideOpen = true },
             onOpenQuickSettings = { isQuickSettingsOpen = true },
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )
@@ -1019,7 +1024,7 @@ fun LiveSessionScreen(
             onPickCategory = triviaActions.onPickCategory,
             onAdvanceRound = triviaActions.onAdvanceRound,
             onTimeout = triviaActions.onTimeout,
-            onRematch = effectiveReturnToLobby,
+            onRematch = effectiveRematchAction,
             onExit = onLeaveRoomGracefully,
             modifier = modifier
         )

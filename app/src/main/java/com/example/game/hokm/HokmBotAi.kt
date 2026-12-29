@@ -102,13 +102,6 @@ object HokmBotAi {
                 val ordered = nonTrumps.sortedBy { HokmRules.rankStrength(it.card.rank) }
                 return ordered[deterministicHash(seed + 13) % ordered.size]
             }
-        } else if (difficulty == BotDifficulty.MEDIUM && matchState.turnCounter > 0) {
-            val seed = turnSeed(matchState, botPlayerId, legal)
-            if (deterministicBucket(seed) < 20) {
-                val nonTrumps = legal.filter { it.card.suit != trumpSuit }.ifEmpty { legal }
-                val ordered = nonTrumps.sortedBy { HokmRules.rankStrength(it.card.rank) }
-                return ordered[deterministicHash(seed + 29) % ordered.size]
-            }
         }
 
         if (trick.isEmpty()) {
@@ -131,11 +124,13 @@ object HokmBotAi {
         val partnerCardStrong = currentBestPlay.card.suit == trumpSuit ||
             currentBestPlay.card.rank == PlayingRank.ACE ||
             currentBestPlay.card.rank == PlayingRank.KING ||
-            (difficulty == BotDifficulty.HARD && (
-                currentBestPlay.card.rank == PlayingRank.QUEEN ||
-                    currentBestPlay.card.rank == PlayingRank.JACK ||
-                    currentBestPlay.card.rank == PlayingRank.TEN ||
-                    currentBestPlay.card.rank == PlayingRank.NINE
+            (difficulty == BotDifficulty.HARD &&
+                remainingActorsAfterMe <= 1 &&
+                currentBestPlay.card.rank in setOf(
+                    PlayingRank.QUEEN,
+                    PlayingRank.JACK,
+                    PlayingRank.TEN,
+                    PlayingRank.NINE
                 ))
 
         if (partnerWinning && (remainingActorsAfterMe == 0 || partnerCardStrong)) {
@@ -155,14 +150,14 @@ object HokmBotAi {
         if (winningOptions.isNotEmpty()) {
             val followingLead = legal.first().card.suit == leadSuit
             return if (followingLead) {
-                if (difficulty == BotDifficulty.HARD && remainingActorsAfterMe >= 2) {
-                    // وقتی هنوز چند نفر بعد از ما بازی می‌کنند، اگر آس یا شاه خال زمینه داریم با کمترین برنده خیلی ضعیف قمار نکنیم
-                    val highBeater = winningOptions.firstOrNull { it.card.rank == PlayingRank.ACE }
-                        ?: winningOptions.firstOrNull { it.card.rank == PlayingRank.KING }
-                    if (highBeater != null && currentBestPlay.card.rank.numericOrder >= PlayingRank.TEN.numericOrder) {
-                        highBeater
-                    } else {
-                        winningOptions.minByOrNull { HokmRules.rankStrength(it.card.rank) }
+                if (difficulty == BotDifficulty.HARD && remainingActorsAfterMe >= 1) {
+                    // When opponents still act after us, secure the trick with Ace (or King if 3rd seat) instead of risking a mid card
+                    val aceWinner = winningOptions.firstOrNull { it.card.rank == PlayingRank.ACE }
+                    val kingWinner = winningOptions.firstOrNull { it.card.rank == PlayingRank.KING }
+                    when {
+                        aceWinner != null && leadSuit != trumpSuit -> aceWinner
+                        kingWinner != null && currentBestPlay.card.rank.numericOrder >= PlayingRank.TEN.numericOrder -> kingWinner
+                        else -> winningOptions.minByOrNull { HokmRules.rankStrength(it.card.rank) }
                     }
                 } else {
                     winningOptions.minByOrNull { HokmRules.rankStrength(it.card.rank) }
@@ -214,10 +209,12 @@ object HokmBotAi {
         // در حالت حرفه‌ای: اگر حکم قوی و کافی داریم، حکم می‌کشیم تا حکم حریف‌ها تمام شود
         val oppAllVoidTrump = isHard && opponents.isNotEmpty() &&
             opponents.all { trumpSuit in matchState.voidSuitsByPlayer[it].orEmpty() }
-        if (!oppAllVoidTrump && trumpCards.size >= 4 &&
-            trumpCards.any { it.card.rank == PlayingRank.ACE || it.card.rank == PlayingRank.KING }
-        ) {
-            return trumpCards.maxByOrNull { HokmRules.rankStrength(it.card.rank) } ?: trumpCards.first()
+        if (isHard && !oppAllVoidTrump && trumpCards.size >= 4) {
+            val trumpAce = trumpCards.firstOrNull { it.card.rank == PlayingRank.ACE }
+            if (trumpAce != null) return trumpAce
+            if (trumpCards.size >= 5) {
+                return trumpCards.minByOrNull { HokmRules.rankStrength(it.card.rank) } ?: trumpCards.first()
+            }
         }
 
         val nonTrumpCards = legal.filter { it.card.suit != trumpSuit }
@@ -250,9 +247,9 @@ object HokmBotAi {
                 ) ?: pool.first()
             }
 
-            // از کوتاه‌ترین خال غیرحکم، کمترین کارت را بازی کن تا خال خالی شود
+            // از کوتاه‌ترین خال غیرحکم، کمترین کارت را بازی کن تا خال خالی شود (متوسط: از بلندترین خال ایمن)
             return nonTrumpCards.minWithOrNull(
-                compareBy<HokmLocalCardEntry> { bySuit[it.card.suit]?.size ?: Int.MAX_VALUE }
+                compareByDescending<HokmLocalCardEntry> { bySuit[it.card.suit]?.size ?: 0 }
                     .thenBy { HokmRules.rankStrength(it.card.rank) }
             ) ?: nonTrumpCards.first()
         }
@@ -269,14 +266,19 @@ object HokmBotAi {
         if (nonTrumps.isNotEmpty()) {
             val countsBySuit = nonTrumps.groupingBy { it.card.suit }.eachCount()
             return if (difficulty == BotDifficulty.HARD) {
-                nonTrumps.minWithOrNull(
-                    compareBy<HokmLocalCardEntry> { HokmRules.rankStrength(it.card.rank) }
-                        .thenBy { countsBySuit[it.card.suit] ?: 0 }
+                // Hard actively voids short non-trump suits (protecting Aces/Kings) to create trumping opportunities
+                val expendable = nonTrumps.filter {
+                    it.card.rank != PlayingRank.ACE && it.card.rank != PlayingRank.KING
+                }.ifEmpty { nonTrumps }
+                expendable.minWithOrNull(
+                    compareBy<HokmLocalCardEntry> { countsBySuit[it.card.suit] ?: 0 }
+                        .thenBy { HokmRules.rankStrength(it.card.rank) }
                 ) ?: nonTrumps.first()
             } else {
+                // Medium/Easy simply discard the lowest non-trump, breaking ties from longer suits
                 nonTrumps.minWithOrNull(
                     compareBy<HokmLocalCardEntry> { HokmRules.rankStrength(it.card.rank) }
-                        .thenBy { countsBySuit[it.card.suit] ?: 0 }
+                        .thenByDescending { countsBySuit[it.card.suit] ?: 0 }
                 ) ?: nonTrumps.first()
             }
         }
