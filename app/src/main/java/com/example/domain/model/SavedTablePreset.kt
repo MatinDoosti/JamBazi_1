@@ -261,12 +261,24 @@ object SavedTableSummaryBuilder {
             BattleshipConstants.GAME_ID -> {
                 val cfg = BattleshipRulesConfig.fromRawConfigMap(clean).getOrElse { BattleshipRulesConfig() }
                 chips += cfg.variant.titleFa
+                if (cfg.variant.sonarCharges > 0) {
+                    chips += "سونار ×${PersianDigits.format(cfg.variant.sonarCharges)}"
+                } else if (cfg.variant.isSalvo) {
+                    chips += "رگباری"
+                } else {
+                    chips += "${PersianDigits.format(cfg.variant.fleetTypes.size)} کشتی"
+                }
                 chips += if (cfg.noAdjacentShips) "بدون چسبیدن" else "چیدمان آزاد"
             }
             FootballConstants.GAME_ID -> {
                 val cfg = FootballRulesConfig.fromRawConfigMap(clean).getOrElse { FootballRulesConfig() }
                 chips += cfg.variant.titleFa
                 chips += cfg.playerOneFormation.titleFa
+                chips += when {
+                    cfg.variant.isIcePitch -> "پیست یخی"
+                    cfg.variant.matchDurationMs != null -> "گل طلایی"
+                    else -> "تا ${PersianDigits.format(cfg.variant.targetGoals)} گل"
+                }
             }
             BluffConstants.GAME_ID -> {
                 val cfg = BluffRulesConfig.fromRawConfigMap(clean).getOrElse { BluffRulesConfig() }
@@ -295,7 +307,12 @@ object SavedTableSummaryBuilder {
                 val cfg = EsmFamilConfig.fromRawConfigMap(clean).getOrElse { EsmFamilConfig() }
                 chips += "${PersianDigits.format(cfg.categories.size)} ستون"
                 chips += "${PersianDigits.format(cfg.totalRounds)} راند"
-                cfg.roundTimeLimitMs?.let { chips += "${PersianDigits.format((it / 1000L).toInt())}ث" }
+                chips += cfg.roundTimeLimitMs?.let {
+                    "${PersianDigits.format((it / 1000L).toInt())}ث"
+                } ?: "استاپ آزاد"
+                if (cfg.stopThreshold > 1) {
+                    chips += "استپ ${PersianDigits.format(cfg.stopThreshold)}"
+                }
             }
             SpyConstants.GAME_ID -> {
                 val cfg = SpyConfig.fromRawConfigMap(clean).getOrElse { SpyConfig() }
@@ -320,6 +337,14 @@ object SavedTableSummaryBuilder {
                 val mode = activePlayerCount?.let { cfg.resolveModeForPlayerCount(it) } ?: cfg.mode
                 chips += mode.titleFa
                 chips += "شبکه ۵×۵"
+                chips += if (cfg.turnTimerSeconds > 0) {
+                    "${PersianDigits.format(cfg.turnTimerSeconds)}ث"
+                } else {
+                    "بدون تایمر"
+                }
+                if (mode == com.example.game.codenames.CodenamesMode.DUET_COOP) {
+                    chips += "${PersianDigits.format(cfg.duetTimerTokens)} ژتون"
+                }
             }
             KhafashiConstants.GAME_ID -> {
                 val cfg = KhafashiConfig.fromRawConfigMap(clean).getOrElse { KhafashiConfig() }

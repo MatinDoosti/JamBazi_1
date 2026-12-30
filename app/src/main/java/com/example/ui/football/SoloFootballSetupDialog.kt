@@ -100,8 +100,65 @@ fun SoloFootballSetupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = FootballTablePalette.BrassBright
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FootballSetupChoiceChip(
+                        title = "کلاسیک سریع",
+                        subtitle = "",
+                        selected = selectedVariant == FootballVariant.CLASSIC_2_GOALS &&
+                            selectedFormation == FootballFormation.BALANCED &&
+                            difficulty == BotDifficulty.MEDIUM,
+                        onClick = {
+                            selectedVariant = FootballVariant.CLASSIC_2_GOALS
+                            selectedFormation = FootballFormation.BALANCED
+                            selectedColor = FootballTeamColor.BLUE
+                            difficulty = BotDifficulty.MEDIUM
+                        },
+                        testTag = "solo_football_preset_classic",
+                        modifier = Modifier.weight(1f)
+                    )
+                    FootballSetupChoiceChip(
+                        title = "دربی ۲ دقیقه",
+                        subtitle = "",
+                        selected = selectedVariant == FootballVariant.TIMED_2_MIN &&
+                            selectedFormation == FootballFormation.ATTACK &&
+                            difficulty == BotDifficulty.HARD,
+                        onClick = {
+                            selectedVariant = FootballVariant.TIMED_2_MIN
+                            selectedFormation = FootballFormation.ATTACK
+                            selectedColor = FootballTeamColor.RED
+                            difficulty = BotDifficulty.HARD
+                        },
+                        testTag = "solo_football_preset_derby",
+                        modifier = Modifier.weight(1f)
+                    )
+                    FootballSetupChoiceChip(
+                        title = "یخ‌بندان",
+                        subtitle = "",
+                        selected = selectedVariant == FootballVariant.ICE_PITCH &&
+                            selectedFormation == FootballFormation.DEFENSE &&
+                            difficulty == BotDifficulty.MEDIUM,
+                        onClick = {
+                            selectedVariant = FootballVariant.ICE_PITCH
+                            selectedFormation = FootballFormation.DEFENSE
+                            selectedColor = FootballTeamColor.GOLD
+                            difficulty = BotDifficulty.MEDIUM
+                        },
+                        testTag = "solo_football_preset_ice",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Text(
                     text = "گونه مسابقه",
                     style = MaterialTheme.typography.titleSmall,

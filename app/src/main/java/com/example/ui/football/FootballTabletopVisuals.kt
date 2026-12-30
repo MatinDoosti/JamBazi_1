@@ -200,12 +200,12 @@ internal fun FootballTableShell(
             .background(FootballTablePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_football_stadium_pitch),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.76f),
+                .alpha(if (isIce) 0.56f else 0.90f),
         )
         Box(
             modifier = Modifier
@@ -239,11 +239,15 @@ internal fun FootballTableShell(
                         (size.height - innerRailPad * 2f).coerceAtLeast(1f),
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = if (isIce) 0.62f else 0.26f),
+                            feltMid.copy(alpha = if (isIce) 0.72f else 0.48f),
+                            feltEdge.copy(alpha = if (isIce) 0.84f else 0.78f),
+                        ),
                         center = Offset(size.width * 0.5f, size.height * 0.48f),
                         radius = maxOf(size.width, size.height) * 0.82f,
                     )
-                    val cornerGlowColor = if (isIce) Color(0x28BAE6FD) else Color(0x26FDE68A)
+                    val cornerGlowColor = if (isIce) Color(0x30BAE6FD) else Color(0x30FDE68A)
                     val glowTL = Brush.radialGradient(listOf(cornerGlowColor, Color.Transparent), Offset(0f, 0f), size.minDimension * 0.65f)
                     val glowTR = Brush.radialGradient(listOf(cornerGlowColor, Color.Transparent), Offset(size.width, 0f), size.minDimension * 0.65f)
                     val glowBL = Brush.radialGradient(listOf(cornerGlowColor, Color.Transparent), Offset(0f, size.height), size.minDimension * 0.55f)
@@ -256,7 +260,7 @@ internal fun FootballTableShell(
                     )
                     onDrawBehind {
                         drawRoundRect(brush = feltBrush, topLeft = feltTopLeft, size = feltSize, cornerRadius = outerCorner)
-                        // نورافکن‌های گرم گوشه‌های استادیوم
+                        // نورافکن‌های گرم گوشه‌های استادیوم شبانه
                         drawRect(brush = glowTL)
                         drawRect(brush = glowTR)
                         drawRect(brush = glowBL)
@@ -578,7 +582,6 @@ internal fun FootballSiblingModalOverlay(
             shape = RoundedCornerShape(22.dp),
             color = FootballTablePalette.WalnutCard,
             border = BorderStroke(2.dp, fbBrassBorderBrush()),
-            shadowElevation = 14.dp,
         ) {
             Box(
                 modifier = Modifier

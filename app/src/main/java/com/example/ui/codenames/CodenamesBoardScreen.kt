@@ -1,10 +1,15 @@
 package com.example.ui.codenames
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +80,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -84,6 +92,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.codenames.CodenamesCardColor
 import com.example.game.codenames.CodenamesCardState
@@ -99,10 +108,12 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.components.CompactGamePhaseTimerPill
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.components.playableCardLift
 import com.example.ui.components.rememberSyncedCountdownRemainingMs
 import com.example.ui.components.rememberTabletopImpactShakePx
+import kotlinx.coroutines.delay
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.Card3DFlip
@@ -243,7 +254,6 @@ fun CodenamesDealingPendingScreen(
                 shape = RoundedCornerShape(20.dp),
                 color = CodenamesTablePalette.WalnutCard,
                 border = BorderStroke(1.5.dp, cnBrassBorderBrush()),
-                shadowElevation = 10.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -345,6 +355,9 @@ fun CodenamesBoardScreen(
     // CRITICAL CONFIDENTIALITY: keycard colors ONLY when localKeycard != null (Spymaster) and not hidden
     val showKeycardColors = localKeycard != null && !hideKeycardOverlay && !isMatchFinished
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val canAnimate = animationsEnabled && !GamePacingConfig.instantForTests
+    val assassinShakeAmplitudePx = with(LocalDensity.current) { 4.dp.toPx() }
     val assassinRevealed = cnState.cards.any {
         it.revealedColor == CodenamesCardColor.ASSASSIN || it.isDuetAssassinRevealed
     }
@@ -356,33 +369,105 @@ fun CodenamesBoardScreen(
 
     val assassinShakePx = rememberTabletopImpactShakePx(
         triggerKey = if (assassinRevealed) "cn_assassin_${cnState.matchId}" else null,
-        amplitudePx = 16f,
-        enabled = animationsEnabled && !GamePacingConfig.instantForTests
+        amplitudePx = assassinShakeAmplitudePx,
+        enabled = canAnimate
     )
     val assassinVignetteAlpha = remember(cnState.matchId) { Animatable(0f) }
     var seenInitialAssassin by remember(cnState.matchId) { mutableStateOf(false) }
-    LaunchedEffect(assassinRevealed, animationsEnabled) {
+    LaunchedEffect(assassinRevealed, canAnimate) {
         if (!seenInitialAssassin) {
             seenInitialAssassin = true
             return@LaunchedEffect
         }
-        if (assassinRevealed && animationsEnabled && !GamePacingConfig.instantForTests) {
+        if (assassinRevealed && canAnimate) {
             haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
-            assassinVignetteAlpha.snapTo(0.38f)
+            assassinVignetteAlpha.snapTo(0.36f)
             assassinVignetteAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 780, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = animSpeed.scaleDurationMs(760), easing = FastOutSlowInEasing)
             )
         } else {
             assassinVignetteAlpha.snapTo(0f)
         }
     }
 
-    LaunchedEffect(isMatchFinished) {
+    // Brief non-blocking ceremonial banner (clue submission / assassin hit / victory)
+    var ceremonyTitle by remember(cnState.matchId) { mutableStateOf<String?>(null) }
+    var ceremonySubtitle by remember(cnState.matchId) { mutableStateOf<String?>(null) }
+    var ceremonyAccent by remember(cnState.matchId) { mutableStateOf(CodenamesTablePalette.BrassBright) }
+    var ceremonyCrest by remember(cnState.matchId) { mutableStateOf<Int?>(null) }
+    var initialClueCountSeen by remember(cnState.matchId) { mutableIntStateOf(cnState.clueHistory.size) }
+    var ceremonyNonce by remember(cnState.matchId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(cnState.clueHistory.size, cnState.phase, canAnimate) {
+        if (cnState.clueHistory.size > initialClueCountSeen && cnState.phase == CodenamesPhase.OPERATIVE_GUESS) {
+            initialClueCountSeen = cnState.clueHistory.size
+            val latest = cnState.currentClue
+            if (canAnimate && latest != null) {
+                haptics.lightTap()
+                ceremonyTitle = "سرنخ جدید!"
+                ceremonySubtitle = "«${latest.wordFa}» — ${cnBidiIsolate(latest.displayCountFa)}"
+                ceremonyAccent = when (cnState.currentTeam) {
+                    CodenamesTeam.RED -> CodenamesTablePalette.RubyBright
+                    CodenamesTeam.BLUE -> CodenamesTablePalette.SapphireBright
+                    null -> CodenamesTablePalette.EmeraldBright
+                }
+                ceremonyCrest = when (cnState.currentTeam) {
+                    CodenamesTeam.RED -> R.drawable.ic_cn_agent_red
+                    CodenamesTeam.BLUE -> R.drawable.ic_cn_agent_blue
+                    null -> null
+                }
+                ceremonyNonce++
+            }
+        }
+    }
+
+    LaunchedEffect(isMatchFinished, assassinTriggeredEnd, canAnimate) {
         if (isMatchFinished) {
             haptics.accentPulse()
-            GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+            if (assassinTriggeredEnd) {
+                GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
+            } else {
+                GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+            }
+            if (canAnimate) {
+                if (assassinTriggeredEnd) {
+                    ceremonyTitle = "کارت قاتل! — پایان بازی"
+                    ceremonySubtitle = cnState.finishReason?.titleFa
+                    ceremonyAccent = CodenamesTablePalette.RubyBright
+                    ceremonyCrest = R.drawable.ic_cn_assassin_skull
+                } else {
+                    ceremonyTitle = when {
+                        cnState.winningTeam == CodenamesTeam.RED -> "پیروزی تیم قرمز!"
+                        cnState.winningTeam == CodenamesTeam.BLUE -> "پیروزی تیم آبی!"
+                        cnState.duetVictory == true -> "پیروزی مشترک دوئت!"
+                        else -> "پایان مسابقه"
+                    }
+                    ceremonySubtitle = cnState.finishReason?.titleFa
+                    ceremonyAccent = when {
+                        cnState.winningTeam == CodenamesTeam.RED -> CodenamesTablePalette.RubyBright
+                        cnState.winningTeam == CodenamesTeam.BLUE -> CodenamesTablePalette.SapphireBright
+                        cnState.duetVictory == true -> CodenamesTablePalette.EmeraldBright
+                        else -> CodenamesTablePalette.BrassBright
+                    }
+                    ceremonyCrest = when (cnState.winningTeam) {
+                        CodenamesTeam.RED -> R.drawable.ic_cn_agent_red
+                        CodenamesTeam.BLUE -> R.drawable.ic_cn_agent_blue
+                        null -> null
+                    }
+                }
+                ceremonyNonce++
+            }
+        }
+    }
+
+    LaunchedEffect(ceremonyNonce, canAnimate) {
+        if (ceremonyNonce > 0 && ceremonyTitle != null) {
+            val holdMs = if (!canAnimate) 0L else animSpeed.scaleDurationMs(1350).toLong()
+            if (holdMs > 0L) delay(holdMs)
+            ceremonyTitle = null
+            ceremonySubtitle = null
         }
     }
 
@@ -758,6 +843,29 @@ fun CodenamesBoardScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = ceremonyTitle != null && canAnimate,
+            enter = fadeIn(tween(animSpeed.scaleDurationMs(180))) + scaleIn(
+                initialScale = 0.88f,
+                animationSpec = tween(animSpeed.scaleDurationMs(220), easing = FastOutSlowInEasing)
+            ),
+            exit = fadeOut(tween(animSpeed.scaleDurationMs(200))),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                .zIndex(24f),
+        ) {
+            ceremonyTitle?.let { title ->
+                CodenamesCeremonialBanner(
+                    titleFa = title,
+                    subtitleFa = ceremonySubtitle,
+                    accentColor = ceremonyAccent,
+                    crestRes = ceremonyCrest,
+                )
+            }
+        }
+
         if (showLeaveDialog) {
             CodenamesLeaveConfirmDialog(
                 onConfirm = {
@@ -791,7 +899,8 @@ private fun CodenamesInlineScorePlaques(
                 contentColor = palette.redOnFill,
                 isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.RED,
                 compact = compact,
-                testTag = "cn_red_remaining_badge"
+                testTag = "cn_red_remaining_badge",
+                crestRes = R.drawable.ic_cn_agent_red,
             )
             CodenamesAgentCountPlaque(
                 prefixFa = "آبی",
@@ -801,7 +910,8 @@ private fun CodenamesInlineScorePlaques(
                 contentColor = palette.blueOnFill,
                 isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.BLUE,
                 compact = compact,
-                testTag = "cn_blue_remaining_badge"
+                testTag = "cn_blue_remaining_badge",
+                crestRes = R.drawable.ic_cn_agent_blue,
             )
         } else {
             CodenamesAgentCountPlaque(
@@ -868,7 +978,8 @@ private fun CodenamesScoreboardBar(
                         contentColor = palette.redOnFill,
                         isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.RED,
                         compact = compact,
-                        testTag = "cn_red_remaining_badge"
+                        testTag = "cn_red_remaining_badge",
+                        crestRes = R.drawable.ic_cn_agent_red,
                     )
                     CodenamesAgentCountPlaque(
                         prefixFa = "آبی",
@@ -878,7 +989,8 @@ private fun CodenamesScoreboardBar(
                         contentColor = palette.blueOnFill,
                         isActiveTurn = cnState.phase != CodenamesPhase.MATCH_FINISHED && cnState.currentTeam == CodenamesTeam.BLUE,
                         compact = compact,
-                        testTag = "cn_blue_remaining_badge"
+                        testTag = "cn_blue_remaining_badge",
+                        crestRes = R.drawable.ic_cn_agent_blue,
                     )
                 }
             } else {
@@ -1286,7 +1398,8 @@ private fun CodenamesBoardCard(
     }
 
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
-    val effectiveFlipMs = if (GamePacingConfig.instantForTests || !animationsEnabled) 0 else 480
+    val animSpeed = LocalGameAnimationSpeed.current
+    val effectiveFlipMs = if (GamePacingConfig.instantForTests || !animationsEnabled) 0 else animSpeed.scaleDurationMs(440)
 
     val tileContent: @Composable () -> Unit = {
         CodenamesDossierTileSurface(
@@ -1422,7 +1535,6 @@ private fun SpymasterClueInputCard(
         shape = RoundedCornerShape(14.dp),
         color = CodenamesTablePalette.WalnutCard,
         border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.6f)),
-        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
@@ -1535,7 +1647,6 @@ private fun OperativeActionBar(
         shape = RoundedCornerShape(14.dp),
         color = CodenamesTablePalette.WalnutCard,
         border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.56f)),
-        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
@@ -1664,7 +1775,6 @@ private fun CodenamesMatchFinishedCard(
         shape = RoundedCornerShape(16.dp),
         color = CodenamesTablePalette.WalnutCard,
         border = BorderStroke(1.6.dp, cnBrassBorderBrush()),
-        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -1672,6 +1782,12 @@ private fun CodenamesMatchFinishedCard(
                 .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 7.dp else 11.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
         ) {
+            val finishCrestRes: Int? = when {
+                assassinLoss -> R.drawable.ic_cn_assassin_skull
+                cnState.winningTeam == CodenamesTeam.RED -> R.drawable.ic_cn_agent_red
+                cnState.winningTeam == CodenamesTeam.BLUE -> R.drawable.ic_cn_agent_blue
+                else -> null
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1681,15 +1797,24 @@ private fun CodenamesMatchFinishedCard(
                     shape = CircleShape,
                     color = winnerAccent.copy(alpha = 0.2f),
                     border = BorderStroke(1.2.dp, winnerAccent.copy(alpha = 0.7f)),
-                    modifier = Modifier.size(if (compact) 28.dp else 34.dp)
+                    modifier = Modifier.size(if (compact) 30.dp else 38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (assassinLoss) Icons.Filled.Warning else Icons.Filled.EmojiEvents,
-                            contentDescription = null,
-                            tint = winnerAccent,
-                            modifier = Modifier.size(if (compact) 16.dp else 19.dp)
-                        )
+                        if (finishCrestRes != null) {
+                            Image(
+                                painter = painterResource(id = finishCrestRes),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (compact) 24.dp else 30.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (assassinLoss) Icons.Filled.Warning else Icons.Filled.EmojiEvents,
+                                contentDescription = null,
+                                tint = winnerAccent,
+                                modifier = Modifier.size(if (compact) 16.dp else 19.dp)
+                            )
+                        }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

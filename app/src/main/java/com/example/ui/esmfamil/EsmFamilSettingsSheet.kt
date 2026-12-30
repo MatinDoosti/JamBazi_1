@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -42,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -250,6 +252,108 @@ fun EsmFamilSettingsSheet(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // چیدمان‌های محبوب ایرانی
+                item(key = "popular_presets_card") {
+                    val classicCategories = EsmFamilConstants.DEFAULT_CATEGORIES
+                    val quickCategories = listOf("اسم", "فامیل", "شهر", "کشور", "میوه", "غذا", "رنگ")
+                    val proCategories = EsmFamilConstants.DEFAULT_CATEGORIES + listOf("گل", "فیلم")
+
+                    val classicSelected = config.categories == classicCategories &&
+                        config.totalRounds == 5 &&
+                        config.roundTimeLimitMs == null &&
+                        config.stopThreshold == 1
+                    val quickSelected = config.categories == quickCategories &&
+                        config.totalRounds == 3 &&
+                        config.roundTimeLimitMs == 60_000L &&
+                        config.stopThreshold == 1
+                    val proSelected = config.categories == proCategories &&
+                        config.totalRounds == 7 &&
+                        config.roundTimeLimitMs == 90_000L &&
+                        config.stopThreshold == 2.coerceAtMost(effectiveMaxStop)
+
+                    OutlinedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("esmfamil_popular_presets_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "چیدمان‌های محبوب",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = classicSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            categories = classicCategories,
+                                            totalRounds = 5,
+                                            roundTimeLimitMs = null,
+                                            stopThreshold = 1
+                                        )
+                                    },
+                                    label = { Text("کلاسیک ایرانی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("ef_preset_classic")
+                                )
+                                FilterChip(
+                                    selected = quickSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            categories = quickCategories,
+                                            totalRounds = 3,
+                                            roundTimeLimitMs = 60_000L,
+                                            stopThreshold = 1
+                                        )
+                                    },
+                                    label = { Text("دورهمی سریع") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("ef_preset_quick")
+                                )
+                                FilterChip(
+                                    selected = proSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            categories = proCategories,
+                                            totalRounds = 7,
+                                            roundTimeLimitMs = 90_000L,
+                                            stopThreshold = 2.coerceAtMost(effectiveMaxStop)
+                                        )
+                                    },
+                                    label = { Text("حرفه‌ای پرتنوع") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("ef_preset_pro")
+                                )
                             }
                         }
                     }

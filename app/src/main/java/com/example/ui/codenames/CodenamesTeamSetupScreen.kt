@@ -2,6 +2,7 @@ package com.example.ui.codenames
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.codenames.CodenamesMatchState
 import com.example.game.codenames.CodenamesMode
@@ -89,7 +93,11 @@ fun CodenamesTeamSetupScreen(
     val palette = codenamesCardPalette()
 
     CodenamesTableShell(
-        mood = CodenamesTableMood.BLUE_TURN,
+        mood = if (cnState.config.mode == CodenamesMode.DUET_COOP) {
+            CodenamesTableMood.DUET_TURN
+        } else {
+            CodenamesTableMood.BLUE_TURN
+        },
         modifier = modifier
     ) {
     Scaffold(
@@ -173,11 +181,12 @@ fun CodenamesTeamSetupScreen(
                 }
 
                 item(key = "header_actions") {
-                    ElevatedCard(
+                    OutlinedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        border = BorderStroke(1.2.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.55f)),
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = CodenamesTablePalette.WalnutCard.copy(alpha = 0.92f)
                         )
                     ) {
                         Column(
@@ -226,6 +235,7 @@ fun CodenamesTeamSetupScreen(
                                 title = "تیم قرمز",
                                 accentColor = palette.redAccent,
                                 containerColor = palette.redTint,
+                                crestRes = R.drawable.ic_cn_agent_red,
                                 roles = listOf(
                                     CodenamesTeamRole.RED_SPYMASTER,
                                     CodenamesTeamRole.RED_OPERATIVE
@@ -238,6 +248,7 @@ fun CodenamesTeamSetupScreen(
                                 title = "تیم آبی",
                                 accentColor = palette.blueAccent,
                                 containerColor = palette.blueTint,
+                                crestRes = R.drawable.ic_cn_agent_blue,
                                 roles = listOf(
                                     CodenamesTeamRole.BLUE_SPYMASTER,
                                     CodenamesTeamRole.BLUE_OPERATIVE
@@ -350,7 +361,8 @@ private fun TeamRoleSelectionCard(
     roles: List<CodenamesTeamRole>,
     localRole: CodenamesTeamRole?,
     cnState: CodenamesMatchState,
-    onJoinRole: (CodenamesTeamRole) -> Unit
+    onJoinRole: (CodenamesTeamRole) -> Unit,
+    crestRes: Int? = null,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -366,11 +378,24 @@ private fun TeamRoleSelectionCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = accentColor
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (crestRes != null) {
+                    Image(
+                        painter = painterResource(id = crestRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = accentColor
+                )
+            }
             roles.forEach { role ->
                 val members = cnState.playersWithRole(role)
                     .mapNotNull { cnState.participants[it]?.displayName }

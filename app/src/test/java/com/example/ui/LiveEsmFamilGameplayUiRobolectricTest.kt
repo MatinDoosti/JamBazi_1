@@ -5,11 +5,14 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -620,6 +623,73 @@ class LiveEsmFamilGameplayUiRobolectricTest {
         composeRule.onNodeWithTag("scoreboard_leave_button").performClick()
         composeRule.waitForIdle()
         assertTrue(leaveClicked)
+    }
+
+    @Test
+    fun esmFamilWebpAssets_decodeCleanlyWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val opts = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+
+        val backdrop = android.graphics.BitmapFactory.decodeResource(
+            context.resources,
+            com.example.R.drawable.bg_esmfamil_study_desk,
+            opts
+        )
+        assertTrue("bg_esmfamil_study_desk failed to decode", backdrop != null)
+        assertTrue("bg_esmfamil_study_desk width=${backdrop.width}", backdrop.width in 1..960)
+        assertTrue("bg_esmfamil_study_desk height=${backdrop.height}", backdrop.height in 1..540)
+
+        val sprites = listOf(
+            "ic_ef_stop_bell" to com.example.R.drawable.ic_ef_stop_bell,
+            "ic_ef_letter_seal" to com.example.R.drawable.ic_ef_letter_seal,
+            "ic_ef_fountain_pen" to com.example.R.drawable.ic_ef_fountain_pen,
+            "ic_ef_score_stamp" to com.example.R.drawable.ic_ef_score_stamp
+        )
+        sprites.forEach { (name, resId) ->
+            val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, resId, opts)
+            assertTrue("$name failed to decode", bmp != null)
+            assertTrue("$name width=${bmp.width}", bmp.width in 1..160)
+            assertTrue("$name height=${bmp.height}", bmp.height in 1..160)
+        }
+    }
+
+    @Test
+    fun esmFamilPopularPresets_applyQuickAndProConfigsWithValidCategories() {
+        var savedConfig: EsmFamilConfig? = null
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    com.example.ui.esmfamil.EsmFamilSettingsSheet(
+                        initialConfig = EsmFamilConfig(),
+                        playerCountForValidation = 4,
+                        onSave = { savedConfig = it },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("esm_famil_settings_list")
+            .performScrollToNode(hasTestTag("ef_preset_quick"))
+        composeRule.onNodeWithTag("ef_preset_quick").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("esm_famil_settings_list")
+            .performScrollToNode(hasTestTag("ef_preset_pro"))
+        composeRule.onNodeWithTag("ef_preset_pro").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("esm_famil_settings_list")
+            .performScrollToNode(hasTestTag("save_esm_famil_settings_button"))
+        composeRule.onNodeWithTag("save_esm_famil_settings_button").assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+
+        val cfg = requireNotNull(savedConfig)
+        assertEquals(13, cfg.categories.size)
+        assertEquals(cfg.categories.size, cfg.categories.toSet().size)
+        assertEquals(7, cfg.totalRounds)
+        assertEquals(90_000L, cfg.roundTimeLimitMs)
+        assertEquals(2, cfg.stopThreshold)
     }
 
     private fun assertMinTouchTarget48dp(tag: String) {

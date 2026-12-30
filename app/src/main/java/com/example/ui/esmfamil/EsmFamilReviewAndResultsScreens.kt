@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,7 +66,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -73,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.esmfamil.EsmFamilConstants
 import com.example.game.esmfamil.EsmFamilMatchState
@@ -397,6 +401,21 @@ fun EsmFamilReviewAndScoringScreen(
                                                     stampPop.snapTo(1f)
                                                 }
                                             }
+                                            val isFullScore = assigned == EsmFamilConstants.SCORE_UNIQUE ||
+                                                assigned == EsmFamilConstants.SCORE_SOLO_UNIQUE
+                                            if (isFullScore) {
+                                                Image(
+                                                    painter = painterResource(id = R.drawable.ic_ef_score_stamp),
+                                                    contentDescription = "تأیید امتیاز کامل",
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier
+                                                        .size(if (isCompact) 20.dp else 24.dp)
+                                                        .graphicsLayer {
+                                                            scaleX = stampPop.value
+                                                            scaleY = stampPop.value
+                                                        },
+                                                )
+                                            }
                                             EsmFamilScoreInkBadge(
                                                 score = suggested,
                                                 labelPrefix = if (isCompact) "پیشنهاد:" else "پیشنهاد خودکار:",
@@ -551,7 +570,6 @@ fun EsmFamilReviewAndScoringScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = EsmFamilDeskPalette.WalnutCard,
                             border = BorderStroke(1.5.dp, efBrassBorderBrush()),
-                            shadowElevation = 8.dp,
                         ) {
                             Column(
                                 modifier = Modifier
@@ -769,7 +787,6 @@ fun EsmFamilScoreboardScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = EsmFamilDeskPalette.WalnutCard,
                     border = BorderStroke(2.dp, efBrassBorderBrush()),
-                    shadowElevation = 10.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -865,7 +882,6 @@ fun EsmFamilScoreboardScreen(
                                     )
                                 },
                             ),
-                            shadowElevation = if (isWinner) 6.dp else 2.dp,
                         ) {
                             Row(
                                 modifier = Modifier
@@ -958,21 +974,33 @@ fun EsmFamilScoreboardScreen(
                     color = EsmFamilDeskPalette.WalnutHud,
                     border = BorderStroke(1.dp, EsmFamilDeskPalette.BrassMid.copy(alpha = 0.50f)),
                 ) {
-                    Text(
-                        text = titleText,
-                        style = efTightTextStyle(
-                            MaterialTheme.typography.titleMedium,
-                            if (isCompact) 14.sp else 17.sp,
-                            if (isCompact) 18.sp else 22.sp,
-                        ),
-                        fontWeight = FontWeight.Black,
-                        color = EsmFamilDeskPalette.BrassBright,
-                        textAlign = TextAlign.Center,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = if (isCompact) 7.dp else 10.dp)
-                            .testTag("scoreboard_title"),
-                    )
+                            .padding(horizontal = 12.dp, vertical = if (isCompact) 7.dp else 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_ef_fountain_pen),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (isCompact) 18.dp else 22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = titleText,
+                            style = efTightTextStyle(
+                                MaterialTheme.typography.titleMedium,
+                                if (isCompact) 14.sp else 17.sp,
+                                if (isCompact) 18.sp else 22.sp,
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = EsmFamilDeskPalette.BrassBright,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("scoreboard_title"),
+                        )
+                    }
                 }
 
                 EarlyTerminationVoteBanner(

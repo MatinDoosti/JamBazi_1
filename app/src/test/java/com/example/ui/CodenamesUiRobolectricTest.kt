@@ -645,6 +645,76 @@ class CodenamesUiRobolectricTest {
         assertEquals(1, leaveClicks)
     }
 
+    @Test
+    fun codenamesWebpAssets_decodeCleanlyWithinSizeBudgets() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val opts = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+
+        val backdrop = android.graphics.BitmapFactory.decodeResource(
+            context.resources,
+            com.example.R.drawable.bg_codenames_ops_desk,
+            opts
+        )
+        assertTrue("bg_codenames_ops_desk failed to decode", backdrop != null)
+        assertTrue("bg_codenames_ops_desk width=${backdrop.width}", backdrop.width in 1..960)
+        assertTrue("bg_codenames_ops_desk height=${backdrop.height}", backdrop.height in 1..540)
+
+        val sprites = listOf(
+            "ic_cn_agent_red" to com.example.R.drawable.ic_cn_agent_red,
+            "ic_cn_agent_blue" to com.example.R.drawable.ic_cn_agent_blue,
+            "ic_cn_assassin_skull" to com.example.R.drawable.ic_cn_assassin_skull,
+            "ic_cn_bystander_pass" to com.example.R.drawable.ic_cn_bystander_pass
+        )
+        sprites.forEach { (name, resId) ->
+            val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, resId, opts)
+            assertTrue("$name failed to decode", bmp != null)
+            assertTrue("$name width=${bmp.width}", bmp.width in 1..160)
+            assertTrue("$name height=${bmp.height}", bmp.height in 1..160)
+        }
+    }
+
+    @Test
+    fun codenamesPopularPresets_applyDuetTimedAndClassicConfigs() {
+        var savedConfig: CodenamesConfig? = null
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                JamBaziTheme {
+                    com.example.ui.codenames.CodenamesSettingsSheet(
+                        initialConfig = CodenamesConfig(
+                            mode = CodenamesMode.CLASSIC_TEAMS,
+                            turnTimerSeconds = 0,
+                            duetTimerTokens = 9
+                        ),
+                        playerCountForValidation = 4,
+                        onSave = { savedConfig = it },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("codenames_settings_list")
+            .performScrollToNode(hasTestTag("cn_preset_duet"))
+        composeRule.onNodeWithTag("cn_preset_duet").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("codenames_settings_list")
+            .performScrollToNode(hasTestTag("cn_preset_timed"))
+        composeRule.onNodeWithTag("cn_preset_timed").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("codenames_settings_list")
+            .performScrollToNode(hasTestTag("codenames_settings_save_button"))
+        composeRule.onNodeWithTag("codenames_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        val cfg = requireNotNull(savedConfig)
+        assertEquals(CodenamesMode.DUET_COOP, cfg.mode)
+        assertEquals(60, cfg.turnTimerSeconds)
+        assertEquals(7, cfg.duetTimerTokens)
+        assertTrue(cfg.enforceBoardWordClueCheck)
+    }
+
     private fun buildLobbySnapshot(
         selectedGameId: String,
         playerCount: Int,

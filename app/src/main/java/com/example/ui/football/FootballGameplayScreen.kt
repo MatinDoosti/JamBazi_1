@@ -3,6 +3,7 @@ package com.example.ui.football
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -15,6 +16,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +62,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -68,16 +70,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.football.FootballCollisionKind
 import com.example.game.football.FootballConstants
@@ -96,6 +104,7 @@ import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -127,6 +136,28 @@ fun FootballGameplayScreen(
     val haptics = rememberTabletopHaptics()
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val animationSpeed = LocalGameAnimationSpeed.current
+    val density = LocalDensity.current
+    val resources = LocalContext.current.resources
+    val scope = rememberCoroutineScope()
+    val sprites = remember(resources) {
+        FootballSpriteAssets(
+            ballBitmap = ImageBitmap.imageResource(resources, R.drawable.ic_football_ball),
+            discBlueBitmap = ImageBitmap.imageResource(resources, R.drawable.ic_football_disc_blue),
+            discRedBitmap = ImageBitmap.imageResource(resources, R.drawable.ic_football_disc_red),
+        )
+    }
+    val pitchShakeX = remember { Animatable(0f) }
+    val triggerMicroShake: (Float) -> Unit = { peakDp ->
+        if (animationsEnabled && !GamePacingConfig.instantForTests) {
+            scope.launch {
+                val peakPx = with(density) { peakDp.dp.toPx() }
+                val stepMs = animationSpeed.scaleDurationMs(34).coerceAtLeast(16)
+                for (factor in listOf(-1f, 1f, -0.65f, 0.55f, -0.25f, 0f)) {
+                    pitchShakeX.animateTo(peakPx * factor, tween(durationMillis = stepMs))
+                }
+            }
+        }
+    }
     var localSoundMuted by remember { mutableStateOf(false) }
     val effectiveSound = soundEnabled && !localSoundMuted
 
@@ -264,6 +295,7 @@ fun FootballGameplayScreen(
                             FootballCollisionKind.GOALPOST_CLANG -> {
                                 GameSfxSynthesizer.play(GameSfxCue.GOAL_POST_CLANG, effectiveSound)
                                 haptics.accentPulse()
+                                triggerMicroShake(3.2f)
                                 Color(0xFFF97316)
                             }
                             FootballCollisionKind.CAP_CAP -> {
@@ -299,7 +331,8 @@ fun FootballGameplayScreen(
                         } else {
                             GameSfxSynthesizer.play(GameSfxCue.GOAL_CHEER, effectiveSound)
                             haptics.accentPulse()
-                            activeBannerFa = FootballConstants.GOAL_BANNER_FA
+                            triggerMicroShake(4.0f)
+                            activeBannerFa = if (updatedState.isGoldenGoal) "گل طلایی!" else FootballConstants.GOAL_BANNER_FA
                             activeBannerIsGoal = true
                             activeBannerIsFoul = false
                             showConfetti = animationsEnabled
@@ -443,6 +476,7 @@ fun FootballGameplayScreen(
                         rippleTeam = rippleTeam,
                         rippleStrength = rippleStrength,
                         jerseyPaint = jerseyPaint,
+                        sprites = sprites,
                         isAnimatingShot = isAnimatingShot,
                         activeBannerFa = activeBannerFa,
                         activeBannerIsFoul = activeBannerIsFoul,
@@ -457,6 +491,7 @@ fun FootballGameplayScreen(
                         modifier = Modifier
                             .weight(0.54f)
                             .fillMaxHeight()
+                            .graphicsLayer { translationX = pitchShakeX.value }
                     )
                 }
             } else {
@@ -495,6 +530,7 @@ fun FootballGameplayScreen(
                         rippleTeam = rippleTeam,
                         rippleStrength = rippleStrength,
                         jerseyPaint = jerseyPaint,
+                        sprites = sprites,
                         isAnimatingShot = isAnimatingShot,
                         activeBannerFa = activeBannerFa,
                         activeBannerIsFoul = activeBannerIsFoul,
@@ -509,6 +545,7 @@ fun FootballGameplayScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .graphicsLayer { translationX = pitchShakeX.value }
                     )
                 }
             }
@@ -552,6 +589,7 @@ private fun FootballStadiumPitchContainer(
     rippleTeam: FootballTeam?,
     rippleStrength: Float,
     jerseyPaint: Paint,
+    sprites: FootballSpriteAssets,
     isAnimatingShot: Boolean,
     activeBannerFa: String?,
     activeBannerIsFoul: Boolean,
@@ -690,7 +728,8 @@ private fun FootballStadiumPitchContainer(
                         goalNetRippleSide = rippleTeam,
                         goalNetRippleStrength = rippleStrength,
                         jerseyPaint = jerseyPaint,
-                        drawGoalRippleOverlay = true
+                        drawGoalRippleOverlay = true,
+                        sprites = sprites
                     )
                 }
 
@@ -713,7 +752,6 @@ private fun FootballStadiumPitchContainer(
                                 shape = RoundedCornerShape(999.dp),
                                 color = FootballTablePalette.WalnutCard,
                                 border = BorderStroke(1.2.dp, FootballTablePalette.BrassBright.copy(alpha = 0.85f)),
-                                shadowElevation = 4.dp,
                                 modifier = Modifier.testTag("football_kickoff_pill")
                             ) {
                                 Text(
@@ -744,7 +782,6 @@ private fun FootballStadiumPitchContainer(
                                 shape = RoundedCornerShape(999.dp),
                                 color = FootballTablePalette.ObsidianPlaque,
                                 border = BorderStroke(1.4.dp, accent),
-                                shadowElevation = 6.dp,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(top = 6.dp)
@@ -786,57 +823,71 @@ private fun FootballStadiumPitchContainer(
                             modifier = Modifier.align(Alignment.Center)
                         ) {
                             val bannerText = activeBannerFa.orEmpty()
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = when {
-                                    activeBannerIsGoal -> Color(0xF2063B28)
-                                    activeBannerIsFoul -> Color(0xF25C2B09)
-                                    else -> FootballTablePalette.WalnutCard
-                                },
-                                border = BorderStroke(
-                                    width = 2.dp,
-                                    color = when {
-                                        activeBannerIsGoal -> FootballTablePalette.BrassBright
-                                        activeBannerIsFoul -> Color(0xFFFBBF24)
-                                        else -> FootballTablePalette.BrassMid
-                                    }
-                                ),
-                                shadowElevation = 14.dp,
-                                modifier = Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .testTag(if (activeBannerIsFoul) "football_foul_banner" else "football_goal_banner")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    if (activeBannerIsFoul) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Warning,
-                                            contentDescription = null,
-                                            tint = FootballTablePalette.BrassBright,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    } else if (activeBannerIsGoal) {
-                                        Icon(
-                                            imageVector = Icons.Filled.SportsSoccer,
-                                            contentDescription = null,
-                                            tint = FootballTablePalette.BrassBright,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = bannerText,
-                                        style = if (activeBannerIsGoal) {
-                                            fbTightTextStyle(MaterialTheme.typography.titleLarge, 20.sp, 26.sp)
-                                        } else {
-                                            fbTightTextStyle(MaterialTheme.typography.titleSmall, 14.sp, 19.sp)
-                                        },
-                                        fontWeight = FontWeight.Black,
-                                        color = FootballTablePalette.BrassBright,
-                                        textAlign = TextAlign.Center
+                            Box(contentAlignment = Alignment.Center) {
+                                if (activeBannerIsGoal) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_football_goal_burst),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(126.dp)
+                                            .graphicsLayer {
+                                                val scale = 0.96f + turnPulse * 0.14f
+                                                scaleX = scale
+                                                scaleY = scale
+                                                alpha = 0.92f
+                                            }
                                     )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = when {
+                                        activeBannerIsGoal -> Color(0xF2063B28)
+                                        activeBannerIsFoul -> Color(0xF25C2B09)
+                                        else -> FootballTablePalette.WalnutCard
+                                    },
+                                    border = BorderStroke(
+                                        width = 2.dp,
+                                        color = when {
+                                            activeBannerIsGoal -> FootballTablePalette.BrassBright
+                                            activeBannerIsFoul -> Color(0xFFFBBF24)
+                                            else -> FootballTablePalette.BrassMid
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .padding(horizontal = 20.dp)
+                                        .testTag(if (activeBannerIsFoul) "football_foul_banner" else "football_goal_banner")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (activeBannerIsFoul) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Warning,
+                                                contentDescription = null,
+                                                tint = FootballTablePalette.BrassBright,
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        } else if (activeBannerIsGoal) {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_football_goal_burst),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(30.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = bannerText,
+                                            style = if (activeBannerIsGoal) {
+                                                fbTightTextStyle(MaterialTheme.typography.titleLarge, 20.sp, 26.sp)
+                                            } else {
+                                                fbTightTextStyle(MaterialTheme.typography.titleSmall, 14.sp, 19.sp)
+                                            },
+                                            fontWeight = FontWeight.Black,
+                                            color = FootballTablePalette.BrassBright,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -868,7 +919,6 @@ private fun FootballLandscapeSidePanel(
         shape = RoundedCornerShape(20.dp),
         color = FootballTablePalette.WalnutCard,
         border = BorderStroke(1.6.dp, fbBrassBorderBrush()),
-        shadowElevation = 8.dp,
         modifier = modifier.testTag("football_scoreboard")
     ) {
         Column(
@@ -1101,7 +1151,6 @@ private fun FootballPortraitScoreboardBar(
         shape = RoundedCornerShape(16.dp),
         color = FootballTablePalette.WalnutCard,
         border = BorderStroke(1.3.dp, fbBrassBorderBrush()),
-        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("football_scoreboard")
@@ -1358,7 +1407,7 @@ private fun FootballVictoryOverlay(
     val winnerName = winnerTeam?.let { state.displayNameOf(it) } ?: "مساوی"
     val reasonFa = when (state.finishReason) {
         FootballFinishReason.GOAL_TARGET_REACHED -> "کسب حد نصاب گل قهرمانی!"
-        FootballFinishReason.TIME_UP -> "پایان وقت قانونی ۲ دقیقه‌ای"
+        FootballFinishReason.TIME_UP -> "تمام وقت! • پایان وقت قانونی ۲ دقیقه‌ای"
         FootballFinishReason.GOLDEN_GOAL -> "پیروزی با گل طلایی! ⚡"
         FootballFinishReason.RESIGNATION -> "انصراف حریف"
         null -> "پایان مسابقه"

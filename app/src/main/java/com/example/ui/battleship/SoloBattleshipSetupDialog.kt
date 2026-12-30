@@ -98,8 +98,62 @@ fun SoloBattleshipSetupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF7DD3FC)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    BattleshipSetupChoiceChip(
+                        title = "کلاسیک",
+                        subtitle = "",
+                        selected = selectedVariant == BattleshipVariant.CLASSIC_10X10 &&
+                            noAdjacentShips &&
+                            difficulty == BotDifficulty.MEDIUM,
+                        onClick = {
+                            selectedVariant = BattleshipVariant.CLASSIC_10X10
+                            noAdjacentShips = true
+                            difficulty = BotDifficulty.MEDIUM
+                        },
+                        testTag = "solo_battleship_preset_classic",
+                        modifier = Modifier.weight(1f)
+                    )
+                    BattleshipSetupChoiceChip(
+                        title = "سریع ۸×۸",
+                        subtitle = "",
+                        selected = selectedVariant == BattleshipVariant.QUICK_8X8 &&
+                            noAdjacentShips &&
+                            difficulty == BotDifficulty.EASY,
+                        onClick = {
+                            selectedVariant = BattleshipVariant.QUICK_8X8
+                            noAdjacentShips = true
+                            difficulty = BotDifficulty.EASY
+                        },
+                        testTag = "solo_battleship_preset_quick",
+                        modifier = Modifier.weight(1f)
+                    )
+                    BattleshipSetupChoiceChip(
+                        title = "رادار سونار",
+                        subtitle = "",
+                        selected = selectedVariant == BattleshipVariant.RADAR_SONAR &&
+                            noAdjacentShips &&
+                            difficulty == BotDifficulty.HARD,
+                        onClick = {
+                            selectedVariant = BattleshipVariant.RADAR_SONAR
+                            noAdjacentShips = true
+                            difficulty = BotDifficulty.HARD
+                        },
+                        testTag = "solo_battleship_preset_radar",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Text(
                     text = "گونه بازی",
                     style = MaterialTheme.typography.titleSmall,
@@ -225,7 +279,7 @@ private fun BattleshipSetupChoiceChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (subtitle.isEmpty()) 48.dp else 56.dp)
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Color(0xFF0E476E) else Color(0xFF0B2236),
@@ -236,7 +290,7 @@ private fun BattleshipSetupChoiceChip(
         )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -248,14 +302,16 @@ private fun BattleshipSetupChoiceChip(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) Color(0xFF7DD3FC) else Color(0xFF6B93AE),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) Color(0xFF7DD3FC) else Color(0xFF6B93AE),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

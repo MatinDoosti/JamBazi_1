@@ -350,4 +350,63 @@ class FootballUiRobolectricTest {
         assertEquals(1, rematchClicks)
         assertEquals(1, exitClicks)
     }
+
+    @Test
+    fun phase109FootballWebpAssets_decodeCleanlyWithinSizeBudgets() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val res = context.resources
+
+        val bg = android.graphics.BitmapFactory.decodeResource(res, com.example.R.drawable.bg_football_stadium_pitch)
+        assertTrue("bg_football_stadium_pitch should decode non-null", bg != null)
+        assertTrue("bg_football_stadium_pitch <= 960x540 (was ${bg.width}x${bg.height})", bg.width <= 960 && bg.height <= 540)
+
+        val spriteIds = listOf(
+            "ic_football_ball" to com.example.R.drawable.ic_football_ball,
+            "ic_football_disc_blue" to com.example.R.drawable.ic_football_disc_blue,
+            "ic_football_disc_red" to com.example.R.drawable.ic_football_disc_red,
+            "ic_football_goal_burst" to com.example.R.drawable.ic_football_goal_burst,
+        )
+        spriteIds.forEach { (name, id) ->
+            val bmp = android.graphics.BitmapFactory.decodeResource(res, id)
+            assertTrue("$name should decode non-null", bmp != null)
+            assertTrue("$name <= 160x160 (was ${bmp.width}x${bmp.height})", bmp.width <= 160 && bmp.height <= 160)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun soloFootballSetupDialog_presetsMeetTouchTargetAndApplyDerbyConfig() {
+        var capturedCfg: FootballRulesConfig? = null
+        var capturedDiff: com.example.domain.model.BotDifficulty? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloFootballSetupDialog(
+                    onStartSoloMatch = { cfg, diff ->
+                        capturedCfg = cfg
+                        capturedDiff = diff
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        val density = composeRule.density.density
+        listOf(
+            "solo_football_preset_classic",
+            "solo_football_preset_derby",
+            "solo_football_preset_ice",
+        ).forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().touchBoundsInRoot
+            val wDp = bounds.width / density
+            val hDp = bounds.height / density
+            assertTrue("$tag touch target >= 48dp (was ${wDp}x${hDp}dp)", wDp >= 47.5f && hDp >= 47.5f)
+        }
+
+        composeRule.onNodeWithTag("solo_football_preset_derby").performClick()
+        composeRule.onNodeWithTag("solo_football_start_button").performClick()
+        assertEquals(FootballVariant.TIMED_2_MIN, capturedCfg?.variant)
+        assertEquals(FootballFormation.ATTACK, capturedCfg?.playerOneFormation)
+        assertEquals(FootballTeamColor.RED, capturedCfg?.playerOneColor)
+        assertEquals(com.example.domain.model.BotDifficulty.HARD, capturedDiff)
+    }
 }

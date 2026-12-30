@@ -10,8 +10,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,9 +25,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.game.codenames.CodenamesCardColor
 import kotlin.math.cos
 import kotlin.math.sin
@@ -86,15 +93,6 @@ internal fun CodenamesDossierTileSurface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
-            .shadow(
-                elevation = when {
-                    isSelected -> 6.dp
-                    revealedEffective != null -> 1.dp
-                    else -> 2.dp
-                },
-                shape = shape,
-                clip = false
-            )
             .clip(shape)
             .clickable(enabled = canTap, role = Role.Button, onClick = onTap)
             .testTag("cn_card_$cardIndex")
@@ -385,6 +383,35 @@ internal fun CodenamesDossierTileSurface(
                     )
                 }
             }
+        }
+
+        // CRITICAL: Sculpted role crest sprites render EXCLUSIVELY on publicly revealed cards!
+        val revealedCrestRes: Int? = when (revealedEffective) {
+            CodenamesCardColor.RED -> R.drawable.ic_cn_agent_red
+            CodenamesCardColor.BLUE -> R.drawable.ic_cn_agent_blue
+            CodenamesCardColor.ASSASSIN -> R.drawable.ic_cn_assassin_skull
+            CodenamesCardColor.NEUTRAL -> R.drawable.ic_cn_bystander_pass
+            CodenamesCardColor.GREEN_AGENT, null -> null
+        }
+        if (revealedCrestRes != null) {
+            Image(
+                painter = painterResource(id = revealedCrestRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(if (minHeight <= 44.dp) 34.dp else 44.dp)
+                    .alpha(if (revealedEffective == CodenamesCardColor.ASSASSIN) 0.42f else 0.30f),
+            )
+            Image(
+                painter = painterResource(id = revealedCrestRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(3.dp)
+                    .size(if (minHeight <= 44.dp) 13.dp else 16.dp),
+            )
         }
 
         Box(

@@ -7,6 +7,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +16,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.example.core.util.PersianDigits
 import com.example.game.football.FootballBodyState
 import com.example.game.football.FootballConstants
@@ -26,7 +30,17 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * بسته‌ی تصاویر سبک‌وزن WebP برای مهره‌های فلزی-مینایی و توپ فوتبال شبانه.
+ */
+internal data class FootballSpriteAssets(
+    val ballBitmap: ImageBitmap? = null,
+    val discBlueBitmap: ImageBitmap? = null,
+    val discRedBitmap: ImageBitmap? = null,
+)
 
 /**
  * نگاشت دقیق مختصات منطقی زمین (`1000 × 1520` + جیب دروازه‌ها و حاشیه استادیوم) به پیکسل‌های صفحه.
@@ -182,7 +196,8 @@ internal fun DrawScope.drawFootballDynamicLayer(
     goalNetRippleSide: FootballTeam?,
     goalNetRippleStrength: Float,
     jerseyPaint: Paint,
-    drawGoalRippleOverlay: Boolean = true
+    drawGoalRippleOverlay: Boolean = true,
+    sprites: FootballSpriteAssets = FootballSpriteAssets()
 ) {
     // 1. Optional rippling woven goal net overlay during a goal celebration
     if (drawGoalRippleOverlay && goalNetRippleSide != null && goalNetRippleStrength > 0.02f) {
@@ -199,7 +214,7 @@ internal fun DrawScope.drawFootballDynamicLayer(
         drawAimingSlingshotUnderlay(viewport, aimPreview)
     }
 
-    // 3. Glossy 3D enameled team caps with color-blind geometric crest rings
+    // 3. Glossy 3D enameled team caps with color-blind geometric crest rings & WebP sprites
     for (cap in world.caps) {
         val team = cap.team ?: continue
         val colorSpec = if (team == FootballTeam.BOTTOM_ONE) colorP1 else colorP2
@@ -213,12 +228,13 @@ internal fun DrawScope.drawFootballDynamicLayer(
             isActiveTurn = isActiveTeam,
             isDragged = isBeingDragged,
             turnPulse = turnPulsePhase,
-            textPaint = jerseyPaint
+            textPaint = jerseyPaint,
+            sprites = sprites
         )
     }
 
     // 4. Classic spinning soccer ball
-    drawSoccerBall(viewport, world.ball)
+    drawSoccerBall(viewport, world.ball, sprites.ballBitmap)
 
     // 5. Slingshot elastic handle arrow on top of cap
     if (aimPreview != null) {
@@ -703,7 +719,8 @@ private fun DrawScope.drawGlossyTeamCap(
     isActiveTurn: Boolean,
     isDragged: Boolean,
     turnPulse: Float,
-    textPaint: Paint
+    textPaint: Paint,
+    sprites: FootballSpriteAssets = FootballSpriteAssets()
 ) {
     val center = viewport.toScreen(cap.x, cap.y)
     val rad = viewport.len(cap.radius)
@@ -711,7 +728,7 @@ private fun DrawScope.drawGlossyTeamCap(
     val highlight = Color(teamColor.highlightArgb)
     val deep = Color(teamColor.deepArgb)
 
-    // Gentle pulsing golden turn ring around active player's selectable caps
+    // Gentle pulsing golden turn ring around active player's selectable caps (draw phase only)
     if (isActiveTurn || isDragged) {
         val ringExtra = if (isDragged) 14f else (7f + turnPulse * 8f)
         val ringAlpha = if (isDragged) 0.94f else (0.42f + (1f - turnPulse) * 0.44f)
@@ -723,45 +740,76 @@ private fun DrawScope.drawGlossyTeamCap(
         )
     }
 
-    // Drop shadow
-    drawCircle(
-        color = Color(0x66000000),
-        radius = rad * 1.03f,
-        center = Offset(center.x + viewport.len(4f), center.y + viewport.len(8f))
+    // Grounded soft oval turf shadow
+    drawOval(
+        color = Color(0x6E000000),
+        topLeft = Offset(center.x - rad * 0.94f + viewport.len(2f), center.y - rad * 0.56f + viewport.len(9f)),
+        size = Size(rad * 1.92f, rad * 1.54f)
     )
 
-    // Outer bevelled metallic/enamel rim
-    drawCircle(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.88f), deep),
-            startY = center.y - rad,
-            endY = center.y + rad
-        ),
-        radius = rad,
-        center = center
-    )
+    val discSprite = when (teamColor) {
+        FootballTeamColor.BLUE -> sprites.discBlueBitmap
+        FootballTeamColor.RED -> sprites.discRedBitmap
+        else -> null
+    }
 
-    // Inner glossy domed enamel surface
-    val innerR = rad * 0.88f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(highlight, primary, deep),
-            center = Offset(center.x - innerR * 0.28f, center.y - innerR * 0.30f),
-            radius = innerR * 1.45f
-        ),
-        radius = innerR,
-        center = center
-    )
+    if (discSprite != null) {
+        val diameterPx = (rad * 2.04f).roundToInt().coerceAtLeast(2)
+        val dstTopLeft = IntOffset(
+            x = (center.x - diameterPx / 2f).roundToInt(),
+            y = (center.y - diameterPx / 2f).roundToInt()
+        )
+        drawImage(
+            image = discSprite,
+            dstOffset = dstTopLeft,
+            dstSize = IntSize(diameterPx, diameterPx),
+            filterQuality = FilterQuality.Medium
+        )
+    } else {
+        // Outer bevelled metallic/enamel rim for GREEN / GOLD teams (or fallback)
+        drawCircle(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.88f), deep),
+                startY = center.y - rad,
+                endY = center.y + rad
+            ),
+            radius = rad,
+            center = center
+        )
+
+        // Inner glossy domed enamel surface
+        val innerR = rad * 0.88f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(highlight, primary, deep),
+                center = Offset(center.x - innerR * 0.28f, center.y - innerR * 0.30f),
+                radius = innerR * 1.45f
+            ),
+            radius = innerR,
+            center = center
+        )
+
+        // Glossy specular top-left arc shine
+        drawArc(
+            color = Color.White.copy(alpha = 0.46f),
+            startAngle = 205f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(center.x - innerR * 0.78f, center.y - innerR * 0.78f),
+            size = Size(innerR * 1.56f, innerR * 1.56f),
+            style = Stroke(width = viewport.len(5.5f), cap = StrokeCap.Round)
+        )
+    }
 
     // Distinct geometric inner crest ring for color-blind team clarity:
-    // Bottom team (P1): solid ivory crest ring
+    // Bottom team (P1): solid ivory/gold crest ring
     // Top team (P2): crisp segmented/dashed ivory ring + outer hairline
     if (isBottomTeam) {
         drawCircle(
-            color = Color.White.copy(alpha = 0.92f),
+            color = Color.White.copy(alpha = if (discSprite != null) 0.72f else 0.92f),
             radius = rad * 0.67f,
             center = center,
-            style = Stroke(width = viewport.len(4.4f))
+            style = Stroke(width = viewport.len(if (discSprite != null) 3.4f else 4.4f))
         )
     } else {
         drawCircle(
@@ -771,32 +819,30 @@ private fun DrawScope.drawGlossyTeamCap(
             style = Stroke(width = viewport.len(2.2f))
         )
         drawCircle(
-            color = Color.White.copy(alpha = 0.94f),
+            color = Color.White.copy(alpha = if (discSprite != null) 0.86f else 0.94f),
             radius = rad * 0.65f,
             center = center,
             style = Stroke(
-                width = viewport.len(4.2f),
+                width = viewport.len(if (discSprite != null) 3.8f else 4.2f),
                 cap = StrokeCap.Round,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(viewport.len(14f), viewport.len(9f)))
             )
         )
     }
 
-    // Glossy specular top-left arc shine
-    drawArc(
-        color = Color.White.copy(alpha = 0.46f),
-        startAngle = 205f,
-        sweepAngle = 72f,
-        useCenter = false,
-        topLeft = Offset(center.x - innerR * 0.78f, center.y - innerR * 0.78f),
-        size = Size(innerR * 1.56f, innerR * 1.56f),
-        style = Stroke(width = viewport.len(5.5f), cap = StrokeCap.Round)
-    )
+    // Subtle dark enamel core medallion behind jersey digit so number pops over glossy ridges
+    if (discSprite != null) {
+        drawCircle(
+            color = deep.copy(alpha = 0.58f),
+            radius = rad * 0.40f,
+            center = center
+        )
+    }
 
     // Crisp Persian jersey number emblem
-    textPaint.textSize = rad * 0.74f
+    textPaint.textSize = rad * 0.70f
     textPaint.color = android.graphics.Color.WHITE
-    textPaint.setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(140, 0, 0, 0))
+    textPaint.setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(175, 0, 0, 0))
     val label = PersianDigits.format(cap.jerseyNumber)
     val baseline = center.y - (textPaint.descent() + textPaint.ascent()) / 2f
     drawContext.canvas.nativeCanvas.drawText(label, center.x, baseline, textPaint)
@@ -804,19 +850,38 @@ private fun DrawScope.drawGlossyTeamCap(
 
 private fun DrawScope.drawSoccerBall(
     viewport: FootballPitchViewport,
-    ball: FootballBodyState
+    ball: FootballBodyState,
+    ballBitmap: ImageBitmap? = null
 ) {
     val center = viewport.toScreen(ball.x, ball.y)
     val rad = viewport.len(ball.radius)
 
-    // Soft turf shadow
-    drawCircle(
-        color = Color(0x66000000),
-        radius = rad * 1.04f,
-        center = Offset(center.x + viewport.len(3f), center.y + viewport.len(7f))
+    // Grounded soft oval turf shadow
+    drawOval(
+        color = Color(0x6E000000),
+        topLeft = Offset(center.x - rad * 0.92f + viewport.len(2f), center.y - rad * 0.54f + viewport.len(7f)),
+        size = Size(rad * 1.90f, rad * 1.48f)
     )
 
-    // Spherical white leather body
+    val spinDeg = (ball.spinRad * 180f / PI.toFloat())
+    if (ballBitmap != null) {
+        val diameterPx = (rad * 2.04f).roundToInt().coerceAtLeast(2)
+        val dstTopLeft = IntOffset(
+            x = (center.x - diameterPx / 2f).roundToInt(),
+            y = (center.y - diameterPx / 2f).roundToInt()
+        )
+        rotate(degrees = spinDeg, pivot = center) {
+            drawImage(
+                image = ballBitmap,
+                dstOffset = dstTopLeft,
+                dstSize = IntSize(diameterPx, diameterPx),
+                filterQuality = FilterQuality.Medium
+            )
+        }
+        return
+    }
+
+    // Spherical white leather body fallback
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(Color.White, Color(0xFFF1F5F9), Color(0xFF94A3B8)),
@@ -828,7 +893,6 @@ private fun DrawScope.drawSoccerBall(
     )
 
     // Rotating classic black pentagon pattern proportional to ball spin
-    val spinDeg = (ball.spinRad * 180f / PI.toFloat())
     rotate(degrees = spinDeg, pivot = center) {
         val pR = rad * 0.42f
         val pentPath = Path()
@@ -908,18 +972,29 @@ private fun DrawScope.drawAimingSlingshotUnderlay(
     val dirX = -aim.pullDx / dist
     val dirY = -aim.pullDy / dist
 
-    // Expanding power ring around cap (Emerald -> Amber -> Crimson)
-    val powerRingR = baseR * (1.22f + aim.powerFraction * 0.72f)
+    // Expanding power ring + directional power arc around cap (Emerald -> Amber -> Crimson)
+    val powerRingR = baseR * (1.22f + aim.powerFraction * 0.65f)
     drawCircle(
-        color = pColor.copy(alpha = 0.24f),
+        color = pColor.copy(alpha = 0.20f),
         radius = powerRingR,
         center = capCenter
     )
     drawCircle(
-        color = pColor.copy(alpha = 0.92f),
+        color = Color.White.copy(alpha = 0.22f),
         radius = powerRingR,
         center = capCenter,
-        style = Stroke(width = viewport.len(6.5f))
+        style = Stroke(width = viewport.len(4.5f))
+    )
+    val aimAngleDeg = (atan2(dirY, dirX) * 180f / PI.toFloat())
+    val sweepDeg = 40f + aim.powerFraction * 260f
+    drawArc(
+        color = pColor.copy(alpha = 0.96f),
+        startAngle = aimAngleDeg - sweepDeg / 2f,
+        sweepAngle = sweepDeg,
+        useCenter = false,
+        topLeft = Offset(capCenter.x - powerRingR, capCenter.y - powerRingR),
+        size = Size(powerRingR * 2f, powerRingR * 2f),
+        style = Stroke(width = viewport.len(8f), cap = StrokeCap.Round)
     )
 
     // Crisp dotted forward aim guide line (exact launch direction!)

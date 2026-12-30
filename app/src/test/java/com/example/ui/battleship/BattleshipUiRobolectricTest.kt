@@ -295,4 +295,94 @@ class BattleshipUiRobolectricTest {
 
         assertEquals(BattleshipVariant.RADAR_SONAR, capturedConfig?.variant)
     }
+
+    @Test
+    fun phase109BattleshipWebpAssets_decodeCleanlyWithinSizeBudgets() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val res = context.resources
+
+        val bg = android.graphics.BitmapFactory.decodeResource(res, com.example.R.drawable.bg_battleship_naval_table)
+        assertTrue("bg_battleship_naval_table should decode non-null", bg != null)
+        assertTrue("bg_battleship_naval_table <= 960x540 (was ${bg.width}x${bg.height})", bg.width <= 960 && bg.height <= 540)
+
+        val spriteIds = listOf(
+            "ic_bs_hit_explosion" to com.example.R.drawable.ic_bs_hit_explosion,
+            "ic_bs_miss_splash" to com.example.R.drawable.ic_bs_miss_splash,
+            "ic_bs_radar_ping" to com.example.R.drawable.ic_bs_radar_ping,
+            "ic_bs_sunk_medal" to com.example.R.drawable.ic_bs_sunk_medal,
+        )
+        spriteIds.forEach { (name, id) ->
+            val bmp = android.graphics.BitmapFactory.decodeResource(res, id)
+            assertTrue("$name should decode non-null", bmp != null)
+            assertTrue("$name <= 160x160 (was ${bmp.width}x${bmp.height})", bmp.width <= 160 && bmp.height <= 160)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun soloBattleshipSetupDialog_presetsMeetTouchTargetAndApplyRadarConfig() {
+        var capturedCfg: BattleshipRulesConfig? = null
+        var capturedDiff: com.example.domain.model.BotDifficulty? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloBattleshipSetupDialog(
+                    onStartSoloMatch = { cfg, diff ->
+                        capturedCfg = cfg
+                        capturedDiff = diff
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        val density = composeRule.density.density
+        listOf(
+            "solo_battleship_preset_classic",
+            "solo_battleship_preset_quick",
+            "solo_battleship_preset_radar",
+        ).forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().touchBoundsInRoot
+            val wDp = bounds.width / density
+            val hDp = bounds.height / density
+            assertTrue("$tag touch target >= 48dp (was ${wDp}x${hDp}dp)", wDp >= 47.5f && hDp >= 47.5f)
+        }
+
+        composeRule.onNodeWithTag("solo_battleship_preset_radar").performClick()
+        composeRule.onNodeWithTag("solo_battleship_start_button").performClick()
+        assertEquals(BattleshipVariant.RADAR_SONAR, capturedCfg?.variant)
+        assertEquals(true, capturedCfg?.noAdjacentShips)
+        assertEquals(com.example.domain.model.BotDifficulty.HARD, capturedDiff)
+    }
+
+    @Test
+    fun battleWithHitsMissesAndSunkShip_keepsUnsunkOpponentShipsHidden() {
+        val (sm, p1, p2) = newMatch(BattleshipVariant.QUICK_8X8, byteArrayOf(31, 32, 33, 34), readyBoth = true)
+        val attacker = sm.state.activePlayerId
+        val defender = sm.state.opponentOf(attacker)!!
+        val defenderShips = sm.state.boardOf(defender).ships
+        val smallestShip = defenderShips.minBy { it.type.length }
+        // Sink one ship completely to render hit/sunk markers while leaving remaining ships hidden
+        smallestShip.cells().forEach { cell ->
+            sm.applyCommandForActor(attacker, BattleshipCommand.FireShot(cell.row, cell.col))
+        }
+        val redacted = sm.state.redactedForViewer(attacker)
+        assertEquals(1, redacted.boardOf(defender).sunkShips.size)
+        assertEquals(1, redacted.boardOf(defender).ships.size)
+        assertTrue(
+            "Only sunk opponent ship should appear in redacted UI state",
+            redacted.boardOf(defender).ships.all { it.id == smallestShip.id }
+        )
+
+        composeRule.setContent {
+            JamBaziTheme {
+                BattleshipGameplayScreen(
+                    state = redacted,
+                    localPlayerId = attacker,
+                    isSoloAi = true
+                )
+            }
+        }
+        composeRule.onNodeWithTag("battleship_enemy_grid").assertIsDisplayed()
+        assertEquals(1, redacted.boardOf(if (attacker == p1) p2 else p1).ships.size)
+    }
 }

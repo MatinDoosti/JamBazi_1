@@ -172,5 +172,118 @@ class SavedTablePresetTest {
         assertTrue("Expected جاسوس سیاه in $spyChips", spyChips.any { it.contains("جاسوس سیاه") })
         assertTrue("Expected ۵ دقیقه in $spyChips", spyChips.any { it.contains("دقیقه") })
     }
+
+    @Test
+    fun footballAndBattleshipRuleSummaryChips_emitEnrichedBadgesBoundedToFour() {
+        val fbChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.football.FootballConstants.GAME_ID,
+            rawEntries = com.example.game.football.FootballRulesConfig(
+                variant = com.example.game.football.FootballVariant.TIMED_2_MIN,
+                playerOneFormation = com.example.game.football.FootballFormation.ATTACK
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 1,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected <= 4 football chips, got $fbChips", fbChips.size <= 4)
+        assertTrue("Expected گل طلایی in $fbChips", fbChips.any { it.contains("گل طلایی") })
+
+        val fbIceChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.football.FootballConstants.GAME_ID,
+            rawEntries = com.example.game.football.FootballRulesConfig(
+                variant = com.example.game.football.FootballVariant.ICE_PITCH
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected پیست یخی in $fbIceChips", fbIceChips.any { it.contains("پیست یخی") })
+
+        val bsSonarChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.battleship.BattleshipConstants.GAME_ID,
+            rawEntries = com.example.game.battleship.BattleshipRulesConfig(
+                variant = com.example.game.battleship.BattleshipVariant.RADAR_SONAR,
+                noAdjacentShips = true
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 1,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected <= 4 battleship sonar chips, got $bsSonarChips", bsSonarChips.size <= 4)
+        assertTrue("Expected سونار ×۲ in $bsSonarChips", bsSonarChips.any { it.contains("سونار") })
+
+        val bsSalvoChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.battleship.BattleshipConstants.GAME_ID,
+            rawEntries = com.example.game.battleship.BattleshipRulesConfig(
+                variant = com.example.game.battleship.BattleshipVariant.SALVO_VOLLEY,
+                noAdjacentShips = false
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected رگباری in $bsSalvoChips", bsSalvoChips.any { it.contains("رگباری") })
+    }
+
+    @Test
+    fun codenamesAndEsmFamilRuleSummaryChips_emitEnrichedBadgesBoundedToFour() {
+        val cnClassicChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.codenames.CodenamesConstants.GAME_ID,
+            rawEntries = com.example.game.codenames.CodenamesConfig(
+                mode = com.example.game.codenames.CodenamesMode.CLASSIC_TEAMS,
+                turnTimerSeconds = 0
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 4
+        )
+        assertTrue("Expected <= 4 codenames classic chips, got $cnClassicChips", cnClassicChips.size <= 4)
+        assertTrue("Expected بدون تایمر in $cnClassicChips", cnClassicChips.any { it.contains("بدون تایمر") })
+
+        val cnDuetChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.codenames.CodenamesConstants.GAME_ID,
+            rawEntries = com.example.game.codenames.CodenamesConfig(
+                mode = com.example.game.codenames.CodenamesMode.DUET_COOP,
+                turnTimerSeconds = 90,
+                duetTimerTokens = 11
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected <= 4 codenames duet chips, got $cnDuetChips", cnDuetChips.size <= 4)
+        assertTrue("Expected ۹۰ث in $cnDuetChips", cnDuetChips.any { it.contains("۹۰ث") })
+        assertTrue("Expected ۱۱ ژتون in $cnDuetChips", cnDuetChips.any { it.contains("ژتون") })
+
+        val efOpenChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.esmfamil.EsmFamilConstants.GAME_ID,
+            rawEntries = com.example.game.esmfamil.EsmFamilConfig(
+                totalRounds = 5,
+                roundTimeLimitMs = null,
+                stopThreshold = 1
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 4
+        )
+        assertTrue("Expected <= 4 esm famil open chips, got $efOpenChips", efOpenChips.size <= 4)
+        assertTrue("Expected استاپ آزاد in $efOpenChips", efOpenChips.any { it.contains("استاپ آزاد") })
+
+        val efProChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.esmfamil.EsmFamilConstants.GAME_ID,
+            rawEntries = com.example.game.esmfamil.EsmFamilConfig(
+                categories = com.example.game.esmfamil.EsmFamilConstants.DEFAULT_CATEGORIES + listOf("گل", "فیلم"),
+                totalRounds = 7,
+                roundTimeLimitMs = 90_000L,
+                stopThreshold = 2
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 4
+        )
+        assertTrue("Expected <= 4 esm famil pro chips, got $efProChips", efProChips.size <= 4)
+        assertTrue("Expected ۹۰ث in $efProChips", efProChips.any { it.contains("۹۰ث") })
+        assertTrue("Expected استپ ۲ in $efProChips", efProChips.any { it.contains("استپ ۲") })
+    }
 }
 

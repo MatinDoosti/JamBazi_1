@@ -1,11 +1,16 @@
 package com.example.ui.esmfamil
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,11 +62,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -70,6 +80,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.esmfamil.EsmFamilMatchState
 import com.example.game.esmfamil.EsmFamilRoundPhase
@@ -79,6 +91,7 @@ import com.example.ui.components.CompactGamePhaseTimerPill
 import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.components.rememberSyncedCountdownRemainingMs
+import com.example.ui.components.rememberTabletopImpactShakePx
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.GamePacingConfig
@@ -86,6 +99,7 @@ import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.motion.PulsingUrgentTimerBar
 import com.example.ui.session.LocalSessionChatAction
+import kotlinx.coroutines.delay
 
 private val PERSIAN_ALPHABET_WHEEL_LETTERS = listOf(
     "ا", "ب", "پ", "ت", "ج", "چ", "د", "ر", "س", "ش", "ع", "ف", "ک", "گ", "ل", "م", "ن", "و", "ه", "ی"
@@ -144,7 +158,14 @@ fun EsmFamilWritingScreen(
     val remainingSec = liveRemainingMs?.let { ((it + 999L) / 1_000L).toInt().coerceAtLeast(0) }
     val totalSec = roundTimeLimitMs?.let { ((it + 999L) / 1_000L).toInt().coerceAtLeast(1) }
 
-    // Low-time & lock transition haptics/SFX
+    // Low-time & stop-bell lock transition haptics/SFX/banner/shake
+    val stopShakeAmplitudePx = with(LocalDensity.current) { 3.dp.toPx() }
+    val stopShakePx = rememberTabletopImpactShakePx(
+        triggerKey = if (isLockedCollecting) "ef_stop_${round.roundIndex}_${round.startedAtLogicalMs}" else null,
+        amplitudePx = stopShakeAmplitudePx,
+        enabled = canAnimate,
+    )
+    var showStopStampBanner by remember(round.roundIndex, round.startedAtLogicalMs) { mutableStateOf(false) }
     var urgentTriggeredForRound by remember(round.roundIndex, round.startedAtLogicalMs) { mutableStateOf(false) }
     LaunchedEffect(remainingSec, isLockedCollecting, canAnimate) {
         if (canAnimate && !isLockedCollecting && remainingSec != null && remainingSec in 1..5 && !urgentTriggeredForRound) {
@@ -156,19 +177,33 @@ fun EsmFamilWritingScreen(
     LaunchedEffect(isLockedCollecting, canAnimate) {
         if (canAnimate && isLockedCollecting) {
             haptics.accentPulse()
-            GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+            GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
+            showStopStampBanner = true
+            delay(animSpeed.scaleDurationMs(1200).toLong())
+            showStopStampBanner = false
+        } else {
+            showStopStampBanner = false
         }
     }
 
-    // Letter seal spin animation (tap to skip)
+    // Letter seal spin + flip animation (tap to skip)
     var wheelSkipped by remember(round.roundIndex, round.startedAtLogicalMs) { mutableStateOf(false) }
     val wheelProgress = remember(round.roundIndex, round.startedAtLogicalMs) { Animatable(0f) }
     val badgePopScale = remember(round.roundIndex, round.startedAtLogicalMs) { Animatable(1f) }
+    val sealFlipAngle = remember(round.roundIndex, round.startedAtLogicalMs) {
+        Animatable(if (canAnimate && !isLockedCollecting && !hasLocalPressedStop) 90f else 0f)
+    }
     LaunchedEffect(round.roundIndex, round.startedAtLogicalMs, canAnimate, wheelSkipped, isLockedCollecting, hasLocalPressedStop) {
         if (!canAnimate || wheelSkipped || isLockedCollecting || hasLocalPressedStop) {
             wheelProgress.snapTo(12f)
             badgePopScale.snapTo(1f)
+            sealFlipAngle.snapTo(0f)
         } else {
+            sealFlipAngle.snapTo(90f)
+            sealFlipAngle.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = animSpeed.scaleDurationMs(280), easing = FastOutSlowInEasing),
+            )
             wheelProgress.snapTo(0f)
             wheelProgress.animateTo(
                 targetValue = 12f,
@@ -220,7 +255,8 @@ fun EsmFamilWritingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = horizontalPad, vertical = verticalPad),
+                    .padding(horizontal = horizontalPad, vertical = verticalPad)
+                    .graphicsLayer { translationX = stopShakePx },
                 verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
             ) {
                 // Single-row compact brass/walnut top HUD bar
@@ -236,6 +272,12 @@ fun EsmFamilWritingScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f),
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_ef_fountain_pen),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (isCompact) 20.dp else 24.dp),
+                        )
                         EsmFamilDeskPill(
                             text = if (isCompact) {
                                 efBidiIsolate("${PersianDigits.format(round.roundIndex)}/${PersianDigits.format(esmState.config.totalRounds)}")
@@ -345,25 +387,37 @@ fun EsmFamilWritingScreen(
                 )
 
                 val stopButton: @Composable () -> Unit = {
-                    BeveledGameButton(
-                        text = stopBtnLabel,
-                        onClick = {
-                            haptics.accentPulse()
-                            GameSfxSynthesizer.play(GameSfxCue.BUTTON_TAP)
-                            onPressStop()
-                        },
-                        enabled = inputsEnabled,
-                        icon = if (isLockedCollecting) Icons.Filled.Lock else Icons.Filled.PanTool,
-                        topColor = EsmFamilDeskPalette.StopCrimsonTop,
-                        bottomLipColor = EsmFamilDeskPalette.StopCrimsonLip,
-                        contentColor = Color.White,
-                        cornerRadius = 16.dp,
-                        lipDepth = if (isCompact) 4.dp else 5.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("press_stop_button"),
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        BeveledGameButton(
+                            text = stopBtnLabel,
+                            onClick = {
+                                haptics.accentPulse()
+                                GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
+                                onPressStop()
+                            },
+                            enabled = inputsEnabled,
+                            icon = if (isLockedCollecting) Icons.Filled.Lock else Icons.Filled.PanTool,
+                            topColor = EsmFamilDeskPalette.StopCrimsonTop,
+                            bottomLipColor = EsmFamilDeskPalette.StopCrimsonLip,
+                            contentColor = Color.White,
+                            cornerRadius = 16.dp,
+                            lipDepth = if (isCompact) 4.dp else 5.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("press_stop_button"),
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_ef_stop_bell),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 14.dp, bottom = 3.dp)
+                                .size(if (isCompact) 26.dp else 30.dp)
+                                .alpha(if (inputsEnabled) 1f else 0.55f),
+                        )
+                    }
                 }
 
                 if (isLandscape) {
@@ -434,7 +488,6 @@ fun EsmFamilWritingScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = EsmFamilDeskPalette.WalnutCard,
                             border = BorderStroke(1.5.dp, efBrassBorderBrush()),
-                            shadowElevation = 8.dp,
                         ) {
                             Column(
                                 modifier = Modifier
@@ -455,22 +508,14 @@ fun EsmFamilWritingScreen(
                                         }
                                     },
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = EsmFamilNotebookPalette.PaperMid,
-                                        border = BorderStroke(1.4.dp, efBrassBorderBrush()),
-                                        shadowElevation = 4.dp,
-                                    ) {
-                                        Box(modifier = Modifier.padding(6.dp)) {
-                                            EsmFamilStampedLetterSeal(
-                                                letter = round.letter,
-                                                scale = if (wheelSpinning) 0.94f else badgePopScale.value,
-                                                rotationDegrees = if (wheelSpinning) (wheelRingRotation - 360f) else -4f,
-                                                wheelSpinning = wheelSpinning,
-                                                sealSize = 72.dp,
-                                            )
-                                        }
-                                    }
+                                    EsmFamilStampedLetterSeal(
+                                        letter = round.letter,
+                                        scale = if (wheelSpinning) 0.94f else badgePopScale.value,
+                                        rotationDegrees = if (wheelSpinning) (wheelRingRotation - 360f) else -4f,
+                                        rotationYDegrees = sealFlipAngle.value,
+                                        wheelSpinning = wheelSpinning,
+                                        sealSize = 80.dp,
+                                    )
                                     Text(
                                         text = "حرف «${round.letter}»",
                                         style = efTightTextStyle(MaterialTheme.typography.titleMedium, 15.sp, 18.sp),
@@ -551,8 +596,9 @@ fun EsmFamilWritingScreen(
                                     letter = round.letter,
                                     scale = if (wheelSpinning) 0.94f else badgePopScale.value,
                                     rotationDegrees = if (wheelSpinning) (wheelRingRotation - 360f) else -4f,
+                                    rotationYDegrees = sealFlipAngle.value,
                                     wheelSpinning = wheelSpinning,
-                                    sealSize = if (isCompact) 50.dp else 72.dp,
+                                    sealSize = if (isCompact) 52.dp else 74.dp,
                                 )
                                 Spacer(modifier = Modifier.width(if (isCompact) 8.dp else 12.dp))
                                 Column(
@@ -664,6 +710,21 @@ fun EsmFamilWritingScreen(
                 }
             }
 
+            AnimatedVisibility(
+                visible = showStopStampBanner && canAnimate,
+                enter = fadeIn(tween(animSpeed.scaleDurationMs(160))) + scaleIn(
+                    initialScale = 0.85f,
+                    animationSpec = tween(animSpeed.scaleDurationMs(220), easing = FastOutSlowInEasing),
+                ),
+                exit = fadeOut(tween(animSpeed.scaleDurationMs(200))),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 64.dp, start = 16.dp, end = 16.dp)
+                    .zIndex(28f),
+            ) {
+                EsmFamilStopStampBanner()
+            }
+
             if (showRulesModal) {
                 EsmFamilRulesModal(onDismiss = { showRulesModal = false })
             }
@@ -725,11 +786,11 @@ private fun EsmFamilLockedCollectingBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Lock,
+            Image(
+                painter = painterResource(id = R.drawable.ic_ef_stop_bell),
                 contentDescription = null,
-                tint = Color(0xFFFCA5A5),
-                modifier = Modifier.size(if (compact) 18.dp else 22.dp),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(if (compact) 22.dp else 26.dp),
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(

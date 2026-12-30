@@ -1,10 +1,12 @@
 package com.example.ui.esmfamil
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,12 +29,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.esmfamil.EsmFamilConstants
 
@@ -90,7 +94,6 @@ fun EsmFamilNotebookSheetSurface(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 5.dp, shape = shape, clip = false)
             .clip(shape)
             .drawWithCache {
                 val cr = cornerRadius.toPx()
@@ -218,22 +221,22 @@ fun EsmFamilNotebookSheetSurface(
 }
 
 /**
- * مهر لاک‌ومهر زرشکی با زه برنجی دندانه‌دار برای حرف هدف راند (کش‌شده با `drawWithCache`).
+ * نشان شمسه‌ی فیروزه‌ای و طلایی لعاب‌دار (`ic_ef_letter_seal.webp`) برای حرف هدف راند.
  */
 @Composable
 fun EsmFamilStampedLetterSeal(
     letter: String,
     scale: Float = 1f,
     rotationDegrees: Float = -4f,
+    rotationYDegrees: Float = 0f,
     wheelSpinning: Boolean = false,
     sealSize: Dp = 84.dp,
     modifier: Modifier = Modifier,
 ) {
-    val sealColor = if (wheelSpinning) EsmFamilNotebookPalette.PenAmber else EsmFamilNotebookPalette.SealCrimson
     val fontSizeSp = when {
-        sealSize <= 54.dp -> 24.sp
-        sealSize <= 68.dp -> 30.sp
-        else -> 38.sp
+        sealSize <= 54.dp -> 22.sp
+        sealSize <= 68.dp -> 28.sp
+        else -> 36.sp
     }
 
     Box(
@@ -243,90 +246,17 @@ fun EsmFamilStampedLetterSeal(
                 scaleX = scale
                 scaleY = scale
                 rotationZ = rotationDegrees
-            }
-            .drawWithCache {
-                val radius = size.minDimension / 2f
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 4.5f), 0f)
-                val outerStroke = Stroke(width = 2.6.dp.toPx())
-                val brassBezelStroke = Stroke(width = 1.3.dp.toPx())
-                val dashStroke = Stroke(width = 1.3.dp.toPx(), pathEffect = dashEffect)
-                val innerStroke = Stroke(width = 0.85.dp.toPx())
-                val fillBrush = Brush.radialGradient(
-                    colors = listOf(
-                        if (wheelSpinning) EsmFamilNotebookPalette.PenAmberSoft else EsmFamilNotebookPalette.SealCrimsonFill,
-                        sealColor.copy(alpha = 0.12f),
-                    ),
-                    center = center,
-                    radius = radius,
-                )
-                val brassBezelBrush = Brush.linearGradient(
-                    listOf(
-                        EsmFamilDeskPalette.BrassBright,
-                        EsmFamilDeskPalette.BrassMid,
-                        EsmFamilDeskPalette.BrassDeep,
-                    )
-                )
-                val tickCount = 16
-                val ticks = List(tickCount) { i ->
-                    val angle = (2.0 * Math.PI * i) / tickCount
-                    val innerR = radius - (radius * 0.18f)
-                    val outerR = radius - (radius * 0.08f)
-                    Triple(
-                        Offset(
-                            center.x + (kotlin.math.cos(angle) * innerR).toFloat(),
-                            center.y + (kotlin.math.sin(angle) * innerR).toFloat(),
-                        ),
-                        Offset(
-                            center.x + (kotlin.math.cos(angle) * outerR).toFloat(),
-                            center.y + (kotlin.math.sin(angle) * outerR).toFloat(),
-                        ),
-                        i,
-                    )
-                }
-                onDrawBehind {
-                    drawCircle(
-                        brush = fillBrush,
-                        radius = (radius - 2.dp.toPx()).coerceAtLeast(1f),
-                        center = center,
-                    )
-                    drawCircle(
-                        brush = brassBezelBrush,
-                        radius = (radius - 1.dp.toPx()).coerceAtLeast(1f),
-                        center = center,
-                        style = brassBezelStroke,
-                    )
-                    drawCircle(
-                        color = sealColor.copy(alpha = 0.92f),
-                        radius = (radius - 3.dp.toPx()).coerceAtLeast(1f),
-                        center = center,
-                        style = outerStroke,
-                    )
-                    ticks.forEach { (start, end, i) ->
-                        drawLine(
-                            color = sealColor.copy(alpha = if (i % 2 == 0) 0.72f else 0.34f),
-                            start = start,
-                            end = end,
-                            strokeWidth = if (i % 4 == 0) 1.5.dp.toPx() else 0.85.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                    drawCircle(
-                        color = sealColor.copy(alpha = 0.56f),
-                        radius = (radius * 0.76f).coerceAtLeast(1f),
-                        center = center,
-                        style = dashStroke,
-                    )
-                    drawCircle(
-                        color = sealColor.copy(alpha = 0.42f),
-                        radius = (radius * 0.67f).coerceAtLeast(1f),
-                        center = center,
-                        style = innerStroke,
-                    )
-                }
+                rotationY = rotationYDegrees
+                cameraDistance = 12f * density
             },
         contentAlignment = Alignment.Center,
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_ef_letter_seal),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
         Text(
             text = letter,
             style = efTightTextStyle(
@@ -335,7 +265,7 @@ fun EsmFamilStampedLetterSeal(
                 fontSizeSp,
             ),
             fontWeight = FontWeight.Black,
-            color = sealColor,
+            color = if (wheelSpinning) EsmFamilDeskPalette.BrassBright else Color(0xFFFFFCF0),
             textAlign = TextAlign.Center,
             modifier = Modifier.testTag("target_letter_badge"),
         )

@@ -281,12 +281,12 @@ internal fun EsmFamilWritingDeskShell(
             .background(EsmFamilDeskPalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_esmfamil_study_desk),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.76f),
+                .alpha(0.90f),
         )
         Box(
             modifier = Modifier
@@ -320,13 +320,17 @@ internal fun EsmFamilWritingDeskShell(
                         (size.height - innerPad * 2f).coerceAtLeast(1f),
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.34f),
+                            feltMid.copy(alpha = 0.48f),
+                            feltEdge.copy(alpha = 0.68f),
+                        ),
                         center = Offset(size.width * 0.5f, size.height * 0.44f),
                         radius = maxOf(size.width, size.height) * 0.84f,
                     )
                     // Warm banker desk-lamp overhead cone glow
                     val lampBrush = Brush.radialGradient(
-                        colors = listOf(lampGlow, Color.Transparent),
+                        colors = listOf(lampGlow.copy(alpha = 0.28f), Color.Transparent),
                         center = Offset(size.width * 0.5f, size.height * 0.06f),
                         radius = maxOf(size.width, size.height) * 0.62f,
                     )
@@ -427,7 +431,6 @@ internal fun EsmFamilRankCrest(
         shape = CircleShape,
         color = bgColor,
         border = BorderStroke(1.3.dp, borderColor),
-        shadowElevation = if (rank == 1) 4.dp else 1.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -518,9 +521,51 @@ internal fun EsmFamilSiblingModalOverlay(
             shape = RoundedCornerShape(22.dp),
             color = EsmFamilDeskPalette.WalnutCard,
             border = BorderStroke(1.8.dp, efBrassBorderBrush()),
-            shadowElevation = 14.dp,
         ) {
             Box(content = content)
+        }
+    }
+}
+
+/**
+ * بنر مهر استاپ با زنگ کلاسیک برای اعلام غیرمسدودکننده پایان زمان نوشتن.
+ */
+@Composable
+internal fun EsmFamilStopStampBanner(
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .widthIn(max = 320.dp)
+            .testTag("esmfamil_stop_stamp_banner"),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xF64A1616),
+        border = BorderStroke(1.8.dp, EsmFamilDeskPalette.BrassBright),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ef_stop_bell),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(34.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "استاپ! — پایان نوشتن",
+                    style = efTightTextStyle(MaterialTheme.typography.titleMedium, 15.sp, 18.sp),
+                    fontWeight = FontWeight.Black,
+                    color = EsmFamilDeskPalette.BrassBright,
+                )
+                Text(
+                    text = "برگه‌ها قفل شد و در حال جمع‌آوری است",
+                    style = efTightTextStyle(MaterialTheme.typography.labelSmall, 11.sp, 14.sp),
+                    color = Color(0xFFFFE4E6),
+                )
+            }
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Extension
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -276,6 +278,105 @@ fun CodenamesSettingsSheet(
                                             .testTag("codenames_timer_chip_$seconds")
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // چیدمان‌های محبوب تک‌ضربه
+                item(key = "popular_presets_card") {
+                    val classicSelected = config.mode == CodenamesMode.CLASSIC_TEAMS &&
+                        config.turnTimerSeconds == 0 &&
+                        config.enforceBoardWordClueCheck
+                    val duetSelected = config.mode == CodenamesMode.DUET_COOP &&
+                        config.turnTimerSeconds == 0 &&
+                        config.duetTimerTokens == 9 &&
+                        config.enforceBoardWordClueCheck
+                    val timedSelected = config.turnTimerSeconds == 60 &&
+                        config.enforceBoardWordClueCheck
+
+                    OutlinedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("codenames_popular_presets_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "چیدمان‌های محبوب",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = classicSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            mode = CodenamesMode.CLASSIC_TEAMS,
+                                            isAutoMode = false,
+                                            turnTimerSeconds = 0,
+                                            enforceBoardWordClueCheck = true
+                                        )
+                                    },
+                                    label = { Text("کلاسیک تیمی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("cn_preset_classic")
+                                )
+                                FilterChip(
+                                    selected = duetSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            mode = CodenamesMode.DUET_COOP,
+                                            isAutoMode = false,
+                                            turnTimerSeconds = 0,
+                                            duetTimerTokens = 9,
+                                            enforceBoardWordClueCheck = true
+                                        )
+                                    },
+                                    label = { Text("دونفره مشارکتی (Duet)") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("cn_preset_duet")
+                                )
+                                FilterChip(
+                                    selected = timedSelected,
+                                    onClick = {
+                                        config = config.copy(
+                                            turnTimerSeconds = 60,
+                                            duetTimerTokens = if (config.mode == CodenamesMode.DUET_COOP) {
+                                                7
+                                            } else {
+                                                config.duetTimerTokens
+                                            },
+                                            enforceBoardWordClueCheck = true
+                                        )
+                                    },
+                                    label = { Text("سرعتی تایمردار") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("cn_preset_timed")
+                                )
                             }
                         }
                     }

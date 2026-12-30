@@ -285,12 +285,12 @@ internal fun CodenamesTableShell(
             .background(CodenamesTablePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_codenames_ops_desk),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.76f),
+                .alpha(0.92f),
         )
         if (backdropDrawableRes != null) {
             Image(
@@ -299,7 +299,7 @@ internal fun CodenamesTableShell(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.16f),
+                    .alpha(0.08f),
             )
         }
         Box(
@@ -336,17 +336,21 @@ internal fun CodenamesTableShell(
                     val cx = size.width * 0.5f
                     val cy = size.height * 0.44f
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.44f),
+                            feltMid.copy(alpha = 0.54f),
+                            feltEdge.copy(alpha = 0.72f),
+                        ),
                         center = Offset(cx, cy),
                         radius = maxOf(size.width, size.height) * 0.78f,
                     )
                     val glowBrush = Brush.radialGradient(
-                        colors = listOf(spotlightColor, Color.Transparent),
+                        colors = listOf(spotlightColor.copy(alpha = 0.28f), Color.Transparent),
                         center = Offset(cx, size.height * 0.25f),
                         radius = maxOf(size.width, size.height) * 0.56f,
                     )
                     val vignetteBrush = Brush.verticalGradient(
-                        colors = listOf(Color(0x52000000), Color.Transparent, Color(0x64000000)),
+                        colors = listOf(Color(0x46000000), Color.Transparent, Color(0x58000000)),
                     )
                     val rivets = listOf(
                         Offset(rivetInset, rivetInset),
@@ -422,10 +426,9 @@ internal fun CodenamesCompactHudBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.48f), RoundedCornerShape(12.dp)),
+            .border(1.dp, CodenamesTablePalette.BrassMid.copy(alpha = 0.52f), RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = CodenamesTablePalette.WalnutCard.copy(alpha = 0.94f),
-        shadowElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier
@@ -524,7 +527,7 @@ internal fun CodenamesCompactHudBar(
 }
 
 /**
- * پلاک برنجی فشرده شمارنده مأموران باقی‌مانده تیم (با ایزوله‌سازی BiDi و ارقام هم‌عرض).
+ * پلاک برنجی فشرده شمارنده مأموران باقی‌مانده تیم (با ایزوله‌سازی BiDi، نشان مجسمه‌ای و ارقام هم‌عرض).
  */
 @Composable
 internal fun CodenamesAgentCountPlaque(
@@ -537,31 +540,40 @@ internal fun CodenamesAgentCountPlaque(
     compact: Boolean,
     testTag: String,
     modifier: Modifier = Modifier,
+    crestRes: Int? = null,
 ) {
     Surface(
         modifier = modifier.testTag(testTag),
         shape = RoundedCornerShape(10.dp),
         color = fillColor,
         border = BorderStroke(
-            width = if (isActiveTurn) 1.6.dp else 1.dp,
+            width = if (isActiveTurn) 1.7.dp else 1.dp,
             color = if (isActiveTurn) CodenamesTablePalette.BrassBright else borderColor,
         ),
-        shadowElevation = if (isActiveTurn) 4.dp else 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = if (compact) 8.dp else 11.dp,
+                horizontal = if (compact) 7.dp else 10.dp,
                 vertical = if (compact) 4.dp else 6.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(if (compact) 6.dp else 7.dp)
-                    .clip(CircleShape)
-                    .background(if (isActiveTurn) CodenamesTablePalette.BrassBright else contentColor.copy(alpha = 0.65f)),
-            )
+            if (crestRes != null) {
+                Image(
+                    painter = painterResource(id = crestRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(if (compact) 14.dp else 17.dp),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 6.dp else 7.dp)
+                        .clip(CircleShape)
+                        .background(if (isActiveTurn) CodenamesTablePalette.BrassBright else contentColor.copy(alpha = 0.65f)),
+                )
+            }
             Text(
                 text = "$prefixFa ${cnBidiIsolate(countText)}",
                 style = cnTightTextStyle(
@@ -574,6 +586,61 @@ internal fun CodenamesAgentCountPlaque(
                 color = contentColor,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/**
+ * بنر تشریفاتی برنجی و ابسیدین غیرمسدودکننده برای رویدادهای مهم کدنیمز (سرنخ جدید، قاتل، پیروزی).
+ */
+@Composable
+internal fun CodenamesCeremonialBanner(
+    titleFa: String,
+    subtitleFa: String? = null,
+    accentColor: Color = CodenamesTablePalette.BrassBright,
+    crestRes: Int? = null,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .widthIn(max = 360.dp)
+            .testTag("cn_ceremonial_banner"),
+        shape = RoundedCornerShape(16.dp),
+        color = CodenamesTablePalette.ObsidianDossier.copy(alpha = 0.96f),
+        border = BorderStroke(1.6.dp, accentColor.copy(alpha = 0.88f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (crestRes != null) {
+                Image(
+                    painter = painterResource(id = crestRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = titleFa,
+                    style = cnTightTextStyle(MaterialTheme.typography.titleMedium, 14.5.sp, 18.sp),
+                    fontWeight = FontWeight.Black,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitleFa.isNullOrBlank()) {
+                    Text(
+                        text = subtitleFa,
+                        style = cnTightTextStyle(MaterialTheme.typography.labelMedium, 11.5.sp, 14.sp),
+                        color = CodenamesTablePalette.IvoryCream,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -612,7 +679,6 @@ internal fun CodenamesSiblingModalOverlay(
             shape = RoundedCornerShape(18.dp),
             color = CodenamesTablePalette.WalnutCard,
             border = BorderStroke(1.5.dp, cnBrassBorderBrush()),
-            shadowElevation = 10.dp,
         ) {
             Box(
                 modifier = Modifier

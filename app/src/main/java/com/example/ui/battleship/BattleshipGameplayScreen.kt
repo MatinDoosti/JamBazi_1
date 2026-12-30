@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -70,11 +71,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +88,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.GameAnimationSpeed
 import com.example.game.battleship.BattleshipBoardState
@@ -161,6 +168,15 @@ fun BattleshipGameplayScreen(
 
     val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
     val animSpeed = LocalGameAnimationSpeed.current
+    val density = LocalDensity.current
+    val resources = LocalContext.current.resources
+    val sprites = remember(resources) {
+        BattleshipSpriteAssets(
+            hitExplosion = ImageBitmap.imageResource(resources, R.drawable.ic_bs_hit_explosion),
+            missSplash = ImageBitmap.imageResource(resources, R.drawable.ic_bs_miss_splash),
+            radarPing = ImageBitmap.imageResource(resources, R.drawable.ic_bs_radar_ping),
+        )
+    }
     val speedScale = when (animSpeed) {
         GameAnimationSpeed.SLOW -> 1.35f
         GameAnimationSpeed.NORMAL -> 1.0f
@@ -227,9 +243,10 @@ fun BattleshipGameplayScreen(
                 bonusPopupTrigger = ev.sequenceNumber
             }
             if (animationsEnabled) {
+                val peakPx = with(density) { 3.dp.toPx() }
                 val stepMs = (36 * speedScale).toInt().coerceAtLeast(18)
-                for (offset in listOf(-8f, 8f, -5.5f, 5.5f, -2.5f, 0f)) {
-                    shakeX.animateTo(offset, tween(durationMillis = stepMs))
+                for (factor in listOf(-1f, 1f, -0.65f, 0.65f, -0.3f, 0f)) {
+                    shakeX.animateTo(peakPx * factor, tween(durationMillis = stepMs))
                 }
             }
         } else {
@@ -240,8 +257,8 @@ fun BattleshipGameplayScreen(
         if (anySunk?.sunkShipType != null) {
             val prefix = if (ev.targetPlayerId == ownId) "کشتی شما: " else ""
             sunkBannerText = "$prefix${anySunk.sunkShipType.titleFa} غرق شد!"
-            val holdMs = if (GamePacingConfig.instantForTests) 10L else (2100 * speedScale).toLong()
-            delay(holdMs)
+            val holdMs = if (GamePacingConfig.instantForTests) 0L else (2100 * speedScale).toLong()
+            if (holdMs > 0L) delay(holdMs)
             sunkBannerText = null
         }
     }
@@ -253,10 +270,9 @@ fun BattleshipGameplayScreen(
         }
     }
 
-    Box(
+    BattleshipTableShell(
         modifier = modifier
             .fillMaxSize()
-            .navalTableBackdrop()
             .graphicsLayer { translationX = shakeX.value }
             .testTag("battleship_screen")
     ) {
@@ -300,6 +316,7 @@ fun BattleshipGameplayScreen(
                     ownBoardHitFlash = burstOnOwnBoard && burstTrigger != null && burstStyle == ImpactBurstStyle.EXPLOSION,
                     bonusPopupTrigger = bonusPopupTrigger,
                     sunkBannerText = sunkBannerText,
+                    sprites = sprites,
                     onLightTap = { haptics.lightTap() },
                     onFireShot = onFireShot,
                     onFireSalvo = onFireSalvo,
@@ -350,6 +367,7 @@ fun BattleshipGameplayScreen(
                         revealShips = true,
                         showSonarSweep = false,
                         animationsEnabled = animationsEnabled,
+                        sprites = sprites,
                         testTag = "battleship_own_peek_grid",
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1140,6 +1158,7 @@ private fun BattleshipBattleView(
     ownBoardHitFlash: Boolean,
     bonusPopupTrigger: Any?,
     sunkBannerText: String?,
+    sprites: BattleshipSpriteAssets,
     onLightTap: () -> Unit,
     onFireShot: (Int, Int) -> Unit,
     onFireSalvo: (List<GridCell>) -> Unit,
@@ -1249,6 +1268,7 @@ private fun BattleshipBattleView(
                             burstTrigger = burstTrigger,
                             burstCell = burstCell,
                             burstStyle = burstStyle,
+                            sprites = sprites,
                             onCellTap = handleEnemyCellTap,
                             testTag = "battleship_enemy_grid"
                         )
@@ -1294,6 +1314,7 @@ private fun BattleshipBattleView(
                             burstTrigger = ownBurstTrigger,
                             burstCell = ownBurstCell,
                             burstStyle = burstStyle,
+                            sprites = sprites,
                             testTag = "battleship_own_grid"
                         )
                     }
@@ -1525,6 +1546,7 @@ private fun BattleshipBattleView(
                         burstTrigger = burstTrigger,
                         burstCell = burstCell,
                         burstStyle = burstStyle,
+                        sprites = sprites,
                         onCellTap = handleEnemyCellTap,
                         testTag = "battleship_enemy_grid"
                     )
@@ -1753,7 +1775,7 @@ private fun BattleOverlayEffects(
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         FloatingDeltaPopup(
-            text = "شلیک جایزه!",
+            text = "شلیک دوباره!",
             trigger = bonusPopupTrigger,
             positive = true,
             modifier = Modifier
@@ -1768,19 +1790,28 @@ private fun BattleOverlayEffects(
             modifier = Modifier.align(Alignment.Center)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xEE991B1B),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xEE7F1D1D),
                 border = BorderStroke(2.dp, BattleshipPalette.GoldAccent),
-                shadowElevation = 10.dp,
                 modifier = Modifier.testTag("battleship_sunk_banner")
             ) {
-                Text(
-                    text = sunkBannerText.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFFFFF7ED),
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_bs_sunk_medal),
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Text(
+                        text = sunkBannerText.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFFFFF7ED)
+                    )
+                }
             }
         }
     }
@@ -1835,6 +1866,7 @@ private fun BattleshipBoardWithCoords(
     burstTrigger: Any? = null,
     burstCell: GridCell? = null,
     burstStyle: ImpactBurstStyle = ImpactBurstStyle.WATER_SPLASH,
+    sprites: BattleshipSpriteAssets = BattleshipSpriteAssets(),
     onCellTap: ((GridCell) -> Unit)? = null,
     testTag: String,
     modifier: Modifier = Modifier
@@ -1940,6 +1972,7 @@ private fun BattleshipBoardWithCoords(
                             aimedCell = aimedCell,
                             sonarMode = sonarMode,
                             showSonarSweep = showSonarSweep && animationsEnabled,
+                            sprites = sprites,
                             onCellTap = onCellTap,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -2054,6 +2087,7 @@ private fun BattleshipBoardCanvas(
     sonarMode: Boolean = false,
     showSonarSweep: Boolean = false,
     isMini: Boolean = false,
+    sprites: BattleshipSpriteAssets = BattleshipSpriteAssets(),
     onCellTap: ((GridCell) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -2141,15 +2175,32 @@ private fun BattleshipBoardCanvas(
             )
         }
 
-        // Draw 3D physical pegs (miss ivory pegs, cleared ocean dots, crimson-orange hit/sunk pegs)
+        // Draw bespoke .webp naval hit/miss markers (or procedural pegs on mini-radar/fallback)
         incomingShots.forEach { (idx, shotState) ->
             val cell = GridCell.fromIndex(idx, gridSize)
             val center = Offset((cell.col + 0.5f) * cellSize, (cell.row + 0.5f) * cellSize)
             when (shotState) {
-                CellShotState.MISS -> drawMissMarker(center, cellSize, isMini = isMini)
+                CellShotState.MISS -> drawMissMarker(
+                    center = center,
+                    cellSize = cellSize,
+                    isMini = isMini,
+                    missSplash = sprites.missSplash
+                )
                 CellShotState.CLEARED -> if (!isMini) drawClearedWaterDot(center, cellSize)
-                CellShotState.HIT -> drawHitMarker(center, cellSize, isSunkCell = false, isMini = isMini)
-                CellShotState.SUNK -> drawHitMarker(center, cellSize, isSunkCell = true, isMini = isMini)
+                CellShotState.HIT -> drawHitMarker(
+                    center = center,
+                    cellSize = cellSize,
+                    isSunkCell = false,
+                    isMini = isMini,
+                    hitExplosion = sprites.hitExplosion
+                )
+                CellShotState.SUNK -> drawHitMarker(
+                    center = center,
+                    cellSize = cellSize,
+                    isSunkCell = true,
+                    isMini = isMini,
+                    hitExplosion = sprites.hitExplosion
+                )
                 CellShotState.UNKNOWN -> Unit
             }
         }
@@ -2159,7 +2210,8 @@ private fun BattleshipBoardCanvas(
             drawAimingReticle(
                 topLeft = Offset(target.col * cellSize, target.row * cellSize),
                 cellSize = cellSize,
-                color = Color(0xFFFB923C)
+                color = Color(0xFFFB923C),
+                radarPing = sprites.radarPing
             )
         }
 
@@ -2168,7 +2220,8 @@ private fun BattleshipBoardCanvas(
             drawAimingReticle(
                 topLeft = Offset(aimedCell.col * cellSize, aimedCell.row * cellSize),
                 cellSize = cellSize,
-                color = BattleshipPalette.GoldAccent
+                color = BattleshipPalette.GoldAccent,
+                radarPing = sprites.radarPing
             )
         }
     }

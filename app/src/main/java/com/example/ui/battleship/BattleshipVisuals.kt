@@ -2,10 +2,12 @@ package com.example.ui.battleship
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Anchor
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,33 +40,55 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.core.util.PersianDigits
+import com.example.domain.model.TableThemeOverride
 import com.example.game.battleship.BattleshipMatchState
 import com.example.game.battleship.BattleshipShipType
 import com.example.game.battleship.CellShotState
 import com.example.game.battleship.PlacedShip
 import com.example.game.battleship.ShipOrientation
 import com.example.governance.PlayerId
+import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.motion.BeveledGameButton
+import com.example.ui.theme.GameSurfaceTheme
+import com.example.ui.theme.GameTableBackground
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * بسته‌ی تصاویر سبک‌وزن WebP برای میز رادار دریایی و افکت‌های اصابت/خطا.
+ */
+data class BattleshipSpriteAssets(
+    val hitExplosion: ImageBitmap? = null,
+    val missSplash: ImageBitmap? = null,
+    val radarPing: ImageBitmap? = null,
+)
 
 /**
  * ایزوله‌سازی متن‌های عددی/ترکیبی (مانند 3/5 یا 68% یا A10) در چیدمان راست‌به‌چپ فارسی.
@@ -215,6 +239,76 @@ fun Modifier.navalTableBackdrop(): Modifier = this.drawWithCache {
         )
 
         drawRect(brush = vignetteBrush)
+    }
+}
+
+/**
+ * قاب و پس‌زمینه‌ی فرماندهی دریایی (`bg_battleship_naval_table.webp`) با احترام به `tableThemeOverride`.
+ */
+@Composable
+fun BattleshipTableShell(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
+    if (overridePref != TableThemeOverride.AUTO) {
+        GameTableBackground(
+            theme = GameSurfaceTheme.PERSIAN_TERMEH_NAVY,
+            respectTableThemeOverride = true,
+            showInnerTrim = true,
+            modifier = modifier.fillMaxSize(),
+            content = content,
+        )
+        return
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BattleshipPalette.DeepOceanTop)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_battleship_naval_table),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.92f)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val inset = 6.dp.toPx()
+                    val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                    val rimBrush = Brush.linearGradient(
+                        listOf(
+                            BattleshipPalette.BrassLight.copy(alpha = 0.72f),
+                            BattleshipPalette.BrassMid.copy(alpha = 0.56f),
+                            BattleshipPalette.BrassDark.copy(alpha = 0.65f),
+                        )
+                    )
+                    val rimStroke = Stroke(width = 1.6.dp.toPx())
+                    val vignette = Brush.radialGradient(
+                        colors = listOf(Color(0x140A3352), Color(0x7A020B13)),
+                        center = Offset(size.width * 0.5f, size.height * 0.5f),
+                        radius = size.maxDimension * 0.74f
+                    )
+                    onDrawBehind {
+                        drawRect(brush = vignette)
+                        drawRoundRect(
+                            brush = rimBrush,
+                            topLeft = Offset(inset, inset),
+                            size = Size(
+                                (size.width - inset * 2f).coerceAtLeast(1f),
+                                (size.height - inset * 2f).coerceAtLeast(1f)
+                            ),
+                            cornerRadius = corner,
+                            style = rimStroke
+                        )
+                    }
+                },
+            content = content
+        )
     }
 }
 
@@ -821,7 +915,31 @@ private fun DrawScope.drawTurret(
 /**
  * ترسیم میخ سه‌بعدی سفید/عاجی برای شلیک به آب (Miss Peg) با سایه تماسی و حلقه موج آب.
  */
-fun DrawScope.drawMissMarker(center: Offset, cellSize: Float, isMini: Boolean = false) {
+fun DrawScope.drawMissMarker(
+    center: Offset,
+    cellSize: Float,
+    isMini: Boolean = false,
+    missSplash: ImageBitmap? = null
+) {
+    if (!isMini && missSplash != null) {
+        val sidePx = (cellSize * 0.88f).roundToInt().coerceAtLeast(4)
+        drawCircle(
+            color = Color(0x40021526),
+            radius = cellSize * 0.34f,
+            center = center
+        )
+        drawImage(
+            image = missSplash,
+            dstOffset = IntOffset(
+                x = (center.x - sidePx / 2f).roundToInt(),
+                y = (center.y - sidePx / 2f).roundToInt()
+            ),
+            dstSize = IntSize(sidePx, sidePx),
+            filterQuality = FilterQuality.Medium
+        )
+        return
+    }
+
     val pegR = cellSize * if (isMini) 0.22f else 0.19f
     if (!isMini) {
         // Outer concentric water ripple ring
@@ -895,7 +1013,58 @@ fun DrawScope.drawClearedWaterDot(center: Offset, cellSize: Float) {
 /**
  * ترسیم میخ سه‌بعدی درخشان قرمز-نارنجی برای اصابت (Hit Peg) یا نشانگر غرق‌شده (Sunk).
  */
-fun DrawScope.drawHitMarker(center: Offset, cellSize: Float, isSunkCell: Boolean, isMini: Boolean = false) {
+fun DrawScope.drawHitMarker(
+    center: Offset,
+    cellSize: Float,
+    isSunkCell: Boolean,
+    isMini: Boolean = false,
+    hitExplosion: ImageBitmap? = null
+) {
+    if (!isMini && hitExplosion != null) {
+        val sidePx = (cellSize * if (isSunkCell) 0.86f else 0.96f).roundToInt().coerceAtLeast(4)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    if (isSunkCell) Color(0x777F1D1D) else Color(0xAAFB923C),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = cellSize * 0.48f
+            ),
+            radius = cellSize * 0.48f,
+            center = center
+        )
+        drawImage(
+            image = hitExplosion,
+            dstOffset = IntOffset(
+                x = (center.x - sidePx / 2f).roundToInt(),
+                y = (center.y - sidePx / 2f).roundToInt()
+            ),
+            dstSize = IntSize(sidePx, sidePx),
+            alpha = if (isSunkCell) 0.82f else 1f,
+            colorFilter = if (isSunkCell) ColorFilter.tint(Color(0xBB991B1B), androidx.compose.ui.graphics.BlendMode.SrcAtop) else null,
+            filterQuality = FilterQuality.Medium
+        )
+        if (isSunkCell) {
+            val d = cellSize * 0.16f
+            drawLine(
+                color = Color(0xFFFFE4E6),
+                start = Offset(center.x - d, center.y - d),
+                end = Offset(center.x + d, center.y + d),
+                strokeWidth = (cellSize * 0.068f).coerceAtLeast(1.9f),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFFFE4E6),
+                start = Offset(center.x + d, center.y - d),
+                end = Offset(center.x - d, center.y + d),
+                strokeWidth = (cellSize * 0.068f).coerceAtLeast(1.9f),
+                cap = StrokeCap.Round
+            )
+        }
+        return
+    }
+
     val glowR = cellSize * if (isSunkCell) 0.34f else 0.42f
     drawCircle(
         brush = Brush.radialGradient(
@@ -995,9 +1164,14 @@ fun DrawScope.drawHitMarker(center: Offset, cellSize: Float, isSunkCell: Boolean
 }
 
 /**
- * ترسیم نشانگر هدف‌گیری تاکتیکی (Corner Brackets + Crosshair Reticle).
+ * ترسیم نشانگر هدف‌گیری تاکتیکی (Corner Brackets + Crosshair Reticle + Radar Ping Sprite).
  */
-fun DrawScope.drawAimingReticle(topLeft: Offset, cellSize: Float, color: Color = BattleshipPalette.GoldAccent) {
+fun DrawScope.drawAimingReticle(
+    topLeft: Offset,
+    cellSize: Float,
+    color: Color = BattleshipPalette.GoldAccent,
+    radarPing: ImageBitmap? = null
+) {
     val pad = cellSize * 0.06f
     val left = topLeft.x + pad
     val top = topLeft.y + pad
@@ -1008,33 +1182,45 @@ fun DrawScope.drawAimingReticle(topLeft: Offset, cellSize: Float, color: Color =
     val corner = (cellSize - pad * 2f) * 0.28f
     val strokeW = (cellSize * 0.065f).coerceIn(1.6f, 2.8f)
 
-    drawRoundRect(
-        color = color.copy(alpha = 0.16f),
-        topLeft = Offset(left, top),
-        size = Size(right - left, bottom - top),
-        cornerRadius = CornerRadius(3f, 3f)
-    )
+    if (radarPing != null) {
+        val sidePx = (cellSize * 0.94f).roundToInt().coerceAtLeast(4)
+        drawImage(
+            image = radarPing,
+            dstOffset = IntOffset(
+                x = (cx - sidePx / 2f).roundToInt(),
+                y = (cy - sidePx / 2f).roundToInt()
+            ),
+            dstSize = IntSize(sidePx, sidePx),
+            alpha = 0.78f,
+            filterQuality = FilterQuality.Medium
+        )
+    } else {
+        drawRoundRect(
+            color = color.copy(alpha = 0.16f),
+            topLeft = Offset(left, top),
+            size = Size(right - left, bottom - top),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+    }
 
     // 4 crisp tactical corner brackets
-    // Top-Left
     drawLine(color, Offset(left, top), Offset(left + corner, top), strokeWidth = strokeW, cap = StrokeCap.Round)
     drawLine(color, Offset(left, top), Offset(left, top + corner), strokeWidth = strokeW, cap = StrokeCap.Round)
-    // Top-Right
     drawLine(color, Offset(right, top), Offset(right - corner, top), strokeWidth = strokeW, cap = StrokeCap.Round)
     drawLine(color, Offset(right, top), Offset(right, top + corner), strokeWidth = strokeW, cap = StrokeCap.Round)
-    // Bottom-Left
     drawLine(color, Offset(left, bottom), Offset(left + corner, bottom), strokeWidth = strokeW, cap = StrokeCap.Round)
     drawLine(color, Offset(left, bottom), Offset(left, bottom - corner), strokeWidth = strokeW, cap = StrokeCap.Round)
-    // Bottom-Right
     drawLine(color, Offset(right, bottom), Offset(right - corner, bottom), strokeWidth = strokeW, cap = StrokeCap.Round)
     drawLine(color, Offset(right, bottom), Offset(right, bottom - corner), strokeWidth = strokeW, cap = StrokeCap.Round)
 
-    drawCircle(
-        color = color.copy(alpha = 0.9f),
-        radius = cellSize * 0.17f,
-        center = Offset(cx, cy),
-        style = Stroke(width = 1.4f)
-    )
+    if (radarPing == null) {
+        drawCircle(
+            color = color.copy(alpha = 0.9f),
+            radius = cellSize * 0.17f,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.4f)
+        )
+    }
 }
 
 /**
@@ -1284,8 +1470,7 @@ fun BattleshipVictoryDialog(
                     .testTag("battleship_finished_dialog"),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xF7081C2E),
-                border = BorderStroke(2.dp, borderColor),
-                shadowElevation = 18.dp
+                border = BorderStroke(2.dp, borderColor)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1298,19 +1483,27 @@ fun BattleshipVictoryDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(borderColor.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (didWin || isPassAndPlay) Icons.Filled.EmojiEvents else Icons.Filled.Anchor,
+                        if (didWin || isPassAndPlay) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_bs_sunk_medal),
                                 contentDescription = null,
-                                tint = borderColor,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(44.dp)
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(borderColor.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Anchor,
+                                    contentDescription = null,
+                                    tint = borderColor,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.Start) {
