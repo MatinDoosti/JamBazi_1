@@ -335,7 +335,7 @@ internal fun MenschSeatBadgeCard(
                 width = if (isTurn) 1.7.dp else 1.dp,
                 color = seatBorder
             ),
-            shadowElevation = if (isTurn) 6.dp else 2.dp,
+            shadowElevation = 0.dp,
             modifier = modifier
                 .heightIn(max = if (compact) 38.dp else 54.dp)
                 .testTag("mensch_seat_badge_${color.name.lowercase()}")
@@ -454,7 +454,7 @@ internal fun MenschStackCountBadge(
         shape = CircleShape,
         color = Color(0xEE0F172A),
         border = BorderStroke(1.2.dp, accentColor),
-        shadowElevation = 3.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
     ) {
         Text(

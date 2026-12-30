@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -70,7 +70,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.carddeck.DeckSlotRef
@@ -170,7 +173,7 @@ fun UnoDealingPendingScreen(
                     shape = RoundedCornerShape(24.dp),
                     color = UnoPalette.WalnutCard,
                     border = BorderStroke(1.6.dp, unoBrassBorderBrush()),
-                    shadowElevation = 14.dp
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -445,19 +448,105 @@ fun UnoGameplayScreen(
     var prevTurnCounter by remember(dealKey) { mutableStateOf(unoState.turnCounter) }
     var prevHandCounts by remember(dealKey) { mutableStateOf(unoState.handCountsByPlayer) }
     var prevDiscardCount by remember(dealKey) { mutableStateOf(unoState.discardPileSlots.size) }
+    var prevFlipSide by remember(dealKey) { mutableStateOf(unoState.activeFlipSide) }
+    var prevPendingDrawCount by remember(dealKey) { mutableStateOf(unoState.pendingDrawCount) }
     var flightEvent by remember(dealKey) { mutableStateOf<UnoFlightEvent?>(null) }
-    LaunchedEffect(unoState.turnCounter, unoState.topDiscardCard, unoState.discardPileSlots.size, unoState.handCountsByPlayer) {
+    var arenaImpactEvent by remember(dealKey) { mutableStateOf<ArenaImpactEvent?>(null) }
+    LaunchedEffect(
+        unoState.turnCounter,
+        unoState.topDiscardCard,
+        unoState.discardPileSlots.size,
+        unoState.handCountsByPlayer,
+        unoState.activeFlipSide
+    ) {
         val actor = prevTurnPlayer ?: localId
         val nextCounter = unoState.turnCounter
         val discardChanged = unoState.discardPileSlots.size != prevDiscardCount
+        val flipChanged = unoState.activeFlipSide != prevFlipSide
         val drawnSeat = unoState.handCountsByPlayer.entries.firstOrNull { (pid, count) ->
             count > (prevHandCounts[pid] ?: 0)
         }?.key
+        val top = unoState.topDiscardCard
+        if (flipChanged && unoState.phase == UnoPhase.PLAYING && (nextCounter > prevTurnCounter || discardChanged)) {
+            arenaImpactEvent = ArenaImpactEvent(
+                key = "${dealKey}:flip:$nextCounter:${unoState.activeFlipSide}",
+                iconRes = R.drawable.ic_uno_reverse_ring,
+                labelFa = if (unoState.activeFlipSide == UnoFlipSide.DARK) {
+                    "میز به سمت تاریک برگشت!"
+                } else {
+                    "میز به سمت روشن برگشت!"
+                },
+                accentColor = if (unoState.activeFlipSide == UnoFlipSide.DARK) UnoFlipDarkArenaRim else UnoPalette.BrassBright,
+                flipHorizontal = true
+            )
+        } else if (nextCounter > prevTurnCounter && unoState.phase == UnoPhase.PLAYING) {
+            val banner = unoState.lastActionBannerFa.orEmpty()
+            arenaImpactEvent = when {
+                banner.contains("تعویض") -> ArenaImpactEvent(
+                    key = "${dealKey}:swap:$nextCounter",
+                    iconRes = R.drawable.ic_uno_reverse_ring,
+                    labelFa = "تعویض دست!",
+                    accentColor = UnoPalette.BrassBright,
+                    spinIcon = true
+                )
+                banner.contains("چرخش دست") -> ArenaImpactEvent(
+                    key = "${dealKey}:rotate:$nextCounter",
+                    iconRes = R.drawable.ic_uno_reverse_ring,
+                    labelFa = "چرخش دست‌ها!",
+                    accentColor = UnoPalette.BrassBright,
+                    spinIcon = true
+                )
+                unoState.pendingDrawCount > 0 && unoState.pendingDrawCount > prevPendingDrawCount -> ArenaImpactEvent(
+                    key = "${dealKey}:stack:$nextCounter:${unoState.pendingDrawCount}",
+                    iconRes = R.drawable.ic_uno_penalty_burst,
+                    labelFa = "${unoBidiIsolate("+${PersianDigits.format(unoState.pendingDrawCount)}")} کارت!",
+                    accentColor = UnoPenaltyCrimson
+                )
+                discardChanged && top != null -> when (top.value) {
+                    UnoCardValue.REVERSE,
+                    UnoCardValue.WILD_REVERSE,
+                    UnoCardValue.WILD_REVERSE_DRAW_FOUR -> ArenaImpactEvent(
+                        key = "${dealKey}:rev:$nextCounter",
+                        iconRes = R.drawable.ic_uno_reverse_ring,
+                        labelFa = "تغییر جهت!",
+                        accentColor = UnoPalette.BrassBright,
+                        spinIcon = true
+                    )
+                    UnoCardValue.SKIP_EVERYONE -> ArenaImpactEvent(
+                        key = "${dealKey}:skipall:$nextCounter",
+                        iconRes = R.drawable.ic_uno_skip_shield,
+                        labelFa = "پرش همه!",
+                        accentColor = UnoPalette.BrassBright
+                    )
+                    UnoCardValue.SKIP,
+                    UnoCardValue.SKIP_TWO,
+                    UnoCardValue.WILD_SKIP -> ArenaImpactEvent(
+                        key = "${dealKey}:skip:$nextCounter",
+                        iconRes = R.drawable.ic_uno_skip_shield,
+                        labelFa = "پرش!",
+                        accentColor = UnoPalette.BrassBright
+                    )
+                    UnoCardValue.WILD,
+                    UnoCardValue.WILD_DRAW_FOUR,
+                    UnoCardValue.WILD_DRAW_TWO,
+                    UnoCardValue.WILD_DRAW_COLOR,
+                    UnoCardValue.WILD_DRAW_SIX,
+                    UnoCardValue.WILD_DRAW_TEN,
+                    UnoCardValue.WILD_COLOR_ROULETTE -> ArenaImpactEvent(
+                        key = "${dealKey}:wild:$nextCounter:${top.value}",
+                        iconRes = R.drawable.ic_uno_wild_prism,
+                        labelFa = "تغییر رنگ!",
+                        accentColor = animatedRingColor
+                    )
+                    else -> null
+                }
+                else -> null
+            }
+        }
         if (nextCounter > prevTurnCounter && unoState.phase == UnoPhase.PLAYING) {
             GameSfxSynthesizer.play(
                 if (unoState.pendingDrawCount > 0) GameSfxCue.HIT_EXPLOSION else GameSfxCue.CARD_FLIP
             )
-            val top = unoState.topDiscardCard
             if (drawnSeat != null && !discardChanged && top != null) {
                 flightEvent = UnoFlightEvent(
                     key = "${dealKey}:draw:$nextCounter:${unoState.handCountsByPlayer.values.sum()}",
@@ -481,6 +570,8 @@ fun UnoGameplayScreen(
         prevTurnCounter = nextCounter
         prevHandCounts = unoState.handCountsByPlayer
         prevDiscardCount = unoState.discardPileSlots.size
+        prevFlipSide = unoState.activeFlipSide
+        prevPendingDrawCount = unoState.pendingDrawCount
     }
 
     UnoWoodFeltTableShell(
@@ -1024,7 +1115,7 @@ fun UnoGameplayScreen(
                                                 shape = RoundedCornerShape(if (centerCardHeight < 76.dp) 6.dp else 8.dp),
                                                 color = Color(0xFFEAE4D8),
                                                 border = BorderStroke(0.9.dp, Color(0xFF282B36)),
-                                                shadowElevation = 2.dp,
+                                                shadowElevation = 0.dp,
                                                 modifier = Modifier
                                                     .size(width = centerCardWidth, height = centerCardHeight)
                                                     .offset(x = (-3.5).dp, y = 2.dp)
@@ -1194,7 +1285,7 @@ fun UnoGameplayScreen(
                         shape = RoundedCornerShape(12.dp),
                         color = UnoPalette.WalnutCard,
                         border = BorderStroke(1.4.dp, CardSelectionEmerald),
-                        shadowElevation = 6.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("uno_drawn_choice_bar")
@@ -1342,7 +1433,7 @@ fun UnoGameplayScreen(
                             width = if (isSpecialCallout || isMyTurn) 1.2.dp else 0.85.dp,
                             color = statusAccent.copy(alpha = if (isSpecialCallout) 0.9f else 0.65f)
                         ),
-                        shadowElevation = if (isSpecialCallout) 4.dp else 0.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(max = if (isCompactViewport) 32.dp else 38.dp)
@@ -1356,11 +1447,17 @@ fun UnoGameplayScreen(
                             if (hasActionBanner) {
                                 LastMoveBadgeChip(accentColor = if (isSpecialCallout) statusAccent else SaffronGold)
                             } else if (isSpecialCallout) {
-                                Icon(
-                                    imageVector = if (statusText.contains("تغییر")) Icons.Filled.SwapHoriz else Icons.Filled.Campaign,
+                                Image(
+                                    painter = painterResource(
+                                        id = if (statusText.contains("تغییر")) {
+                                            R.drawable.ic_uno_reverse_ring
+                                        } else {
+                                            R.drawable.ic_uno_callout_megaphone
+                                        }
+                                    ),
                                     contentDescription = null,
-                                    tint = statusAccent,
-                                    modifier = Modifier.size(15.dp)
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                             Text(
@@ -1509,6 +1606,14 @@ fun UnoGameplayScreen(
                 cardHeight = centerCardHeight * 0.85f,
                 isDarkFlipSide = isFlipDark
             )
+            ArenaActionImpactOverlay(
+                event = arenaImpactEvent,
+                compact = isCompactViewport,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (isLandscape) 92.dp else if (isCompactPortrait) 114.dp else 156.dp)
+                    .zIndex(28f)
+            )
             RadialBurstEffectOverlay(
                 triggerKey = wildBurstTrigger,
                 colors = listOf(UnoRedVivid, UnoBlueVivid, UnoYellowVivid, UnoGreenVivid)
@@ -1542,7 +1647,7 @@ fun UnoGameplayScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = UnoPalette.WalnutCard,
-                    shadowElevation = 14.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(1.6.dp, unoBrassBorderBrush()),
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -1583,7 +1688,7 @@ fun UnoGameplayScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = UnoPalette.WalnutCard,
-                    shadowElevation = 14.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(1.6.dp, UnoPalette.PenaltyRed),
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -1930,7 +2035,7 @@ fun UnoResultsScreen(
                                 shape = RoundedCornerShape(if (isCompactViewport) 18.dp else 22.dp),
                                 color = UnoPalette.WalnutCard,
                                 border = BorderStroke(1.6.dp, brassBorder),
-                                shadowElevation = 14.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("uno_winner_banner")
@@ -2184,7 +2289,7 @@ fun UnoResultsScreen(
                                     shape = RoundedCornerShape(18.dp),
                                     color = UnoPalette.WalnutCard,
                                     border = BorderStroke(1.2.dp, UnoPalette.BrassMid.copy(alpha = 0.62f)),
-                                    shadowElevation = 8.dp
+                                    shadowElevation = 0.dp
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -2270,7 +2375,7 @@ fun UnoResultsScreen(
                                 shape = RoundedCornerShape(18.dp),
                                 color = UnoPalette.WalnutCard,
                                 border = BorderStroke(1.2.dp, UnoPalette.BrassMid.copy(alpha = 0.55f)),
-                                shadowElevation = 8.dp
+                                shadowElevation = 0.dp
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -2364,7 +2469,7 @@ internal fun UnoEarlyTerminationBanner(
         shape = RoundedCornerShape(14.dp),
         color = UnoPalette.WalnutCard,
         border = BorderStroke(1.2.dp, UnoPalette.BrassMid.copy(alpha = 0.72f)),
-        shadowElevation = 6.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -2512,10 +2617,10 @@ private fun UnoCardFlightOverlay(
                 }
                 .graphicsLayer {
                     rotationZ = landTiltDeg + (1f - eased) * 14f
-                    val scale = 0.86f + 0.14f * eased
+                    val arcBoost = kotlin.math.sin(eased * kotlin.math.PI).toFloat() * 0.12f
+                    val scale = 0.88f + 0.12f * eased + arcBoost
                     scaleX = scale
                     scaleY = scale
-                    shadowElevation = 11f * density
                 }
         ) {
             if (flight.isFaceDown) {

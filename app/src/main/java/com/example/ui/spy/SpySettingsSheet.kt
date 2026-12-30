@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -260,6 +261,92 @@ fun SpySettingsSheet(
                                         text = resolvedMode.shortSummaryFa,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "چیدمان‌های محبوب ایرانی",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            val presets = listOf(
+                                Triple("classic", "جاسوس کلاسیک", config.copy(
+                                    variantMode = SpyVariantMode.CLASSIC_ROLES,
+                                    showLocationRoles = true,
+                                    roundDurationSeconds = 5 * 60,
+                                    enableSpyHint = false,
+                                )),
+                                Triple("black", "جاسوس سیاه (کلانتر و جوکر)", config.copy(
+                                    variantMode = SpyVariantMode.BLACK_SPY,
+                                    showLocationRoles = false,
+                                    enableSheriff = true,
+                                    enableJoker = effectivePlayers >= 5,
+                                    enableSpyHint = true,
+                                    roundDurationSeconds = 5 * 60,
+                                )),
+                                Triple("mr_white", "آقای سفید (Mr. White)", config.copy(
+                                    variantMode = SpyVariantMode.MR_WHITE,
+                                    showLocationRoles = false,
+                                    enableUndercoverInMrWhite = effectivePlayers >= 5,
+                                    roundDurationSeconds = 5 * 60,
+                                )),
+                                Triple("blind", "جاسوس کور (کلمات مشابه)", config.copy(
+                                    variantMode = SpyVariantMode.BLIND_SPY,
+                                    showLocationRoles = false,
+                                    enableInformant = effectivePlayers >= 5,
+                                    roundDurationSeconds = 5 * 60,
+                                )),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                presets.forEach { (id, labelFa, targetConfig) ->
+                                    val selected = resolvedMode == targetConfig.variantMode &&
+                                        config.showLocationRoles == targetConfig.showLocationRoles
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { config = targetConfig },
+                                        leadingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        label = { Text(labelFa) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("spy_preset_$id")
                                     )
                                 }
                             }

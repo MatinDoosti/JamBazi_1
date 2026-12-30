@@ -168,7 +168,7 @@ private fun CompactStarterTemplateCard(
         color = AppShellSalonPalette.WalnutPanel,
         contentColor = AppShellSalonPalette.IvoryText,
         border = BorderStroke(1.dp, shellBrassBorderBrush(0.62f)),
-        shadowElevation = 2.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .heightIn(min = 56.dp)
             .testTag("starter_table_card_${table.gameId}")
@@ -281,7 +281,7 @@ private fun SavedTableCard(
             width = if (table.isStarterTemplate) 1.dp else 1.25.dp,
             brush = shellBrassBorderBrush(if (table.isStarterTemplate) 0.55f else 0.82f)
         ),
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .width(244.dp)
             .testTag(

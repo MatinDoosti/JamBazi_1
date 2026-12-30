@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -63,7 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.motion.Card3DFlip
 import com.example.ui.motion.GamePacingConfig
 import kotlinx.coroutines.delay
@@ -509,36 +513,39 @@ fun HoldToRevealSecretCard(
                     }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (useWaxSealBack) 68.dp else 60.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (useWaxSealBack) {
-                                        Brush.radialGradient(
-                                            colors = listOf(Color(0xFFB91C1C), Color(0xFF7F1D1D), Color(0xFF450A0A))
-                                        )
-                                    } else {
+                        if (useWaxSealBack) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_noir_sealed_envelope),
+                                contentDescription = "کارت محرمانه پنهان است",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(116.dp),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                                    .background(
                                         Brush.radialGradient(
                                             colors = listOf(Color(0x38D4A657), Color(0x1FD4A657))
                                         )
-                                    }
+                                    )
+                                    .border(
+                                        width = 1.2.dp,
+                                        color = Color(0xB8E5C07B),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = "کارت محرمانه پنهان است",
+                                    tint = Color(0xFFF0CB7E),
+                                    modifier = Modifier.size(28.dp),
                                 )
-                                .border(
-                                    width = if (useWaxSealBack) 2.dp else 1.2.dp,
-                                    color = Color(0xB8E5C07B),
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = "کارت محرمانه پنهان است",
-                                tint = if (useWaxSealBack) Color(0xFFFFEFC8) else Color(0xFFF0CB7E),
-                                modifier = Modifier.size(if (useWaxSealBack) 30.dp else 28.dp),
-                            )
+                            }
                         }
                         Text(
                             text = hiddenTitleFa,

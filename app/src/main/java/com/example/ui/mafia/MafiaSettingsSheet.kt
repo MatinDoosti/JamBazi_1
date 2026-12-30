@@ -72,24 +72,8 @@ private data class MafiaQuickPreset(
 private val MAFIA_QUICK_PRESETS = listOf(
     MafiaQuickPreset(
         id = "classic_fast",
-        titleFa = "کلاسیک سریع",
-        subtitleFa = "گفتگو ۶۰ث، رأی ۲۰ث، شب ۲۵ث، بدون دفاعیه",
-        config = MafiaConfig(
-            dayDiscussionSeconds = 60,
-            dayVotingSeconds = 20,
-            defenseSeconds = 30,
-            nightActionsSeconds = 25,
-            enableDefensePhase = false,
-            enableSniper = false,
-            doctorMaxSelfSaves = 1,
-            revealEliminatedRole = true,
-            preventConsecutiveDoctorSave = true,
-        ),
-    ),
-    MafiaQuickPreset(
-        id = "standard_party",
-        titleFa = "استاندارد دورهمی",
-        subtitleFa = "گفتگو ۱۲۰ث، رأی ۳۰ث، دفاعیه ۴۵ث، شب ۳۵ث",
+        titleFa = "مافیای کلاسیک دورهمی",
+        subtitleFa = "متعادل • دفاعیه فعال • افشای نقش حذف‌شده",
         config = MafiaConfig(
             dayDiscussionSeconds = 120,
             dayVotingSeconds = 30,
@@ -103,9 +87,25 @@ private val MAFIA_QUICK_PRESETS = listOf(
         ),
     ),
     MafiaQuickPreset(
+        id = "standard_party",
+        titleFa = "مافیای پرهیجان (با اسنایپر)",
+        subtitleFa = "گفتگو سریع ۹۰ث • تک‌تیرانداز فعال • دفاعیه فعال",
+        config = MafiaConfig(
+            dayDiscussionSeconds = 90,
+            dayVotingSeconds = 25,
+            defenseSeconds = 35,
+            nightActionsSeconds = 30,
+            enableDefensePhase = true,
+            enableSniper = true,
+            doctorMaxSelfSaves = 1,
+            revealEliminatedRole = true,
+            preventConsecutiveDoctorSave = true,
+        ),
+    ),
+    MafiaQuickPreset(
         id = "pro_sniper",
-        titleFa = "حرفه‌ای با تک‌تیرانداز",
-        subtitleFa = "گفتگو ۱۸۰ث، دفاعیه ۶۰ث، تک‌تیرانداز فعال، بدون افشای نقش",
+        titleFa = "مافیای حرفه‌ای (نقش مخفی)",
+        subtitleFa = "گفتگو ۱۸۰ث • دفاعیه کامل ۶۰ث • اسنایپر فعال • نقش مخفی",
         config = MafiaConfig(
             dayDiscussionSeconds = 180,
             dayVotingSeconds = 45,
@@ -211,7 +211,7 @@ fun MafiaSettingsSheet(
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = "چیدمان‌های آماده",
+                                    text = "چیدمان‌های محبوب ایرانی",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }

@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -68,6 +67,12 @@ import com.example.ui.theme.PlayingCardRedSuit
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+/**
+ * فعال‌سازی پشت کارت سلطنتی فارسی (زمردی و طلایی) در اتاق‌های کارت لوکس (حکم و چهاربرگ)
+ * در صورتی که کاربر تم پشت کارت دیگری را به‌صورت دستی انتخاب نکرده باشد.
+ */
+val LocalUsePersianRoyalCardBack = compositionLocalOf { false }
 
 /**
  * نمایش کارت استاندارد ۵۲ برگی با گرافیک اصیل کلاسیک CC0 (چاپ واضح `A, 2..10, J, Q, K`)
@@ -231,17 +236,18 @@ fun StandardPlayingCardFace(
                 shape = cardShape,
                 color = cardSurfaceColor,
                 border = borderStroke,
-                shadowElevation = if (isSelected) 7.dp else 2.5.dp,
+                shadowElevation = 0.dp,
                 modifier = cardModifier
             ) {
                 innerContent()
             }
         } else {
-            ElevatedCard(
+            Surface(
                 shape = cardShape,
-                colors = CardDefaults.elevatedCardColors(containerColor = cardSurfaceColor),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isSelected) 6.dp else 2.5.dp),
-                modifier = cardModifier.border(borderStroke, cardShape)
+                color = cardSurfaceColor,
+                border = borderStroke,
+                shadowElevation = 0.dp,
+                modifier = cardModifier
             ) {
                 innerContent()
             }
@@ -259,6 +265,22 @@ fun CardBackPatternCanvas(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val useRoyalPersianBack = LocalUsePersianRoyalCardBack.current &&
+        LocalJamBaziTableVisualPrefs.current.cardBackTheme == GlobalCardBackTheme.CLASSIC_PERSIAN
+    val royalBackRes = PlayingCardAssetCatalog.persianRoyalBackDrawableRes
+    val hasRoyalBackAsset = remember(context, royalBackRes) {
+        runCatching { context.resources.getResourceName(royalBackRes) }.isSuccess
+    }
+    if (useRoyalPersianBack && style == CardBackStyle.CLASSIC_RED && hasRoyalBackAsset) {
+        Image(
+            painter = painterResource(id = royalBackRes),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = if (isDimmed) ColorFilter.tint(Color(0xFFA09890), BlendMode.Multiply) else null,
+            modifier = modifier.fillMaxSize()
+        )
+        return
+    }
     val redBackRes = PlayingCardAssetCatalog.classicRedBackDrawableRes
     val hasClassicRedAsset = remember(context, redBackRes) {
         runCatching { context.resources.getResourceName(redBackRes) }.isSuccess
@@ -484,17 +506,18 @@ fun StandardPlayingCardBack(
                 shape = cardShape,
                 color = Color.White,
                 border = hairlineRim,
-                shadowElevation = 3.dp,
+                shadowElevation = 0.dp,
                 modifier = backModifier
             ) {
                 content()
             }
         } else {
-            ElevatedCard(
+            Surface(
                 shape = cardShape,
-                colors = CardDefaults.elevatedCardColors(containerColor = Color.White),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                modifier = backModifier.border(hairlineRim, cardShape)
+                color = Color.White,
+                border = hairlineRim,
+                shadowElevation = 0.dp,
+                modifier = backModifier
             ) {
                 content()
             }

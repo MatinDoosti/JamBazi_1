@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Warning
@@ -60,10 +60,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +75,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.carddeck.DeckSlotRef
 import com.example.game.carddeck.PlayingRank
@@ -86,8 +89,11 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.carddeck.FannedCardsRow
+import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.carddeck.StandardPlayingCardFace
+import com.example.ui.uno.ArenaActionImpactOverlay
+import com.example.ui.uno.ArenaImpactEvent
 import com.example.ui.carddeck.TabletopOpponentsPerimeter
 import com.example.ui.carddeck.TabletopSidePeripheralSeat
 import com.example.ui.carddeck.TabletopTopPeripheralSeat
@@ -178,7 +184,7 @@ fun HaftKhabisDealingPendingScreen(
                     shape = RoundedCornerShape(22.dp),
                     color = HkPalette.WalnutCard,
                     border = BorderStroke(1.5.dp, hkBrassBorderBrush()),
-                    shadowElevation = 14.dp
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -399,6 +405,9 @@ fun HaftKhabisGameplayScreen(
     var lastSettledTopDiscardCard by remember(hkState.matchId, hkState.roundIndex) {
         mutableStateOf<StandardPlayingCard?>(hkState.topDiscardCard)
     }
+    var arenaImpactEvent by remember(hkState.matchId, hkState.roundIndex) {
+        mutableStateOf<ArenaImpactEvent?>(null)
+    }
     val flightProgress = remember { Animatable(1f) }
 
     LaunchedEffect(
@@ -444,6 +453,52 @@ fun HaftKhabisGameplayScreen(
                     "شما ${played.displayTitleFa()} انداختید"
                 else ->
                     "$actorShort ${played.displayTitleFa()} انداخت"
+            }
+
+            arenaImpactEvent = when (played.rank) {
+                PlayingRank.SEVEN -> ArenaImpactEvent(
+                    key = "hk_7:${hkState.roundIndex}:${hkState.turnCounter}:${hkState.pendingDrawCount}",
+                    iconRes = R.drawable.ic_uno_penalty_burst,
+                    labelFa = "+${PersianDigits.format(hkState.pendingDrawCount.coerceAtLeast(2))} جریمه!",
+                    accentColor = HaftKhabisPenaltyRed
+                )
+                PlayingRank.TWO -> if (hkState.config.enableTwoTargetPenalty) {
+                    ArenaImpactEvent(
+                        key = "hk_2:${hkState.roundIndex}:${hkState.turnCounter}",
+                        iconRes = R.drawable.ic_uno_penalty_burst,
+                        labelFa = "+۱ جریمه!",
+                        accentColor = HaftKhabisPenaltyRed
+                    )
+                } else null
+                PlayingRank.ACE -> ArenaImpactEvent(
+                    key = "hk_A:${hkState.roundIndex}:${hkState.turnCounter}",
+                    iconRes = R.drawable.ic_uno_skip_shield,
+                    labelFa = "آس پرش!",
+                    accentColor = HkPalette.BrassBright
+                )
+                PlayingRank.TEN -> ArenaImpactEvent(
+                    key = "hk_10:${hkState.roundIndex}:${hkState.turnCounter}",
+                    iconRes = R.drawable.ic_uno_reverse_ring,
+                    labelFa = "برگشت جهت!",
+                    accentColor = HkPalette.BrassBright,
+                    spinIcon = true
+                )
+                PlayingRank.JACK -> ArenaImpactEvent(
+                    key = "hk_J:${hkState.roundIndex}:${hkState.turnCounter}:${hkState.activeSuit}",
+                    iconRes = hkState.activeSuit?.let { PlayingCardAssetCatalog.suitEmblemDrawableRes(it) }
+                        ?: R.drawable.ic_uno_wild_prism,
+                    labelFa = "تغییر خال!",
+                    accentColor = HkPalette.BrassBright
+                )
+                PlayingRank.EIGHT -> if (hkState.config.enableEightExtraTurn) {
+                    ArenaImpactEvent(
+                        key = "hk_8:${hkState.roundIndex}:${hkState.turnCounter}",
+                        iconRes = R.drawable.ic_uno_wild_prism,
+                        labelFa = "نوبت اضافه!",
+                        accentColor = SaffronGoldLight
+                    )
+                } else null
+                else -> null
             }
 
             val isSpecialMove = played.rank == PlayingRank.SEVEN ||
@@ -1198,7 +1253,7 @@ fun HaftKhabisGameplayScreen(
                                     shape = RoundedCornerShape(16.dp),
                                     color = HkPalette.WalnutCard,
                                     border = BorderStroke(1.4.dp, hkBrassBorderBrush()),
-                                    shadowElevation = 10.dp,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .widthIn(max = 360.dp)
@@ -1504,7 +1559,12 @@ fun HaftKhabisGameplayScreen(
                                         .height(if (isCompactViewport) 30.dp else 34.dp)
                                         .testTag("hk_call_single_card_button")
                                 ) {
-                                    Icon(Icons.Filled.Campaign, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_uno_callout_megaphone),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "تک کارت!",
@@ -1613,6 +1673,14 @@ fun HaftKhabisGameplayScreen(
                 opponents = opponents,
                 centerCardWidth = centerCardWidth,
                 centerCardHeight = centerCardHeight
+            )
+            ArenaActionImpactOverlay(
+                event = arenaImpactEvent,
+                compact = isCompactViewport,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (isLandscape) 86.dp else if (isCompactPortrait) 108.dp else 148.dp)
+                    .zIndex(28f)
             )
             RadialBurstEffectOverlay(
                 triggerKey = evilTriggerKey,
@@ -1762,7 +1830,10 @@ private fun HaftKhabisCardFlightOverlay(
                         .absoluteOffset { IntOffset((pos.x - halfW).roundToInt(), (pos.y - halfH).roundToInt()) }
                         .graphicsLayer {
                             rotationZ = landTiltDeg + (1f - eased) * 14f
-                            shadowElevation = 11f * density.density
+                            val arcBoost = kotlin.math.sin(eased * kotlin.math.PI).toFloat() * 0.12f
+                            val scale = 0.94f + arcBoost
+                            scaleX = scale
+                            scaleY = scale
                         }
                 )
             }
@@ -1799,7 +1870,7 @@ private fun HaftKhabisCardFlightOverlay(
                                         shape = RoundedCornerShape(8.dp),
                                         color = PlayingCardIvoryFace,
                                         border = BorderStroke(1.4.dp, SaffronGoldLight),
-                                        shadowElevation = 6.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier.size(width = flipW, height = flipH)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -1829,7 +1900,9 @@ private fun HaftKhabisCardFlightOverlay(
                                     }
                                     .graphicsLayer {
                                         rotationZ = (itemEased - 0.5f) * 14f
-                                        shadowElevation = 8f * density.density
+                                        val arcBoost = kotlin.math.sin(itemEased * kotlin.math.PI).toFloat() * 0.10f
+                                        scaleX = 1f + arcBoost
+                                        scaleY = 1f + arcBoost
                                     }
                             )
                         }

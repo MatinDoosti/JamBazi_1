@@ -79,6 +79,9 @@ object GameSfxSynthesizer {
     @Volatile
     private var cacheDir: File? = null
 
+    @Volatile
+    private var appContextRef: Context? = null
+
     private var soundPool: SoundPool? = null
     private val soundIdByCue = EnumMap<GameSfxCue, Int>(GameSfxCue::class.java)
     private val loadedSoundIds = HashSet<Int>()
@@ -87,16 +90,31 @@ object GameSfxSynthesizer {
 
     /**
      * Attaches an Android [Context] so procedural cues can be cached as WAV files and loaded
-     * into a polyphonic [SoundPool]. Safe to call multiple times.
+     * into a polyphonic [SoundPool] completely off the main thread. Safe to call multiple times.
      */
     fun init(context: Context) {
+        val appCtx = context.applicationContext
+        appContextRef = appCtx
+        prepExecutor.execute {
+            ensureInitializedOnWorker(appCtx)
+        }
+    }
+
+    private fun ensureInitializedOnWorker(appCtx: Context): File? {
+        cacheDir?.let { existing ->
+            synchronized(stateLock) {
+                ensureSoundPoolLocked()
+            }
+            return existing
+        }
         val dir = runCatching {
-            File(context.applicationContext.cacheDir, CACHE_DIR_NAME).apply { mkdirs() }
-        }.getOrNull() ?: return
+            File(appCtx.cacheDir, CACHE_DIR_NAME).apply { mkdirs() }
+        }.getOrNull() ?: return null
         synchronized(stateLock) {
             cacheDir = dir
             ensureSoundPoolLocked()
         }
+        return dir
     }
 
     /**
@@ -113,21 +131,29 @@ object GameSfxSynthesizer {
         val poolRef: SoundPool?
         val needsLoad: Boolean
         val dirRef: File?
+        val fallbackCtx: Context?
         synchronized(stateLock) {
             dirRef = cacheDir
-            if (dirRef == null) return
-            poolRef = ensureSoundPoolLocked() ?: return
-            val existingId = soundIdByCue[cue]
-            if (existingId != null && existingId in loadedSoundIds) {
-                readySampleId = existingId
-                needsLoad = false
-            } else if (existingId != null) {
-                pendingPlayBySampleId[existingId] = cue to effectiveVol
+            fallbackCtx = appContextRef
+            if (dirRef == null) {
+                if (fallbackCtx == null) return
                 readySampleId = null
-                needsLoad = false
-            } else {
-                readySampleId = null
+                poolRef = null
                 needsLoad = loadingCues.add(cue)
+            } else {
+                poolRef = ensureSoundPoolLocked() ?: return
+                val existingId = soundIdByCue[cue]
+                if (existingId != null && existingId in loadedSoundIds) {
+                    readySampleId = existingId
+                    needsLoad = false
+                } else if (existingId != null) {
+                    pendingPlayBySampleId[existingId] = cue to effectiveVol
+                    readySampleId = null
+                    needsLoad = false
+                } else {
+                    readySampleId = null
+                    needsLoad = loadingCues.add(cue)
+                }
             }
         }
 
@@ -138,9 +164,14 @@ object GameSfxSynthesizer {
             return
         }
 
-        if (needsLoad && dirRef != null) {
+        if (needsLoad) {
             prepExecutor.execute {
-                loadCueIntoPool(cue = cue, dir = dirRef, playWhenReadyVol = effectiveVol)
+                val resolvedDir = dirRef ?: fallbackCtx?.let(::ensureInitializedOnWorker)
+                if (resolvedDir != null) {
+                    loadCueIntoPool(cue = cue, dir = resolvedDir, playWhenReadyVol = effectiveVol)
+                } else {
+                    synchronized(stateLock) { loadingCues.remove(cue) }
+                }
             }
         }
     }

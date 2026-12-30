@@ -237,7 +237,7 @@ fun ChaharBargDealingPendingScreen(
                     shape = RoundedCornerShape(22.dp),
                     color = CbPalette.WalnutCard,
                     border = BorderStroke(1.5.dp, CbPalette.BrassMid.copy(alpha = 0.85f)),
-                    shadowElevation = 14.dp
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -456,7 +456,10 @@ fun ChaharBargGameplayScreen(
                 }
 
                 if (animationsEnabled && playedCard != null) {
-                    GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
+                    GameSfxSynthesizer.play(
+                        if (surNow != null) GameSfxCue.VICTORY_FANFARE else GameSfxCue.COIN_GAIN,
+                        enabled = feedback?.soundEnabled != false
+                    )
                     activeFlight = ChaharBargFlightEvent.CaptureCards(
                         id = cbState.turnCounter,
                         actorId = actorId,
@@ -612,6 +615,38 @@ fun ChaharBargGameplayScreen(
                         .padding(bottom = 80.dp)
                         .zIndex(25f)
                 )
+            }
+            if (showSurBanner) {
+                val surNow = cbState.lastSurEvent
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = CbPalette.WalnutCard.copy(alpha = 0.94f),
+                    border = BorderStroke(1.5.dp, CbPalette.BrassBright),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 64.dp)
+                        .zIndex(26f)
+                        .testTag("cb_soor_burst_badge")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        CardRoomSoorStarburstEmblem(
+                            size = 30.dp,
+                            contentDescription = if (surNow.isJackSur) "سور سرباز" else "سور"
+                        )
+                        Text(
+                            text = if (surNow.isJackSur) "سور سرباز! +۱۰" else "سور! +۵",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = CbPalette.BrassBright,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
             val fullWidth = maxWidth
             val fullHeight = maxHeight
@@ -1485,6 +1520,7 @@ fun ChaharBargGameplayScreen(
                                                 val comboTint = when {
                                                     !isChosen && matchingComboIndices.isNotEmpty() ->
                                                         ComboHighlightPalette[matchingComboIndices.first() % ComboHighlightPalette.size]
+                                                    !isChosen && isCandidate -> SaffronGold
                                                     isLastDropped -> Color(0xFF38BDF8).copy(alpha = 0.72f)
                                                     else -> null
                                                 }
@@ -2135,7 +2171,8 @@ private fun ChaharBargCardFlightOverlay(
                         }
                         .graphicsLayer {
                             rotationZ = landTiltDeg + (1f - eased) * 14f
-                            shadowElevation = 10f * density.density
+                            scaleX = 1.03f
+                            scaleY = 1.03f
                         }
                 )
             }

@@ -1,8 +1,13 @@
 package com.example.ui.spy
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +75,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -82,12 +89,14 @@ import com.example.domain.model.TableThemeOverride
 import com.example.game.spy.SpyLocation
 import com.example.game.spy.SpyRoundPhase
 import com.example.game.spy.SpyRoundWinnerSide
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import kotlinx.coroutines.delay
 
 /**
  * حالات نورپردازی و مخمل میز عملیات جاسوس متناسب با فاز فعال بازی.
@@ -190,7 +199,7 @@ internal fun formatSpyTimerFa(remainingMs: Long): String {
 internal fun SpyNoirTableShell(
     mood: SpyNoirMood,
     winnerSide: SpyRoundWinnerSide? = null,
-    backdropDrawableRes: Int? = R.drawable.bg_game_spy,
+    backdropDrawableRes: Int? = R.drawable.bg_noir_mystery_desk,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -273,16 +282,8 @@ internal fun SpyNoirTableShell(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpyNoirPalette.WalnutDeep),
+            .background(Color(0xFF0E1015)),
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.76f),
-        )
         if (backdropDrawableRes != null) {
             Image(
                 painter = painterResource(id = backdropDrawableRes),
@@ -290,7 +291,13 @@ internal fun SpyNoirTableShell(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.18f),
+                    .alpha(
+                        when (mood) {
+                            SpyNoirMood.BRIEFING -> 0.56f
+                            SpyNoirMood.ALERT -> 0.44f
+                            SpyNoirMood.VICTORY -> 0.52f
+                        }
+                    ),
             )
         }
         Box(
@@ -334,7 +341,11 @@ internal fun SpyNoirTableShell(
                         SpyNoirMood.BRIEFING -> SpyNoirPalette.EmeraldBright.copy(alpha = 0.11f)
                     }
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = if (mood == SpyNoirMood.BRIEFING) 0.54f else 0.64f),
+                            feltMid.copy(alpha = if (mood == SpyNoirMood.BRIEFING) 0.72f else 0.80f),
+                            feltEdge.copy(alpha = 0.88f),
+                        ),
                         center = Offset(cx, cy),
                         radius = maxOf(size.width, size.height) * 0.78f,
                     )
@@ -459,7 +470,6 @@ internal fun SpyCompactHudBar(
             .border(1.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.48f), RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
         color = SpyNoirPalette.WalnutCard.copy(alpha = 0.92f),
-        shadowElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier
@@ -589,6 +599,13 @@ internal fun SpyPhaseMedallion(
         SpyNoirMood.BRIEFING -> Color(0xFF103730)
     }
 
+    val crestDrawableRes: Int? = when (phase) {
+        SpyRoundPhase.ROLE_REVEAL -> R.drawable.ic_noir_sealed_envelope
+        SpyRoundPhase.VOTING, SpyRoundPhase.FINAL_VOTING -> R.drawable.ic_noir_vote_gavel
+        SpyRoundPhase.SPY_GUESS -> R.drawable.ic_spy_classified_badge
+        else -> null
+    }
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -601,12 +618,21 @@ internal fun SpyPhaseMedallion(
             border = BorderStroke(1.2.dp, accent.copy(alpha = 0.72f)),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(if (compact) 17.dp else 19.dp),
-                )
+                if (crestDrawableRes != null) {
+                    Image(
+                        painter = painterResource(id = crestDrawableRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(if (compact) 22.dp else 26.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(if (compact) 17.dp else 19.dp),
+                    )
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -671,7 +697,6 @@ internal fun SpyTimerPlaque(
         shape = RoundedCornerShape(12.dp),
         color = bgColor,
         border = BorderStroke(if (isUrgent) 1.6.dp else 1.2.dp, borderColor),
-        shadowElevation = 3.dp,
     ) {
         Row(
             modifier = Modifier.padding(
@@ -972,7 +997,6 @@ internal fun SpyDossierModalOverlay(
                 shape = RoundedCornerShape(18.dp),
                 color = SpyNoirPalette.WalnutCard,
                 border = BorderStroke(1.5.dp, spyBrassBorderBrush()),
-                shadowElevation = 10.dp,
             ) {
                 Box(
                     modifier = Modifier
@@ -980,6 +1004,79 @@ internal fun SpyDossierModalOverlay(
                         .padding(14.dp),
                     content = content,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * مهر/اعلان غیرمسدودکننده گذار فاز نوآر در بازی جاسوس (اتهام / رأی‌گیری نهایی / حدس جاسوس / افشا).
+ * - تابع سرعت انیمیشن سراسری ([LocalGameAnimationSpeed]) و تنظیم انیمیشن کاربر
+ * - آنی در تست‌ها (`GamePacingConfig.instantForTests = true`) و بدون `shadowElevation`
+ */
+@Composable
+internal fun SpyNoirTransitionBanner(
+    triggerKey: Any?,
+    drawableRes: Int,
+    titleFa: String,
+    accent: Color = SpyNoirPalette.BrassBright,
+    modifier: Modifier = Modifier,
+) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    var visible by remember(triggerKey) { mutableStateOf(false) }
+
+    LaunchedEffect(triggerKey, animationsEnabled, animSpeed) {
+        if (triggerKey == null || !animationsEnabled || GamePacingConfig.instantForTests) {
+            visible = false
+            return@LaunchedEffect
+        }
+        visible = true
+        delay(animSpeed.scaleDurationMs(1350).coerceIn(350, 2600).toLong())
+        visible = false
+    }
+
+    val enterMs = animSpeed.scaleDurationMs(220).coerceIn(100, 460)
+    val exitMs = animSpeed.scaleDurationMs(240).coerceIn(100, 480)
+
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(enterMs)) + scaleIn(initialScale = 0.88f, animationSpec = tween(enterMs, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(exitMs)) + scaleOut(targetScale = 0.94f, animationSpec = tween(exitMs)),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xF011141C),
+                border = BorderStroke(1.4.dp, accent.copy(alpha = 0.82f)),
+                modifier = Modifier
+                    .padding(top = 56.dp, start = 20.dp, end = 20.dp)
+                    .testTag("spy_noir_transition_banner"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(34.dp),
+                    )
+                    Text(
+                        text = titleFa,
+                        style = spyTightTextStyle(MaterialTheme.typography.titleSmall, 13.5.sp, 17.sp),
+                        fontWeight = FontWeight.Black,
+                        color = SpyNoirPalette.IvoryCream,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

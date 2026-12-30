@@ -1,10 +1,14 @@
 package com.example.ui.mafia
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Timer
@@ -32,7 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,8 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -55,6 +60,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,13 +70,16 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
+import com.example.game.mafia.MafiaPhase
 import com.example.game.mafia.MafiaRole
 import com.example.game.mafia.MafiaWinnerTeam
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import kotlinx.coroutines.delay
 
 /**
  * حالات اتمسفر میز نوآر مافیا متناسب با فاز فعال بازی.
@@ -168,7 +177,7 @@ internal fun mafiaBrassBorderBrush(): Brush = Brush.linearGradient(
 internal fun MafiaNoirTableShell(
     mood: MafiaNoirMood,
     winnerTeam: MafiaWinnerTeam? = null,
-    backdropDrawableRes: Int? = R.drawable.img_mafia_game_1797855532510,
+    backdropDrawableRes: Int? = R.drawable.bg_noir_mystery_desk,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -256,14 +265,8 @@ internal fun MafiaNoirTableShell(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MafiaNoirPalette.WalnutDeep),
+            .background(Color(0xFF0E1015)),
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
         if (backdropDrawableRes != null) {
             Image(
                 painter = painterResource(id = backdropDrawableRes),
@@ -271,7 +274,14 @@ internal fun MafiaNoirTableShell(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(if (mood == MafiaNoirMood.NIGHT) 0.16f else 0.10f),
+                    .alpha(
+                        when (mood) {
+                            MafiaNoirMood.NIGHT -> 0.52f
+                            MafiaNoirMood.DAY -> 0.68f
+                            MafiaNoirMood.TRIAL -> 0.46f
+                            MafiaNoirMood.VICTORY -> 0.58f
+                        }
+                    ),
             )
         }
         Box(
@@ -296,19 +306,33 @@ internal fun MafiaNoirTableShell(
                     )
                     val innerCorner = CornerRadius((feltCorner.x - 3.dp.toPx()).coerceAtLeast(9.dp.toPx()))
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter.copy(alpha = 0.90f), feltMid.copy(alpha = 0.93f), feltEdge.copy(alpha = 0.96f)),
-                        center = Offset(w * 0.5f, h * 0.36f),
-                        radius = maxDim * 0.70f,
+                        colors = listOf(
+                            feltCenter.copy(alpha = when (mood) {
+                                MafiaNoirMood.DAY -> 0.42f
+                                MafiaNoirMood.NIGHT -> 0.62f
+                                MafiaNoirMood.TRIAL -> 0.58f
+                                MafiaNoirMood.VICTORY -> 0.50f
+                            }),
+                            feltMid.copy(alpha = when (mood) {
+                                MafiaNoirMood.DAY -> 0.58f
+                                MafiaNoirMood.NIGHT -> 0.78f
+                                MafiaNoirMood.TRIAL -> 0.76f
+                                MafiaNoirMood.VICTORY -> 0.66f
+                            }),
+                            feltEdge.copy(alpha = 0.88f),
+                        ),
+                        center = Offset(w * 0.5f, h * 0.34f),
+                        radius = maxDim * 0.74f,
                     )
                     val lampBrush = Brush.radialGradient(
-                        colors = listOf(spotlightColor, spotlightColor.copy(alpha = spotlightColor.alpha * 0.25f), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.28f),
-                        radius = minDim * 0.90f,
+                        colors = listOf(spotlightColor, spotlightColor.copy(alpha = spotlightColor.alpha * 0.28f), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.22f),
+                        radius = minDim * 0.96f,
                     )
                     val vignetteBrush = Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color(0x88020307)),
+                        colors = listOf(Color.Transparent, Color(0x99030408)),
                         center = Offset(w * 0.5f, h * 0.5f),
-                        radius = maxDim * 0.72f,
+                        radius = maxDim * 0.70f,
                     )
                     val railBrush = Brush.linearGradient(
                         colors = if (mood == MafiaNoirMood.TRIAL) {
@@ -447,7 +471,6 @@ internal fun MafiaPhaseMedallion(
         shape = CircleShape,
         color = container,
         border = BorderStroke(if (compact) 1.dp else 1.2.dp, accent.copy(alpha = 0.72f)),
-        shadowElevation = 4.dp,
         modifier = modifier
             .heightIn(max = if (compact) 28.dp else 34.dp)
             .semantics(mergeDescendants = true) {
@@ -492,52 +515,23 @@ private fun MafiaCelestialEmblem(
     sizeDp: Dp,
 ) {
     when (mood) {
-        MafiaNoirMood.NIGHT -> Canvas(modifier = Modifier.size(sizeDp)) {
-            val r = size.minDimension * 0.42f
-            val cx = size.width * 0.46f
-            val cy = size.height * 0.50f
-            val moonPath = Path().apply {
-                addOval(androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r))
-            }
-            val cutout = Path().apply {
-                addOval(
-                    androidx.compose.ui.geometry.Rect(
-                        cx - r * 0.35f,
-                        cy - r * 1.05f,
-                        cx + r * 1.25f,
-                        cy + r * 0.65f,
-                    )
-                )
-            }
-            val crescent = Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moonPath, cutout)
-            drawPath(path = crescent, color = tint)
-            drawCircle(color = MafiaNoirPalette.BrassBright, radius = r * 0.17f, center = Offset(cx + r * 0.72f, cy - r * 0.52f))
-        }
-        MafiaNoirMood.DAY -> Canvas(modifier = Modifier.size(sizeDp)) {
-            val cx = size.width * 0.5f
-            val cy = size.height * 0.5f
-            val coreR = size.minDimension * 0.24f
-            val outerR = size.minDimension * 0.44f
-            drawCircle(color = tint, radius = coreR, center = Offset(cx, cy))
-            val rayStroke = (size.minDimension * 0.09f).coerceAtLeast(1.2f)
-            for (i in 0 until 8) {
-                val rad = Math.toRadians((i * 45).toDouble())
-                val cos = kotlin.math.cos(rad).toFloat()
-                val sin = kotlin.math.sin(rad).toFloat()
-                drawLine(
-                    color = tint,
-                    start = Offset(cx + cos * (coreR + rayStroke * 0.7f), cy + sin * (coreR + rayStroke * 0.7f)),
-                    end = Offset(cx + cos * outerR, cy + sin * outerR),
-                    strokeWidth = rayStroke,
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
-        MafiaNoirMood.TRIAL -> Icon(
-            imageVector = Icons.Rounded.Gavel,
+        MafiaNoirMood.NIGHT -> Image(
+            painter = painterResource(id = R.drawable.ic_noir_night_moon),
             contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(sizeDp),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(sizeDp + 2.dp),
+        )
+        MafiaNoirMood.DAY -> Image(
+            painter = painterResource(id = R.drawable.ic_noir_day_sun),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(sizeDp + 2.dp),
+        )
+        MafiaNoirMood.TRIAL -> Image(
+            painter = painterResource(id = R.drawable.ic_noir_vote_gavel),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(sizeDp + 2.dp),
         )
         MafiaNoirMood.VICTORY -> Icon(
             imageVector = Icons.Rounded.EmojiEvents,
@@ -830,7 +824,6 @@ internal fun MafiaCouncilSeatDossier(
                     shape = CircleShape,
                     color = MafiaNoirPalette.CrimsonAccent.copy(alpha = 0.82f),
                     border = BorderStroke(1.dp, MafiaNoirPalette.BrassBright),
-                    shadowElevation = 3.dp,
                 ) {
                     Text(
                         text = mafiaBidiIsolate("${PersianDigits.format(voteCount)} رأی"),
@@ -917,3 +910,103 @@ internal fun MafiaCouncilZoneHeader(
         }
     }
 }
+
+/**
+ * مهر/نورپردازی غیرمسدودکننده گذار فاز نوآر در مافیا (شب / طلوع صبح / محاکمه و رأی‌گیری).
+ * - کاملاً تابع سرعت انیمیشن سراسری ([LocalGameAnimationSpeed]) و تنظیم انیمیشن کاربر
+ * - کاملاً آنی در تست‌ها (`GamePacingConfig.instantForTests = true`)
+ * - بدون هیچ‌گونه `shadowElevation` سنگین نرم‌افزاری
+ */
+@Composable
+internal fun MafiaNoirTransitionBanner(
+    phase: MafiaPhase,
+    dayRound: Int,
+    modifier: Modifier = Modifier,
+) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val spec = remember(phase, dayRound) {
+        when (phase) {
+            MafiaPhase.NIGHT_ACTIONS -> Triple(
+                R.drawable.ic_noir_night_moon,
+                "شب ${mafiaBidiIsolate(PersianDigits.format(dayRound))} آغاز شد",
+                Color(0xFF9AB8FF),
+            )
+            MafiaPhase.MORNING_REPORT -> Triple(
+                R.drawable.ic_noir_day_sun,
+                "طلوع صبح روز ${mafiaBidiIsolate(PersianDigits.format(dayRound))}",
+                Color(0xFFF6C25B),
+            )
+            MafiaPhase.DEFENSE -> Triple(
+                R.drawable.ic_noir_vote_gavel,
+                "جلسه دفاعیه",
+                Color(0xFFF6C25B),
+            )
+            MafiaPhase.ELIMINATION_VOTE -> Triple(
+                R.drawable.ic_noir_vote_gavel,
+                "رأی نهایی خروج",
+                MafiaNoirPalette.CrimsonBright,
+            )
+            else -> null
+        }
+    }
+
+    var visible by remember(phase, dayRound) { mutableStateOf(false) }
+    LaunchedEffect(phase, dayRound, animationsEnabled, animSpeed) {
+        if (spec == null || !animationsEnabled || GamePacingConfig.instantForTests) {
+            visible = false
+            return@LaunchedEffect
+        }
+        visible = true
+        val holdMs = animSpeed.scaleDurationMs(1350).coerceIn(350, 2600).toLong()
+        delay(holdMs)
+        visible = false
+    }
+
+    val enterMs = animSpeed.scaleDurationMs(240).coerceIn(100, 480)
+    val exitMs = animSpeed.scaleDurationMs(260).coerceIn(100, 520)
+
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        AnimatedVisibility(
+            visible = visible && spec != null,
+            enter = fadeIn(tween(enterMs)) + scaleIn(initialScale = 0.88f, animationSpec = tween(enterMs, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(exitMs)) + scaleOut(targetScale = 0.94f, animationSpec = tween(exitMs)),
+        ) {
+            val (drawableRes, titleFa, accent) = spec ?: return@AnimatedVisibility
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xF011141C),
+                border = BorderStroke(1.4.dp, accent.copy(alpha = 0.82f)),
+                modifier = Modifier
+                    .padding(top = 56.dp, start = 20.dp, end = 20.dp)
+                    .testTag("mafia_noir_transition_banner"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(34.dp),
+                    )
+                    Text(
+                        text = titleFa,
+                        style = mafiaTightTextStyle(MaterialTheme.typography.titleSmall, 13.5.sp, 17.sp),
+                        fontWeight = FontWeight.Black,
+                        color = MafiaNoirPalette.IvoryCream,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+

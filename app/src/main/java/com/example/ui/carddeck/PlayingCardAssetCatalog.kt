@@ -19,6 +19,26 @@ object PlayingCardAssetCatalog {
     val classicRedBackDrawableRes: Int = R.drawable.card_back_classic_red
 
     @DrawableRes
+    val emeraldFeltBgDrawableRes: Int = R.drawable.bg_card_emerald_felt
+
+    @DrawableRes
+    val persianRoyalBackDrawableRes: Int = R.drawable.card_back_persian_royal
+
+    @DrawableRes
+    val hakemCrownDrawableRes: Int = R.drawable.ic_hokm_hakem_crown
+
+    @DrawableRes
+    val soorBurstDrawableRes: Int = R.drawable.ic_chaharbarg_soor_burst
+
+    @DrawableRes
+    fun suitEmblemDrawableRes(suit: PlayingSuit): Int = when (suit) {
+        PlayingSuit.HEARTS -> R.drawable.ic_suit_hearts
+        PlayingSuit.SPADES -> R.drawable.ic_suit_spades
+        PlayingSuit.DIAMONDS -> R.drawable.ic_suit_diamonds
+        PlayingSuit.CLUBS -> R.drawable.ic_suit_clubs
+    }
+
+    @DrawableRes
     fun faceDrawableRes(card: StandardPlayingCard): Int =
         faceDrawableRes(card.suit, card.rank)
 

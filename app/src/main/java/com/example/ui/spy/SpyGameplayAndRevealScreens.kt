@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,13 +73,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.spy.SpyLocation
 import com.example.game.spy.SpyMatchState
@@ -133,8 +137,7 @@ fun SpyDealingPendingScreen(
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = SpyNoirPalette.WalnutCard,
-                border = BorderStroke(1.5.dp, spyBrassBorderBrush()),
-                shadowElevation = 10.dp
+                border = BorderStroke(1.5.dp, spyBrassBorderBrush())
             ) {
                 Column(
                     modifier = Modifier
@@ -372,8 +375,7 @@ private fun SpyRoleAckPanel(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = SpyNoirPalette.WalnutCard,
-        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.56f)),
-        shadowElevation = 6.dp
+        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.56f))
     ) {
         Column(
             modifier = Modifier
@@ -901,8 +903,7 @@ private fun SpyDiscussionTimerAndAskerCard(
         border = BorderStroke(
             width = if (isUrgent) 1.5.dp else 1.2.dp,
             color = if (isUrgent) SpyNoirPalette.CrimsonBright.copy(alpha = 0.78f) else SpyNoirPalette.BrassMid.copy(alpha = 0.56f)
-        ),
-        shadowElevation = 6.dp
+        )
     ) {
         Column(
             modifier = Modifier
@@ -1102,8 +1103,7 @@ private fun SpyLocationsReferenceDesk(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = SpyNoirPalette.ObsidianDossier,
-        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.48f)),
-        shadowElevation = 4.dp
+        border = BorderStroke(1.2.dp, SpyNoirPalette.BrassMid.copy(alpha = 0.48f))
     ) {
         Column(
             modifier = Modifier
@@ -1317,8 +1317,7 @@ fun SpyVotingAndGuessScreen(
                                     .verticalScroll(rememberScrollState()),
                                 shape = RoundedCornerShape(18.dp),
                                 color = SpyNoirPalette.WalnutCard,
-                                border = BorderStroke(1.5.dp, SpyNoirPalette.CrimsonBright.copy(alpha = 0.68f)),
-                                shadowElevation = 8.dp
+                                border = BorderStroke(1.5.dp, SpyNoirPalette.CrimsonBright.copy(alpha = 0.68f))
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -1328,6 +1327,12 @@ fun SpyVotingAndGuessScreen(
                                     verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
                                 ) {
                                     SpyTopSecretStamp(textFa = "اتهام رسمی", compact = compact)
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_noir_vote_gavel),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(if (compact) 38.dp else 46.dp),
+                                    )
                                     Text(
                                         text = "$accuserName بازیکن «$accusedName» را متهم کرد!",
                                         style = spyTightTextStyle(
@@ -1728,8 +1733,7 @@ private fun SpyWaitingGuessCard(
             .testTag(testTag),
         shape = RoundedCornerShape(18.dp),
         color = SpyNoirPalette.WalnutCard,
-        border = BorderStroke(1.4.dp, spyBrassBorderBrush()),
-        shadowElevation = 8.dp
+        border = BorderStroke(1.4.dp, spyBrassBorderBrush())
     ) {
         Column(
             modifier = Modifier
@@ -1808,6 +1812,21 @@ fun SpyRoundRevealAndResultsScreen(
                         SpyNoirPalette.EmeraldBright,
                         SpyNoirPalette.CrimsonBright
                     )
+                )
+                SpyNoirTransitionBanner(
+                    triggerKey = "spy_reveal_stamp_${spyState.currentRoundIndex}_${spyState.phase}",
+                    drawableRes = R.drawable.ic_spy_classified_badge,
+                    titleFa = if (outcome.winnerSide == SpyRoundWinnerSide.CITIZENS) {
+                        "پرونده بسته شد • پیروزی شهروندان"
+                    } else {
+                        "پرونده افشا شد"
+                    },
+                    accent = if (outcome.winnerSide == SpyRoundWinnerSide.CITIZENS) {
+                        SpyNoirPalette.EmeraldBright
+                    } else {
+                        SpyNoirPalette.CrimsonBright
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
 
@@ -2023,8 +2042,7 @@ private fun SpyDebriefOutcomeCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = SpyNoirPalette.WalnutCard,
-        border = BorderStroke(1.6.dp, spyBrassBorderBrush()),
-        shadowElevation = 8.dp
+        border = BorderStroke(1.6.dp, spyBrassBorderBrush())
     ) {
         Column(
             modifier = Modifier
@@ -2506,8 +2524,7 @@ private fun SpyPrivateCardSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = SpyNoirPalette.ObsidianDossier,
-                    border = BorderStroke(1.8.dp, SpyNoirPalette.CrimsonBright.copy(alpha = 0.65f)),
-                    shadowElevation = 8.dp
+                    border = BorderStroke(1.8.dp, SpyNoirPalette.CrimsonBright.copy(alpha = 0.65f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -2517,11 +2534,11 @@ private fun SpyPrivateCardSurface(
                         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp)
                     ) {
                         SpyTopSecretStamp(textFa = "محرمانه • طبقه یک", compact = compact)
-                        Icon(
-                            imageVector = Icons.Filled.VisibilityOff,
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_noir_sealed_envelope),
                             contentDescription = "کارت مخفی است",
-                            modifier = Modifier.size(if (compact) 38.dp else 46.dp),
-                            tint = SpyNoirPalette.IvoryCream
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 84.dp else 108.dp)
                         )
                         Text(
                             text = "کارت نقش شما پنهان است",
@@ -2553,8 +2570,7 @@ private fun SpyPrivateCardSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = containerColor,
-                    border = BorderStroke(2.dp, animatedBorderColor),
-                    shadowElevation = 8.dp
+                    border = BorderStroke(2.dp, animatedBorderColor)
                 ) {
                     Column(
                         modifier = Modifier
@@ -2574,11 +2590,11 @@ private fun SpyPrivateCardSurface(
                             when (roleCard.secretRole) {
                                 SpySecretRole.MR_WHITE -> {
                                     SpyTopSecretStamp(textFa = "مأمور بدون کلمه", accent = SpyNoirPalette.CrimsonBright, compact = compact)
-                                    Icon(
-                                        imageVector = Icons.Filled.Shield,
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_spy_classified_badge),
                                         contentDescription = "نقش مستر وایت",
-                                        modifier = Modifier.size(if (compact) 38.dp else 48.dp),
-                                        tint = contentColor
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(if (compact) 52.dp else 64.dp)
                                     )
                                     Text(
                                         text = "شما مستر وایت هستید!",
@@ -2656,11 +2672,11 @@ private fun SpyPrivateCardSurface(
                             }
                         } else if (roleCard.secretRole == SpySecretRole.SPY) {
                             SpyTopSecretStamp(textFa = "مأموریت نفوذ", accent = SpyNoirPalette.CrimsonBright, compact = compact)
-                            Icon(
-                                imageVector = Icons.Filled.Shield,
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_spy_classified_badge),
                                 contentDescription = "نقش جاسوس",
-                                modifier = Modifier.size(if (compact) 38.dp else 46.dp),
-                                tint = SpyNoirPalette.CrimsonBright
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (compact) 52.dp else 64.dp)
                             )
                             Text(
                                 text = "شما جاسوس هستید!",

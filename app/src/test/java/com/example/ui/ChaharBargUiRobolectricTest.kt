@@ -644,6 +644,30 @@ class ChaharBargUiRobolectricTest {
         assertEquals(1, exitClicked)
     }
 
+    @Test
+    fun phase105_soloPresetsSelectAuthenticModesAndScores() {
+        var startedBots: Int? = null
+        var startedConfig: ChaharBargConfig? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                com.example.ui.chaharbarg.SoloChaharBargSetupDialog(
+                    onStartSoloMatch = { bots, cfg ->
+                        startedBots = bots
+                        startedConfig = cfg
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("solo_cb_preset_open_face").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("solo_cb_start_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, startedBots)
+        assertEquals(ChaharBargMode.OPEN_FACE, startedConfig?.mode)
+        assertEquals(64, startedConfig?.targetWinScore)
+    }
+
     private fun buildSoloFinishedChaharBargSnapshot(): LiveSessionUiSnapshot {
         val local = PlayerId("p1")
         val bot = PlayerId("bot-ai-majid")

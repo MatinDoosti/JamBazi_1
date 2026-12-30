@@ -1,6 +1,7 @@
 package com.example.ui.spy
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,12 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.spy.SpyEliminatedRecord
 import com.example.game.spy.SpyMatchState
@@ -245,7 +249,20 @@ internal fun SpySheriffShootPickerDialog(
             titleContentColor = SpyNoirPalette.CrimsonBright,
             textContentColor = SpyNoirPalette.TextMutedWarm,
             modifier = Modifier.testTag("spy_sheriff_shoot_dialog"),
-            title = { Text("شلیک مستقیم کلانتر", fontWeight = FontWeight.Bold) },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_noir_vote_gavel),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Text("شلیک مستقیم کلانتر", fontWeight = FontWeight.Bold)
+                }
+            },
             text = {
                 Column(
                     modifier = Modifier
@@ -335,7 +352,6 @@ internal fun MrWhiteWordGuessCard(
         shape = RoundedCornerShape(18.dp),
         color = SpyNoirPalette.WalnutCard,
         border = BorderStroke(1.6.dp, spyBrassBorderBrush()),
-        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -346,13 +362,13 @@ internal fun MrWhiteWordGuessCard(
             SpyTopSecretStamp(textFa = "فرصت آخر مستر وایت", accent = SpyNoirPalette.BrassBright)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Psychology,
+                Image(
+                    painter = painterResource(id = R.drawable.ic_spy_classified_badge),
                     contentDescription = null,
-                    tint = SpyNoirPalette.BrassBright,
-                    modifier = Modifier.size(22.dp)
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(36.dp),
                 )
                 Text(
                     text = "شانس طلایی مستر وایت!",

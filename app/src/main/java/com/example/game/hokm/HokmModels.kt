@@ -295,6 +295,7 @@ data class HokmMatchState(
     val voidSuitsByPlayer: Map<PlayerId, Set<PlayingSuit>> = emptyMap(),
     val currentTrick: List<HokmPlayedCard> = emptyList(),
     val completedTricksCount: Int = 0,
+    val completedTricks: List<HokmCompletedTrick> = emptyList(),
     val lastCompletedTrick: HokmCompletedTrick? = null,
     val tricksWonByScorer: Map<String, Int> = emptyMap(),
     val tricksWonByPlayer: Map<PlayerId, Int> = emptyMap(),
@@ -361,6 +362,7 @@ data class HokmMatchState(
             voidSuitsByPlayer != other.voidSuitsByPlayer ||
             currentTrick != other.currentTrick ||
             completedTricksCount != other.completedTricksCount ||
+            completedTricks != other.completedTricks ||
             lastCompletedTrick != other.lastCompletedTrick ||
             tricksWonByScorer != other.tricksWonByScorer ||
             tricksWonByPlayer != other.tricksWonByPlayer ||
@@ -409,6 +411,7 @@ data class HokmMatchState(
         r = 31 * r + voidSuitsByPlayer.hashCode()
         r = 31 * r + currentTrick.hashCode()
         r = 31 * r + completedTricksCount
+        r = 31 * r + completedTricks.hashCode()
         r = 31 * r + (lastCompletedTrick?.hashCode() ?: 0)
         r = 31 * r + tricksWonByScorer.hashCode()
         r = 31 * r + tricksWonByPlayer.hashCode()

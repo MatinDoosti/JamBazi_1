@@ -1,10 +1,14 @@
 package com.example.ui.uno
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -13,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,8 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateLeft
 import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,10 +39,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -65,10 +71,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.DrawableRes
 import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
 import com.example.game.uno.UnoCardColor
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
@@ -81,14 +89,12 @@ import com.example.ui.theme.UnoRedVivid
 import com.example.ui.theme.UnoYellowVivid
 
 /**
- * پالت میز فیزیکی چوب گردو و مخمل آبی-نیلی سلطنتی برای بازی «اونو»:
- * قاب گردوی کهنه، زه برنجی دوبل، مخمل نیلی/اسلیت عمیق (و بنفش-ابسیدین در سمت تاریک Flip)،
- * پلاک ابسیدین، قرمز هشدار جریمه، و عاج گرم.
+ * پالت میز فیزیکی مخمل آبی-نیلی نیمه‌شب و برنج برس‌خورده برای آرنای مدرن «اونو» و «هفت خبیث».
  */
 internal object UnoPalette {
-    val WalnutDeep = Color(0xFF1A0E07)
-    val WalnutCard = Color(0xFA1F130B)
-    val WalnutCardInner = Color(0xEB150D08)
+    val WalnutDeep = Color(0xFF0A0D18)
+    val WalnutCard = Color(0xFA12172A)
+    val WalnutCardInner = Color(0xEB0B1020)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -108,7 +114,7 @@ internal object UnoPalette {
     val PenaltyRed = UnoPenaltyCrimson
     val PenaltyRedDeep = Color(0xFF6E0B14)
 
-    val ObsidianPlaque = Color(0xE00C1220)
+    val ObsidianPlaque = Color(0xE00A1020)
     val IvoryCream = Color(0xFFFFF5DF)
     val TextMutedWarm = Color(0xFFD9CEB8)
     val BurgundyButton = Color(0xFF7D1628)
@@ -138,10 +144,166 @@ internal fun unoBrassBorderBrush(): Brush = Brush.linearGradient(
 )
 
 /**
- * قاب میز ورق فیزیکی اونو:
- * - حاشیه چوب گردوی واقعی (`bg_mp_wood_table.webp`)
- * - مخمل آبی-نیلی سلطنتی (یا بنفش عمیق در سمت تاریک Flip) با نور سقفی گرم، بافت ملایم،
- *   زه برنجی دوبل و پرچ‌های گوشه (همه کش‌شده در `drawWithCache`)
+ * افکت درخشش ضربان‌دار طلایی در فاز ترسیم (بدون تخصیص مجدد Layout و بدون `shadowElevation` سنگین)
+ * برای کارت‌های قابل بازی/انباشت روی میز آرنا.
+ */
+@Composable
+internal fun Modifier.arenaPlayableGlow(
+    active: Boolean,
+    cornerRadius: Dp,
+    glowColor: Color = UnoPalette.BrassBright
+): Modifier {
+    if (!active) return this
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val pulseAlpha = if (animationsEnabled && !GamePacingConfig.instantForTests) {
+        val transition = rememberInfiniteTransition(label = "arenaPlayableGlow")
+        val v by transition.animateFloat(
+            initialValue = 0.28f,
+            targetValue = 0.72f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "arenaPlayableGlowAlpha"
+        )
+        v
+    } else {
+        0.52f
+    }
+    return this.drawWithContent {
+        val cr = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
+        val pad = 2.dp.toPx()
+        drawRoundRect(
+            color = glowColor.copy(alpha = pulseAlpha * 0.45f),
+            topLeft = Offset(-pad, -pad),
+            size = Size(size.width + pad * 2f, size.height + pad * 2f),
+            cornerRadius = cr,
+            style = Stroke(width = 3.2.dp.toPx())
+        )
+        drawContent()
+        drawRoundRect(
+            color = glowColor.copy(alpha = pulseAlpha),
+            topLeft = Offset.Zero,
+            size = size,
+            cornerRadius = cr,
+            style = Stroke(width = 1.6.dp.toPx())
+        )
+    }
+}
+
+/**
+ * نوع رویداد اکشن برای نمایش نشان ضربه‌ای غیراشغال‌کننده (draw/layer-phase) روی میز آرنا.
+ */
+internal data class ArenaImpactEvent(
+    val key: String,
+    @DrawableRes val iconRes: Int,
+    val labelFa: String,
+    val accentColor: Color,
+    val spinIcon: Boolean = false,
+    val flipHorizontal: Boolean = false
+)
+
+/**
+ * نشان انیمیشنی سبک و غیرمسدودکننده برای رویدادهای ویژه (برگشت، پرش، تغییر رنگ/خال، جریمه انباشتی، فلیپ و ۷-۰).
+ * کاملاً مقیاس‌پذیر با `LocalGameAnimationSpeed` و خاموش در `GamePacingConfig.instantForTests = true`.
+ */
+@Composable
+internal fun ArenaActionImpactOverlay(
+    event: ArenaImpactEvent?,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (event == null) return
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    if (!animationsEnabled || GamePacingConfig.instantForTests) return
+
+    val progress = remember(event.key) { Animatable(0f) }
+    val popScale = remember(event.key) { Animatable(0.6f) }
+    LaunchedEffect(event.key, animSpeed) {
+        val totalMs = animSpeed.scaleDurationMs(760).coerceAtLeast(320)
+        progress.snapTo(0f)
+        popScale.snapTo(0.55f)
+        popScale.animateTo(
+            targetValue = 1.0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = totalMs, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val t = progress.value
+    if (t >= 0.99f) return
+    val alpha = when {
+        t < 0.72f -> 1f
+        else -> ((1f - t) / 0.28f).coerceIn(0f, 1f)
+    }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                this.alpha = alpha
+                scaleX = popScale.value
+                scaleY = popScale.value
+                if (event.flipHorizontal) {
+                    rotationY = (1f - (t * 2.2f).coerceAtMost(1f)) * 180f
+                    cameraDistance = 12f * density
+                }
+                translationY = -(t * 18f * density)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = UnoPalette.ObsidianPlaque,
+            border = BorderStroke(1.5.dp, event.accentColor.copy(alpha = 0.92f))
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (compact) 11.dp else 15.dp,
+                    vertical = if (compact) 5.dp else 7.dp
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = event.iconRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(if (compact) 26.dp else 34.dp)
+                        .graphicsLayer {
+                            if (event.spinIcon) {
+                                rotationZ = t * 540f
+                            }
+                        }
+                )
+                Text(
+                    text = event.labelFa,
+                    style = unoTightTextStyle(
+                        MaterialTheme.typography.titleSmall,
+                        if (compact) 12.sp else 14.5.sp,
+                        if (compact) 14.sp else 17.sp
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = UnoPalette.IvoryCream,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+/**
+ * قاب میز آرنای مدرن مخمل آبی-نیلی نیمه‌شب (`bg_uno_arena_table.webp`) برای بازی اونو:
+ * - در سمت تاریک Uno Flip، پوشش بنفش-ابسیدین غنی می‌گیرد
+ * - نور شعاعی رنگ فعال میز / هشدار جریمه / درخشش پیروزی و زه برنجی دوگانه در `drawWithCache`
  * - در صورت انتخاب تم دلخواه کاربر، از [GameTableBackground] با رعایت override استفاده می‌کند.
  */
 @Composable
@@ -198,7 +360,7 @@ fun UnoWoodFeltTableShell(
             .background(UnoPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_uno_arena_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -211,140 +373,72 @@ fun UnoWoodFeltTableShell(
                     val h = size.height
                     val minDim = minOf(w, h)
                     val maxDim = maxOf(w, h)
-                    val outerRail = (minDim * 0.022f).coerceIn(6.dp.toPx(), 12.dp.toPx())
+                    val outerRail = (minDim * 0.020f).coerceIn(5.dp.toPx(), 10.dp.toPx())
                     val feltTopLeft = Offset(outerRail, outerRail)
                     val feltSize = Size(
                         (w - outerRail * 2f).coerceAtLeast(1f),
                         (h - outerRail * 2f).coerceAtLeast(1f)
                     )
                     val feltCorner = CornerRadius(
-                        (minDim * 0.048f).coerceIn(14.dp.toPx(), 28.dp.toPx())
+                        (minDim * 0.045f).coerceIn(12.dp.toPx(), 24.dp.toPx())
                     )
-                    val feltBrush = Brush.radialGradient(
-                        colors = if (isDarkFlipSide) {
-                            listOf(UnoPalette.FlipFeltCenter, UnoPalette.FlipFeltMid, UnoPalette.FlipFeltEdge)
-                        } else {
-                            listOf(UnoPalette.RoyalFeltCenter, UnoPalette.RoyalFeltMid, UnoPalette.RoyalFeltEdge)
-                        },
+                    val flipOverlayBrush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x523B1759),
+                            Color(0x881A0B2B),
+                            Color(0xB8080312)
+                        ),
                         center = Offset(w * 0.5f, h * 0.45f),
-                        radius = maxDim * 0.64f
+                        radius = maxDim * 0.68f
                     )
                     val lampBrush = Brush.radialGradient(
                         colors = when {
-                            victoryGlow -> listOf(Color(0x52FDE68A), Color(0x20E5A408), Color.Transparent)
-                            penaltyActive -> listOf(Color(0x42C81E2B), Color(0x16C81E2B), Color.Transparent)
-                            activeColorTint != Color.Transparent -> listOf(activeColorTint.copy(alpha = 0.16f), Color.Transparent)
-                            else -> listOf(Color(0x28FFF3CC), Color(0x0DFFF3CC), Color.Transparent)
+                            victoryGlow -> listOf(Color(0x56FDE68A), Color(0x22E5A408), Color.Transparent)
+                            penaltyActive -> listOf(Color(0x4EC81E2B), Color(0x1AC81E2B), Color.Transparent)
+                            activeColorTint != Color.Transparent -> listOf(activeColorTint.copy(alpha = 0.22f), Color.Transparent)
+                            else -> listOf(Color(0x22FFF3CC), Color.Transparent)
                         },
                         center = Offset(w * 0.5f, h * 0.44f),
-                        radius = minDim * 0.80f
+                        radius = minDim * 0.82f
+                    )
+                    val vignetteBrush = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, Color(0x6B020510)),
+                        center = Offset(w * 0.5f, h * 0.5f),
+                        radius = maxDim * 0.70f
                     )
                     val railBrush = Brush.linearGradient(
                         colors = if (penaltyActive) {
                             listOf(
-                                UnoPalette.PenaltyRed.copy(alpha = 0.88f),
+                                UnoPalette.PenaltyRed.copy(alpha = 0.90f),
                                 UnoPalette.BrassBright.copy(alpha = 0.90f),
-                                UnoPalette.PenaltyRed.copy(alpha = 0.88f)
+                                UnoPalette.PenaltyRed.copy(alpha = 0.90f)
                             )
                         } else {
                             listOf(
-                                UnoPalette.BrassDeep.copy(alpha = 0.88f),
-                                UnoPalette.BrassBright.copy(alpha = 0.94f),
-                                UnoPalette.BrassMid.copy(alpha = 0.84f),
-                                UnoPalette.BrassDeep.copy(alpha = 0.88f)
+                                UnoPalette.BrassDeep.copy(alpha = 0.78f),
+                                UnoPalette.BrassBright.copy(alpha = 0.88f),
+                                UnoPalette.BrassMid.copy(alpha = 0.76f),
+                                UnoPalette.BrassDeep.copy(alpha = 0.78f)
                             )
                         },
                         start = Offset.Zero,
                         end = Offset(w, h)
                     )
-                    val innerInset = outerRail + 3.5.dp.toPx()
-                    val innerSize = Size(
-                        (w - innerInset * 2f).coerceAtLeast(1f),
-                        (h - innerInset * 2f).coerceAtLeast(1f)
-                    )
-                    val innerCorner = CornerRadius(
-                        (feltCorner.x - 3.dp.toPx()).coerceAtLeast(10.dp.toPx())
-                    )
-                    val outerStroke = Stroke(width = 1.6.dp.toPx())
-                    val innerStroke = Stroke(width = 0.85.dp.toPx())
-                    val recessShadowStroke = Stroke(width = 4.dp.toPx())
-                    val feltVignette = Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color(0x6E03060F)),
-                        center = Offset(w * 0.5f, h * 0.5f),
-                        radius = maxDim * 0.68f
-                    )
-                    val rivetR = 2.4.dp.toPx()
-                    val rivetOff = outerRail + 11.dp.toPx()
-                    val rivets = listOf(
-                        Offset(rivetOff, rivetOff),
-                        Offset(w - rivetOff, rivetOff),
-                        Offset(rivetOff, h - rivetOff),
-                        Offset(w - rivetOff, h - rivetOff)
-                    )
-                    val rivetBrush = Brush.radialGradient(
-                        colors = listOf(UnoPalette.BrassBright, UnoPalette.BrassMid, UnoPalette.BrassDeep)
-                    )
-                    val weaveColor = Color.White.copy(alpha = 0.018f)
-                    val weaveStep = 24.dp.toPx()
+                    val innerStroke = Stroke(width = 1.2.dp.toPx())
 
                     onDrawBehind {
-                        drawRoundRect(
-                            brush = feltBrush,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        var x = feltTopLeft.x
-                        while (x < feltTopLeft.x + feltSize.width) {
-                            drawLine(
-                                color = weaveColor,
-                                start = Offset(x, feltTopLeft.y),
-                                end = Offset(x, feltTopLeft.y + feltSize.height),
-                                strokeWidth = 0.6f
-                            )
-                            x += weaveStep
+                        if (isDarkFlipSide) {
+                            drawRect(brush = flipOverlayBrush)
                         }
-                        drawRoundRect(
-                            brush = feltVignette,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        drawRoundRect(
-                            brush = lampBrush,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        drawRoundRect(
-                            color = Color(0x66000000),
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner,
-                            style = recessShadowStroke
-                        )
+                        drawRect(brush = vignetteBrush)
+                        drawRect(brush = lampBrush)
                         drawRoundRect(
                             brush = railBrush,
                             topLeft = feltTopLeft,
                             size = feltSize,
                             cornerRadius = feltCorner,
-                            style = outerStroke
-                        )
-                        drawRoundRect(
-                            color = UnoPalette.BrassBright.copy(alpha = 0.28f),
-                            topLeft = Offset(innerInset, innerInset),
-                            size = innerSize,
-                            cornerRadius = innerCorner,
                             style = innerStroke
                         )
-                        rivets.forEach { pt ->
-                            drawCircle(
-                                color = Color(0x66000000),
-                                radius = rivetR * 1.2f,
-                                center = Offset(pt.x + 0.5f, pt.y + 0.8f)
-                            )
-                            drawCircle(brush = rivetBrush, radius = rivetR, center = pt)
-                        }
                     }
                 },
             content = content
@@ -372,7 +466,6 @@ internal fun UnoColorBlindShapeGlyph(
 
         when (color) {
             UnoCardColor.RED -> {
-                // لوزی
                 val path = Path().apply {
                     moveTo(cx, cy - r)
                     lineTo(cx + r, cy)
@@ -383,11 +476,9 @@ internal fun UnoColorBlindShapeGlyph(
                 drawPath(path = path, color = tint)
             }
             UnoCardColor.BLUE -> {
-                // دایره توپر با حلقه سفید ظریف
                 drawCircle(color = tint, radius = r * 0.88f, center = Offset(cx, cy))
             }
             UnoCardColor.YELLOW -> {
-                // مثلث رو به بالا
                 val path = Path().apply {
                     moveTo(cx, cy - r)
                     lineTo(cx + r, cy + r * 0.82f)
@@ -397,7 +488,6 @@ internal fun UnoColorBlindShapeGlyph(
                 drawPath(path = path, color = tint)
             }
             UnoCardColor.GREEN -> {
-                // مربع گرد
                 val sq = r * 1.52f
                 drawRoundRect(
                     color = tint,
@@ -407,7 +497,6 @@ internal fun UnoColorBlindShapeGlyph(
                 )
             }
             UnoCardColor.PINK -> {
-                // دو دایره / قلب هندسی
                 val path = Path().apply {
                     moveTo(cx, cy + r * 0.9f)
                     cubicTo(cx - r * 1.25f, cy + r * 0.05f, cx - r * 0.75f, cy - r * 1.0f, cx, cy - r * 0.28f)
@@ -417,7 +506,6 @@ internal fun UnoColorBlindShapeGlyph(
                 drawPath(path = path, color = tint)
             }
             UnoCardColor.TEAL -> {
-                // موج / افقی دوخط
                 drawArc(
                     color = tint,
                     startAngle = 180f,
@@ -438,7 +526,6 @@ internal fun UnoColorBlindShapeGlyph(
                 )
             }
             UnoCardColor.ORANGE -> {
-                // شش‌ضلعی ساده
                 val path = Path().apply {
                     for (i in 0 until 6) {
                         val rad = Math.toRadians((i * 60 - 30).toDouble())
@@ -451,7 +538,6 @@ internal fun UnoColorBlindShapeGlyph(
                 drawPath(path = path, color = tint)
             }
             UnoCardColor.PURPLE -> {
-                // حلقه توخالی دوتایی
                 drawCircle(color = tint, radius = r * 0.88f, center = Offset(cx, cy), style = stroke)
                 drawCircle(color = tint, radius = r * 0.34f, center = Offset(cx, cy))
             }
@@ -475,7 +561,8 @@ internal fun UnoColorBlindShapeGlyph(
 }
 
 /**
- * کمان برنجی/رنگی جهت چرخش بازی در اطراف دسته کشیدن و کارت رویی میز.
+ * حلقه جهت چرخش آرنا (`ic_uno_reverse_ring.webp`) با چرخش روان فاز لایه در جهت واقعی بازی
+ * + کمان رنگی مطابق رنگ فعال میز.
  */
 @Composable
 internal fun UnoDirectionArcRing(
@@ -485,69 +572,99 @@ internal fun UnoDirectionArcRing(
     activeColorTint: Color,
     modifier: Modifier = Modifier
 ) {
-    val arcColor = when {
-        penaltyActive -> UnoPalette.PenaltyRed.copy(alpha = 0.42f)
-        activeColorTint != Color.Transparent -> activeColorTint.copy(alpha = 0.30f)
-        else -> UnoPalette.BrassBright.copy(alpha = 0.24f)
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val spinDeg = if (animationsEnabled && !GamePacingConfig.instantForTests) {
+        val periodMs = animSpeed.scaleDurationMs(if (penaltyActive) 9000 else 16000)
+            .coerceAtLeast(3000)
+        val transition = rememberInfiniteTransition(label = "unoArenaRingSpin")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = periodMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "unoArenaRingAngle"
+        )
+        if (clockwise) value else -value
+    } else {
+        0f
     }
-    val innerColor = UnoPalette.BrassMid.copy(alpha = 0.16f)
-    Canvas(modifier = modifier.size(diameter)) {
-        val r = size.minDimension * 0.47f
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val topLeft = Offset(cx - r, cy - r)
-        val arcSize = Size(r * 2f, r * 2f)
-        val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
 
-        drawCircle(
-            color = innerColor,
-            radius = r * 0.88f,
-            center = Offset(cx, cy),
-            style = Stroke(width = 0.8.dp.toPx())
-        )
-        val startA = -125f
-        val sweepA = 70f
-        drawArc(
-            color = arcColor,
-            startAngle = startA,
-            sweepAngle = sweepA,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke
-        )
-        drawArc(
-            color = arcColor,
-            startAngle = startA + 180f,
-            sweepAngle = sweepA,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke
-        )
+    val arcColor = when {
+        penaltyActive -> UnoPalette.PenaltyRed.copy(alpha = 0.56f)
+        activeColorTint != Color.Transparent -> activeColorTint.copy(alpha = 0.40f)
+        else -> UnoPalette.BrassBright.copy(alpha = 0.30f)
+    }
 
-        fun drawArrowHead(angleDeg: Float) {
-            val rad = Math.toRadians(angleDeg.toDouble())
-            val tx = cx + kotlin.math.cos(rad).toFloat() * r
-            val ty = cy + kotlin.math.sin(rad).toFloat() * r
-            val sign = if (clockwise) 1f else -1f
-            val tangentX = -kotlin.math.sin(rad).toFloat() * sign
-            val tangentY = kotlin.math.cos(rad).toFloat() * sign
-            val normalX = kotlin.math.cos(rad).toFloat()
-            val normalY = kotlin.math.sin(rad).toFloat()
-            val headLen = 5.5.dp.toPx()
-            val headWing = 3.dp.toPx()
-            val p = Path().apply {
-                moveTo(tx + tangentX * headLen * 0.6f, ty + tangentY * headLen * 0.6f)
-                lineTo(tx - tangentX * headLen * 0.5f + normalX * headWing, ty - tangentY * headLen * 0.5f + normalY * headWing)
-                lineTo(tx - tangentX * headLen * 0.5f - normalX * headWing, ty - tangentY * headLen * 0.5f - normalY * headWing)
-                close()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(diameter)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_uno_reverse_ring),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            alpha = if (penaltyActive) 0.30f else 0.22f,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationZ = spinDeg
+                    scaleX = if (clockwise) 1f else -1f
+                }
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension * 0.47f
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            val topLeft = Offset(cx - r, cy - r)
+            val arcSize = Size(r * 2f, r * 2f)
+            val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            val startA = -125f
+            val sweepA = 70f
+            drawArc(
+                color = arcColor,
+                startAngle = startA,
+                sweepAngle = sweepA,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke
+            )
+            drawArc(
+                color = arcColor,
+                startAngle = startA + 180f,
+                sweepAngle = sweepA,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke
+            )
+
+            fun drawArrowHead(angleDeg: Float) {
+                val rad = Math.toRadians(angleDeg.toDouble())
+                val tx = cx + kotlin.math.cos(rad).toFloat() * r
+                val ty = cy + kotlin.math.sin(rad).toFloat() * r
+                val sign = if (clockwise) 1f else -1f
+                val tangentX = -kotlin.math.sin(rad).toFloat() * sign
+                val tangentY = kotlin.math.cos(rad).toFloat() * sign
+                val normalX = kotlin.math.cos(rad).toFloat()
+                val normalY = kotlin.math.sin(rad).toFloat()
+                val headLen = 5.5.dp.toPx()
+                val headWing = 3.dp.toPx()
+                val p = Path().apply {
+                    moveTo(tx + tangentX * headLen * 0.6f, ty + tangentY * headLen * 0.6f)
+                    lineTo(tx - tangentX * headLen * 0.5f + normalX * headWing, ty - tangentY * headLen * 0.5f + normalY * headWing)
+                    lineTo(tx - tangentX * headLen * 0.5f - normalX * headWing, ty - tangentY * headLen * 0.5f - normalY * headWing)
+                    close()
+                }
+                drawPath(path = p, color = arcColor.copy(alpha = (arcColor.alpha + 0.28f).coerceAtMost(0.95f)))
             }
-            drawPath(path = p, color = arcColor.copy(alpha = (arcColor.alpha + 0.24f).coerceAtMost(0.92f)))
-        }
 
-        drawArrowHead(if (clockwise) startA + sweepA else startA)
-        drawArrowHead(if (clockwise) startA + 180f + sweepA else startA + 180f)
+            drawArrowHead(if (clockwise) startA + sweepA else startA)
+            drawArrowHead(if (clockwise) startA + 180f + sweepA else startA + 180f)
+        }
     }
 }
 
@@ -575,7 +692,7 @@ internal fun UnoActiveColorMedallion(
             style.fill
         },
         border = BorderStroke(if (compact) 1.3.dp else 1.6.dp, unoBrassBorderBrush()),
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (compact) 26.dp else 32.dp)
             .semantics(mergeDescendants = true) {
@@ -627,7 +744,7 @@ internal fun UnoActiveColorMedallion(
 }
 
 /**
- * نشانگر قرمز ضربان‌دار جریمه انباشته‌شده اونو (مثل `+2` یا `+4`).
+ * نشانگر قرمز ضربان‌دار جریمه انباشته‌شده اونو با اسپرایت انفجار جریمه (`ic_uno_penalty_burst.webp`).
  */
 @Composable
 internal fun UnoPenaltyStackPill(
@@ -640,7 +757,7 @@ internal fun UnoPenaltyStackPill(
         val transition = rememberInfiniteTransition(label = "unoPenaltyPulse")
         val value by transition.animateFloat(
             initialValue = 1f,
-            targetValue = 1.08f,
+            targetValue = 1.07f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
@@ -656,7 +773,7 @@ internal fun UnoPenaltyStackPill(
         shape = RoundedCornerShape(50),
         color = UnoPalette.PenaltyRed,
         border = BorderStroke(1.3.dp, UnoPalette.BrassBright),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (compact) 26.dp else 30.dp)
             .graphicsLayer {
@@ -672,13 +789,13 @@ internal fun UnoPenaltyStackPill(
                 .background(Brush.horizontalGradient(listOf(UnoPalette.PenaltyRedDeep, UnoPalette.PenaltyRed)))
                 .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 2.5.dp else 3.5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.Warning,
+            Image(
+                painter = painterResource(id = R.drawable.ic_uno_penalty_burst),
                 contentDescription = null,
-                tint = UnoPalette.BrassBright,
-                modifier = Modifier.size(if (compact) 11.dp else 13.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(if (compact) 14.dp else 17.dp)
             )
             Text(
                 text = "${unoBidiIsolate("+${PersianDigits.format(pendingCount)}")} کارت",
@@ -797,7 +914,7 @@ internal fun UnoCompactRoundPlaque(
 }
 
 /**
- * دکمه برجسته و پخ‌دار «اونو!» برای اعلام تک‌کارت در نوبت بازیکن.
+ * دکمه برجسته «اونو!» با آیکون بلندگوی سه‌بعدی (`ic_uno_callout_megaphone.webp`) و بدون `shadowElevation`.
  */
 @Composable
 internal fun UnoShoutBadgeButton(
@@ -830,7 +947,7 @@ internal fun UnoShoutBadgeButton(
         ),
         border = BorderStroke(1.5.dp, UnoYellowVivid),
         shape = RoundedCornerShape(12.dp),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp),
+        elevation = null,
         contentPadding = PaddingValues(horizontal = if (compact) 10.dp else 12.dp, vertical = 4.dp),
         modifier = modifier
             .heightIn(min = if (compact) 36.dp else 40.dp)
@@ -839,11 +956,11 @@ internal fun UnoShoutBadgeButton(
                 scaleY = pulseScale
             }
     ) {
-        Icon(
-            imageVector = Icons.Filled.Campaign,
+        Image(
+            painter = painterResource(id = R.drawable.ic_uno_callout_megaphone),
             contentDescription = null,
-            tint = UnoYellowVivid,
-            modifier = Modifier.size(if (compact) 15.dp else 17.dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(if (compact) 18.dp else 21.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(

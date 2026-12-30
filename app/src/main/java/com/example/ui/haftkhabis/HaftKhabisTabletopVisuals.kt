@@ -1,6 +1,7 @@
 package com.example.ui.haftkhabis
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateLeft
 import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,9 +64,11 @@ import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
 import com.example.game.carddeck.PlayingSuit
 import com.example.game.carddeck.StandardPlayingCard
+import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.carddeck.StandardPlayingCardFace
 import com.example.ui.components.LocalCardBackStyle
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
@@ -80,9 +82,9 @@ import com.example.ui.theme.SaffronGoldLight
  * قاب گردوی کهنه، زه برنجی دوبل، مخمل عمیق، پلاک ابسیدین، قرمز جریمه ۷ و عاج گرم.
  */
 internal object HkPalette {
-    val WalnutDeep = Color(0xFF1A0E07)
-    val WalnutCard = Color(0xFA1E120B)
-    val WalnutCardInner = Color(0xE8140C08)
+    val WalnutDeep = Color(0xFF0A0D18)
+    val WalnutCard = Color(0xFA12172A)
+    val WalnutCardInner = Color(0xE80B1020)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -190,7 +192,7 @@ fun HaftKhabisWoodFeltTableShell(
             .background(HkPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_uno_arena_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -203,140 +205,60 @@ fun HaftKhabisWoodFeltTableShell(
                     val h = size.height
                     val minDim = minOf(w, h)
                     val maxDim = maxOf(w, h)
-                    val outerRail = (minDim * 0.022f).coerceIn(6.dp.toPx(), 12.dp.toPx())
+                    val outerRail = (minDim * 0.020f).coerceIn(5.dp.toPx(), 10.dp.toPx())
                     val feltTopLeft = Offset(outerRail, outerRail)
                     val feltSize = Size(
                         (w - outerRail * 2f).coerceAtLeast(1f),
                         (h - outerRail * 2f).coerceAtLeast(1f)
                     )
                     val feltCorner = CornerRadius(
-                        (minDim * 0.048f).coerceIn(14.dp.toPx(), 28.dp.toPx())
-                    )
-                    val feltBrush = Brush.radialGradient(
-                        colors = listOf(
-                            HkPalette.TealFeltCenter,
-                            HkPalette.TealFeltMid,
-                            HkPalette.TealFeltEdge
-                        ),
-                        center = Offset(w * 0.5f, h * 0.46f),
-                        radius = maxDim * 0.62f
+                        (minDim * 0.045f).coerceIn(12.dp.toPx(), 24.dp.toPx())
                     )
                     val lampBrush = Brush.radialGradient(
                         colors = when {
                             victoryGlow -> listOf(Color(0x52FDE68A), Color(0x20E5A408), Color.Transparent)
-                            penaltyActive -> listOf(Color(0x3DC81E2B), Color(0x14C81E2B), Color.Transparent)
-                            suitTint != Color.Transparent -> listOf(suitTint.copy(alpha = 0.14f), Color.Transparent)
-                            else -> listOf(Color(0x28FFF3CC), Color(0x0DFFF3CC), Color.Transparent)
+                            penaltyActive -> listOf(Color(0x4AC81E2B), Color(0x18C81E2B), Color.Transparent)
+                            suitTint != Color.Transparent -> listOf(suitTint.copy(alpha = 0.20f), Color.Transparent)
+                            else -> listOf(Color(0x20FFF3CC), Color.Transparent)
                         },
                         center = Offset(w * 0.5f, h * 0.44f),
-                        radius = minDim * 0.78f
+                        radius = minDim * 0.80f
+                    )
+                    val vignetteBrush = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, Color(0x66020612)),
+                        center = Offset(w * 0.5f, h * 0.5f),
+                        radius = maxDim * 0.70f
                     )
                     val railBrush = Brush.linearGradient(
                         colors = if (penaltyActive) {
                             listOf(
-                                HkPalette.PenaltyRed.copy(alpha = 0.85f),
+                                HkPalette.PenaltyRed.copy(alpha = 0.88f),
                                 HkPalette.BrassBright.copy(alpha = 0.90f),
-                                HkPalette.PenaltyRed.copy(alpha = 0.85f)
+                                HkPalette.PenaltyRed.copy(alpha = 0.88f)
                             )
                         } else {
                             listOf(
-                                HkPalette.BrassDeep.copy(alpha = 0.88f),
-                                HkPalette.BrassBright.copy(alpha = 0.94f),
-                                HkPalette.BrassMid.copy(alpha = 0.84f),
-                                HkPalette.BrassDeep.copy(alpha = 0.88f)
+                                HkPalette.BrassDeep.copy(alpha = 0.78f),
+                                HkPalette.BrassBright.copy(alpha = 0.88f),
+                                HkPalette.BrassMid.copy(alpha = 0.76f),
+                                HkPalette.BrassDeep.copy(alpha = 0.78f)
                             )
                         },
                         start = Offset.Zero,
                         end = Offset(w, h)
                     )
-                    val innerInset = outerRail + 3.5.dp.toPx()
-                    val innerSize = Size(
-                        (w - innerInset * 2f).coerceAtLeast(1f),
-                        (h - innerInset * 2f).coerceAtLeast(1f)
-                    )
-                    val innerCorner = CornerRadius(
-                        (feltCorner.x - 3.dp.toPx()).coerceAtLeast(10.dp.toPx())
-                    )
-                    val outerStroke = Stroke(width = 1.6.dp.toPx())
-                    val innerStroke = Stroke(width = 0.85.dp.toPx())
-                    val recessShadowStroke = Stroke(width = 4.dp.toPx())
-                    val feltVignette = Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color(0x66021110)),
-                        center = Offset(w * 0.5f, h * 0.5f),
-                        radius = maxDim * 0.68f
-                    )
-                    val rivetR = 2.4.dp.toPx()
-                    val rivetOff = outerRail + 11.dp.toPx()
-                    val rivets = listOf(
-                        Offset(rivetOff, rivetOff),
-                        Offset(w - rivetOff, rivetOff),
-                        Offset(rivetOff, h - rivetOff),
-                        Offset(w - rivetOff, h - rivetOff)
-                    )
-                    val rivetBrush = Brush.radialGradient(
-                        colors = listOf(HkPalette.BrassBright, HkPalette.BrassMid, HkPalette.BrassDeep)
-                    )
-                    val weaveColor = Color.White.copy(alpha = 0.018f)
-                    val weaveStep = 24.dp.toPx()
+                    val innerStroke = Stroke(width = 1.2.dp.toPx())
 
                     onDrawBehind {
-                        drawRoundRect(
-                            brush = feltBrush,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        var x = feltTopLeft.x
-                        while (x < feltTopLeft.x + feltSize.width) {
-                            drawLine(
-                                color = weaveColor,
-                                start = Offset(x, feltTopLeft.y),
-                                end = Offset(x, feltTopLeft.y + feltSize.height),
-                                strokeWidth = 0.6f
-                            )
-                            x += weaveStep
-                        }
-                        drawRoundRect(
-                            brush = feltVignette,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        drawRoundRect(
-                            brush = lampBrush,
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner
-                        )
-                        drawRoundRect(
-                            color = Color(0x66000000),
-                            topLeft = feltTopLeft,
-                            size = feltSize,
-                            cornerRadius = feltCorner,
-                            style = recessShadowStroke
-                        )
+                        drawRect(brush = vignetteBrush)
+                        drawRect(brush = lampBrush)
                         drawRoundRect(
                             brush = railBrush,
                             topLeft = feltTopLeft,
                             size = feltSize,
                             cornerRadius = feltCorner,
-                            style = outerStroke
-                        )
-                        drawRoundRect(
-                            color = HkPalette.BrassBright.copy(alpha = 0.28f),
-                            topLeft = Offset(innerInset, innerInset),
-                            size = innerSize,
-                            cornerRadius = innerCorner,
                             style = innerStroke
                         )
-                        rivets.forEach { pt ->
-                            drawCircle(
-                                color = Color(0x66000000),
-                                radius = rivetR * 1.2f,
-                                center = Offset(pt.x + 0.5f, pt.y + 0.8f)
-                            )
-                            drawCircle(brush = rivetBrush, radius = rivetR, center = pt)
-                        }
                     }
                 },
             content = content
@@ -354,81 +276,103 @@ internal fun HaftKhabisDirectionArcRing(
     penaltyActive: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val spinDeg = if (animationsEnabled && !GamePacingConfig.instantForTests) {
+        val periodMs = animSpeed.scaleDurationMs(if (penaltyActive) 9000 else 16000)
+            .coerceAtLeast(3000)
+        val transition = rememberInfiniteTransition(label = "hkArenaRingSpin")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = periodMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "hkArenaRingAngle"
+        )
+        if (clockwise) value else -value
+    } else {
+        0f
+    }
+
     val arcColor = if (penaltyActive) {
-        HkPalette.PenaltyRed.copy(alpha = 0.34f)
+        HkPalette.PenaltyRed.copy(alpha = 0.52f)
     } else {
-        HkPalette.BrassBright.copy(alpha = 0.20f)
+        HkPalette.BrassBright.copy(alpha = 0.28f)
     }
-    val subColor = if (penaltyActive) {
-        HkPalette.BrassBright.copy(alpha = 0.26f)
-    } else {
-        HkPalette.BrassMid.copy(alpha = 0.11f)
-    }
-    Canvas(modifier = modifier.size(diameter)) {
-        val r = size.minDimension * 0.47f
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val topLeft = Offset(cx - r, cy - r)
-        val arcSize = Size(r * 2f, r * 2f)
-        val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(diameter)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_uno_reverse_ring),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            alpha = if (penaltyActive) 0.28f else 0.20f,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationZ = spinDeg
+                    scaleX = if (clockwise) 1f else -1f
+                }
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension * 0.47f
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.5f
+            val topLeft = Offset(cx - r, cy - r)
+            val arcSize = Size(r * 2f, r * 2f)
+            val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+            val startA = -125f
+            val sweepA = 70f
+            drawArc(
+                color = arcColor,
+                startAngle = startA,
+                sweepAngle = sweepA,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke
+            )
+            drawArc(
+                color = arcColor,
+                startAngle = startA + 180f,
+                sweepAngle = sweepA,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke
+            )
 
-        drawCircle(
-            color = subColor,
-            radius = r * 0.88f,
-            center = Offset(cx, cy),
-            style = Stroke(width = 0.7.dp.toPx())
-        )
-        // دو کمان روبه‌روی هم با پیکان جهت‌دار
-        val startA = -125f
-        val sweepA = 70f
-        drawArc(
-            color = arcColor,
-            startAngle = startA,
-            sweepAngle = sweepA,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke
-        )
-        drawArc(
-            color = arcColor,
-            startAngle = startA + 180f,
-            sweepAngle = sweepA,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = stroke
-        )
-
-        fun drawArrowHead(angleDeg: Float) {
-            val rad = Math.toRadians(angleDeg.toDouble())
-            val tx = cx + kotlin.math.cos(rad).toFloat() * r
-            val ty = cy + kotlin.math.sin(rad).toFloat() * r
-            val sign = if (clockwise) 1f else -1f
-            val tangentX = -kotlin.math.sin(rad).toFloat() * sign
-            val tangentY = kotlin.math.cos(rad).toFloat() * sign
-            val normalX = kotlin.math.cos(rad).toFloat()
-            val normalY = kotlin.math.sin(rad).toFloat()
-            val headLen = 5.5.dp.toPx()
-            val headWing = 3.dp.toPx()
-            val p = Path().apply {
-                moveTo(tx + tangentX * headLen * 0.6f, ty + tangentY * headLen * 0.6f)
-                lineTo(tx - tangentX * headLen * 0.5f + normalX * headWing, ty - tangentY * headLen * 0.5f + normalY * headWing)
-                lineTo(tx - tangentX * headLen * 0.5f - normalX * headWing, ty - tangentY * headLen * 0.5f - normalY * headWing)
-                close()
+            fun drawArrowHead(angleDeg: Float) {
+                val rad = Math.toRadians(angleDeg.toDouble())
+                val tx = cx + kotlin.math.cos(rad).toFloat() * r
+                val ty = cy + kotlin.math.sin(rad).toFloat() * r
+                val sign = if (clockwise) 1f else -1f
+                val tangentX = -kotlin.math.sin(rad).toFloat() * sign
+                val tangentY = kotlin.math.cos(rad).toFloat() * sign
+                val normalX = kotlin.math.cos(rad).toFloat()
+                val normalY = kotlin.math.sin(rad).toFloat()
+                val headLen = 5.5.dp.toPx()
+                val headWing = 3.dp.toPx()
+                val p = Path().apply {
+                    moveTo(tx + tangentX * headLen * 0.6f, ty + tangentY * headLen * 0.6f)
+                    lineTo(tx - tangentX * headLen * 0.5f + normalX * headWing, ty - tangentY * headLen * 0.5f + normalY * headWing)
+                    lineTo(tx - tangentX * headLen * 0.5f - normalX * headWing, ty - tangentY * headLen * 0.5f - normalY * headWing)
+                    close()
+                }
+                drawPath(path = p, color = arcColor.copy(alpha = (arcColor.alpha + 0.24f).coerceAtMost(0.92f)))
             }
-            drawPath(path = p, color = arcColor.copy(alpha = (arcColor.alpha + 0.16f).coerceAtMost(0.85f)))
-        }
 
-        val tip1 = if (clockwise) startA + sweepA else startA
-        val tip2 = if (clockwise) startA + 180f + sweepA else startA + 180f
-        drawArrowHead(tip1)
-        drawArrowHead(tip2)
+            drawArrowHead(if (clockwise) startA + sweepA else startA)
+            drawArrowHead(if (clockwise) startA + 180f + sweepA else startA + 180f)
+        }
     }
 }
 
 /**
- * مدالیون برجسته برنجی/میناکاری برای نمایش خال فعال میز هفت خبیث.
+ * مدالیون برجسته برنجی/میناکاری برای نمایش خال فعال میز هفت خبیث با نشان سه‌بعدی خال.
  */
 @Composable
 internal fun HaftKhabisActiveSuitMedallion(
@@ -442,13 +386,13 @@ internal fun HaftKhabisActiveSuitMedallion(
     val enamelBrush = when {
         suit == null -> Brush.radialGradient(listOf(Color(0xFF28373C), Color(0xFF10191B)))
         suit.isRed -> Brush.radialGradient(listOf(HkPalette.BurgundyCore, HkPalette.BurgundyEdge))
-        else -> Brush.radialGradient(listOf(Color(0xFF1A4338), Color(0xFF0A1F1A)))
+        else -> Brush.radialGradient(listOf(Color(0xFF1B2B4B), Color(0xFF0A1122)))
     }
     Surface(
         shape = CircleShape,
         color = Color.Transparent,
         border = BorderStroke(if (compact) 1.3.dp else 1.6.dp, brassRim),
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (compact) 26.dp else 32.dp)
             .semantics(mergeDescendants = true) {
@@ -466,24 +410,18 @@ internal fun HaftKhabisActiveSuitMedallion(
                 )
         ) {
             if (suit != null) {
-                val suitInk = if (suit.isRed) HkPalette.SuitCrimsonBright else HkPalette.IvoryCream
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (compact) 16.dp else 19.dp)
-                            .background(Color.Black.copy(alpha = 0.28f), CircleShape)
+                            .size(if (compact) 17.dp else 20.dp)
+                            .background(Color.Black.copy(alpha = 0.34f), CircleShape)
                     ) {
-                        Text(
-                            text = "${suit.symbol}\uFE0E",
-                            style = hkTightTextStyle(
-                                MaterialTheme.typography.labelMedium,
-                                if (compact) 11.sp else 13.sp,
-                                if (compact) 12.sp else 14.sp
-                            ),
-                            fontWeight = FontWeight.Black,
-                            color = suitInk,
-                            maxLines = 1
+                        Image(
+                            painter = painterResource(id = PlayingCardAssetCatalog.suitEmblemDrawableRes(suit)),
+                            contentDescription = suit.titleFa,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 13.dp else 16.dp)
                         )
                     }
                 }
@@ -516,7 +454,7 @@ internal fun HaftKhabisActiveSuitMedallion(
 }
 
 /**
- * نشانگر قرمز ضربان‌دار جریمه انباشته‌شده ۷ (مثلاً `+۲`، `+۴`).
+ * نشانگر قرمز ضربان‌دار جریمه انباشته‌شده ۷ (مثلاً `+۲`، `+۴`) با اسپرایت انفجار جریمه.
  */
 @Composable
 internal fun HaftKhabisPenaltyStackPill(
@@ -545,7 +483,7 @@ internal fun HaftKhabisPenaltyStackPill(
         shape = RoundedCornerShape(50),
         color = HkPalette.PenaltyRed,
         border = BorderStroke(1.3.dp, HkPalette.BrassBright),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (compact) 26.dp else 30.dp)
             .graphicsLayer {
@@ -561,13 +499,13 @@ internal fun HaftKhabisPenaltyStackPill(
                 .background(Brush.horizontalGradient(listOf(HkPalette.PenaltyRedDeep, HkPalette.PenaltyRed)))
                 .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 2.5.dp else 3.5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.Warning,
+            Image(
+                painter = painterResource(id = R.drawable.ic_uno_penalty_burst),
                 contentDescription = null,
-                tint = HkPalette.BrassBright,
-                modifier = Modifier.size(if (compact) 11.dp else 13.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(if (compact) 14.dp else 17.dp)
             )
             Text(
                 text = "${hkBidiIsolate("+${PersianDigits.format(pendingCount)}")} کارت",

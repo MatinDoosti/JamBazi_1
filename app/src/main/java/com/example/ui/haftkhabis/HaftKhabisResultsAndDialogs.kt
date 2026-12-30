@@ -700,7 +700,7 @@ internal fun HaftKhabisSuitPickerCard(
         shape = RoundedCornerShape(if (compact) 22.dp else 26.dp),
         color = HkPalette.WalnutCard,
         border = BorderStroke(width = 1.8.dp, brush = hkBrassBorderBrush()),
-        shadowElevation = 18.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = cardWidthMax)
@@ -822,7 +822,7 @@ internal fun HaftKhabisSuitPickerCard(
                     shape = CircleShape,
                     color = HkPalette.WalnutCardInner,
                     border = BorderStroke(2.dp, HkPalette.BrassBright),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.size(hubSize)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -881,7 +881,7 @@ private fun RoyalSuitWheelQuadrant(
         shape = cornerShape,
         color = Color.Transparent,
         border = BorderStroke(1.3.dp, HkPalette.BrassBright.copy(alpha = 0.72f)),
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .clip(cornerShape)
             .clickable(onClick = onClick)
@@ -895,16 +895,16 @@ private fun RoyalSuitWheelQuadrant(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
             ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(
-                        text = suit.symbol + "\uFE0E",
-                        fontSize = if (compact) 22.sp else 30.sp,
-                        fontWeight = FontWeight.Black,
-                        color = HkPalette.IvoryCream
-                    )
-                }
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(
+                        id = com.example.ui.carddeck.PlayingCardAssetCatalog.suitEmblemDrawableRes(suit)
+                    ),
+                    contentDescription = suit.titleFa,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(if (compact) 28.dp else 36.dp)
+                )
                 Text(
                     text = suit.titleFa,
                     style = hkTightTextStyle(

@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -53,10 +55,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.remember
 import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
 import com.example.game.carddeck.PlayingSuit
+import com.example.ui.carddeck.LocalUsePersianRoyalCardBack
+import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
@@ -129,42 +134,63 @@ fun HokmWoodFeltTableShell(
     content: @Composable BoxScope.() -> Unit
 ) {
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
-    if (overridePref != TableThemeOverride.AUTO) {
-        GameTableBackground(
-            theme = GameSurfaceTheme.CASINO_FELT_GREEN,
-            respectTableThemeOverride = true,
-            showInnerTrim = true,
-            modifier = modifier.fillMaxSize()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val inset = 7.dp.toPx()
-                        val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
-                        val brassStroke = Stroke(width = 1.dp.toPx())
-                        val brassColor = if (victoryGlow) {
-                            HokmPalette.BrassBright.copy(alpha = 0.68f)
-                        } else {
-                            HokmPalette.BrassMid.copy(alpha = 0.45f)
-                        }
-                        onDrawBehind {
-                            drawRoundRect(
-                                color = brassColor,
-                                topLeft = Offset(inset, inset),
-                                size = Size(
-                                    (size.width - inset * 2f).coerceAtLeast(1f),
-                                    (size.height - inset * 2f).coerceAtLeast(1f)
-                                ),
-                                cornerRadius = corner,
-                                style = brassStroke
-                            )
-                        }
-                    },
-                content = content
-            )
+    CompositionLocalProvider(LocalUsePersianRoyalCardBack provides true) {
+        if (overridePref != TableThemeOverride.AUTO) {
+            GameTableBackground(
+                theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+                respectTableThemeOverride = true,
+                showInnerTrim = true,
+                modifier = modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val inset = 7.dp.toPx()
+                            val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                            val brassStroke = Stroke(width = 1.dp.toPx())
+                            val brassColor = if (victoryGlow) {
+                                HokmPalette.BrassBright.copy(alpha = 0.68f)
+                            } else {
+                                HokmPalette.BrassMid.copy(alpha = 0.45f)
+                            }
+                            onDrawBehind {
+                                drawRoundRect(
+                                    color = brassColor,
+                                    topLeft = Offset(inset, inset),
+                                    size = Size(
+                                        (size.width - inset * 2f).coerceAtLeast(1f),
+                                        (size.height - inset * 2f).coerceAtLeast(1f)
+                                    ),
+                                    cornerRadius = corner,
+                                    style = brassStroke
+                                )
+                            }
+                        },
+                    content = content
+                )
+            }
+            return@CompositionLocalProvider
         }
-        return
+
+        HokmEmeraldFeltWalnutFrame(
+            victoryGlow = victoryGlow,
+            modifier = modifier,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun HokmEmeraldFeltWalnutFrame(
+    victoryGlow: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val feltBgRes = PlayingCardAssetCatalog.emeraldFeltBgDrawableRes
+    val hasFeltBg = remember(context, feltBgRes) {
+        runCatching { context.resources.getResourceName(feltBgRes) }.isSuccess
     }
 
     Box(
@@ -178,6 +204,21 @@ fun HokmWoodFeltTableShell(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .clip(RoundedCornerShape(18.dp))
+        ) {
+            if (hasFeltBg) {
+                Image(
+                    painter = painterResource(id = feltBgRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -196,11 +237,15 @@ fun HokmWoodFeltTableShell(
                         (minDim * 0.048f).coerceIn(14.dp.toPx(), 28.dp.toPx())
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(
-                            HokmPalette.EmeraldFeltCenter,
-                            HokmPalette.EmeraldFeltMid,
-                            HokmPalette.EmeraldFeltEdge
-                        ),
+                        colors = if (hasFeltBg) {
+                            listOf(Color.Transparent, Color(0x28041A12), Color(0x6402100B))
+                        } else {
+                            listOf(
+                                HokmPalette.EmeraldFeltCenter,
+                                HokmPalette.EmeraldFeltMid,
+                                HokmPalette.EmeraldFeltEdge
+                            )
+                        },
                         center = Offset(w * 0.5f, h * 0.46f),
                         radius = maxDim * 0.62f
                     )
@@ -208,7 +253,7 @@ fun HokmWoodFeltTableShell(
                         colors = if (victoryGlow) {
                             listOf(Color(0x52FDE68A), Color(0x20E5A408), Color.Transparent)
                         } else {
-                            listOf(Color(0x2CFFF3CC), Color(0x0DFFF3CC), Color.Transparent)
+                            listOf(Color(0x28FFF3CC), Color(0x0BFFF3CC), Color.Transparent)
                         },
                         center = Offset(w * 0.5f, h * 0.44f),
                         radius = minDim * 0.78f
@@ -251,7 +296,7 @@ fun HokmWoodFeltTableShell(
                         colors = listOf(HokmPalette.BrassBright, HokmPalette.BrassMid, HokmPalette.BrassDeep)
                     )
                     // بافت ظریف مورب مخمل با خطوط کش‌شده سبک
-                    val weaveColor = Color.White.copy(alpha = 0.018f)
+                    val weaveColor = Color.White.copy(alpha = if (hasFeltBg) 0.008f else 0.018f)
                     val weaveStep = 24.dp.toPx()
 
                     onDrawBehind {
@@ -327,9 +372,24 @@ fun HokmWoodFeltTableShell(
 @Composable
 internal fun HokmHakemCrownBadge(
     compact: Boolean,
+    sizeOverride: Dp? = null,
     modifier: Modifier = Modifier
 ) {
-    val sizeDp = if (compact) 12.dp else 14.dp
+    val sizeDp = sizeOverride ?: if (compact) 16.dp else 20.dp
+    val context = LocalContext.current
+    val crownRes = PlayingCardAssetCatalog.hakemCrownDrawableRes
+    val hasCrown = remember(context, crownRes) {
+        runCatching { context.resources.getResourceName(crownRes) }.isSuccess
+    }
+    if (hasCrown) {
+        Image(
+            painter = painterResource(id = crownRes),
+            contentDescription = "تاج حاکم",
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(sizeDp)
+        )
+        return
+    }
     Canvas(modifier = modifier.size(sizeDp)) {
         val w = size.width
         val h = size.height
@@ -401,7 +461,7 @@ internal fun HokmTrumpMedallion(
             shape = CircleShape,
             color = Color.Transparent,
             border = BorderStroke(width = if (compact) 1.5.dp else 1.8.dp, brush = brassRimBrush),
-            shadowElevation = 6.dp
+            shadowElevation = 0.dp
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -418,26 +478,40 @@ internal fun HokmTrumpMedallion(
                         vertical = if (compact) 3.dp else 4.dp
                     )
             ) {
+                val context = LocalContext.current
+                val suitRes = remember(suit) { PlayingCardAssetCatalog.suitEmblemDrawableRes(suit) }
+                val hasSuitAsset = remember(context, suitRes) {
+                    runCatching { context.resources.getResourceName(suitRes) }.isSuccess
+                }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(if (compact) 18.dp else 22.dp)
+                        .size(if (compact) 20.dp else 24.dp)
                         .background(
                             color = Color.Black.copy(alpha = 0.28f),
                             shape = CircleShape
                         )
                 ) {
-                    Text(
-                        text = "${suit.symbol}\uFE0E",
-                        style = hokmTightTextStyle(
-                            base = MaterialTheme.typography.labelMedium,
-                            fontSize = if (compact) 12.sp else 14.sp,
-                            lineHeight = if (compact) 13.sp else 15.sp
-                        ),
-                        fontWeight = FontWeight.Black,
-                        color = suitInk,
-                        maxLines = 1
-                    )
+                    if (hasSuitAsset) {
+                        Image(
+                            painter = painterResource(id = suitRes),
+                            contentDescription = suit.titleFa,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 16.dp else 20.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${suit.symbol}\uFE0E",
+                            style = hokmTightTextStyle(
+                                base = MaterialTheme.typography.labelMedium,
+                                fontSize = if (compact) 12.sp else 14.sp,
+                                lineHeight = if (compact) 13.sp else 15.sp
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = suitInk,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Text(
                     text = "حکم: ${suit.titleFa}",
@@ -479,7 +553,7 @@ internal fun HokmScorePlaque(
         shape = RoundedCornerShape(if (compact) 9.dp else 12.dp),
         color = bgColor,
         border = BorderStroke(1.1.dp, borderColor),
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (landscape) 34.dp else if (compact) 38.dp else 54.dp)
             .semantics(mergeDescendants = true) {}
@@ -601,7 +675,7 @@ internal fun HokmTrumpPickerModal(
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
         color = HokmPalette.WalnutCard,
         border = BorderStroke(width = if (compact) 1.5.dp else 1.8.dp, brush = brassBorder),
-        shadowElevation = 16.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .widthIn(max = if (landscape) 400.dp else if (compact) 298.dp else 360.dp)
             .testTag("hokm_trump_picker")
@@ -671,27 +745,41 @@ internal fun HokmTrumpPickerModal(
                             ),
                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(if (compact) 10.dp else 12.dp),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                            elevation = null,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = if (landscape) 50.dp else if (compact) 48.dp else 56.dp)
                                 .testTag("hokm_suit_${suit.name}")
                         ) {
+                            val context = LocalContext.current
+                            val suitRes = remember(suit) { PlayingCardAssetCatalog.suitEmblemDrawableRes(suit) }
+                            val hasSuitAsset = remember(context, suitRes) {
+                                runCatching { context.resources.getResourceName(suitRes) }.isSuccess
+                            }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
-                                    text = "${suit.symbol}\uFE0E",
-                                    style = hokmTightTextStyle(
-                                        MaterialTheme.typography.titleMedium,
-                                        if (compact) 18.sp else 22.sp,
-                                        if (compact) 20.sp else 24.sp
-                                    ),
-                                    fontWeight = FontWeight.Black,
-                                    color = inkColor,
-                                    maxLines = 1
-                                )
+                                if (hasSuitAsset) {
+                                    Image(
+                                        painter = painterResource(id = suitRes),
+                                        contentDescription = suit.titleFa,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(if (compact) 22.dp else 28.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = "${suit.symbol}\uFE0E",
+                                        style = hokmTightTextStyle(
+                                            MaterialTheme.typography.titleMedium,
+                                            if (compact) 18.sp else 22.sp,
+                                            if (compact) 20.sp else 24.sp
+                                        ),
+                                        fontWeight = FontWeight.Black,
+                                        color = inkColor,
+                                        maxLines = 1
+                                    )
+                                }
                                 Text(
                                     text = suit.titleFa,
                                     style = hokmTightTextStyle(

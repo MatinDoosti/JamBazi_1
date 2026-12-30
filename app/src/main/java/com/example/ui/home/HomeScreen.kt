@@ -267,7 +267,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(50),
                             color = AppShellSalonPalette.WalnutPanel,
                             border = BorderStroke(1.3.dp, shellBrassBorderBrush(0.88f)),
-                            shadowElevation = 6.dp
+                            shadowElevation = 0.dp
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1131,7 +1131,7 @@ private fun HomeCategoryFilterChipsRow(
                         )
                     }
                 ),
-                shadowElevation = if (isSelected) 5.dp else 2.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .heightIn(min = 36.dp)
@@ -1463,7 +1463,7 @@ private fun GameCatalogGridCard(
                         color = SaffronGold,
                         contentColor = Color(0xFF1C1917),
                         border = BorderStroke(0.8.dp, Color(0xFFFFF3C4)),
-                        shadowElevation = 3.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(7.dp)

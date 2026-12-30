@@ -570,6 +570,15 @@ fun MafiaGameplayAndResultsScreen(
                 }
             }
 
+            MafiaNoirTransitionBanner(
+                phase = mafiaState.phase,
+                dayRound = mafiaState.dayRound,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .zIndex(18f),
+            )
+
             ConfettiCannonOverlay(
                 active = mafiaState.phase == MafiaPhase.FINISHED && animationsEnabled,
                 modifier = Modifier.zIndex(20f),
@@ -602,7 +611,6 @@ fun MafiaGameplayAndResultsScreen(
                         shape = RoundedCornerShape(24.dp),
                         color = MafiaNoirPalette.WalnutCard,
                         border = BorderStroke(1.6.dp, mafiaBrassBorderBrush()),
-                        shadowElevation = 18.dp,
                     ) {
                         Column(
                             modifier = Modifier

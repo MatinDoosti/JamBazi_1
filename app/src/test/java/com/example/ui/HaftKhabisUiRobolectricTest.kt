@@ -1,9 +1,11 @@
 package com.example.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -84,6 +86,90 @@ class HaftKhabisUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun phase106_haftKhabisIranianPresetsApplyExpectedConfigAndSummaryChips() {
+        var saved: HaftKhabisConfig? = null
+        composeRule.setContent {
+            JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                com.example.ui.haftkhabis.HaftKhabisSettingsSheet(
+                    initialConfig = HaftKhabisConfig.presetForMode(HaftKhabisMode.FAMILY_SIMPLE),
+                    playerCountForValidation = 4,
+                    onSave = { saved = it },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("haft_khabis_settings_list")
+            .performScrollToNode(hasTestTag("hk_iranian_presets_card"))
+        composeRule.onNodeWithTag("hk_preset_hot_stack").performClick()
+        composeRule.onNodeWithTag("haft_khabis_settings_list")
+            .performScrollToNode(hasTestTag("haft_khabis_settings_save_button"))
+        composeRule.onNodeWithTag("haft_khabis_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        val result = saved!!
+        assertEquals(HaftKhabisMode.NEGATIVE_POINTS, result.mode)
+        assertEquals(150, result.penaltyLimit)
+        assertTrue(result.enableStackingSevens)
+        assertTrue(result.enableEightExtraTurn)
+        assertTrue(result.enableTwoTargetPenalty)
+
+        val chips = com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = HaftKhabisConstants.GAME_ID,
+            rawEntries = result.toRawConfigMap()
+        )
+        assertTrue("Expected stack 7 chip in $chips", chips.contains("انباشت ۷"))
+        assertTrue("Expected 8 bonus chip in $chips", chips.contains("نوبت اضافه ۸"))
+    }
+
+    @Test
+    fun phase106_haftKhabisGameplayRendersOnCompactAndLandscape() {
+        val snap = buildHaftKhabisSnapshot(
+            localPlayerId = PlayerId("p1"),
+            phase = HaftKhabisPhase.PLAYING,
+            localHand = listOf(
+                HaftKhabisLocalCardEntry(DeckSlotRef(1, 0), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.SEVEN), ByteArray(16) { 1 }),
+                HaftKhabisLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.ACE), ByteArray(16) { 2 })
+            )
+        )
+        val portraitMode = mutableStateOf(true)
+        composeRule.setContent {
+            JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                val mod = if (portraitMode.value) {
+                    androidx.compose.ui.Modifier.size(320.dp, 470.dp)
+                } else {
+                    androidx.compose.ui.Modifier.size(844.dp, 390.dp)
+                }
+                androidx.compose.foundation.layout.Box(modifier = mod) {
+                    HaftKhabisGameplayScreen(
+                        snapshot = snap,
+                        hkState = snap.activeHaftKhabisState!!,
+                        errorFa = null,
+                        onChooseOpeningSuit = {},
+                        onPlayCard = { _, _, _ -> },
+                        onDrawCard = {},
+                        onPlayDrawnCard = { _, _ -> },
+                        onPassAfterDraw = {},
+                        onAcceptPenalty = {},
+                        onCallSingleCard = {},
+                        onCatchForgotSingleCard = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_top_discard_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_local_hand_list").assertIsDisplayed()
+
+        composeRule.runOnIdle { portraitMode.value = false }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hk_top_discard_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hk_local_hand_list").assertIsDisplayed()
+    }
 
     @Test
     fun homeScreen_displaysAllSixGames_andNavigatesToHaftKhabisDetailAndCreateRoom() {

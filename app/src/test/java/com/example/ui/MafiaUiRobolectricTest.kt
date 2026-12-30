@@ -741,4 +741,53 @@ class MafiaUiRobolectricTest {
         composeRule.waitForIdle()
         assertTrue(exitCalled)
     }
+
+    @Test
+    fun phase107_noirDrawablesDecodeCleanly() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val resIds = listOf(
+            com.example.R.drawable.bg_noir_mystery_desk,
+            com.example.R.drawable.ic_noir_sealed_envelope,
+            com.example.R.drawable.ic_mafia_role_godfather,
+            com.example.R.drawable.ic_mafia_role_doctor,
+            com.example.R.drawable.ic_mafia_role_detective,
+            com.example.R.drawable.ic_mafia_role_citizen,
+            com.example.R.drawable.ic_noir_night_moon,
+            com.example.R.drawable.ic_noir_day_sun,
+            com.example.R.drawable.ic_spy_classified_badge,
+            com.example.R.drawable.ic_noir_vote_gavel,
+        )
+        resIds.forEach { resId ->
+            val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId)
+            assertTrue("Expected drawable $resId to decode", drawable != null)
+        }
+    }
+
+    @Test
+    fun phase107_settingsSheetIranianPresetsHaveMinTouchTargetsAndApplyThrillingSniper() {
+        var saved: MafiaConfig? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                MafiaSettingsSheet(
+                    initialConfig = MafiaConfig(),
+                    playerCountForValidation = 7,
+                    onSave = { saved = it },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("چیدمان‌های محبوب ایرانی").assertIsDisplayed()
+        composeRule.onNodeWithTag("mafia_quick_preset_standard_party").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("mafia_settings_list")
+            .performScrollToNode(hasTestTag("mafia_settings_save_button"))
+        composeRule.onNodeWithTag("mafia_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(true, saved?.enableSniper)
+        assertEquals(true, saved?.enableDefensePhase)
+        assertEquals(true, saved?.revealEliminatedRole)
+        assertEquals(90, saved?.dayDiscussionSeconds)
+    }
 }

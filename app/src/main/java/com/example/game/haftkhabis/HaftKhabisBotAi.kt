@@ -36,6 +36,9 @@ object HaftKhabisBotAi {
     ): PlayingSuit {
         val nonJack = handEntries.filter { it.card.rank != PlayingRank.JACK }
         val pool = nonJack.ifEmpty { handEntries }
+        if (difficulty == BotDifficulty.HARD) {
+            return chooseBestWildSuitForHard(pool)
+        }
         val counts = pool.groupingBy { it.card.suit }.eachCount()
         if (difficulty == BotDifficulty.EASY && counts.size >= 2) {
             val seed = handEntries.fold(41) { acc, e -> acc * 31 + e.card.toCode().hashCode() }
@@ -47,6 +50,32 @@ object HaftKhabisBotAi {
         return counts
             .maxWithOrNull(compareBy<Map.Entry<PlayingSuit, Int>> { it.value }.thenBy { it.key.ordinal })
             ?.key ?: PlayingSuit.HEARTS
+    }
+
+    private fun chooseBestWildSuitForHard(pool: List<HaftKhabisLocalCardEntry>): PlayingSuit {
+        if (pool.isEmpty()) return PlayingSuit.HEARTS
+        val bySuit = pool.groupBy { it.card.suit }
+        return PlayingSuit.entries.maxWithOrNull(
+            compareBy<PlayingSuit> { suit ->
+                val cards = bySuit[suit].orEmpty()
+                if (cards.isEmpty()) {
+                    0
+                } else {
+                    val countScore = cards.size * 100
+                    val trappedPenaltyScore = cards.sumOf {
+                        HaftKhabisMatchState.cardPenaltyPoints(it.card) * 4
+                    }
+                    val actionFollowUpScore = cards.count {
+                        it.card.rank == PlayingRank.EIGHT ||
+                            it.card.rank == PlayingRank.SEVEN ||
+                            it.card.rank == PlayingRank.ACE ||
+                            it.card.rank == PlayingRank.TEN ||
+                            it.card.rank == PlayingRank.TWO
+                    } * 22
+                    countScore + trappedPenaltyScore + actionFollowUpScore
+                }
+            }.thenBy { it.ordinal }
+        ) ?: PlayingSuit.HEARTS
     }
 
     fun chooseNextMove(
@@ -130,6 +159,7 @@ object HaftKhabisBotAi {
                     entry = entry,
                     handEntries = handEntries,
                     config = state.config,
+                    seatCount = state.seatOrder.size,
                     minOpponentCount = minOpponentCount,
                     nextOpponentCount = nextOpponentCount,
                     difficulty = difficulty
@@ -193,6 +223,7 @@ object HaftKhabisBotAi {
         entry: HaftKhabisLocalCardEntry,
         handEntries: List<HaftKhabisLocalCardEntry>,
         config: HaftKhabisConfig,
+        seatCount: Int,
         minOpponentCount: Int,
         nextOpponentCount: Int,
         difficulty: BotDifficulty
@@ -201,23 +232,41 @@ object HaftKhabisBotAi {
         val card = entry.card
         var score = 0
         val remaining = handEntries.filter { it.slotRef != entry.slotRef }
+        val isTwoPlayer = seatCount == 2
+        val threatNext = nextOpponentCount <= 2
+        val threatAny = minOpponentCount <= 2
 
-        // همیشه کارت‌های عادی را بر سرباز (تغییر خال) اولویت بده تا سرباز برای نجات ذخیره بماند،
-        // اما در دست کوچک از نگهداشتن کارت پرجریمه خودداری کن.
+        val grantsExtraTurn = (card.rank == PlayingRank.EIGHT && config.enableEightExtraTurn) ||
+            (isTwoPlayer && (card.rank == PlayingRank.ACE || card.rank == PlayingRank.TEN))
+        val hasSameSuitFollowUp = remaining.any { it.card.suit == card.suit && it.card.rank != PlayingRank.JACK }
+
+        // در حالت حرفه‌ای: اگر یک کارت «نوبت اضافه» بلافاصله برد قطعی را تضمین می‌کند (به‌ویژه پایان با سرباز ۲×)، اولویت مطلق دارد
+        if (isHard && grantsExtraTurn && remaining.size == 1) {
+            val last = remaining.first().card
+            val guaranteedFinish = last.suit == card.suit || last.rank == card.rank || last.rank == PlayingRank.JACK
+            if (guaranteedFinish) {
+                return if (last.rank == PlayingRank.JACK) 1_000 else 900
+            }
+        }
+
+        // سرباز (تغییر خال / ۲× پایان دست) برای نجات یا ضربه پایانی حفظ می‌شود؛
+        // مگر وقتی حریف تک‌کارت است تا جریمه سنگین ۲۰ امتیازی نخوریم.
         if (card.rank == PlayingRank.JACK) {
-            score -= when {
-                isHard && handEntries.size <= 3 -> 28
-                isHard -> 65
-                else -> 60
+            score += when {
+                isHard && minOpponentCount == 1 -> 18
+                isHard && handEntries.size == 2 -> -95
+                isHard && handEntries.size <= 3 -> -28
+                isHard -> -62
+                else -> -60
             }
         } else {
             score += if (isHard) 45 else 40
         }
 
         // خال‌هایی که در بقیه دست بیشتر تکرار شده‌اند را تقویت کن تا کنترل دست حفظ شود
-        score += scoreSuitSupport(entry, remaining) * if (isHard) 24 else 14
+        score += scoreSuitSupport(entry, remaining) * if (isHard) 22 else 14
 
-        // رها شدن سریع‌تر از کارت‌های پرجریمه در پایان دست (مخصوصاً در حالت حرفه‌ای)
+        // رها شدن سریع‌تر از کارت‌های پرجریمه (به‌خصوص نزدیک پایان دست حریف)
         val penaltyWeight = when {
             config.mode == HaftKhabisMode.NEGATIVE_POINTS && isHard -> 3
             config.mode == HaftKhabisMode.NEGATIVE_POINTS -> 2
@@ -227,53 +276,57 @@ object HaftKhabisBotAi {
         }
         score += HaftKhabisMatchState.cardPenaltyPoints(card) * penaltyWeight
 
-        // کارت‌های کنترلی وقتی حریف نزدیک برد است اولویت بالاتری می‌گیرند
-        val threatNext = nextOpponentCount <= 2
-        val threatAny = minOpponentCount <= 2
+        // کارت‌های کنترلی و زنجیره نوبت اضافه (در بازی دونفره آس، ۱۰ و ۸ همگی نوبت اضافه می‌دهند)
+        // در حالت حرفه‌ای فقط زمانی پاداش نوبت اضافه بالا می‌رود که هم‌خال واقعی در دست باقی مانده باشد
+        // تا روی نوبت جایزه مجبور به کشیدن کارت نشویم.
         when (card.rank) {
             PlayingRank.EIGHT -> {
-                if (config.enableEightExtraTurn && remaining.any { it.card.suit == card.suit || it.card.rank == PlayingRank.EIGHT }) {
-                    score += if (isHard) 72 else 34
+                if (config.enableEightExtraTurn && hasSameSuitFollowUp) {
+                    score += if (isHard) 85 else 34
                 } else if (isHard && config.enableEightExtraTurn) {
-                    score += 20
-                }
-            }
-            PlayingRank.SEVEN -> {
-                score += if (threatNext) {
-                    if (isHard) 68 else 38
-                } else if (isHard) {
-                    if (handEntries.size <= 3) 40 else 22
-                } else {
-                    16
+                    score += 18
                 }
             }
             PlayingRank.ACE -> {
-                score += if (threatNext) {
-                    if (isHard) 58 else 34
+                score += if (isHard && isTwoPlayer && hasSameSuitFollowUp) {
+                    95
+                } else if (threatNext) {
+                    if (isHard) 64 else 34
                 } else if (isHard) {
                     24
                 } else {
                     14
                 }
             }
+            PlayingRank.TEN -> {
+                score += if (isHard && isTwoPlayer && hasSameSuitFollowUp) {
+                    90
+                } else if (threatNext) {
+                    if (isHard) 48 else 22
+                } else if (isHard) {
+                    18
+                } else {
+                    8
+                }
+            }
+            PlayingRank.SEVEN -> {
+                score += if (threatNext) {
+                    if (isHard) 72 else 38
+                } else if (isHard) {
+                    if (handEntries.size <= 3) 44 else 22
+                } else {
+                    16
+                }
+            }
             PlayingRank.TWO -> {
                 if (config.enableTwoTargetPenalty) {
                     score += if (threatAny) {
-                        if (isHard) 56 else 30
+                        if (isHard) 60 else 30
                     } else if (isHard) {
                         22
                     } else {
                         12
                     }
-                }
-            }
-            PlayingRank.TEN -> {
-                score += if (threatNext) {
-                    if (isHard) 36 else 22
-                } else if (isHard) {
-                    16
-                } else {
-                    8
                 }
             }
             else -> Unit

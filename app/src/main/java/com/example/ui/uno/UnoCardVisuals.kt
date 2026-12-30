@@ -32,12 +32,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import androidx.compose.material3.Button
@@ -332,7 +336,7 @@ internal fun MattelUnoCardFace(
                         shape = CircleShape,
                         color = CardSelectionEmerald,
                         border = BorderStroke(1.5.dp, Color.White),
-                        shadowElevation = 2.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .align(if (oppositeSideCard != null) Alignment.BottomStart else Alignment.TopEnd)
                             .padding(3.dp)
@@ -535,21 +539,28 @@ internal fun MattelUnoCardFace(
         }
     }
 
+    val glowActive = (isPlayable || isSelected) && !isDimmed
+    val glowColor = if (isSelected) CardSelectionGold else UnoPalette.BrassBright
+    val scaleBoost = if (isSelected) 1.03f else 1f
     if (onClick != null) {
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(cornerRadius),
             color = outerWhiteFrame,
             border = outerBorder,
-            shadowElevation = when {
-                isSelected -> 10.dp
-                isPlayable -> 6.dp
-                isDimmed -> 1.dp
-                else -> 2.dp
-            },
+            shadowElevation = 0.dp,
             modifier = modifier
                 .semantics { contentDescription = a11yDescription }
                 .offset(y = liftOffset)
+                .graphicsLayer {
+                    scaleX = scaleBoost
+                    scaleY = scaleBoost
+                }
+                .arenaPlayableGlow(
+                    active = glowActive,
+                    cornerRadius = cornerRadius,
+                    glowColor = glowColor
+                )
                 .size(width = cardWidth, height = cardHeight)
         ) {
             cardContent()
@@ -559,9 +570,14 @@ internal fun MattelUnoCardFace(
             shape = RoundedCornerShape(cornerRadius),
             color = outerWhiteFrame,
             border = outerBorder,
-            shadowElevation = if (isDimmed) 1.dp else 4.dp,
+            shadowElevation = 0.dp,
             modifier = modifier
                 .semantics { contentDescription = a11yDescription }
+                .arenaPlayableGlow(
+                    active = glowActive,
+                    cornerRadius = cornerRadius,
+                    glowColor = glowColor
+                )
                 .size(width = cardWidth, height = cardHeight)
         ) {
             cardContent()
@@ -625,7 +641,7 @@ internal fun MattelUnoCardBack(
                 shape = RoundedCornerShape(cornerRadius),
                 color = outerWhiteFrame.copy(alpha = if (layer == 2) 0.78f else 0.90f),
                 border = BorderStroke(0.8.dp, Color(0xFF282B36)),
-                shadowElevation = 2.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .size(width = cardWidth, height = cardHeight)
                     .offset(x = (layer * 3).dp, y = (layer * 2.5f).dp)
@@ -640,6 +656,8 @@ internal fun MattelUnoCardBack(
             }
         }
 
+        val useArenaBackArt = globalBackTheme == GlobalCardBackTheme.CLASSIC_PERSIAN && !isDarkFlipSide
+
         Surface(
             onClick = onClick,
             enabled = enabled,
@@ -649,43 +667,58 @@ internal fun MattelUnoCardBack(
                 width = if (enabled) 1.6.dp else 1.dp,
                 color = if (enabled) ovalBorder else Color(0xFF282B36)
             ),
-            shadowElevation = if (enabled) 8.dp else 3.dp,
-            modifier = modifier.size(width = cardWidth, height = cardHeight)
+            shadowElevation = 0.dp,
+            modifier = modifier
+                .arenaPlayableGlow(
+                    active = enabled && (pendingDrawCount > 0 || pendingSkipPassActive),
+                    cornerRadius = cornerRadius,
+                    glowColor = UnoPalette.PenaltyRed
+                )
+                .size(width = cardWidth, height = cardHeight)
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(outerWhiteFrame)
-                        .padding(whiteMargin)
+                        .padding(if (useArenaBackArt) 1.5.dp else whiteMargin)
                         .clip(RoundedCornerShape(innerCornerRadius))
                 ) {
-                    UnoCardBackCanvas(
-                        backBg = backBg,
-                        ovalBg = ovalBg,
-                        ovalBorder = ovalBorder,
-                        isDarkFlipSide = isDarkFlipSide,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    if (useArenaBackArt) {
+                        Image(
+                            painter = painterResource(id = R.drawable.card_back_uno_arena),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        UnoCardBackCanvas(
+                            backBg = backBg,
+                            ovalBg = ovalBg,
+                            ovalBorder = ovalBorder,
+                            isDarkFlipSide = isDarkFlipSide,
+                            modifier = Modifier.fillMaxSize()
+                        )
 
-                    Text(
-                        text = if (isDarkFlipSide) "FLIP" else "UNO",
-                        style = TextStyle(
-                            fontSize = if (cardHeight < 104.dp) 13.sp else 18.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp,
-                            color = if (isDarkFlipSide) UnoCardOnColor else UnoYellowVivid,
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.65f),
-                                offset = Offset(1.5f, 1.8f),
-                                blurRadius = 2.4f
-                            )
-                        ),
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset(y = (-cardHeight * 0.02f))
-                            .rotate(-22f)
-                    )
+                        Text(
+                            text = if (isDarkFlipSide) "FLIP" else "UNO",
+                            style = TextStyle(
+                                fontSize = if (cardHeight < 104.dp) 13.sp else 18.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.sp,
+                                color = if (isDarkFlipSide) UnoCardOnColor else UnoYellowVivid,
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    offset = Offset(1.5f, 1.8f),
+                                    blurRadius = 2.4f
+                                )
+                            ),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .offset(y = (-cardHeight * 0.02f))
+                                .rotate(-22f)
+                        )
+                    }
 
                     if (pendingDrawCount <= 0 && pendingSkipPassActive) {
                         Surface(
@@ -706,22 +739,28 @@ internal fun MattelUnoCardBack(
                     }
 
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Text(
-                            text = if (pendingDrawCount > 0 || pendingSkipPassActive) {
-                                "پذیرش جریمه"
-                            } else {
-                                "${PersianDigits.format(remainingSlots)} کارت"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = if (cardHeight < 96.dp) 8.5.sp else 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = UnoCardIvoryRim,
-                            maxLines = 1,
-                            softWrap = false,
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (useArenaBackArt) UnoPalette.ObsidianPlaque.copy(alpha = 0.86f) else Color.Transparent,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 4.dp)
-                        )
+                                .padding(bottom = 3.dp)
+                        ) {
+                            Text(
+                                text = if (pendingDrawCount > 0 || pendingSkipPassActive) {
+                                    "پذیرش جریمه"
+                                } else {
+                                    "${PersianDigits.format(remainingSlots)} کارت"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = if (cardHeight < 96.dp) 8.sp else 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = UnoCardIvoryRim,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -732,7 +771,7 @@ internal fun MattelUnoCardBack(
                 shape = CircleShape,
                 color = UnoPenaltyCrimson,
                 border = BorderStroke(1.5.dp, UnoPalette.BrassBright),
-                shadowElevation = 5.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(2.dp)
@@ -824,7 +863,7 @@ internal fun UnoWildColorPickerCard(
         shape = RoundedCornerShape(if (compact || landscape) 22.dp else 26.dp),
         color = UnoPalette.WalnutCard,
         border = BorderStroke(width = 1.8.dp, brush = unoBrassBorderBrush()),
-        shadowElevation = 18.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = cardWidthMax)
@@ -936,21 +975,22 @@ internal fun UnoWildColorPickerCard(
                     }
                 }
 
-                // مرکز طلایی چرخ رنگ
+                // مرکز طلایی چرخ رنگ با منشور وحشی (`ic_uno_wild_prism.webp`)
                 Surface(
                     shape = CircleShape,
                     color = UnoPalette.WalnutCardInner,
                     border = BorderStroke(2.dp, UnoPalette.BrassBright),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .size(hubSize)
                         .graphicsLayer { rotationZ = hubSpin.value }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        UnoColorBlindShapeGlyph(
-                            color = UnoCardColor.WILD,
-                            tint = UnoPalette.BrassBright,
-                            sizeDp = if (landscape) 18.dp else if (compact) 21.dp else 24.dp
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_uno_wild_prism),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (landscape) 26.dp else if (compact) 30.dp else 36.dp)
                         )
                     }
                 }
@@ -983,7 +1023,7 @@ private fun UnoColorWheelQuadrant(
         shape = cornerShape,
         color = Color.Transparent,
         border = BorderStroke(1.3.dp, UnoPalette.BrassBright.copy(alpha = 0.78f)),
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .clip(cornerShape)
             .clickable(onClick = onClick)
@@ -1212,8 +1252,8 @@ internal fun UnoWildDrawFourChallengeDialog(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = UnoPalette.WalnutCard,
-            tonalElevation = 8.dp,
-            shadowElevation = 14.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             border = BorderStroke(1.8.dp, unoBrassBorderBrush()),
             modifier = Modifier
                 .fillMaxWidth()

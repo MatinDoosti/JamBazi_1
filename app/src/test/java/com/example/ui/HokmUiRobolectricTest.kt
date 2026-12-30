@@ -978,4 +978,36 @@ class HokmUiRobolectricTest {
         composeRule.onNodeWithTag("hokm_return_home_button").assertIsDisplayed().performClick()
         assertTrue(leaveClicked)
     }
+
+    @Test
+    fun phase105_soloPresetsAndCardRoomAssetsWorkCleanly() {
+        assertTrue(com.example.ui.carddeck.PlayingCardAssetCatalog.emeraldFeltBgDrawableRes != 0)
+        assertTrue(com.example.ui.carddeck.PlayingCardAssetCatalog.persianRoyalBackDrawableRes != 0)
+        assertTrue(com.example.ui.carddeck.PlayingCardAssetCatalog.hakemCrownDrawableRes != 0)
+        assertTrue(com.example.ui.carddeck.PlayingCardAssetCatalog.soorBurstDrawableRes != 0)
+        PlayingSuit.entries.forEach { suit ->
+            assertTrue(com.example.ui.carddeck.PlayingCardAssetCatalog.suitEmblemDrawableRes(suit) != 0)
+        }
+
+        var startedBots: Int? = null
+        var startedConfig: HokmConfig? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SoloHokmSetupDialog(
+                        onStartSoloMatch = { bots, cfg ->
+                            startedBots = bots
+                            startedConfig = cfg
+                        },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("solo_hokm_preset_quick_3").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("solo_hokm_start_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals(3, startedBots)
+        assertEquals(3, startedConfig?.targetMatchPoints)
+    }
 }

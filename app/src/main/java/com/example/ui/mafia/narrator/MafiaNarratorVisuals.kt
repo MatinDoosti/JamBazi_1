@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,11 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.mafia.narrator.MafiaNarratorState
 import com.example.game.mafia.narrator.NarratorFaction
@@ -110,6 +114,27 @@ internal fun phaseAccentColor(phase: NarratorPhase): Color = when (phase) {
     NarratorPhase.MATCH_FINISHED -> MafiaNarratorPalette.EmeraldAccent
 }
 
+internal fun narratorPhaseDrawableRes(phase: NarratorPhase): Int? = when (phase) {
+    NarratorPhase.NIGHT_MAFIA,
+    NarratorPhase.NIGHT_DOCTOR,
+    NarratorPhase.NIGHT_DETECTIVE,
+    NarratorPhase.NIGHT_SNIPER -> R.drawable.ic_noir_night_moon
+    NarratorPhase.MORNING_REPORT,
+    NarratorPhase.DAY_DISCUSSION -> R.drawable.ic_noir_day_sun
+    NarratorPhase.DAY_VOTING -> R.drawable.ic_noir_vote_gavel
+    NarratorPhase.ROLE_DISTRIBUTION -> R.drawable.ic_noir_sealed_envelope
+    NarratorPhase.MATCH_FINISHED -> null
+}
+
+internal fun narratorRoleDrawableRes(role: NarratorRole): Int? = when (role) {
+    NarratorRole.GODFATHER,
+    NarratorRole.MAFIA -> R.drawable.ic_mafia_role_godfather
+    NarratorRole.DOCTOR -> R.drawable.ic_mafia_role_doctor
+    NarratorRole.DETECTIVE -> R.drawable.ic_mafia_role_detective
+    NarratorRole.SNIPER -> R.drawable.ic_noir_vote_gavel
+    NarratorRole.CITIZEN -> R.drawable.ic_mafia_role_citizen
+}
+
 /**
  * سربرگ فاز با استایل Noir-Crimson شامل شماره دور، شمارنده زنده‌های دو جناح و عنوان فاز.
  */
@@ -143,15 +168,28 @@ internal fun MafiaNarratorPhaseHeader(
                     color = accent.copy(alpha = 0.18f),
                     border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
                 ) {
-                    Text(
-                        text = state.phase.titleFa,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        narratorPhaseDrawableRes(state.phase)?.let { crest ->
+                            Image(
+                                painter = painterResource(id = crest),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Text(
+                            text = state.phase.titleFa,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Surface(
                     shape = CircleShape,
@@ -244,15 +282,28 @@ internal fun MafiaNarratorRoleChip(
         border = BorderStroke(1.dp, factionAccentColor(role.faction).copy(alpha = 0.55f)),
         modifier = modifier
     ) {
-        Text(
-            text = role.titleFa,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = factionOnContainerColor(role.faction),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            narratorRoleDrawableRes(role)?.let { crest ->
+                Image(
+                    painter = painterResource(id = crest),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Text(
+                text = role.titleFa,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = factionOnContainerColor(role.faction),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

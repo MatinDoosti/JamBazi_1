@@ -1,9 +1,11 @@
 package com.example.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -84,6 +86,112 @@ class UnoUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun phase106_allArenaDrawableAssetsResolveAndDecode() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val drawables = listOf(
+            com.example.R.drawable.bg_uno_arena_table,
+            com.example.R.drawable.card_back_uno_arena,
+            com.example.R.drawable.ic_uno_reverse_ring,
+            com.example.R.drawable.ic_uno_skip_shield,
+            com.example.R.drawable.ic_uno_wild_prism,
+            com.example.R.drawable.ic_uno_penalty_burst,
+            com.example.R.drawable.ic_uno_callout_megaphone
+        )
+        drawables.forEach { resId ->
+            assertTrue("Expected valid drawable id", resId != 0)
+            val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, resId)
+            assertTrue("Expected decoded bitmap for $resId", bmp != null && bmp.width > 0 && bmp.height > 0)
+        }
+    }
+
+    @Test
+    fun phase106_unoIranianPresetsApplyExpectedConfigAndSummaryChips() {
+        var saved: UnoConfig? = null
+        composeRule.setContent {
+            JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                com.example.ui.uno.UnoSettingsSheet(
+                    initialConfig = UnoConfig(mode = UnoMode.CLASSIC, targetWinScore = 250),
+                    playerCountForValidation = 4,
+                    onSave = { saved = it },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("uno_settings_list")
+            .performScrollToNode(hasTestTag("uno_iranian_presets_card"))
+        composeRule.onNodeWithTag("uno_preset_party_hot").performClick()
+        composeRule.onNodeWithTag("uno_settings_list")
+            .performScrollToNode(hasTestTag("uno_settings_save_button"))
+        composeRule.onNodeWithTag("uno_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        val result = saved!!
+        assertEquals(UnoMode.PARTY_STACKING, result.mode)
+        assertTrue(result.allowStackPlus2)
+        assertTrue(result.allowStackPlus4OnPlus2)
+        assertTrue(result.allowStackSkip)
+        assertTrue(result.enableSevenZeroRule)
+
+        val chips = com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = UnoConstants.GAME_ID,
+            rawEntries = result.toRawConfigMap()
+        )
+        assertTrue("Expected stacking chip in $chips", chips.contains("انباشت"))
+        assertTrue("Expected 7-0 chip in $chips", chips.contains("۷-۰"))
+    }
+
+    @Test
+    fun phase106_unoGameplayRendersCleanlyOnCompactPortraitAndLandscape() {
+        val snap = buildUnoMatchSnapshot(
+            localPlayerId = PlayerId("p1"),
+            phase = UnoPhase.PLAYING,
+            localHand = listOf(
+                UnoLocalCardEntry(DeckSlotRef(1, 0), UnoCard(UnoCardColor.RED, UnoCardValue.FIVE), ByteArray(16) { 1 }),
+                UnoLocalCardEntry(DeckSlotRef(1, 1), UnoCard(UnoCardColor.BLUE, UnoCardValue.REVERSE), ByteArray(16) { 2 })
+            )
+        )
+        val portraitMode = mutableStateOf(true)
+        composeRule.setContent {
+            JamBaziTheme(themeMode = AppThemeMode.DARK) {
+                val mod = if (portraitMode.value) {
+                    androidx.compose.ui.Modifier.size(320.dp, 470.dp)
+                } else {
+                    androidx.compose.ui.Modifier.size(844.dp, 390.dp)
+                }
+                androidx.compose.foundation.layout.Box(modifier = mod) {
+                    UnoGameplayScreen(
+                        snapshot = snap,
+                        unoState = snap.activeUnoState!!,
+                        errorFa = null,
+                        onChooseOpeningWildColor = {},
+                        onPlayCard = { _, _, _ -> },
+                        onDrawCard = {},
+                        onPlayDrawnCard = { _, _ -> },
+                        onPassAfterDraw = {},
+                        onAcceptPenalty = {},
+                        onCallUno = {},
+                        onCatchForgotUno = {},
+                        onChallengeWildDrawFour = {},
+                        onDeclineWildDrawFourChallenge = {},
+                        onChooseColorRouletteColor = {},
+                        onProposeEarlyTermination = {},
+                        onCastEarlyTerminationVote = {},
+                        onRequestLeaveRoom = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_discard_pile_card").assertIsDisplayed()
+
+        composeRule.runOnIdle { portraitMode.value = false }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("uno_gameplay_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("uno_discard_pile_card").assertIsDisplayed()
+    }
 
     @Test
     fun homeScreen_displaysAllFiveGames_andNavigatesToUnoDetailAndCreateRoom() {

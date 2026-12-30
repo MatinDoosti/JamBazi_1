@@ -524,6 +524,34 @@ class SpyUiRobolectricTest {
         assertEquals(1, leaveClicks)
     }
 
+    @Test
+    fun phase107_spySettingsSheetIranianPresetsApplyBlackSpyConfig() {
+        var saved: SpyConfig? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                com.example.ui.spy.SpySettingsSheet(
+                    initialConfig = SpyConfig(),
+                    playerCountForValidation = 6,
+                    onSave = { saved = it },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("spy_settings_list")
+            .performScrollToNode(hasTestTag("spy_preset_black"))
+        composeRule.onNodeWithTag("spy_preset_black").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("spy_settings_list")
+            .performScrollToNode(hasTestTag("spy_settings_save_button"))
+        composeRule.onNodeWithTag("spy_settings_save_button").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(com.example.game.spy.SpyVariantMode.BLACK_SPY, saved?.resolvedVariantMode)
+        assertEquals(true, saved?.enableSheriff)
+        assertEquals(true, saved?.enableJoker)
+        assertEquals(true, saved?.enableSpyHint)
+    }
+
     private fun buildLobbySnapshot(
         selectedGameId: String,
         playerCount: Int

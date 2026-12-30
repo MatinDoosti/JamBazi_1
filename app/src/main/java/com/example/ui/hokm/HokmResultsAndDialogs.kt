@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -73,6 +72,7 @@ import com.example.governance.EarlyTerminationVoteState
 import com.example.governance.PlayerId
 import com.example.governance.RoomGovernanceMode
 import com.example.session.LiveSessionUiSnapshot
+import com.example.ui.chaharbarg.CardRoomSoorStarburstEmblem
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.ConfettiCannonOverlay
@@ -117,6 +117,13 @@ fun HokmResultsScreen(
         room.humanHostPlayerId == snapshot.localPlayerId
     val canControlMatch = room.mode != RoomGovernanceMode.PLAYER_HOST || isHumanHost
     val lastHand = hokmState.completedHands.lastOrNull()
+    val isKotResult = lastHand != null && (lastHand.isKot || lastHand.isHakemKot)
+    LaunchedEffect(isKotResult, hokmState.handIndex) {
+        if (isKotResult && !isMatchFinished) {
+            GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+            haptics.accentPulse()
+        }
+    }
 
     val brassBorder = Brush.linearGradient(
         listOf(HokmPalette.BrassBright, HokmPalette.BrassMid, HokmPalette.BrassDeep, HokmPalette.BrassMid)
@@ -235,7 +242,7 @@ fun HokmResultsScreen(
                                 shape = RoundedCornerShape(if (isCompact) 18.dp else 22.dp),
                                 color = HokmPalette.WalnutCard,
                                 border = BorderStroke(width = 2.dp, brush = brassBorder),
-                                shadowElevation = 16.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -321,11 +328,9 @@ fun HokmResultsScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.AutoAwesome,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(14.dp),
-                                                    tint = if (lastHand.isHakemKot) SaffronGoldInkFallback else PlayingCardIvoryFace
+                                                CardRoomSoorStarburstEmblem(
+                                                    size = if (isCompact) 22.dp else 26.dp,
+                                                    contentDescription = if (lastHand.isHakemKot) "نشان حاکم‌کُت" else "نشان کُت"
                                                 )
                                                 Text(
                                                     text = if (lastHand.isHakemKot) {

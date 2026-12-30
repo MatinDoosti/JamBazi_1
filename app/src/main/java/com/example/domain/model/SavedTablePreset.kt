@@ -205,6 +205,12 @@ object SavedTableSummaryBuilder {
                 val cfg = UnoConfig.fromRawConfigMap(clean).getOrElse { UnoConfig() }
                 chips += cfg.mode.titleFa
                 chips += if (cfg.targetWinScore == 0) "تک‌دستی" else "هدف ${PersianDigits.format(cfg.targetWinScore)}"
+                if (cfg.effectiveStackPlus2 || cfg.effectiveStackPlus4OnPlus4) chips += "انباشت"
+                if (cfg.effectiveSevenZeroRule) {
+                    chips += "۷-۰"
+                } else if (cfg.effectiveAllowWildDrawFourChallenge) {
+                    chips += "چالش +۴"
+                }
                 if (cfg.turnTimerSeconds > 0) chips += "${PersianDigits.format(cfg.turnTimerSeconds)}ث"
             }
             HokmConstants.GAME_ID -> {
@@ -217,6 +223,8 @@ object SavedTableSummaryBuilder {
                 val cfg = HaftKhabisConfig.fromRawConfigMap(clean).getOrElse { HaftKhabisConfig() }
                 chips += cfg.mode.titleFa
                 chips += if (cfg.penaltyLimit == 0) "تک‌دستی" else "سقف ${PersianDigits.format(cfg.penaltyLimit)}"
+                if (cfg.enableStackingSevens) chips += "انباشت ۷"
+                if (cfg.enableEightExtraTurn) chips += "نوبت اضافه ۸"
                 if (cfg.turnTimerSeconds > 0) chips += "${PersianDigits.format(cfg.turnTimerSeconds)}ث"
             }
             ChaharBargConstants.GAME_ID -> {
@@ -286,11 +294,18 @@ object SavedTableSummaryBuilder {
                 chips += cfg.resolvedVariantMode.titleFa
                 chips += "${PersianDigits.format(cfg.spyCount)} جاسوس"
                 chips += "${PersianDigits.format(cfg.totalRounds)} راند"
+                val mins = (cfg.roundDurationSeconds / 60).coerceAtLeast(1)
+                chips += "${PersianDigits.format(mins)} دقیقه"
             }
             MafiaConstants.GAME_ID -> {
                 val cfg = MafiaConfig.fromRawConfigMap(clean).getOrElse { MafiaConfig() }
                 chips += "گفتگو ${PersianDigits.format(cfg.dayDiscussionSeconds)}ث"
-                chips += if (cfg.enableSniper) "تک‌تیرانداز فعال" else "کلاسیک"
+                chips += if (cfg.enableSniper) "با اسنایپر" else "کلاسیک"
+                if (!cfg.revealEliminatedRole) {
+                    chips += "نقش مخفی"
+                } else if (cfg.enableDefensePhase) {
+                    chips += "دفاعیه فعال"
+                }
             }
             CodenamesConstants.GAME_ID -> {
                 val cfg = CodenamesConfig.fromRawConfigMap(clean).getOrElse { CodenamesConfig() }

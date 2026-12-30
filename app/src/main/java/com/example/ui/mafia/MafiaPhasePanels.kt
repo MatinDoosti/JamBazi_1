@@ -3,6 +3,7 @@ package com.example.ui.mafia
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -63,12 +64,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.mafia.MafiaMatchState
 import com.example.game.mafia.MafiaNightActionType
@@ -86,6 +90,7 @@ internal data class MafiaRoleVisual(
     val icon: ImageVector,
     val accent: Color,
     val teamBg: Color,
+    val crestDrawableRes: Int? = null,
 )
 
 internal fun mafiaRoleVisual(role: MafiaRole?): MafiaRoleVisual = when (role) {
@@ -93,36 +98,43 @@ internal fun mafiaRoleVisual(role: MafiaRole?): MafiaRoleVisual = when (role) {
         icon = Icons.Rounded.GppMaybe,
         accent = Color(0xFFE05263),
         teamBg = Color(0x459E1C31),
+        crestDrawableRes = R.drawable.ic_mafia_role_godfather,
     )
     MafiaRole.MAFIA -> MafiaRoleVisual(
         icon = Icons.Rounded.Dangerous,
         accent = Color(0xFFEA6E6E),
         teamBg = Color(0x3D8F2525),
+        crestDrawableRes = R.drawable.ic_mafia_role_godfather,
     )
     MafiaRole.DOCTOR -> MafiaRoleVisual(
         icon = Icons.Rounded.MedicalServices,
         accent = Color(0xFF4CC99B),
         teamBg = Color(0x381D7A58),
+        crestDrawableRes = R.drawable.ic_mafia_role_doctor,
     )
     MafiaRole.DETECTIVE -> MafiaRoleVisual(
         icon = Icons.Rounded.Search,
         accent = Color(0xFF6BA6FF),
         teamBg = Color(0x382054A8),
+        crestDrawableRes = R.drawable.ic_mafia_role_detective,
     )
     MafiaRole.SNIPER -> MafiaRoleVisual(
         icon = Icons.Rounded.TrackChanges,
         accent = Color(0xFFF2B652),
         teamBg = Color(0x38996A1E),
+        crestDrawableRes = R.drawable.ic_noir_vote_gavel,
     )
     MafiaRole.CITIZEN -> MafiaRoleVisual(
         icon = Icons.Rounded.Shield,
         accent = Color(0xFF8CC4D6),
         teamBg = Color(0x382B5D70),
+        crestDrawableRes = R.drawable.ic_mafia_role_citizen,
     )
     null -> MafiaRoleVisual(
         icon = Icons.Rounded.Person,
         accent = MafiaNoirPalette.BrassMid,
         teamBg = Color(0x2CD4A657),
+        crestDrawableRes = null,
     )
 }
 
@@ -152,18 +164,28 @@ internal fun MafiaRoleSecretBody(
 
     Box(
         modifier = Modifier
-            .size(58.dp)
+            .size(72.dp)
             .clip(CircleShape)
             .background(visual.teamBg)
-            .border(1.6.dp, visual.accent, CircleShape),
+            .border(1.8.dp, visual.accent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = visual.icon,
-            contentDescription = role?.titleFa ?: "نقش نامشخص",
-            tint = visual.accent,
-            modifier = Modifier.size(30.dp),
-        )
+        val crest = visual.crestDrawableRes
+        if (crest != null) {
+            Image(
+                painter = painterResource(id = crest),
+                contentDescription = role?.titleFa ?: "نقش نامشخص",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(56.dp),
+            )
+        } else {
+            Icon(
+                imageVector = visual.icon,
+                contentDescription = role?.titleFa ?: "نقش نامشخص",
+                tint = visual.accent,
+                modifier = Modifier.size(34.dp),
+            )
+        }
     }
     Text(
         text = role?.titleFa ?: "در حال دریافت نقش...",
@@ -427,6 +449,7 @@ internal fun MafiaDayDiscussionPanel(
             icon = Icons.Rounded.WbSunny,
             accent = Color(0xFFF2B652),
             compact = compact,
+            drawableRes = R.drawable.ic_noir_day_sun,
         )
 
         if (!compact) {
@@ -524,6 +547,7 @@ internal fun MafiaDayVotingPanel(
             icon = Icons.Rounded.HowToVote,
             accent = MafiaNoirPalette.CrimsonBright,
             compact = compact,
+            drawableRes = R.drawable.ic_noir_vote_gavel,
         )
 
         if (!compact) {
@@ -658,6 +682,7 @@ internal fun MafiaDefensePanel(
             icon = Icons.Rounded.RecordVoiceOver,
             accent = Color(0xFFF0A83C),
             compact = compact,
+            drawableRes = R.drawable.ic_noir_vote_gavel,
         )
 
         if (!compact) {
@@ -724,6 +749,7 @@ internal fun MafiaEliminationVotePanel(
             icon = Icons.Rounded.Gavel,
             accent = MafiaNoirPalette.CrimsonBright,
             compact = compact,
+            drawableRes = R.drawable.ic_noir_vote_gavel,
         )
 
         if (!compact) {
@@ -827,6 +853,7 @@ internal fun MafiaNightActionsPanel(
             icon = Icons.Rounded.NightsStay,
             accent = Color(0xFF9AB8FF),
             compact = compact,
+            drawableRes = R.drawable.ic_noir_night_moon,
         )
 
         if (!compact) {
@@ -1165,6 +1192,7 @@ internal fun MafiaMorningReportPanel(
             icon = Icons.Rounded.WbSunny,
             accent = if (isQuiet) MafiaNoirPalette.EmeraldBright else MafiaNoirPalette.CrimsonBright,
             compact = compact,
+            drawableRes = R.drawable.ic_noir_day_sun,
         )
 
         if (!compact) {
@@ -1297,7 +1325,6 @@ internal fun MafiaFinishedResultsPanel(
             shape = RoundedCornerShape(if (compact) 18.dp else 22.dp),
             color = MafiaNoirPalette.WalnutCard,
             border = BorderStroke(1.6.dp, brassBrush),
-            shadowElevation = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("mafia_victory_header"),
@@ -1514,12 +1541,22 @@ internal fun MafiaFinishedResultsPanel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                             ) {
-                                Icon(
-                                    imageVector = visual.icon,
-                                    contentDescription = null,
-                                    tint = visual.accent,
-                                    modifier = Modifier.size(if (compact) 19.dp else 22.dp),
-                                )
+                                val crest = visual.crestDrawableRes
+                                if (crest != null) {
+                                    Image(
+                                        painter = painterResource(id = crest),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(if (compact) 24.dp else 28.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = visual.icon,
+                                        contentDescription = null,
+                                        tint = visual.accent,
+                                        modifier = Modifier.size(if (compact) 19.dp else 22.dp),
+                                    )
+                                }
                                 Column {
                                     Text(
                                         text = mafiaDisplayName(mafiaState, playerId),
@@ -1598,7 +1635,6 @@ internal fun MafiaGlassCard(
         } else {
             BorderStroke(1.dp, MafiaNoirPalette.BrassMid.copy(alpha = 0.34f))
         },
-        shadowElevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
@@ -1616,6 +1652,7 @@ private fun MafiaRoundBadge(
     icon: ImageVector,
     accent: Color,
     compact: Boolean = false,
+    drawableRes: Int? = null,
 ) {
     Surface(
         shape = CircleShape,
@@ -1631,12 +1668,21 @@ private fun MafiaRoundBadge(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(if (compact) 14.dp else 17.dp),
-            )
+            if (drawableRes != null) {
+                Image(
+                    painter = painterResource(id = drawableRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(if (compact) 16.dp else 19.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(if (compact) 14.dp else 17.dp),
+                )
+            }
             Text(
                 text = text,
                 style = mafiaTightTextStyle(
@@ -1797,7 +1843,6 @@ private fun MafiaSelectableTargetRow(
                     shape = CircleShape,
                     color = MafiaNoirPalette.CrimsonAccent.copy(alpha = 0.85f),
                     border = BorderStroke(1.2.dp, MafiaNoirPalette.BrassBright),
-                    shadowElevation = 4.dp,
                 ) {
                     Text(
                         text = badgeText,

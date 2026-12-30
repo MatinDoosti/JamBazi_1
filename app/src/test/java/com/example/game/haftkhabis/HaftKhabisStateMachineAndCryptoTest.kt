@@ -697,4 +697,61 @@ class HaftKhabisStateMachineAndCryptoTest {
         assertEquals(p2, sm.finalStandings.single().playerId)
         assertEquals(1, sm.finalStandings.single().rank)
     }
+
+    @Test
+    fun phase106_hardBotWeightsWildSuitByPenaltyAndActions() {
+        val hand = listOf(
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 0), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.THREE), ByteArray(16) { 1 }),
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.FOUR), ByteArray(16) { 2 }),
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.KING), ByteArray(16) { 3 }),
+            HaftKhabisLocalCardEntry(DeckSlotRef(1, 3), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.SEVEN), ByteArray(16) { 4 })
+        )
+        val picked = HaftKhabisBotAi.chooseOpeningSuit(hand, com.example.domain.model.BotDifficulty.HARD)
+        assertEquals(PlayingSuit.SPADES, picked)
+    }
+
+    @Test
+    fun phase106_hardBotShedsJackAgainstOneCardOpponentAndSavesSevenEarly() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val jackEntry = HaftKhabisLocalCardEntry(DeckSlotRef(1, 0), StandardPlayingCard(PlayingSuit.SPADES, PlayingRank.JACK), ByteArray(16) { 1 })
+        val lowEntry = HaftKhabisLocalCardEntry(DeckSlotRef(1, 1), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.THREE), ByteArray(16) { 2 })
+        val sevenEntry = HaftKhabisLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.SEVEN), ByteArray(16) { 3 })
+        val extraHeart = HaftKhabisLocalCardEntry(DeckSlotRef(1, 3), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.FIVE), ByteArray(16) { 4 })
+        val extraClub = HaftKhabisLocalCardEntry(DeckSlotRef(1, 4), StandardPlayingCard(PlayingSuit.CLUBS, PlayingRank.SIX), ByteArray(16) { 5 })
+
+        val urgentState = HaftKhabisMatchState(
+            matchId = "hk-ai-urgent",
+            config = HaftKhabisConfig(mode = HaftKhabisMode.NEGATIVE_POINTS),
+            phase = HaftKhabisPhase.PLAYING,
+            seatOrder = listOf(p1, p2),
+            activePlayerIds = setOf(p1, p2),
+            currentTurnPlayerId = p1,
+            topDiscardCard = StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.FOUR),
+            activeSuit = PlayingSuit.HEARTS,
+            handCountsByPlayer = mapOf(p1 to 2, p2 to 1)
+        )
+        val urgentDecision = HaftKhabisBotAi.chooseNextMove(
+            state = urgentState,
+            botId = p1,
+            handEntries = listOf(jackEntry, lowEntry),
+            difficulty = com.example.domain.model.BotDifficulty.HARD
+        ) as HaftKhabisBotAi.BotDecision.PlayCard
+        assertEquals(PlayingRank.JACK, urgentDecision.entry.card.rank)
+
+        val finishComboState = urgentState.copy(
+            matchId = "hk-ai-combo",
+            handCountsByPlayer = mapOf(p1 to 2, p2 to 4)
+        )
+        val comboDecision = HaftKhabisBotAi.chooseNextMove(
+            state = finishComboState,
+            botId = p1,
+            handEntries = listOf(
+                jackEntry,
+                HaftKhabisLocalCardEntry(DeckSlotRef(1, 2), StandardPlayingCard(PlayingSuit.HEARTS, PlayingRank.ACE), ByteArray(16) { 3 })
+            ),
+            difficulty = com.example.domain.model.BotDifficulty.HARD
+        ) as HaftKhabisBotAi.BotDecision.PlayCard
+        assertEquals(PlayingRank.ACE, comboDecision.entry.card.rank)
+    }
 }

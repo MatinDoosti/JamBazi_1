@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,11 +60,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +94,7 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.carddeck.FannedCardsRow
+import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.carddeck.StandardPlayingCardFace
 import com.example.ui.carddeck.rotateOpponentsFromLocal
@@ -201,7 +206,7 @@ fun HokmDealingPendingScreen(
                             listOf(HokmPalette.BrassBright, HokmPalette.BrassMid, HokmPalette.BrassDeep)
                         )
                     ),
-                    shadowElevation = 14.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .padding(20.dp)
                         .widthIn(max = 380.dp)
@@ -340,7 +345,28 @@ fun HokmGameplayScreen(
     var activeTrickAnim by remember(hokmState.matchId, hokmState.handIndex) {
         mutableStateOf<HokmTrickAnimState?>(null)
     }
+    var trumpCeremonySuit by remember(hokmState.matchId, hokmState.handIndex) {
+        mutableStateOf<PlayingSuit?>(null)
+    }
     val trickAnimProgress = remember { Animatable(1f) }
+    val trumpCeremonyScale = remember { Animatable(1f) }
+
+    LaunchedEffect(trumpCeremonySuit, animationsEnabled, animationSpeed) {
+        val suit = trumpCeremonySuit ?: return@LaunchedEffect
+        if (animationsEnabled && !GamePacingConfig.instantForTests) {
+            trumpCeremonyScale.snapTo(0.82f)
+            trumpCeremonyScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            )
+            delay(animationSpeed.scaleDurationMs(1500).toLong())
+        } else {
+            trumpCeremonyScale.snapTo(1f)
+        }
+        if (trumpCeremonySuit == suit) {
+            trumpCeremonySuit = null
+        }
+    }
 
     LaunchedEffect(hokmState.turnCounter, hokmState.trumpSuit, hokmState.completedTricksCount, animationsEnabled, animationSpeed) {
         val prev = previousObservedState
@@ -352,7 +378,7 @@ fun HokmGameplayScreen(
         }
 
         if (prev.trumpSuit == null && hokmState.trumpSuit != null) {
-            GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP)
+            GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP, enabled = feedback?.soundEnabled != false)
             haptics.accentPulse()
             val hakemId = hokmState.hakemPlayerId
             val hakemName = if (hakemId == localId) {
@@ -363,6 +389,9 @@ fun HokmGameplayScreen(
                 } ?: "حاکم"
             }
             val suit = hokmState.trumpSuit
+            if (animationsEnabled && !GamePacingConfig.instantForTests) {
+                trumpCeremonySuit = suit
+            }
             lastTurnReportFa = "$hakemName حکم را ${suit.titleFa} (${suit.symbol}\uFE0E) انتخاب کرد"
         }
 
@@ -1351,6 +1380,51 @@ fun HokmGameplayScreen(
                             .zIndex(24f)
                     )
 
+                    trumpCeremonySuit?.let { declaredSuit ->
+                        val context = LocalContext.current
+                        val suitRes = remember(declaredSuit) { PlayingCardAssetCatalog.suitEmblemDrawableRes(declaredSuit) }
+                        val hasSuitRes = remember(context, suitRes) {
+                            runCatching { context.resources.getResourceName(suitRes) }.isSuccess
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = HokmPalette.WalnutCard.copy(alpha = 0.94f),
+                            border = BorderStroke(1.5.dp, HokmPalette.BrassBright),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .graphicsLayer {
+                                    scaleX = trumpCeremonyScale.value
+                                    scaleY = trumpCeremonyScale.value
+                                }
+                                .zIndex(26f)
+                                .testTag("hokm_trump_ceremony_badge")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                HokmHakemCrownBadge(compact = false, sizeOverride = 28.dp)
+                                if (hasSuitRes) {
+                                    Image(
+                                        painter = painterResource(id = suitRes),
+                                        contentDescription = declaredSuit.titleFa,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "حکم: ${declaredSuit.titleFa}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = HokmPalette.BrassBright,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
                     // پنجره انتخاب حکم روی قاب چوب گردو + لایه تیره (scrim) خواهر/برادر جداگانه در مرکز عرصه
                     // تا ۵ کارت اولیه بازیکن در پایین کاملاً دیده شوند
                     if (isLocalHakemChoosingTrump) {
@@ -1917,7 +1991,8 @@ private fun HokmTrickCenterArena(
                         .graphicsLayer {
                             alpha = cardAlpha
                             rotationZ = liveTiltDeg
-                            shadowElevation = (if (isFlyInCard || isWinningHighlight) 12f else 5f) * density.density
+                            scaleX = if (isFlyInCard || isWinningHighlight) 1.04f else 1f
+                            scaleY = if (isFlyInCard || isWinningHighlight) 1.04f else 1f
                         }
                         .testTag("hokm_trick_card_${played.playerId.value}")
                 )

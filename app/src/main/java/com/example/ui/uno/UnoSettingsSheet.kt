@@ -554,6 +554,112 @@ fun UnoSettingsSheet(
                     }
                 }
 
+                // ۵ب. چیدمان‌های محبوب ایرانی
+                item(key = "uno_iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("uno_iranian_presets_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Style,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "چیدمان‌های محبوب ایرانی",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val partyHotConfig = UnoConfig(
+                                    mode = UnoMode.PARTY_STACKING,
+                                    targetWinScore = 100,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    allowStackPlus2 = true,
+                                    allowStackPlus4OnPlus4 = true,
+                                    allowStackPlus4OnPlus2 = true,
+                                    allowStackSkip = true,
+                                    enableSevenZeroRule = true,
+                                    enforceUnoCallout = true,
+                                    allowWildDrawFourChallenge = true
+                                )
+                                val classicOfficialConfig = UnoConfig(
+                                    mode = UnoMode.CLASSIC,
+                                    targetWinScore = 250,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    allowStackPlus2 = false,
+                                    allowStackPlus4OnPlus4 = false,
+                                    allowStackPlus4OnPlus2 = false,
+                                    allowStackSkip = false,
+                                    enableSevenZeroRule = false,
+                                    enforceUnoCallout = true,
+                                    allowWildDrawFourChallenge = true
+                                )
+                                val noMercyConfig = UnoConfig(
+                                    mode = UnoMode.NO_MERCY,
+                                    targetWinScore = 0,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    allowStackPlus2 = true,
+                                    allowStackPlus4OnPlus4 = true,
+                                    allowStackPlus4OnPlus2 = true,
+                                    enableSevenZeroRule = true,
+                                    mercyHandLimit = 25,
+                                    enforceUnoCallout = true
+                                )
+                                val flipConfig = UnoConfig(
+                                    mode = UnoMode.FLIP,
+                                    targetWinScore = 250,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    enforceUnoCallout = true
+                                )
+                                listOf(
+                                    Triple("uno_preset_party_hot", "دورهمی پرهیجان (انباشت +۲/+۴ و ۷-۰)", partyHotConfig),
+                                    Triple("uno_preset_classic_official", "کلاسیک رسمی", classicOfficialConfig),
+                                    Triple("uno_preset_no_mercy", "بی‌رحم (No Mercy)", noMercyConfig),
+                                    Triple("uno_preset_flip", "اونو فلیپ (دورو)", flipConfig)
+                                ).forEach { (tag, label, preset) ->
+                                    val selected = config == preset
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { config = preset },
+                                        leadingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        label = { Text(label) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag(tag)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (validation is ConfigValidationResult.Invalid) {
                     item(key = "uno_validation_err") {
                         ErrorMessageCard(

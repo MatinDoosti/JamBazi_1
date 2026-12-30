@@ -131,6 +131,60 @@ fun HokmSettingsSheet(
                     }
                 }
 
+                item(key = "hokm_iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "حالت‌های آماده محبوب",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val presets = listOf(
+                                    Triple("classic_7", "حکم کلاسیک ۴ نفره (۷ دست)", HokmConfig(targetMatchPoints = 7, kotPoints = 2, hakemKotPoints = 3)),
+                                    Triple("quick_3", "حکم سریع (۳ دست)", HokmConfig(targetMatchPoints = 3, kotPoints = 2, hakemKotPoints = 3)),
+                                    Triple("quick_5", "حکم سریع (۵ دست)", HokmConfig(targetMatchPoints = 5, kotPoints = 2, hakemKotPoints = 3))
+                                )
+                                presets.forEach { (key, label, presetConfig) ->
+                                    val selected = config.targetMatchPoints == presetConfig.targetMatchPoints &&
+                                        config.kotPoints == presetConfig.kotPoints &&
+                                        config.hakemKotPoints == presetConfig.hakemKotPoints
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            config = config.copy(
+                                                targetMatchPoints = presetConfig.targetMatchPoints,
+                                                kotPoints = presetConfig.kotPoints,
+                                                hakemKotPoints = presetConfig.hakemKotPoints
+                                            )
+                                        },
+                                        leadingIcon = if (selected) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                        } else null,
+                                        label = { Text(label) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("hokm_preset_chip_$key")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item(key = "hokm_target_points_card") {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),

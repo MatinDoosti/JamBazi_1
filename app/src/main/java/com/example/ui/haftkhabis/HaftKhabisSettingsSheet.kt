@@ -352,6 +352,96 @@ fun HaftKhabisSettingsSheet(
                     )
                 }
 
+                item(key = "hk_iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hk_iranian_presets_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Style,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "چیدمان‌های محبوب ایرانی",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val classicPreset = HaftKhabisConfig(
+                                    mode = HaftKhabisMode.STANDARD_IRANIAN,
+                                    penaltyLimit = 100,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    enableStackingSevens = true,
+                                    enableEightExtraTurn = true,
+                                    enableTwoTargetPenalty = true,
+                                    enforceSingleCardCallout = true
+                                )
+                                val hotStackPreset = HaftKhabisConfig(
+                                    mode = HaftKhabisMode.NEGATIVE_POINTS,
+                                    penaltyLimit = 150,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    enableStackingSevens = true,
+                                    enableEightExtraTurn = true,
+                                    enableTwoTargetPenalty = true,
+                                    enforceSingleCardCallout = true
+                                )
+                                val quickSinglePreset = HaftKhabisConfig(
+                                    mode = HaftKhabisMode.STANDARD_IRANIAN,
+                                    penaltyLimit = 0,
+                                    turnTimerSeconds = config.turnTimerSeconds,
+                                    enableStackingSevens = true,
+                                    enableEightExtraTurn = true,
+                                    enableTwoTargetPenalty = false,
+                                    enforceSingleCardCallout = true
+                                )
+                                listOf(
+                                    Triple("hk_preset_classic", "هفت خبیث کلاسیک ایرانی", classicPreset),
+                                    Triple("hk_preset_hot_stack", "پرهیجان با انباشت ۷ و تک‌کارت", hotStackPreset),
+                                    Triple("hk_preset_quick_single", "سریع تک‌دستی", quickSinglePreset)
+                                ).forEach { (tag, label, preset) ->
+                                    val selected = config == preset
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { config = preset },
+                                        leadingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        label = { Text(label) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag(tag)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (validation is ConfigValidationResult.Invalid) {
                     item(key = "hk_validation_err") {
                         ErrorMessageCard(

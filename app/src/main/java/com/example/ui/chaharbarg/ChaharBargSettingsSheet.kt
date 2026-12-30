@@ -133,6 +133,72 @@ fun ChaharBargSettingsSheet(
                         }
                     }
                 }
+                item(key = "cb_iranian_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "حالت‌های آماده محبوب",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val presets = listOf(
+                                    Triple(
+                                        "classic_62",
+                                        "کلاسیک ۶۲ (قفل سور ۵۰)",
+                                        ChaharBargConfig.presetForMode(ChaharBargMode.CLASSIC_62).copy(targetWinScore = 62)
+                                    ),
+                                    Triple(
+                                        "competitive_104",
+                                        "رقابتی ۱۰۴",
+                                        ChaharBargConfig.presetForMode(ChaharBargMode.COMPETITIVE_104)
+                                    ),
+                                    Triple(
+                                        "open_face",
+                                        "روباز آموزشی",
+                                        ChaharBargConfig.presetForMode(ChaharBargMode.OPEN_FACE)
+                                    )
+                                )
+                                presets.forEach { (key, label, presetConfig) ->
+                                    val selected = config.mode == presetConfig.mode &&
+                                        config.targetWinScore == presetConfig.targetWinScore
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            config = presetConfig.copy(turnTimerSeconds = config.turnTimerSeconds)
+                                        },
+                                        leadingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        label = { Text(label) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("cb_preset_chip_$key")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 item(key = "cb_mode_card") {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),

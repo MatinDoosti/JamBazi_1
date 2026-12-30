@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.util.PersianDigits
 import com.example.game.chaharbarg.ChaharBargConfig
+import com.example.game.chaharbarg.ChaharBargMode
 
 /**
  * پنجره راه‌اندازی فوری بازی تک‌نفره چهاربرگ / پاسور با هوش مصنوعی (بدون نیاز به وای‌فای یا هات‌اسپات).
@@ -51,6 +53,7 @@ fun SoloChaharBargSetupDialog(
 ) {
     var botCount by remember { mutableIntStateOf(1) }
     var targetScore by remember { mutableIntStateOf(64) }
+    var selectedMode by remember { mutableStateOf(ChaharBargMode.CLASSIC_62) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -78,7 +81,7 @@ fun SoloChaharBargSetupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "بدون نیاز به وای‌فای، بلوتوث یا هات‌اسپات؛ بلافاصله با هوش مصنوعی بازی کنید.",
@@ -138,6 +141,50 @@ fun SoloChaharBargSetupDialog(
                         )
                     }
                 }
+
+                Text(
+                    text = "حالت‌های آماده محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SoloChaharBargOptionChip(
+                        label = "کلاسیک ۶۲\n(قفل سور ۵۰)",
+                        selected = selectedMode == ChaharBargMode.CLASSIC_62 && targetScore == 62,
+                        onClick = {
+                            selectedMode = ChaharBargMode.CLASSIC_62
+                            targetScore = 62
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("solo_cb_preset_classic_62")
+                    )
+                    SoloChaharBargOptionChip(
+                        label = "رقابتی\n۱۰۴",
+                        selected = selectedMode == ChaharBargMode.COMPETITIVE_104 && targetScore == 104,
+                        onClick = {
+                            selectedMode = ChaharBargMode.COMPETITIVE_104
+                            targetScore = 104
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("solo_cb_preset_competitive_104")
+                    )
+                    SoloChaharBargOptionChip(
+                        label = "روباز\nآموزشی",
+                        selected = selectedMode == ChaharBargMode.OPEN_FACE,
+                        onClick = {
+                            selectedMode = ChaharBargMode.OPEN_FACE
+                            targetScore = 64
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("solo_cb_preset_open_face")
+                    )
+                }
             }
         },
         confirmButton = {
@@ -145,7 +192,7 @@ fun SoloChaharBargSetupDialog(
                 onClick = {
                     onStartSoloMatch(
                         botCount,
-                        ChaharBargConfig(targetWinScore = targetScore)
+                        ChaharBargConfig.presetForMode(selectedMode).copy(targetWinScore = targetScore)
                     )
                 },
                 modifier = Modifier.testTag("solo_cb_start_button")

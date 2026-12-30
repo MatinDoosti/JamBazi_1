@@ -86,7 +86,7 @@ fun SoloHokmSetupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "بدون نیاز به وای‌فای، بلوتوث یا هات‌اسپات؛ بلافاصله با هوش مصنوعی حکم بازی کنید.",
@@ -139,6 +139,36 @@ fun SoloHokmSetupDialog(
                                 .testTag("solo_hokm_target_$value")
                         )
                     }
+                }
+
+                Text(
+                    text = "حالت‌های آماده محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SoloHokmOptionChip(
+                        label = "حکم کلاسیک ۴ نفره\n(۷ دست)",
+                        selected = botCount == 3 && targetMatchPoints == 7,
+                        onClick = {
+                            botCount = 3
+                            targetMatchPoints = 7
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("solo_hokm_preset_classic_7")
+                    )
+                    SoloHokmOptionChip(
+                        label = "حکم سریع\n(۳ دست)",
+                        selected = targetMatchPoints == 3,
+                        onClick = { targetMatchPoints = 3 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("solo_hokm_preset_quick_3")
+                    )
                 }
                 if (onSaveAsTable != null) {
                     TextButton(

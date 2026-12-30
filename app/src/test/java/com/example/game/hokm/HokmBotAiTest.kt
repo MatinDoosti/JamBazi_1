@@ -291,4 +291,162 @@ class HokmBotAiTest {
             )
         }
     }
+
+    @Test
+    fun chooseCard_hardRecognizesPromotedBossFromCompletedTricks() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val teams = mapOf(
+            p1 to HokmTeamId.TEAM_A,
+            p2 to HokmTeamId.TEAM_B,
+            p3 to HokmTeamId.TEAM_A,
+            p4 to HokmTeamId.TEAM_B
+        )
+        // Ace and King of Hearts already fell in completed tricks -> H_Q is now a guaranteed boss!
+        val priorTrick = HokmCompletedTrick(
+            trickNumber = 1,
+            cards = listOf(
+                HokmPlayedCard(p2, DeckSlotRef(1, 0), StandardPlayingCard.fromCode("H_A")),
+                HokmPlayedCard(p3, DeckSlotRef(1, 1), StandardPlayingCard.fromCode("H_K")),
+                HokmPlayedCard(p4, DeckSlotRef(1, 2), StandardPlayingCard.fromCode("H_4")),
+                HokmPlayedCard(p1, DeckSlotRef(1, 3), StandardPlayingCard.fromCode("H_2"))
+            ),
+            leadSuit = PlayingSuit.HEARTS,
+            winnerPlayerId = p2,
+            winningCard = StandardPlayingCard.fromCode("H_A"),
+            turnCounterAtCompletion = 4
+        )
+        val state = HokmMatchState(
+            matchId = "m-hard-boss",
+            config = HokmConfig(),
+            handIndex = 1,
+            phase = HokmPhase.PLAYING,
+            seatOrder = listOf(p1, p2, p3, p4),
+            activePlayerIds = setOf(p1, p2, p3, p4),
+            teamAssignmentsByPlayer = teams,
+            trumpSuit = PlayingSuit.SPADES,
+            completedTricksCount = 1,
+            completedTricks = listOf(priorTrick),
+            currentTrick = emptyList(),
+            currentTurnPlayerId = p1
+        )
+        // Holds promoted boss H_Q (no opponent void in Hearts) plus weak C_3 and D_4
+        val hand = listOf(entry(10, "H_Q"), entry(11, "C_3"), entry(12, "D_4"))
+        val picked = HokmBotAi.chooseCard(state, p1, hand, difficulty = BotDifficulty.HARD)!!
+        assertEquals(StandardPlayingCard.fromCode("H_Q"), picked.card)
+    }
+
+    @Test
+    fun chooseCard_hardAvoidsLeadingOpponentInferredVoidSuitFromCompletedTricks() {
+        val p1 = PlayerId("p1")
+        val p2 = PlayerId("p2")
+        val p3 = PlayerId("p3")
+        val p4 = PlayerId("p4")
+        val teams = mapOf(
+            p1 to HokmTeamId.TEAM_A,
+            p2 to HokmTeamId.TEAM_B,
+            p3 to HokmTeamId.TEAM_A,
+            p4 to HokmTeamId.TEAM_B
+        )
+        // Opponent p2 discarded a Diamond when Hearts were led -> p2 is inferred void in Hearts
+        val priorTrick = HokmCompletedTrick(
+            trickNumber = 1,
+            cards = listOf(
+                HokmPlayedCard(p1, DeckSlotRef(1, 0), StandardPlayingCard.fromCode("H_5")),
+                HokmPlayedCard(p2, DeckSlotRef(1, 1), StandardPlayingCard.fromCode("D_3")),
+                HokmPlayedCard(p3, DeckSlotRef(1, 2), StandardPlayingCard.fromCode("H_8")),
+                HokmPlayedCard(p4, DeckSlotRef(1, 3), StandardPlayingCard.fromCode("H_6"))
+            ),
+            leadSuit = PlayingSuit.HEARTS,
+            winnerPlayerId = p3,
+            winningCard = StandardPlayingCard.fromCode("H_8"),
+            turnCounterAtCompletion = 4
+        )
+        val state = HokmMatchState(
+            matchId = "m-hard-void",
+            config = HokmConfig(),
+            handIndex = 1,
+            phase = HokmPhase.PLAYING,
+            seatOrder = listOf(p1, p2, p3, p4),
+            activePlayerIds = setOf(p1, p2, p3, p4),
+            teamAssignmentsByPlayer = teams,
+            trumpSuit = PlayingSuit.SPADES,
+            completedTricksCount = 1,
+            completedTricks = listOf(priorTrick),
+            voidSuitsByPlayer = emptyMap(), // Deliberately empty to verify inference from completedTricks
+            currentTrick = emptyList(),
+            currentTurnPlayerId = p1
+        )
+        // Even with H_A (shortest suit), p2 is inferred void in Hearts so HARD must avoid leading Hearts and play C_5
+        val hand = listOf(entry(10, "H_A"), entry(11, "C_5"), entry(12, "C_8"))
+        val picked = HokmBotAi.chooseCard(state, p1, hand, difficulty = BotDifficulty.HARD)!!
+        assertEquals(StandardPlayingCard.fromCode("C_5"), picked.card)
+    }
+
+    @Test
+    fun stateMachine_recordsCompletedTricksPerHandAndClearsOnAdvance() {
+        val roomId = RoomId("room-hokm-history")
+        val sealer = HpkeHiddenStateSealerHook()
+        val players = (1..4).map { idx ->
+            GameParticipantSnapshot(
+                playerId = PlayerId("p$idx"),
+                displayName = "بازیکن $idx",
+                joinOrder = idx.toLong(),
+                status = ParticipantStatus.ACTIVE
+            )
+        }
+        val keys = players.associate { it.playerId to PrivatePayloadSealer.generateRecipientKeyPair() }
+        val pubKeys = keys.mapValues { it.value.exportPublicKey() }
+        val ctx = GameSessionContext(
+            roomId = roomId,
+            governanceMode = RoomGovernanceMode.HOSTLESS_READY_LOCK,
+            humanHostPlayerId = null,
+            participants = players.associateBy { it.playerId },
+            logIndex = 1L,
+            logTerm = 1L
+        )
+        val sm = HokmStateMachine(HokmConfig(targetMatchPoints = 3), players, ByteArray(16) { 9 })
+        val deal = HokmDealGenerator.generateAndSealHandDeal(
+            roomId = roomId,
+            matchId = sm.state.matchId,
+            handIndex = 1,
+            seatOrder = sm.state.seatOrder,
+            dealerPlayerId = sm.state.seatOrder.first(),
+            hakemPlayerId = sm.state.hakemPlayerId!!,
+            verifiedHpkeKeys = pubKeys,
+            nowLogicalMs = 1_000L,
+            sealerHook = sealer,
+            random = DeterministicRandom(42L)
+        ).getOrThrow()
+        assertTrue(sm.applyCommand(ctx, ActionId("h1-deal"), deal.command) is GameTransitionOutcome.Applied)
+        val hakem = sm.state.hakemPlayerId!!
+        val hand5 = HokmDealGenerator.openLocalHand(roomId, sm.state, hakem, keys.getValue(hakem), sealer).getOrThrow().cards
+        val trump = HokmBotAi.chooseTrumpSuit(hand5.map { it.card })
+        assertTrue(sm.applyCommand(ctx, ActionId("h1-trump"), HokmCommand.SelectTrumpSuit(hakem, trump, 1_100L)) is GameTransitionOutcome.Applied)
+        val rem = HokmDealGenerator.sealRemainingDeal(
+            roomId = roomId,
+            matchState = sm.state,
+            entriesBySlotRef = deal.dealerBundle.entries.associateBy { it.slotRef },
+            verifiedHpkeKeys = pubKeys,
+            nowLogicalMs = 1_200L,
+            sealerHook = sealer
+        ).getOrThrow()
+        assertTrue(sm.applyCommand(ctx, ActionId("h1-rem"), rem) is GameTransitionOutcome.Applied)
+        assertTrue(sm.state.completedTricks.isEmpty())
+
+        repeat(4) { step ->
+            val turn = sm.state.currentTurnPlayerId!!
+            val hand = HokmDealGenerator.openLocalHand(roomId, sm.state, turn, keys.getValue(turn), sealer).getOrThrow().cards
+            val chosen = HokmBotAi.chooseCard(sm.state, turn, hand, BotDifficulty.HARD)!!
+            assertTrue(
+                sm.applyCommand(ctx, ActionId("h1-play-$step"), HokmCommand.PlayCard(turn, chosen.toSecretEntry(), 2_000L + step))
+                    is GameTransitionOutcome.Applied
+            )
+        }
+        assertEquals(1, sm.state.completedTricksCount)
+        assertEquals(1, sm.state.completedTricks.size)
+        assertEquals(4, sm.state.completedTricks.first().cards.size)
+    }
 }

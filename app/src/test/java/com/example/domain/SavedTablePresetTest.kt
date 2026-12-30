@@ -137,5 +137,40 @@ class SavedTablePresetTest {
         assertTrue("Expected شروع سریع chip in $chips", chips.any { it.contains("شروع سریع") })
         assertTrue("Expected جایزه زدن chip in $chips", chips.any { it.contains("جایزه زدن") })
     }
+
+    @Test
+    fun mafiaAndSpyRuleSummaryChips_emitExpectedIranianPresetBadges() {
+        val mafiaChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.mafia.MafiaConstants.GAME_ID,
+            rawEntries = com.example.game.mafia.MafiaConfig(
+                dayDiscussionSeconds = 180,
+                enableSniper = true,
+                revealEliminatedRole = false,
+                enableDefensePhase = true
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 7
+        )
+        assertTrue("Expected <= 4 mafia chips, got $mafiaChips", mafiaChips.size <= 4)
+        assertTrue("Expected با اسنایپر in $mafiaChips", mafiaChips.any { it.contains("اسنایپر") })
+        assertTrue("Expected نقش مخفی in $mafiaChips", mafiaChips.any { it.contains("نقش مخفی") })
+
+        val spyChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.spy.SpyConstants.GAME_ID,
+            rawEntries = com.example.game.spy.SpyConfig(
+                variantMode = com.example.game.spy.SpyVariantMode.BLACK_SPY,
+                spyCount = 1,
+                totalRounds = 3,
+                roundDurationSeconds = 5 * 60
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 5
+        )
+        assertTrue("Expected <= 4 spy chips, got $spyChips", spyChips.size <= 4)
+        assertTrue("Expected جاسوس سیاه in $spyChips", spyChips.any { it.contains("جاسوس سیاه") })
+        assertTrue("Expected ۵ دقیقه in $spyChips", spyChips.any { it.contains("دقیقه") })
+    }
 }
 

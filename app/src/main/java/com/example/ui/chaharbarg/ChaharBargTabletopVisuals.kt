@@ -21,8 +21,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
+import com.example.ui.carddeck.LocalUsePersianRoyalCardBack
+import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.components.LocalCardBackStyle
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
@@ -122,42 +127,63 @@ fun ChaharBargWoodCarpetTableShell(
     content: @Composable BoxScope.() -> Unit
 ) {
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
-    if (overridePref != TableThemeOverride.AUTO) {
-        GameTableBackground(
-            theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
-            respectTableThemeOverride = true,
-            showInnerTrim = true,
-            modifier = modifier.fillMaxSize()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val inset = 7.dp.toPx()
-                        val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
-                        val brassStroke = Stroke(width = 1.dp.toPx())
-                        val brassColor = if (victoryGlow) {
-                            CbPalette.BrassBright.copy(alpha = 0.70f)
-                        } else {
-                            CbPalette.BrassMid.copy(alpha = 0.48f)
-                        }
-                        onDrawBehind {
-                            drawRoundRect(
-                                color = brassColor,
-                                topLeft = Offset(inset, inset),
-                                size = Size(
-                                    (size.width - inset * 2f).coerceAtLeast(1f),
-                                    (size.height - inset * 2f).coerceAtLeast(1f)
-                                ),
-                                cornerRadius = corner,
-                                style = brassStroke
-                            )
-                        }
-                    },
-                content = content
-            )
+    CompositionLocalProvider(LocalUsePersianRoyalCardBack provides true) {
+        if (overridePref != TableThemeOverride.AUTO) {
+            GameTableBackground(
+                theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+                respectTableThemeOverride = true,
+                showInnerTrim = true,
+                modifier = modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val inset = 7.dp.toPx()
+                            val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                            val brassStroke = Stroke(width = 1.dp.toPx())
+                            val brassColor = if (victoryGlow) {
+                                CbPalette.BrassBright.copy(alpha = 0.70f)
+                            } else {
+                                CbPalette.BrassMid.copy(alpha = 0.48f)
+                            }
+                            onDrawBehind {
+                                drawRoundRect(
+                                    color = brassColor,
+                                    topLeft = Offset(inset, inset),
+                                    size = Size(
+                                        (size.width - inset * 2f).coerceAtLeast(1f),
+                                        (size.height - inset * 2f).coerceAtLeast(1f)
+                                    ),
+                                    cornerRadius = corner,
+                                    style = brassStroke
+                                )
+                            }
+                        },
+                    content = content
+                )
+            }
+            return@CompositionLocalProvider
         }
-        return
+
+        ChaharBargEmeraldFeltWalnutFrame(
+            victoryGlow = victoryGlow,
+            modifier = modifier,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun ChaharBargEmeraldFeltWalnutFrame(
+    victoryGlow: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val feltBgRes = PlayingCardAssetCatalog.emeraldFeltBgDrawableRes
+    val hasFeltBg = remember(context, feltBgRes) {
+        runCatching { context.resources.getResourceName(feltBgRes) }.isSuccess
     }
 
     Box(
@@ -171,6 +197,21 @@ fun ChaharBargWoodCarpetTableShell(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
+        if (hasFeltBg) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(18.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = feltBgRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -189,11 +230,15 @@ fun ChaharBargWoodCarpetTableShell(
                         (minDim * 0.048f).coerceIn(14.dp.toPx(), 28.dp.toPx())
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(
-                            CbPalette.CarpetFeltCenter,
-                            CbPalette.CarpetFeltMid,
-                            CbPalette.CarpetFeltEdge
-                        ),
+                        colors = if (hasFeltBg) {
+                            listOf(Color.Transparent, Color(0x28041A12), Color(0x6402100B))
+                        } else {
+                            listOf(
+                                CbPalette.SurEmerald,
+                                Color(0xFF0E4936),
+                                CbPalette.SurEmeraldDeep
+                            )
+                        },
                         center = Offset(w * 0.5f, h * 0.46f),
                         radius = maxDim * 0.62f
                     )
@@ -412,7 +457,7 @@ internal fun ChaharBargScorePlaque(
         shape = RoundedCornerShape(if (compact) 9.dp else 12.dp),
         color = bgColor,
         border = BorderStroke(1.1.dp, borderColor),
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .heightIn(max = if (landscape) 34.dp else if (compact) 38.dp else 54.dp)
             .semantics(mergeDescendants = true) {}
@@ -539,7 +584,7 @@ internal fun ChaharBargSurMedallion(
         shape = CircleShape,
         color = Color.Transparent,
         border = BorderStroke(1.3.dp, brassRim),
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .size(sizeDp)
             .semantics {
@@ -676,5 +721,29 @@ internal fun ChaharBargCapturedPileBadge(
                 )
             }
         }
+    }
+}
+
+/**
+ * مدالیون ستاره‌ای سور / کُت با گرافیک WebP اختصاصی و بدون سایه سنگین نرم‌افزاری.
+ */
+@Composable
+internal fun CardRoomSoorStarburstEmblem(
+    size: Dp,
+    contentDescription: String?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val burstRes = PlayingCardAssetCatalog.soorBurstDrawableRes
+    val hasBurst = remember(context, burstRes) {
+        runCatching { context.resources.getResourceName(burstRes) }.isSuccess
+    }
+    if (hasBurst) {
+        Image(
+            painter = painterResource(id = burstRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size)
+        )
     }
 }
