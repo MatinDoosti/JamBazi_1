@@ -3,6 +3,7 @@ package com.example.ui.snakesandladders
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -44,13 +44,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.snakesandladders.SnakesAndLaddersConstants
 import com.example.game.snakesandladders.SnakesAndLaddersPlayerState
@@ -92,7 +95,6 @@ internal fun SnakesSeatBadgeCard(
         shape = RoundedCornerShape(if (compact) 9.dp else 12.dp),
         color = bg,
         border = BorderStroke(if (isActive) 1.6.dp else 1.dp, borderColor),
-        shadowElevation = if (isActive) 5.dp else 2.dp,
         modifier = modifier
             .heightIn(max = if (compact) 36.dp else 52.dp)
             .testTag("snakes_player_chip_${player.playerId.value}")
@@ -137,16 +139,27 @@ internal fun SnakesSeatBadgeCard(
                     )
                 }
                 if (player.shields > 0) {
-                    Text(
-                        text = snakesBidiIsolate("🛡${PersianDigits.format(player.shields)}"),
-                        style = snakesTightTextStyle(
-                            base = MaterialTheme.typography.labelSmall,
-                            fontSize = if (compact) 8.5.sp else 9.sp,
-                            lineHeight = 10.sp
-                        ),
-                        color = SnakesPalette.SkyShield,
-                        maxLines = 1
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_sal_shield_charm),
+                            contentDescription = "سپر",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 11.dp else 13.dp)
+                        )
+                        Text(
+                            text = snakesBidiIsolate(PersianDigits.format(player.shields)),
+                            style = snakesTightTextStyle(
+                                base = MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.5.sp else 9.sp,
+                                lineHeight = 10.sp
+                            ),
+                            color = SnakesPalette.SkyShield,
+                            maxLines = 1
+                        )
+                    }
                 }
                 if (player.frozenTurns > 0) {
                     Text(
@@ -219,7 +232,8 @@ internal fun SnakesTensionPill(
     label: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
-    heightCap: Dp = 24.dp
+    heightCap: Dp = 24.dp,
+    iconResId: Int? = null
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
@@ -227,41 +241,60 @@ internal fun SnakesTensionPill(
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.90f)),
         modifier = modifier.heightIn(max = heightCap)
     ) {
-        Text(
-            text = label,
-            style = snakesTightTextStyle(
-                base = MaterialTheme.typography.labelSmall,
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp
-            ),
-            fontWeight = FontWeight.Black,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+        ) {
+            if (iconResId != null) {
+                Image(
+                    painter = painterResource(id = iconResId),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size((heightCap - 6.dp).coerceIn(11.dp, 16.dp))
+                )
+            }
+            Text(
+                text = label,
+                style = snakesTightTextStyle(
+                    base = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.sp
+                ),
+                fontWeight = FontWeight.Black,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
-internal fun resolveSnakesTensionCue(state: SnakesAndLaddersState): Pair<String, Color>? {
+internal data class SnakesTensionCue(
+    val label: String,
+    val color: Color,
+    val iconResId: Int? = null
+)
+
+internal fun resolveSnakesTensionCue(state: SnakesAndLaddersState): SnakesTensionCue? {
     val lastEvt = state.lastEvent
     return when {
         state.consecutiveSixes >= 2 ->
-            "هشدار: ${PersianDigits.format(state.consecutiveSixes)} شش پیاپی!" to SnakesPalette.CrimsonBite
+            SnakesTensionCue("هشدار: ${PersianDigits.format(state.consecutiveSixes)} شش پیاپی!", SnakesPalette.CrimsonBite)
         lastEvt?.climbedLadder != null ->
-            "صعود پله! ${snakesBidiIsolate("${PersianDigits.format(lastEvt.climbedLadder.first)}→${PersianDigits.format(lastEvt.climbedLadder.second)}")}" to SnakesPalette.EmeraldClimb
+            SnakesTensionCue("صعود پله! ${snakesBidiIsolate("${PersianDigits.format(lastEvt.climbedLadder.first)}→${PersianDigits.format(lastEvt.climbedLadder.second)}")}", SnakesPalette.EmeraldClimb, R.drawable.ic_sal_ladder_emblem)
         lastEvt?.bittenBySnake != null ->
-            "نیش مار! ${snakesBidiIsolate("${PersianDigits.format(lastEvt.bittenBySnake.first)}→${PersianDigits.format(lastEvt.bittenBySnake.second)}")}" to SnakesPalette.CrimsonBite
+            SnakesTensionCue("نیش مار! ${snakesBidiIsolate("${PersianDigits.format(lastEvt.bittenBySnake.first)}→${PersianDigits.format(lastEvt.bittenBySnake.second)}")}", SnakesPalette.CrimsonBite, R.drawable.ic_sal_snake_emblem)
         lastEvt?.blockedByShield == true ->
-            "سپر دفاعی فعال شد!" to SnakesPalette.SkyShield
+            SnakesTensionCue("سپر دفاعی فعال شد!", SnakesPalette.SkyShield, R.drawable.ic_sal_shield_charm)
         lastEvt?.tripleSixForfeited == true ->
-            "سه ۶ متوالی — نوبت سوخت!" to SnakesPalette.CrimsonBite
+            SnakesTensionCue("سه ۶ متوالی — نوبت سوخت!", SnakesPalette.CrimsonBite)
         lastEvt?.bouncedBack == true ->
-            "برگشت از ۱۰۰!" to SnakesPalette.AmberBonus
+            SnakesTensionCue("برگشت از ۱۰۰!", SnakesPalette.AmberBonus, R.drawable.ic_sal_crown_finish)
         lastEvt?.extraTurnGranted == true ->
-            "پرتاب اضافه!" to SnakesPalette.AmberBonus
+            SnakesTensionCue("پرتاب اضافه!", SnakesPalette.AmberBonus)
         state.consecutiveSixes == 1 ->
-            "جایزه شش: نوبت دوباره" to SnakesPalette.AmberBonus
+            SnakesTensionCue("جایزه شش: نوبت دوباره", SnakesPalette.AmberBonus)
         else -> null
     }
 }
@@ -291,7 +324,6 @@ internal fun SnakesCompactDiceTrayBar(
             width = if (canRoll) 1.5.dp else 1.dp,
             color = if (canRoll) SaffronGold else SnakesPalette.BrassMid.copy(alpha = 0.42f)
         ),
-        shadowElevation = if (canRoll) 6.dp else 3.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -341,8 +373,9 @@ internal fun SnakesCompactDiceTrayBar(
                 )
                 if (tension != null) {
                     SnakesTensionPill(
-                        label = tension.first,
-                        accentColor = tension.second,
+                        label = tension.label,
+                        accentColor = tension.color,
+                        iconResId = tension.iconResId,
                         heightCap = if (compact) 18.dp else 21.dp
                     )
                 } else {
@@ -424,7 +457,6 @@ internal fun SnakesLandscapeDiceTrayPanel(
             width = if (canRoll) 1.5.dp else 1.dp,
             color = if (canRoll) SaffronGold.copy(alpha = 0.92f) else SnakesPalette.BrassMid.copy(alpha = 0.45f)
         ),
-        shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -479,8 +511,9 @@ internal fun SnakesLandscapeDiceTrayPanel(
                     )
                     if (tension != null) {
                         SnakesTensionPill(
-                            label = tension.first,
-                            accentColor = tension.second,
+                            label = tension.label,
+                            accentColor = tension.color,
+                            iconResId = tension.iconResId,
                             heightCap = 22.dp
                         )
                     } else {
@@ -541,7 +574,6 @@ internal fun SnakesSwapChoiceDialog(
             width = 1.8.dp,
             brush = Brush.linearGradient(listOf(SnakesPalette.BrassBright, SnakesPalette.BrassMid, SnakesPalette.BrassDeep))
         ),
-        shadowElevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 340.dp)
@@ -693,7 +725,6 @@ internal fun SnakesVictoryDialog(
                 listOf(SnakesPalette.BrassBright, SnakesPalette.BrassMid, SnakesPalette.BrassDeep, SnakesPalette.BrassMid)
             )
         ),
-        shadowElevation = 18.dp,
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = if (compact) 312.dp else 390.dp)
@@ -721,11 +752,11 @@ internal fun SnakesVictoryDialog(
                     modifier = Modifier.size(if (compact) 38.dp else 46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = null,
-                            tint = SnakesPalette.BrassBright,
-                            modifier = Modifier.size(if (compact) 22.dp else 26.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_sal_crown_finish),
+                            contentDescription = "تاج قهرمانی",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 28.dp else 34.dp)
                         )
                     }
                 }

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.GameAnimationSpeed
 import com.example.game.golyapooch.GolYaPoochHandInfo
@@ -110,7 +113,8 @@ fun SculptedGolYaPoochHandCard(
     revealBurstTrigger: Any?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    isShahGolContext: Boolean = false
 ) {
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val animSpeed = LocalGameAnimationSpeed.current
@@ -143,35 +147,18 @@ fun SculptedGolYaPoochHandCard(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "hand_idle")
-    val swayPhase by infinite.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isShaking) 95 else 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hand_sway"
-    )
-
-    val translationX = when {
-        noMotion -> 0f
-        isShaking -> swayPhase * 10f
-        isAmbientSway -> swayPhase * if (hand.isLeftHand) 4.0f else -4.0f
-        else -> 0f
-    }
-    val translationY = when {
-        noMotion -> 0f
-        isShaking -> -kotlin.math.abs(swayPhase) * 4f
-        isAmbientSway -> kotlin.math.abs(swayPhase) * -4.5f
-        else -> 0f
-    }
-    val rotationDeg = when {
-        noMotion -> 0f
-        isShaking -> swayPhase * 4.5f
-        isAmbientSway -> swayPhase * if (hand.isLeftHand) 2.0f else -2.0f
-        else -> 0f
-    }
+    val swayPhaseState = if (!noMotion && (isShaking || isAmbientSway)) {
+        val infinite = rememberInfiniteTransition(label = "hand_idle")
+        infinite.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isShaking) 95 else 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hand_sway"
+        )
+    } else null
 
     val cuffPrimary = if (team == GolYaPoochTeam.TEAM_A) GolYaPoochPalette.RubyDark else GolYaPoochPalette.TurquoiseDark
     val cuffAccent = if (team == GolYaPoochTeam.TEAM_A) GolYaPoochPalette.Ruby else GolYaPoochPalette.Turquoise
@@ -204,9 +191,25 @@ fun SculptedGolYaPoochHandCard(
     Column(
         modifier = modifier
             .graphicsLayer {
-                this.translationX = translationX
-                this.translationY = translationY
-                rotationZ = rotationDeg
+                val sway = swayPhaseState?.value ?: 0f
+                translationX = when {
+                    noMotion -> 0f
+                    isShaking -> sway * 10f
+                    isAmbientSway -> sway * if (hand.isLeftHand) 4.0f else -4.0f
+                    else -> 0f
+                }
+                translationY = when {
+                    noMotion -> 0f
+                    isShaking -> -kotlin.math.abs(sway) * 4f
+                    isAmbientSway -> kotlin.math.abs(sway) * -4.5f
+                    else -> 0f
+                }
+                rotationZ = when {
+                    noMotion -> 0f
+                    isShaking -> sway * 4.5f
+                    isAmbientSway -> sway * if (hand.isLeftHand) 2.0f else -2.0f
+                    else -> 0f
+                }
                 scaleX = if (isSelected) 1.05f else 1f
                 scaleY = if (isSelected) 1.05f else 1f
             }
@@ -216,12 +219,6 @@ fun SculptedGolYaPoochHandCard(
         Box(
             modifier = Modifier
                 .size(handSize)
-                .shadow(
-                    elevation = if (isSelected || (showsGol && isOpen)) 14.dp else 6.dp,
-                    shape = RoundedCornerShape(coasterCorner),
-                    ambientColor = GolYaPoochPalette.GoldRich,
-                    spotColor = if (showsGol && isOpen) GolYaPoochPalette.GoldBright else Color.Black
-                )
                 .clip(RoundedCornerShape(coasterCorner))
                 .background(
                     Brush.radialGradient(
@@ -296,6 +293,29 @@ fun SculptedGolYaPoochHandCard(
                         showSecretDot = showsSecretHiderMarker && !isOpen
                     )
                 }
+            }
+
+            // نشان‌های برجسته فقط پس از باز شدن دست (isOpen == true) برای رعایت محرمانگی مطلق!
+            if (isOpen) {
+                val revealSpriteRes = when {
+                    showsGol && isShahGolContext -> R.drawable.ic_gyp_shah_gol
+                    showsGol -> R.drawable.ic_gyp_golden_gol
+                    else -> R.drawable.ic_gyp_empty_pooch
+                }
+                val revealSpriteDesc = when {
+                    showsGol && isShahGolContext -> "شاه‌گل"
+                    showsGol -> "گُل طلایی"
+                    else -> "پوچ"
+                }
+                Image(
+                    painter = painterResource(id = revealSpriteRes),
+                    contentDescription = revealSpriteDesc,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = if (compact) 6.dp else 8.dp)
+                        .size(handSize * if (showsGol) 0.42f else 0.34f)
+                )
             }
 
             // انفجار نور طلایی روی «گُل» هنگام رو شدن
@@ -708,7 +728,6 @@ fun GolYaPoochScoreCard(
             width = if (isActiveRoleHighlight) 1.8.dp else 1.dp,
             color = if (isActiveRoleHighlight) GolYaPoochPalette.GoldBright else accent.copy(alpha = 0.48f)
         ),
-        shadowElevation = if (isActiveRoleHighlight) 5.dp else 2.dp
     ) {
         Column(
             modifier = Modifier.padding(

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,7 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GridOn
@@ -65,9 +65,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,9 +85,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +102,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.core.PlayerMatchStanding
@@ -132,6 +137,7 @@ import com.example.ui.motion.ImpactBurstStyle
 import com.example.ui.session.LocalInGameUtilityHudActions
 import com.example.ui.session.LocalSessionChatAction
 import com.example.ui.theme.SaffronGold
+import kotlinx.coroutines.delay
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -222,11 +228,28 @@ fun DotsAndBoxesGameplayScreen(
         null
     }
 
+    val animSpeed = LocalGameAnimationSpeed.current
     val isMatchFinished = dbState.phase == DotsAndBoxesPhase.MATCH_FINISHED
-    LaunchedEffect(boxComboKey) {
+    var ceremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    LaunchedEffect(boxComboKey, animationsEnabled, animSpeed) {
         if (boxComboKey != null) {
             haptics.accentPulse()
             GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
+            if (animationsEnabled && !GamePacingConfig.instantForTests) {
+                val count = dbState.lastCompletedBoxes.size
+                val isChain = count >= 2
+                val label = when {
+                    count >= 3 -> "زنجیره ${dbBidiIsolate("${PersianDigits.format(count)}×")}!"
+                    count == 2 -> "زنجیره ${dbBidiIsolate("۲×")}!"
+                    dbState.lastMoveGrantedBonusTurn -> "نوبت اضافه!"
+                    else -> "خانه ثبت شد!"
+                }
+                ceremonyBanner = (if (isChain) R.drawable.ic_dab_combo_spark else R.drawable.ic_dab_box_seal) to label
+                delay(animSpeed.scaleDurationMs(if (isChain) 1500 else 1050).toLong())
+                ceremonyBanner = null
+            } else {
+                ceremonyBanner = null
+            }
         }
     }
     LaunchedEffect(isMatchFinished) {
@@ -290,6 +313,43 @@ fun DotsAndBoxesGameplayScreen(
             val isLandscape = maxWidth >= maxHeight
             val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
             val isCompact = isLandscape || isCompactPortrait
+
+            ceremonyBanner?.let { (iconRes, bannerLabel) ->
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = DotsAndBoxesTablePalette.ObsidianPlaque.copy(alpha = 0.94f),
+                    border = BorderStroke(1.4.dp, DotsAndBoxesTablePalette.BrassBright),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (isCompact) 42.dp else 54.dp)
+                        .zIndex(24f)
+                        .testTag("db_ceremony_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = bannerLabel,
+                            style = dbTightTextStyle(
+                                base = MaterialTheme.typography.labelLarge,
+                                fontSize = if (isCompact) 11.5.sp else 13.sp,
+                                lineHeight = if (isCompact) 14.sp else 16.sp
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = DotsAndBoxesTablePalette.BrassBright,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
 
             if (isLandscape) {
                 // چیدمان دو-ستونه بدون اسکرول در حالت افقی (844×390dp)
@@ -937,11 +997,11 @@ private fun DotsAndBoxesTurnStatusBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_dab_combo_spark),
                             contentDescription = null,
-                            tint = DotsAndBoxesTablePalette.BrassBright,
-                            modifier = Modifier.size(if (compact) 13.dp else 15.dp)
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 16.dp else 18.dp)
                         )
                         Text(
                             text = "جایزه! یک خط دیگر بکش • $bonusCountFa زنجیره",
@@ -1051,9 +1111,9 @@ private fun DotsAndBoxesInteractiveBoard(
         }
     }
 
-    val lastEdgePulseAlpha: Float = if (animationsEnabled && !GamePacingConfig.instantForTests && dbState.lastClaimedEdge != null) {
+    val lastEdgePulseState: State<Float> = if (animationsEnabled && !GamePacingConfig.instantForTests && dbState.lastClaimedEdge != null) {
         val pulseTransition = rememberInfiniteTransition(label = "db_last_edge_pulse")
-        val animated by pulseTransition.animateFloat(
+        pulseTransition.animateFloat(
             initialValue = 0.55f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(
@@ -1062,9 +1122,8 @@ private fun DotsAndBoxesInteractiveBoard(
             ),
             label = "db_last_edge_pulse_alpha"
         )
-        animated
     } else {
-        0.9f
+        rememberUpdatedState(0.9f)
     }
 
     val edgePaddingDp = 16.dp
@@ -1074,7 +1133,6 @@ private fun DotsAndBoxesInteractiveBoard(
         shape = RoundedCornerShape(22.dp),
         color = DotsAndBoxesTablePalette.WalnutCard,
         border = BorderStroke(2.2.dp, dbBrassBorderBrush()),
-        shadowElevation = 10.dp
     ) {
         // فضای مختصات بوم و لمس خطوط همواره چپ‌به‌راست (LTR) است تا کلیک‌ها و برچسب خانه‌ها آینه‌ای نشوند
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -1205,7 +1263,7 @@ private fun DotsAndBoxesInteractiveBoard(
                                     edgeColor = edgeColor,
                                     strokeWidth = lineStroke,
                                     isLastEdge = isLast,
-                                    lastEdgePulseAlpha = lastEdgePulseAlpha
+                                    lastEdgePulseAlpha = lastEdgePulseState.value
                                 )
                             }
                         }
@@ -1240,7 +1298,7 @@ private fun DotsAndBoxesInteractiveBoard(
                                     edgeColor = edgeColor,
                                     strokeWidth = lineStroke,
                                     isLastEdge = isLast,
-                                    lastEdgePulseAlpha = lastEdgePulseAlpha
+                                    lastEdgePulseAlpha = lastEdgePulseState.value
                                 )
                             }
                         }
@@ -1319,6 +1377,13 @@ private fun DotsAndBoxesInteractiveBoard(
                                 .testTag("db_box_${r}_${c}"),
                             contentAlignment = Alignment.Center
                         ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_dab_box_seal),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                alpha = 0.24f,
+                                modifier = Modifier.fillMaxSize(0.76f)
+                            )
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 Text(
                                     text = displayName,
@@ -1584,7 +1649,6 @@ fun DotsAndBoxesResultsScreen(
                         shape = RoundedCornerShape(if (isCompact) 18.dp else 24.dp),
                         color = DotsAndBoxesTablePalette.WalnutCard,
                         border = BorderStroke(2.dp, dbBrassBorderBrush()),
-                        shadowElevation = 12.dp
                     ) {
                         Column(
                             modifier = Modifier

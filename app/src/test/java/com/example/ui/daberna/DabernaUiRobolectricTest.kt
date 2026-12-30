@@ -1,5 +1,7 @@
 package com.example.ui.daberna
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -7,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
 import com.example.domain.model.BotDifficulty
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.daberna.DabernaCommand
@@ -432,5 +436,81 @@ class DabernaUiRobolectricTest {
         composeRule.onNodeWithTag("daberna_victory_exit_btn").performClick()
         assertTrue(rematchClicked)
         assertTrue(exitClicked)
+    }
+
+    @Test
+    fun phase112_dabernaWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_daberna_salon_table, opts)
+        assertTrue("bg_daberna_salon_table must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_daberna_salon_table)
+        assertEquals("bg_daberna_salon_table width", 960, bgW)
+        assertEquals("bg_daberna_salon_table height", 540, bgH)
+
+        listOf(
+            R.drawable.ic_daberna_velvet_pouch,
+            R.drawable.ic_daberna_prize_ribbon
+        ).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h470dp-mdpi")
+    fun phase112_soloDabernaQuickPresetAppliesConfigAndMeetsTouchTarget() {
+        var capturedBots = -1
+        var capturedConfig: DabernaRulesConfig? = null
+        var capturedDiff: BotDifficulty? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloDabernaSetupDialog(
+                    onDismiss = {},
+                    onStart = { bots, cfg, diff ->
+                        capturedBots = bots
+                        capturedConfig = cfg
+                        capturedDiff = diff
+                    }
+                )
+            }
+        }
+
+        val presetNode = composeRule.onNodeWithTag("solo_daberna_preset_multi_pro").performScrollTo()
+        presetNode.assertIsDisplayed()
+        val bounds = presetNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected preset height >= 48dp, got ${bounds.bottom - bounds.top}", (bounds.bottom - bounds.top).value >= 47.5f)
+
+        presetNode.performClick()
+        composeRule.onNodeWithTag("solo_daberna_start_button").performClick()
+
+        assertEquals(4, capturedBots)
+        assertEquals(DabernaVariant.MULTI_CARD_90, capturedConfig?.variant)
+        assertEquals(2, capturedConfig?.cardsPerPlayer)
+        assertEquals(DabernaDaubMode.MANUAL, capturedConfig?.daubMode)
+        assertEquals(BotDifficulty.HARD, capturedDiff)
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unsupported WebP chunk $fourcc")
+        }
     }
 }

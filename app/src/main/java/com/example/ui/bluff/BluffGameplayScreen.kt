@@ -1,6 +1,8 @@
 package com.example.ui.bluff
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,7 +65,9 @@ import com.example.ui.carddeck.FannedCardsRow
 import com.example.ui.carddeck.StandardPlayingCardFace
 import com.example.ui.carddeck.partitionPeripheralOpponents
 import com.example.ui.carddeck.rotateOpponentsFromLocal
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.feedback.LocalJamBaziFeedback
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.ConfettiCannonOverlay
@@ -131,7 +137,12 @@ fun BluffGameplayScreen(
         )
     }
 
-    // SFX + Haptics cues on state transitions (never firing on initial mount sequence 0).
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animSpeed = LocalGameAnimationSpeed.current
+    val density = LocalDensity.current
+    val revealShakeX = remember { Animatable(0f) }
+
+    // SFX + Haptics + damped ±4.dp micro shake on state transitions (never firing on initial mount sequence 0).
     LaunchedEffect(safeState.sequenceNumber) {
         if (safeState.sequenceNumber <= 0L) return@LaunchedEffect
         when (safeState.phase) {
@@ -144,6 +155,15 @@ fun BluffGameplayScreen(
                 GameSfxSynthesizer.play(GameSfxCue.CARD_FLIP, enabled = soundEnabled)
                 if (safeState.revealOutcome?.wasBluff == true) {
                     GameSfxSynthesizer.play(GameSfxCue.CHESS_CHECK, enabled = soundEnabled)
+                    if (animationsEnabled) {
+                        val amp = with(density) { 4.dp.toPx() }
+                        val stepMs = bluffScaledDuration(48, animSpeed)
+                        revealShakeX.animateTo(amp, tween(stepMs))
+                        revealShakeX.animateTo(-amp * 0.85f, tween(stepMs))
+                        revealShakeX.animateTo(amp * 0.55f, tween(stepMs))
+                        revealShakeX.animateTo(-amp * 0.25f, tween(stepMs))
+                        revealShakeX.animateTo(0f, tween(stepMs))
+                    }
                 }
             }
             else -> GameSfxSynthesizer.play(GameSfxCue.CARD_DEAL_SOFT, enabled = soundEnabled)
@@ -197,7 +217,11 @@ fun BluffGameplayScreen(
         }
     }
 
-    BluffCardTableShell(modifier = modifier.fillMaxSize()) {
+    BluffCardTableShell(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { translationX = revealShakeX.value }
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()

@@ -1,5 +1,7 @@
 package com.example.ui.bluff
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -7,7 +9,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
+import com.example.domain.model.BotDifficulty
 import com.example.game.bluff.BluffCommand
 import com.example.game.bluff.BluffPhase
 import com.example.game.bluff.BluffRulesConfig
@@ -351,5 +357,69 @@ class BluffUiRobolectricTest {
 
         assertTrue(rematchClicked)
         assertTrue(exitClicked)
+    }
+
+    @Test
+    fun phase111_bluffWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_bluff_crimson_felt, opts)
+        assertTrue("bg_bluff_crimson_felt must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_bluff_crimson_felt)
+        assertEquals("bg_bluff_crimson_felt width", 960, bgW)
+        assertEquals("bg_bluff_crimson_felt height", 540, bgH)
+
+        listOf(R.drawable.ic_bluff_mask_emblem, R.drawable.ic_bluff_caught_stamp).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unexpected WebP chunk $fourcc for resId=$resId")
+        }
+    }
+
+    @Test
+    fun soloSetupDialog_oneTapFast32PresetAppliesExpectedConfig() {
+        var startedBots: Int? = null
+        var startedConfig: BluffRulesConfig? = null
+        var startedDiff: BotDifficulty? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloBluffSetupDialog(
+                    onStartSoloMatch = { bots, cfg, diff ->
+                        startedBots = bots
+                        startedConfig = cfg
+                        startedDiff = diff
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("solo_bluff_preset_fast32").performScrollTo().performClick()
+        composeRule.onNodeWithTag("solo_bluff_start_btn").performClick()
+
+        assertEquals(2, startedBots)
+        assertEquals(BluffVariant.FAST_32_DECK, startedConfig?.variant)
+        assertEquals(BotDifficulty.MEDIUM, startedDiff)
     }
 }

@@ -1,5 +1,7 @@
 package com.example.ui.kahroba
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,6 +10,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
+import com.example.domain.model.BotDifficulty
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.kahroba.KahrobaArtMotif
 import com.example.game.kahroba.KahrobaCard
@@ -15,6 +21,7 @@ import com.example.game.kahroba.KahrobaGem
 import com.example.game.kahroba.KahrobaPaymentBreakdown
 import com.example.game.kahroba.KahrobaPhase
 import com.example.game.kahroba.KahrobaReservedCard
+import com.example.game.kahroba.KahrobaRulesConfig
 import com.example.game.kahroba.KahrobaRulesEngine
 import com.example.game.kahroba.KahrobaVariant
 import com.example.governance.ParticipantStatus
@@ -475,5 +482,69 @@ class KahrobaUiRobolectricTest {
             standings = standings,
             winnerPlayerId = standings.first().playerId
         )
+    }
+
+    @Test
+    fun phase111_kahrobaWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_kahroba_gem_atelier, opts)
+        assertTrue("bg_kahroba_gem_atelier must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_kahroba_gem_atelier)
+        assertEquals("bg_kahroba_gem_atelier width", 960, bgW)
+        assertEquals("bg_kahroba_gem_atelier height", 540, bgH)
+
+        listOf(R.drawable.ic_kahroba_crown_noble, R.drawable.ic_kahroba_gem_cluster).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unexpected WebP chunk $fourcc for resId=$resId")
+        }
+    }
+
+    @Test
+    fun soloSetupDialog_oneTapCitiesPresetAppliesVariantBotsAndHardDifficulty() {
+        var startedBots: Int? = null
+        var startedConfig: KahrobaRulesConfig? = null
+        var startedDiff: BotDifficulty? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                SoloKahrobaSetupDialog(
+                    onDismiss = {},
+                    onStart = { bots, cfg, diff ->
+                        startedBots = bots
+                        startedConfig = cfg
+                        startedDiff = diff
+                    }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("solo_kahroba_preset_cities").performScrollTo().performClick()
+        composeRule.onNodeWithTag("solo_kahroba_start_btn").performClick()
+
+        assertEquals(3, startedBots)
+        assertEquals(KahrobaVariant.CITIES_OF_KAHROBA, startedConfig?.variant)
+        assertEquals(BotDifficulty.HARD, startedDiff)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -300,7 +301,7 @@ fun SnakesWoodTableShell(
             .background(SnakesPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_snakes_garden_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -415,7 +416,6 @@ internal fun SnakesStackCountBadge(
         shape = CircleShape,
         color = Color(0xEE0F172A),
         border = BorderStroke(1.2.dp, accentColor),
-        shadowElevation = 3.dp,
         modifier = modifier
     ) {
         Text(
@@ -477,7 +477,6 @@ fun SnakesAndLaddersBoardView(
                     )
                 )
             ),
-            shadowElevation = 12.dp,
             modifier = modifier
                 .aspectRatio(1f)
                 .testTag("snakes_board_canvas")
@@ -510,6 +509,12 @@ fun SnakesAndLaddersBoardView(
                         )
                         onDrawBehind {
                             drawRect(brush = bezelBrush)
+                            // Subtle 3D carved wood slab lip along bottom edge
+                            drawRect(
+                                color = Color(0xFF130903),
+                                topLeft = Offset(0f, h - 3.5.dp.toPx()),
+                                size = Size(w, 3.5.dp.toPx())
+                            )
                             rivets.forEach { pt ->
                                 drawCircle(
                                     color = Color(0x66000000),
@@ -520,7 +525,7 @@ fun SnakesAndLaddersBoardView(
                             }
                         }
                     }
-                    .padding(7.dp)
+                    .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 10.dp)
             ) {
                 val density = LocalDensity.current
                 val sidePx = with(density) { minOf(maxWidth, maxHeight).toPx() }
@@ -530,6 +535,27 @@ fun SnakesAndLaddersBoardView(
                     isPartyMode = isPartyMode,
                     persianLabels = persianLabels,
                     modifier = Modifier.fillMaxSize()
+                )
+
+                // نشان تاج زرین سه‌بعدی روی خانه ۱۰۰
+                val goalTileCoord = remember {
+                    SnakesAndLaddersBoard.tileToGridCoord(SnakesAndLaddersConstants.BOARD_SIZE)
+                }
+                val cellPx = sidePx / SnakesAndLaddersConstants.GRID_DIM.toFloat()
+                val crownSizeDp = with(density) { (cellPx * 0.62f).toDp().coerceIn(14.dp, 28.dp) }
+                val crownSizePx = with(density) { crownSizeDp.toPx() }
+                Image(
+                    painter = painterResource(id = R.drawable.ic_sal_crown_finish),
+                    contentDescription = "خانه پایان ۱۰۰",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(crownSizeDp)
+                        .offset {
+                            IntOffset(
+                                x = ((goalTileCoord.colFromLeft + 0.5f) * cellPx - crownSizePx / 2f).roundToInt(),
+                                y = ((goalTileCoord.rowFromTop + 0.62f) * cellPx - crownSizePx / 2f).roundToInt()
+                            )
+                        }
                 )
 
                 // لایه ۲: مهره‌های سه‌بعدی خراطی‌شده و نشانگرهای سپر/یخ (Dynamic)

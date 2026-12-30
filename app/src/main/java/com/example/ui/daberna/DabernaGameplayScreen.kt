@@ -85,6 +85,13 @@ import com.example.game.daberna.DabernaPlayerState
 import com.example.game.daberna.DabernaPrizeType
 import com.example.game.daberna.PersianNumberWords
 import com.example.governance.PlayerId
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import com.example.domain.model.GameAnimationSpeed
+import com.example.domain.model.TableThemeOverride
+import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalJamBaziTableVisualPrefs
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.ConfettiCannonOverlay
@@ -92,6 +99,9 @@ import com.example.ui.motion.FloatingDeltaPopup
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
+import com.example.ui.theme.GameSurfaceTheme
+import com.example.ui.theme.GameTableBackground
+import kotlinx.coroutines.delay
 
 /**
  * صفحه اصلی و تمام‌صفحه بازی #۲۳: «دبرنا» — نسخه فیزیکی رومیزی ایرانی (Phase 69).
@@ -124,6 +134,10 @@ fun DabernaGameplayScreen(
     var lastPlayedTile by remember { mutableStateOf<Int?>(null) }
     var lastPlayedPrizeSeq by remember { mutableStateOf<Long?>(null) }
     var hasPlayedVictory by remember { mutableStateOf(false) }
+    var prizeCeremonyText by remember { mutableStateOf<String?>(null) }
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
+    val tableThemeOverride = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
 
     val activePlayer = remember(state.players, viewerPlayerId, selectedPlayerId, isHotseatMultiPlayer) {
         when {
@@ -149,18 +163,35 @@ fun DabernaGameplayScreen(
         }
     }
 
-    // Audio feedback on prize claim & victory
-    LaunchedEffect(state.lastClaimFeedback?.sequenceNumber, state.phase) {
+    // Audio feedback & speed-scaled ceremonial stamp on prize claim / victory
+    LaunchedEffect(state.lastClaimFeedback?.sequenceNumber, state.phase, animationsEnabled, animSpeed) {
         val fb = state.lastClaimFeedback
-        if (fb != null && fb.sequenceNumber != lastPlayedPrizeSeq) {
+        val isNewPrize = fb != null && fb.sequenceNumber != lastPlayedPrizeSeq
+        if (isNewPrize) {
             lastPlayedPrizeSeq = fb.sequenceNumber
             if (fb.accepted) {
                 GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+                prizeCeremonyText = when (fb.prizeType) {
+                    DabernaPrizeType.SINGLE_LINE -> "تک‌خط ثبت شد!"
+                    DabernaPrizeType.DOUBLE_LINE -> "دوخط ثبت شد!"
+                    DabernaPrizeType.DABERNA -> "دبرنا! — پایان بازی"
+                }
             }
         }
         if (state.phase == DabernaPhase.MATCH_FINISHED && !hasPlayedVictory) {
             hasPlayedVictory = true
             GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE)
+        }
+        if (prizeCeremonyText != null) {
+            if (!GamePacingConfig.instantForTests && animationsEnabled) {
+                val holdMs = when (animSpeed) {
+                    GameAnimationSpeed.SLOW -> 2100L
+                    GameAnimationSpeed.NORMAL -> 1600L
+                    GameAnimationSpeed.FAST -> 1050L
+                }
+                delay(holdMs)
+            }
+            prizeCeremonyText = null
         }
     }
 
@@ -182,38 +213,51 @@ fun DabernaGameplayScreen(
         }
     }
 
-    val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val shouldPulse = animationsEnabled && !GamePacingConfig.instantForTests &&
         (anyRivalUrgent || availablePrizes.isNotEmpty())
-    val tensionPulseScale = if (shouldPulse) {
+    val tensionPulseScaleState: State<Float> = if (shouldPulse) {
         val transition = rememberInfiniteTransition(label = "daberna_pulse")
-        val value by transition.animateFloat(
+        val duration = when (animSpeed) {
+            GameAnimationSpeed.SLOW -> 760
+            GameAnimationSpeed.NORMAL -> 620
+            GameAnimationSpeed.FAST -> 440
+        }
+        transition.animateFloat(
             initialValue = 1.0f,
-            targetValue = 1.05f,
+            targetValue = 1.045f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = duration, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "daberna_pulse_scale"
         )
-        value
     } else {
-        1.0f
+        remember { mutableFloatStateOf(1.0f) }
     }
+    val tensionPulseScale = tensionPulseScaleState.value
 
-    // Physical wooden tabletop root (shared bg_mp_wood_table.webp with TajerShahr Phase 65)
+    // Heritage Persian wooden salon tabletop root (Phase 112)
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(DabernaPalette.WoodDark)
             .testTag("daberna_screen")
     ) {
-        Image(
-            painter = painterResource(R.drawable.bg_mp_wood_table),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (tableThemeOverride != TableThemeOverride.AUTO) {
+            GameTableBackground(
+                theme = GameSurfaceTheme.WOOD_BOARD,
+                respectTableThemeOverride = true,
+                showInnerTrim = true,
+                modifier = Modifier.fillMaxSize()
+            ) {}
+        } else {
+            Image(
+                painter = painterResource(R.drawable.bg_daberna_salon_table),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         // Warm overhead lamp lighting + subtle mahogany vignette + brass inlaid hairline border
         Box(
             modifier = Modifier
@@ -346,6 +390,39 @@ fun DabernaGameplayScreen(
                     .align(Alignment.TopCenter)
                     .padding(top = 84.dp)
             )
+        }
+
+        // Non-blocking ceremonial prize stamp banner
+        prizeCeremonyText?.let { ceremonyLabel ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+                    .testTag("daberna_ceremony_banner"),
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xEE2B1206),
+                border = BorderStroke(1.6.dp, DabernaPalette.GoldBright)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_daberna_prize_ribbon),
+                        contentDescription = ceremonyLabel,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = ceremonyLabel,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        color = DabernaPalette.GoldBright,
+                        maxLines = 1
+                    )
+                }
+            }
         }
 
         // Celebration Confetti
@@ -1253,15 +1330,20 @@ private fun DabernaClaimActionsRow(
                         scaleY = pulseScale
                     }
                 }
-                .then(
+                .drawWithContent {
+                    drawContent()
                     if (ready) {
-                        Modifier.border(
-                            width = 2.dp,
-                            color = DabernaPalette.GoldBright,
-                            shape = RoundedCornerShape(12.dp)
+                        val pulseAlpha = ((pulseScale - 1.0f) / 0.045f).coerceIn(0f, 1f) * 0.55f + 0.45f
+                        val strokeW = 2.dp.toPx()
+                        drawRoundRect(
+                            color = DabernaPalette.GoldBright.copy(alpha = pulseAlpha),
+                            topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                            size = Size((size.width - strokeW).coerceAtLeast(0f), (size.height - strokeW).coerceAtLeast(0f)),
+                            cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                            style = Stroke(width = strokeW)
                         )
-                    } else Modifier
-                )
+                    }
+                }
                 .testTag(tag)
 
             if (compact) {

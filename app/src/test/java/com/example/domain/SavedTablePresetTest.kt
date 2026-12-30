@@ -285,5 +285,103 @@ class SavedTablePresetTest {
         assertTrue("Expected ۹۰ث in $efProChips", efProChips.any { it.contains("۹۰ث") })
         assertTrue("Expected استپ ۲ in $efProChips", efProChips.any { it.contains("استپ ۲") })
     }
+
+    @Test
+    fun kahrobaBluffAndGolYaPoochRuleSummaryChips_emitEnrichedBadgesBoundedToFour() {
+        val khChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.kahroba.KahrobaConstants.GAME_ID,
+            rawEntries = com.example.game.kahroba.KahrobaRulesConfig(
+                variant = com.example.game.kahroba.KahrobaVariant.CITIES_OF_KAHROBA
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 3,
+            activePlayerCount = 4
+        )
+        assertTrue("Expected <= 4 kahroba chips, got $khChips", khChips.size <= 4)
+        assertTrue("Expected فتح شهرها in $khChips", khChips.any { it.contains("فتح شهرها") })
+
+        val bluffChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.bluff.BluffConstants.GAME_ID,
+            rawEntries = com.example.game.bluff.BluffRulesConfig(
+                variant = com.example.game.bluff.BluffVariant.FAST_32_DECK
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.MEDIUM,
+            botCount = 2,
+            activePlayerCount = 3
+        )
+        assertTrue("Expected <= 4 bluff chips, got $bluffChips", bluffChips.size <= 4)
+        assertTrue("Expected ۳۲ کارتی in $bluffChips", bluffChips.any { it.contains("۳۲ کارتی") })
+        assertTrue("Expected پاس آزاد in $bluffChips", bluffChips.any { it.contains("پاس آزاد") })
+
+        val gypChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.golyapooch.GolYaPoochConstants.GAME_ID,
+            rawEntries = com.example.game.golyapooch.GolYaPoochRulesConfig(
+                variant = com.example.game.golyapooch.GolYaPoochVariant.IRANIAN_TEAM_PARTY,
+                teamSize = 3
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 5,
+            activePlayerCount = 6
+        )
+        assertTrue("Expected <= 4 gol ya pooch chips, got $gypChips", gypChips.size <= 4)
+        assertTrue("Expected ۳×۳ in $gypChips", gypChips.any { it.contains("۳×۳") })
+    }
+
+    @Test
+    fun dabernaSnakesAndDotsRuleSummaryChips_emitEnrichedBadgesBoundedToFour() {
+        val dabernaChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.daberna.DabernaConstants.GAME_ID,
+            rawEntries = com.example.game.daberna.DabernaRulesConfig(
+                variant = com.example.game.daberna.DabernaVariant.MULTI_CARD_90,
+                cardsPerPlayer = 2,
+                daubMode = com.example.game.daberna.DabernaDaubMode.MANUAL
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 4,
+            activePlayerCount = 5
+        )
+        assertTrue("Expected <= 4 daberna chips, got $dabernaChips", dabernaChips.size <= 4)
+        assertTrue("Expected ۲ کارت in $dabernaChips", dabernaChips.any { it.contains("۲ کارت") })
+
+        val salChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.snakesandladders.SnakesAndLaddersConstants.GAME_ID,
+            rawEntries = com.example.game.snakesandladders.SnakesAndLaddersRulesConfig(
+                mode = com.example.game.snakesandladders.SnakesAndLaddersMode.PARTY_CHALLENGE,
+                finishRule = com.example.game.snakesandladders.SnakesAndLaddersFinishRule.BOUNCE_BACK
+            ).toRawConfigMap(),
+            botDifficulty = BotDifficulty.MEDIUM,
+            botCount = 2,
+            activePlayerCount = 3
+        )
+        assertTrue("Expected <= 4 snakes chips, got $salChips", salChips.size <= 4)
+        assertTrue("Expected ۱۰۰ خانه in $salChips", salChips.any { it.contains("۱۰۰ خانه") })
+
+        val dabChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.dotsandboxes.DotsAndBoxesConstants.GAME_ID,
+            rawEntries = com.example.game.dotsandboxes.DotsAndBoxesConfig(
+                dotsRows = 7,
+                dotsCols = 7,
+                turnTimeLimitMs = 30_000L
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected <= 4 dots chips, got $dabChips", dabChips.size <= 4)
+        assertTrue("Expected ۳۰ث in $dabChips", dabChips.any { it.contains("۳۰ث") })
+
+        val dabNoTimerChips = SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.dotsandboxes.DotsAndBoxesConstants.GAME_ID,
+            rawEntries = com.example.game.dotsandboxes.DotsAndBoxesConfig(
+                dotsRows = 5,
+                dotsCols = 5,
+                turnTimeLimitMs = null
+            ).toRawConfigMap(),
+            botDifficulty = null,
+            botCount = 0,
+            activePlayerCount = 2
+        )
+        assertTrue("Expected بدون تایمر in $dabNoTimerChips", dabNoTimerChips.any { it.contains("بدون تایمر") })
+    }
 }
 

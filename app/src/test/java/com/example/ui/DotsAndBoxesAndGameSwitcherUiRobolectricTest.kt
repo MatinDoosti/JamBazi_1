@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,8 +23,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import com.example.AppRoot
+import com.example.R
 import com.example.ui.dotsandboxes.DotsAndBoxesGameplayScreen
 import com.example.ui.dotsandboxes.DotsAndBoxesResultsScreen
+import com.example.ui.dotsandboxes.DotsAndBoxesSettingsSheet
 import com.example.ui.motion.GamePacingConfig
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.resources.AndroidDrawableResourceValidator
@@ -712,6 +715,79 @@ class DotsAndBoxesAndGameSwitcherUiRobolectricTest {
             assertTrue(leaveConfirmed)
         } finally {
             GamePacingConfig.instantForTests = false
+        }
+    }
+
+    @Test
+    fun phase112_dotsAndBoxesWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_dots_architect_desk, opts)
+        assertTrue("bg_dots_architect_desk must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_dots_architect_desk)
+        assertEquals("bg_dots_architect_desk width", 960, bgW)
+        assertEquals("bg_dots_architect_desk height", 540, bgH)
+
+        listOf(
+            R.drawable.ic_dab_box_seal,
+            R.drawable.ic_dab_combo_spark
+        ).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun phase112_dotsAndBoxesSettingsQuickPresetAppliesGridAndTimer() {
+        var saved: DotsAndBoxesConfig? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    DotsAndBoxesSettingsSheet(
+                        initialConfig = DotsAndBoxesConfig(dotsRows = 5, dotsCols = 5, turnTimeLimitMs = null),
+                        playerCountForValidation = 4,
+                        onSave = { saved = it },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        val presetNode = composeRule.onNodeWithTag("db_quick_preset_tourney7")
+        presetNode.assertIsDisplayed()
+        val bounds = presetNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected preset height >= 48dp, got ${bounds.bottom - bounds.top}", (bounds.bottom - bounds.top).value >= 47.5f)
+        presetNode.performClick()
+
+        composeRule.onNodeWithTag("dots_and_boxes_settings_list")
+            .performScrollToNode(hasTestTag("save_dots_and_boxes_settings_button"))
+        composeRule.onNodeWithTag("save_dots_and_boxes_settings_button").performClick()
+
+        assertEquals(7, saved?.dotsRows)
+        assertEquals(7, saved?.dotsCols)
+        assertEquals(30_000L, saved?.turnTimeLimitMs)
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unsupported WebP chunk $fourcc")
         }
     }
 

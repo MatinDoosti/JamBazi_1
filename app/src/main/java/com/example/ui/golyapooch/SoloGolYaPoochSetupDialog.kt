@@ -3,13 +3,19 @@ package com.example.ui.golyapooch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,7 +65,10 @@ fun SoloGolYaPoochSetupDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "گونه بازی را انتخاب کنید:",
                     style = MaterialTheme.typography.labelLarge,
@@ -183,6 +192,56 @@ fun SoloGolYaPoochSetupDialog(
                                     .fillMaxWidth()
                                     .padding(vertical = 8.dp)
                             )
+                        }
+                    }
+                }
+                Text(
+                    text = "چیدمان‌های محبوب:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val presets = listOf(
+                        Triple("دوئل ۴", "classic4", Triple(GolYaPoochVariant.CLASSIC_DUEL_4, 2, BotDifficulty.MEDIUM)),
+                        Triple("حرفه‌ای ۷", "pro7", Triple(GolYaPoochVariant.PRO_DUEL_7, 2, BotDifficulty.HARD)),
+                        Triple("تیمی ۲×۲", "team2x2", Triple(GolYaPoochVariant.IRANIAN_TEAM_PARTY, 2, BotDifficulty.MEDIUM))
+                    )
+                    presets.forEach { (label, key, values) ->
+                        val (variant, teamSize, diff) = values
+                        val active = selectedVariant == variant && selectedTeamSize == teamSize && selectedDifficulty == diff
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    selectedVariant = variant
+                                    selectedTeamSize = teamSize
+                                    selectedDifficulty = diff
+                                }
+                                .testTag("solo_golyapooch_preset_$key"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) GolYaPoochTablePalette.BrassMid else GolYaPoochTablePalette.ObsidianPlaque,
+                            border = BorderStroke(
+                                width = if (active) 1.5.dp else 0.9.dp,
+                                color = if (active) GolYaPoochTablePalette.IvoryCream else GolYaPoochTablePalette.BrassMid.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) GolYaPoochTablePalette.WalnutDeep else GolYaPoochTablePalette.IvoryCream,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

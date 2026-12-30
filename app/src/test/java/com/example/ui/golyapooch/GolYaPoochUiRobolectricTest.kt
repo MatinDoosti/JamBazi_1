@@ -1,12 +1,19 @@
 package com.example.ui.golyapooch
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
+import com.example.domain.model.BotDifficulty
 import com.example.game.core.GameParticipantSnapshot
 import com.example.game.golyapooch.GolYaPoochCommand
 import com.example.game.golyapooch.GolYaPoochMatchState
@@ -179,11 +186,14 @@ class GolYaPoochUiRobolectricTest {
         // Hider sees secret marker
         composeRule.onNodeWithText("گُل اینجاست").assertIsDisplayed()
 
-        // Switch viewer to guesser — secret marker & reveal label must completely vanish
+        // Switch viewer to guesser — secret marker, reveal label & reveal sprites must completely vanish
         viewer.value = sm.state.guesserPlayerId
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithText("گُل اینجاست").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("گُل!").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithContentDescription("گُل طلایی", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithContentDescription("شاه‌گل", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithContentDescription("پوچ", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("golyapooch_hand_0").assertIsDisplayed()
         composeRule.onNodeWithTag("golyapooch_hand_1").assertIsDisplayed()
     }
@@ -373,5 +383,72 @@ class GolYaPoochUiRobolectricTest {
 
         assertEquals(1, rematchCount)
         assertEquals(1, exitCount)
+    }
+
+    @Test
+    fun phase111_golYaPoochWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_golyapooch_persian_salon, opts)
+        assertTrue("bg_golyapooch_persian_salon must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_golyapooch_persian_salon)
+        assertEquals("bg_golyapooch_persian_salon width", 960, bgW)
+        assertEquals("bg_golyapooch_persian_salon height", 540, bgH)
+
+        listOf(
+            R.drawable.ic_gyp_golden_gol,
+            R.drawable.ic_gyp_empty_pooch,
+            R.drawable.ic_gyp_shah_gol,
+            R.drawable.ic_gyp_point_burst
+        ).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unexpected WebP chunk $fourcc for resId=$resId")
+        }
+    }
+
+    @Test
+    fun soloSetupDialog_oneTapTeamPresetAppliesExpectedConfig() {
+        var startedConfig: GolYaPoochRulesConfig? = null
+        var startedDiff: BotDifficulty? = null
+
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloGolYaPoochSetupDialog(
+                    onDismiss = {},
+                    onStart = { cfg, diff ->
+                        startedConfig = cfg
+                        startedDiff = diff
+                    }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("solo_golyapooch_preset_team2x2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("solo_golyapooch_start_button").performClick()
+
+        assertEquals(GolYaPoochVariant.IRANIAN_TEAM_PARTY, startedConfig?.variant)
+        assertEquals(2, startedConfig?.teamSize)
+        assertEquals(BotDifficulty.MEDIUM, startedDiff)
     }
 }

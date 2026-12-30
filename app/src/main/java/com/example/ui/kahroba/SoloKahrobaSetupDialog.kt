@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -197,6 +199,56 @@ fun SoloKahrobaSetupDialog(
                                     .fillMaxWidth()
                                     .padding(vertical = 8.dp)
                             )
+                        }
+                    }
+                }
+                Text(
+                    text = "چیدمان‌های محبوب:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val presets = listOf(
+                        Triple("سریع ۱۲", "quick", Triple(KahrobaVariant.QUICK_12, 2, BotDifficulty.MEDIUM)),
+                        Triple("کلاسیک ۱۵", "classic", Triple(KahrobaVariant.CLASSIC_15, 3, BotDifficulty.MEDIUM)),
+                        Triple("شهرها", "cities", Triple(KahrobaVariant.CITIES_OF_KAHROBA, 3, BotDifficulty.HARD))
+                    )
+                    presets.forEach { (label, key, values) ->
+                        val (variant, bots, diff) = values
+                        val isPresetActive = selectedVariant == variant && selectedBotCount == bots && selectedDifficulty == diff
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    selectedVariant = variant
+                                    selectedBotCount = bots
+                                    selectedDifficulty = diff
+                                }
+                                .testTag("solo_kahroba_preset_$key"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isPresetActive) Color(0xFFFEF3C7) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                width = if (isPresetActive) 1.8.dp else 1.dp,
+                                color = if (isPresetActive) Color(0xFFD97706) else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPresetActive) Color(0xFF78350F) else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

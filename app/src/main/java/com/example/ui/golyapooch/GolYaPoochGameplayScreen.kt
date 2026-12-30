@@ -1,6 +1,11 @@
 package com.example.ui.golyapooch
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,13 +47,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.GameAnimationSpeed
 import com.example.game.golyapooch.GolYaPoochMatchState
@@ -111,6 +119,21 @@ fun GolYaPoochGameplayScreen(
     var popupTrigger by remember { mutableIntStateOf(0) }
     var popupText by remember { mutableStateOf("") }
     var popupPositive by remember { mutableStateOf(true) }
+    var revealCeremonyBanner by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    LaunchedEffect(revealCeremonyBanner?.first) {
+        val seq = revealCeremonyBanner?.first ?: return@LaunchedEffect
+        val bannerMs = when {
+            noMotion -> 0L
+            animSpeed == GameAnimationSpeed.SLOW -> 1900L
+            animSpeed == GameAnimationSpeed.NORMAL -> 1400L
+            else -> 900L
+        }
+        delay(bannerMs)
+        if (revealCeremonyBanner?.first == seq) {
+            revealCeremonyBanner = null
+        }
+    }
 
     val latestOnGuessGol by rememberUpdatedState(onGuessGol)
     val latestOnEliminatePooch by rememberUpdatedState(onEliminatePooch)
@@ -133,6 +156,7 @@ fun GolYaPoochGameplayScreen(
                             popupText = "+${gypBidiIsolate(PersianDigits.format(reveal.pointsAwarded))} امتیاز! گُل!"
                             popupPositive = true
                             popupTrigger++
+                            revealCeremonyBanner = safeState.sequenceNumber to (if (safeState.isShahGolSituation) "شاه‌گل!" else "گل پیدا شد!")
                             haptics.accentPulse()
                             GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
                         }
@@ -140,6 +164,7 @@ fun GolYaPoochGameplayScreen(
                             popupText = "شاه‌گُل!"
                             popupPositive = false
                             popupTrigger++
+                            revealCeremonyBanner = safeState.sequenceNumber to "شاه‌گل!"
                             haptics.accentPulse()
                             GameSfxSynthesizer.play(GameSfxCue.COIN_PAY)
                         }
@@ -151,6 +176,7 @@ fun GolYaPoochGameplayScreen(
                             }
                             popupPositive = false
                             popupTrigger++
+                            revealCeremonyBanner = safeState.sequenceNumber to "پوچ شد!"
                             haptics.accentPulse()
                             GameSfxSynthesizer.play(GameSfxCue.CHESS_MOVE)
                         }
@@ -571,6 +597,42 @@ fun GolYaPoochGameplayScreen(
                 }
             }
 
+            // بنر غیرمسدودکننده مراسم باز شدن دست (گل پیدا شد / پوچ شد / شاه‌گل)
+            AnimatedVisibility(
+                visible = revealCeremonyBanner != null && !isSuspensing,
+                enter = fadeIn(tween(if (noMotion) 0 else 160)),
+                exit = fadeOut(tween(if (noMotion) 0 else 200)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = GolYaPoochTablePalette.WalnutCard.copy(alpha = 0.96f),
+                    border = BorderStroke(1.5.dp, GolYaPoochTablePalette.BrassBright),
+                    modifier = Modifier.testTag("golyapooch_ceremony_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_gyp_point_burst),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = revealCeremonyBanner?.second.orEmpty(),
+                            style = gypTightTextStyle(MaterialTheme.typography.labelLarge, 12.sp, 15.sp),
+                            fontWeight = FontWeight.Black,
+                            color = GolYaPoochTablePalette.BrassBright
+                        )
+                    }
+                }
+            }
+
             // باران کاغذرنگی هنگام قهرمانی (بدون اجرا در تست/انیمیشن خاموش)
             ConfettiCannonOverlay(
                 active = safeState.phase == GolYaPoochPhase.MATCH_FINISHED && !noMotion
@@ -767,6 +829,7 @@ private fun GolYaPoochHandsArena(
                     handSize = handSize,
                     revealBurstTrigger = if (showsGol && isOpen) revealBurstTrigger else null,
                     compact = compact,
+                    isShahGolContext = safeState.isShahGolSituation,
                     onClick = { onHandClick(hand.handIndex) }
                 )
             }
@@ -821,6 +884,7 @@ private fun GolYaPoochHandsArena(
                                 handSize = handSize,
                                 revealBurstTrigger = if (showsGol && isOpen) revealBurstTrigger else null,
                                 compact = compact,
+                                isShahGolContext = safeState.isShahGolSituation,
                                 onClick = { onHandClick(hand.handIndex) }
                             )
                         }

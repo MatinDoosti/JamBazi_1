@@ -188,12 +188,12 @@ internal fun DotsAndBoxesTableShell(
             .background(DotsAndBoxesTablePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_dots_architect_desk),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.76f),
+                .alpha(0.96f),
         )
         Box(
             modifier = Modifier
@@ -228,7 +228,11 @@ internal fun DotsAndBoxesTableShell(
                     )
                     val center = Offset(size.width * 0.5f, size.height * 0.44f)
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = if (isVictory) 0.44f else 0.24f),
+                            feltMid.copy(alpha = if (isVictory) 0.50f else 0.32f),
+                            feltEdge.copy(alpha = if (isVictory) 0.62f else 0.46f),
+                        ),
                         center = center,
                         radius = maxOf(size.width, size.height) * 0.82f,
                     )
@@ -238,7 +242,7 @@ internal fun DotsAndBoxesTableShell(
                         radius = maxOf(size.width, size.height) * 0.55f,
                     )
                     val vignetteBrush = Brush.verticalGradient(
-                        colors = listOf(Color(0x4D000000), Color.Transparent, Color(0x66000000)),
+                        colors = listOf(Color(0x3D000000), Color.Transparent, Color(0x52000000)),
                     )
                     val rivets = listOf(
                         Offset(rivetInset, rivetInset),
@@ -609,7 +613,6 @@ internal fun DotsAndBoxesSiblingModalOverlay(
             shape = RoundedCornerShape(20.dp),
             color = DotsAndBoxesTablePalette.WalnutCard,
             border = BorderStroke(1.6.dp, dbBrassBorderBrush()),
-            shadowElevation = 12.dp,
         ) {
             Box(
                 modifier = Modifier

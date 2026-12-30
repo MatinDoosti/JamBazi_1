@@ -123,9 +123,9 @@ internal object BluffPalette {
     val WalnutMid = Color(0xFF3E2212)
     val WalnutHighlight = Color(0xFF6B3E23)
 
-    val FeltCenter = Color(0xFF1E6B4E)
-    val FeltMid = Color(0xFF104935)
-    val FeltDeep = Color(0xFF062319)
+    val FeltCenter = Color(0xCC6B1424)
+    val FeltMid = Color(0xB8470B18)
+    val FeltDeep = Color(0xC822050B)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -146,8 +146,8 @@ internal object BluffPalette {
     val BluffCrimsonDeep = Color(0xFF991B1B)
 
     val TensionAmber = Color(0xFFF59E0B)
-    val SeatSurface = Color(0xEB0B211A)
-    val SeatSurfaceActive = Color(0xF5123127)
+    val SeatSurface = Color(0xEB220B12)
+    val SeatSurfaceActive = Color(0xF53A111D)
     val SlateCard = Color(0xFF1E293B)
     val SlateBorder = Color(0xFF64748B)
 }
@@ -253,7 +253,7 @@ fun BluffCardTableShell(
             .background(BluffPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_bluff_crimson_felt),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -425,7 +425,6 @@ fun BluffSpeechBubbleChip(
         shape = RoundedCornerShape(9.dp),
         color = bgColor,
         border = BorderStroke(1.dp, rimColor),
-        shadowElevation = 4.dp,
         modifier = if (compact) modifier.heightIn(max = 18.dp) else modifier
     ) {
         Text(
@@ -475,11 +474,11 @@ fun BluffRivalSeatCard(
 
     val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
     val speed = LocalGameAnimationSpeed.current
-    val pulseScale = if ((isUrgentOne || isTurn) && animationsEnabled) {
+    val pulseScaleState = if ((isUrgentOne || isTurn) && animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "bluffSeatPulse")
-        val v by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 1f,
-            targetValue = if (isUrgentOne) 1.055f else 1.025f,
+            targetValue = if (isUrgentOne) 1.05f else 1.022f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
                     durationMillis = bluffScaledDuration(if (isUrgentOne) 540 else 900, speed),
@@ -489,8 +488,7 @@ fun BluffRivalSeatCard(
             ),
             label = "bluffSeatPulseVal"
         )
-        v
-    } else 1f
+    } else null
 
     val borderColor = when {
         isUrgentOne -> BluffPalette.BluffCrimson
@@ -516,13 +514,13 @@ fun BluffRivalSeatCard(
                 width = if (isTurn || isUrgentOne) 1.8.dp else 1.dp,
                 color = borderColor
             ),
-            shadowElevation = if (isTurn) 8.dp else 4.dp,
             modifier = Modifier
                 .then(if (compact || landscapeCompact) Modifier.heightIn(max = 44.dp) else Modifier)
                 .graphicsLayer {
-                    if (isTurn) {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
+                    if (isTurn && pulseScaleState != null) {
+                        val s = pulseScaleState.value
+                        scaleX = s
+                        scaleY = s
                     }
                 }
         ) {
@@ -659,13 +657,13 @@ fun BluffRivalSeatCard(
                             0.9.dp,
                             if (isUrgentOne) Color(0xFFFECACA) else Color(0xFFFEF08A)
                         ),
-                        shadowElevation = 3.dp,
                         modifier = Modifier
                             .then(if (compact || landscapeCompact) Modifier.heightIn(max = 18.dp) else Modifier)
                             .graphicsLayer {
-                                if (isUrgentOne) {
-                                    scaleX = pulseScale
-                                    scaleY = pulseScale
+                                if (isUrgentOne && pulseScaleState != null) {
+                                    val s = pulseScaleState.value
+                                    scaleX = s
+                                    scaleY = s
                                 }
                             }
                             .testTag("bluff_danger_badge_${playerId.value}")
@@ -890,7 +888,6 @@ fun BluffCenterPileArena(
                     shape = CircleShape,
                     color = if (isCriticalTension) BluffPalette.BluffCrimson else BluffPalette.WaxCrimsonTop,
                     border = BorderStroke(1.5.dp, BluffPalette.BrassBright),
-                    shadowElevation = 6.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = (-4).dp, y = 2.dp)
@@ -976,12 +973,11 @@ private fun BluffClaimSealPlaque(
 
     Surface(
         shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
-        color = Color(0xEE081C16),
+        color = Color(0xEE230A11),
         border = BorderStroke(
             width = if (hasActiveClaim) 1.6.dp else 1.1.dp,
             color = if (hasActiveClaim) BluffPalette.BrassBright else BluffPalette.BrassMid.copy(alpha = 0.62f)
         ),
-        shadowElevation = 7.dp,
         modifier = Modifier
             .then(if (compact) Modifier.heightIn(max = 40.dp) else Modifier)
             .testTag("bluff_claim_medallion")
@@ -992,8 +988,16 @@ private fun BluffClaimSealPlaque(
                 vertical = if (compact) 3.dp else 6.dp
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
         ) {
+            if (hasActiveClaim) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_bluff_mask_emblem),
+                    contentDescription = "نشان ادعای بلوف",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(if (compact) 20.dp else 26.dp)
+                )
+            }
             // مهر موم لاکی و برنج با رتبه کاملاً LTR
             Box(
                 modifier = Modifier
@@ -1141,9 +1145,9 @@ fun BluffRevealOverlay(
             repeat(outcome.revealedCards.size) { add(!animationsEnabled) }
         }
     }
-    val pulseScale = if (animationsEnabled) {
+    val pulseScaleState = if (animationsEnabled) {
         val pulseTransition = rememberInfiniteTransition(label = "bluffRevealPulse")
-        val value by pulseTransition.animateFloat(
+        pulseTransition.animateFloat(
             initialValue = 1f,
             targetValue = 1.05f,
             animationSpec = infiniteRepeatable(
@@ -1155,8 +1159,7 @@ fun BluffRevealOverlay(
             ),
             label = "bluffCardPulse"
         )
-        value
-    } else 1f
+    } else null
 
     LaunchedEffect(outcome, animationsEnabled) {
         if (!animationsEnabled) return@LaunchedEffect
@@ -1176,6 +1179,7 @@ fun BluffRevealOverlay(
         Brush.horizontalGradient(listOf(Color(0xFF064E3B), Color(0xFF059669), Color(0xFF064E3B)))
     }
     val bannerTitleFa = if (outcome.wasBluff) "دروغ گفت! بلوفش لو رفت!" else "راست گفت! ادعا درست بود!"
+    val stampLabelFa = if (outcome.wasBluff) "بلوف لو رفت!" else "راست گفته بود!"
     val cardCountToken = bluffBidiIsolate("${PersianDigits.format(outcome.pickedUpCount)} کارت")
     val bannerSubFa = if (outcome.wasBluff) {
         "$accusedName کل $cardCountToken را برمی‌دارد!"
@@ -1201,12 +1205,11 @@ fun BluffRevealOverlay(
         )
         Surface(
             shape = RoundedCornerShape(if (compactLandscape) 18.dp else 22.dp),
-            color = Color(0xF70D201A),
+            color = Color(0xF71E0910),
             border = BorderStroke(
                 width = 2.dp,
                 color = if (outcome.wasBluff) BluffPalette.BluffCrimson else BluffPalette.TruthEmerald
             ),
-            shadowElevation = 20.dp,
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .widthIn(min = 260.dp, max = if (compactLandscape) 540.dp else 390.dp)
@@ -1241,12 +1244,21 @@ fun BluffRevealOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = if (outcome.wasBluff) Icons.Filled.Warning else Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(if (compactLandscape) 20.dp else 22.dp)
-                        )
+                        if (outcome.wasBluff) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_bluff_caught_stamp),
+                                contentDescription = stampLabelFa,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (compactLandscape) 26.dp else 30.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = stampLabelFa,
+                                tint = Color.White,
+                                modifier = Modifier.size(if (compactLandscape) 20.dp else 22.dp)
+                            )
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = bannerTitleFa,
@@ -1291,9 +1303,10 @@ fun BluffRevealOverlay(
                                 modifier = Modifier
                                     .testTag("bluff_reveal_card_$idx")
                                     .graphicsLayer {
-                                        if (isFaceUp && !isTruth) {
-                                            scaleX = pulseScale
-                                            scaleY = pulseScale
+                                        if (isFaceUp && !isTruth && pulseScaleState != null) {
+                                            val s = pulseScaleState.value
+                                            scaleX = s
+                                            scaleY = s
                                         }
                                     }
                             ) {
@@ -1541,9 +1554,8 @@ fun BluffVictoryDialog(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xF70A1F18),
+                color = Color(0xF71E0A11),
                 border = BorderStroke(2.dp, borderColor),
-                shadowElevation = 20.dp,
                 modifier = modifier
                     .fillMaxWidth(0.88f)
                     .widthIn(min = 290.dp, max = 520.dp)

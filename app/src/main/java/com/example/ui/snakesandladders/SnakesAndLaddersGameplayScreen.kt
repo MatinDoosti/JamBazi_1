@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -41,13 +43,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.snakesandladders.SnakesAndLaddersConstants
 import com.example.game.snakesandladders.SnakesAndLaddersPhase
@@ -123,6 +130,9 @@ fun SnakesAndLaddersGameplayScreen(
     var diceTriggerCounter by remember { mutableIntStateOf(0) }
     var pendingAnimCount by remember { mutableIntStateOf(0) }
     val isAnimatingBoardMove = pendingAnimCount > 0
+    val boardShakeX = remember { Animatable(0f) }
+    val shakeAmpPx = with(LocalDensity.current) { 4.dp.toPx() }
+    var ceremonyBanner by remember { mutableStateOf<Triple<String, Int, Color>?>(null) }
 
     var lastEnqueuedEventKey by remember {
         mutableStateOf(Triple(state.rngStep, state.eventHistory.size, state.lastEvent?.summaryFa))
@@ -244,6 +254,7 @@ fun SnakesAndLaddersGameplayScreen(
                     popupPositive = true
                     popupText = "پله!"
                     popupTrigger += 1
+                    ceremonyBanner = Triple("صعود از نردبان!", R.drawable.ic_sal_ladder_emblem, SnakesPalette.EmeraldClimb)
                     GameSfxSynthesizer.play(GameSfxCue.LADDER_CLIMB)
                     haptics.accentPulse()
                     delay(GamePacingConfig.boardSpecialCuePauseMs())
@@ -271,11 +282,17 @@ fun SnakesAndLaddersGameplayScreen(
                     popupPositive = false
                     popupText = "مار!"
                     popupTrigger += 1
+                    ceremonyBanner = Triple("نیش مار!", R.drawable.ic_sal_snake_emblem, SnakesPalette.CrimsonBite)
                     GameSfxSynthesizer.play(GameSfxCue.SNAKE_SLIDE)
                     haptics.accentPulse()
 
                     val pauseMs = GamePacingConfig.boardSpecialCuePauseMs().toInt()
                     if (pauseMs > 0) {
+                        val shakeDur = (pauseMs / 5).coerceIn(32, 65)
+                        val shakeOffsets = listOf(-shakeAmpPx, shakeAmpPx, -shakeAmpPx * 0.6f, shakeAmpPx * 0.6f, 0f)
+                        shakeOffsets.forEach { target ->
+                            boardShakeX.animateTo(target, tween(durationMillis = shakeDur, easing = LinearEasing))
+                        }
                         anim.snapTo(0f)
                         anim.animateTo(1f, tween(durationMillis = pauseMs, easing = LinearEasing)) {
                             val shake = sin(value * 6f * PI).toFloat() * 0.018f
@@ -311,13 +328,20 @@ fun SnakesAndLaddersGameplayScreen(
                     popupPositive = true
                     popupText = "سپر!"
                     popupTrigger += 1
+                    ceremonyBanner = Triple("سپر دفاعی!", R.drawable.ic_sal_shield_charm, SnakesPalette.SkyShield)
                     GameSfxSynthesizer.play(GameSfxCue.WATER_SPLASH)
                     haptics.accentPulse()
                     delay(GamePacingConfig.boardSpecialCuePauseMs())
                 }
 
+                if (ceremonyBanner != null) {
+                    delay(if (GamePacingConfig.instantForTests) 0L else 420L)
+                    ceremonyBanner = null
+                }
                 visualOverrides.remove(evt.actorId)
             } finally {
+                boardShakeX.snapTo(0f)
+                ceremonyBanner = null
                 visualOverrides.clear()
                 pendingAnimCount = (pendingAnimCount - 1).coerceAtLeast(0)
                 if (pendingAnimCount == 0) {
@@ -411,7 +435,9 @@ fun SnakesAndLaddersGameplayScreen(
                             visualOverrides = visualOverrides,
                             landingRipple = landingRipple,
                             activeBurst = activeBurst,
-                            modifier = Modifier.fillMaxHeight()
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .graphicsLayer { translationX = boardShakeX.value }
                         )
 
                         if (animationsEnabled && popupTrigger > 0 && !isFinished) {
@@ -578,7 +604,9 @@ fun SnakesAndLaddersGameplayScreen(
                             visualOverrides = visualOverrides,
                             landingRipple = landingRipple,
                             activeBurst = activeBurst,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = boardShakeX.value }
                         )
 
                         androidx.compose.animation.AnimatedVisibility(
@@ -595,7 +623,6 @@ fun SnakesAndLaddersGameplayScreen(
                                     shape = RoundedCornerShape(18.dp),
                                     color = Color(0xE0101B18),
                                     border = BorderStroke(1.dp, SaffronGold.copy(alpha = 0.72f)),
-                                    shadowElevation = 4.dp,
                                     modifier = Modifier.testTag("snakes_event_banner")
                                 ) {
                                     Text(
@@ -707,6 +734,39 @@ fun SnakesAndLaddersGameplayScreen(
                         onExit = onExit,
                         modifier = Modifier.heightIn(max = modalMaxHeight)
                     )
+                }
+            }
+
+            ceremonyBanner?.let { (label, iconRes, accent) ->
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xF015110A),
+                    border = BorderStroke(1.6.dp, accent),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 42.dp)
+                        .zIndex(19f)
+                        .testTag("snakes_ceremony_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = accent,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 

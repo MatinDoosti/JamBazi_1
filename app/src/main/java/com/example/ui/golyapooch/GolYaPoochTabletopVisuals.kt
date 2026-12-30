@@ -284,12 +284,12 @@ internal fun GolYaPoochTableShell(
             .background(GolYaPoochTablePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_golyapooch_persian_salon),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.78f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -326,7 +326,11 @@ internal fun GolYaPoochTableShell(
                     val cx = size.width * 0.5f
                     val cy = size.height * 0.48f
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.24f),
+                            feltMid.copy(alpha = 0.30f),
+                            feltEdge.copy(alpha = 0.42f)
+                        ),
                         center = Offset(cx, cy),
                         radius = maxOf(size.width, size.height) * 0.78f,
                     )
@@ -462,7 +466,6 @@ internal fun GolYaPoochCompactHudBar(
             .border(1.dp, GolYaPoochTablePalette.BrassMid.copy(alpha = 0.50f), RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = GolYaPoochTablePalette.WalnutCard.copy(alpha = 0.94f),
-        shadowElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier
@@ -593,7 +596,6 @@ internal fun GolYaPoochVictoryDebriefCard(
         shape = RoundedCornerShape(18.dp),
         color = GolYaPoochTablePalette.WalnutCard,
         border = BorderStroke(1.8.dp, gypBrassBorderBrush()),
-        shadowElevation = 10.dp,
     ) {
         Column(
             modifier = Modifier
@@ -887,7 +889,6 @@ internal fun GolYaPoochSiblingModalOverlay(
             shape = RoundedCornerShape(18.dp),
             color = GolYaPoochTablePalette.WalnutCard,
             border = BorderStroke(1.5.dp, gypBrassBorderBrush()),
-            shadowElevation = 10.dp,
         ) {
             Box(
                 modifier = Modifier

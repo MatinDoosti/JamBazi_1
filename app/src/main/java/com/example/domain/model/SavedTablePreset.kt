@@ -244,6 +244,9 @@ object SavedTableSummaryBuilder {
                 val cfg = DotsAndBoxesConfig.fromRawConfigMap(clean).getOrElse { DotsAndBoxesConfig() }
                 chips += "${PersianDigits.format(cfg.dotsRows)}×${PersianDigits.format(cfg.dotsCols)}"
                 chips += "${PersianDigits.format(cfg.totalBoxes)} خانه"
+                chips += cfg.turnTimeLimitMs?.let {
+                    "${PersianDigits.format((it / 1000L).toInt())}ث"
+                } ?: "بدون تایمر"
             }
             ChessConstants.GAME_ID -> {
                 val cfg = ChessRulesConfig.fromRawConfigMap(clean).getOrElse { ChessRulesConfig() }
@@ -283,20 +286,45 @@ object SavedTableSummaryBuilder {
             BluffConstants.GAME_ID -> {
                 val cfg = BluffRulesConfig.fromRawConfigMap(clean).getOrElse { BluffRulesConfig() }
                 chips += cfg.variant.titleFa
+                chips += if (cfg.variant.usesFast32Deck) "۳۲ کارتی" else "۵۲ کارتی"
+                chips += when {
+                    cfg.variant.isAscending -> "ترتیب صعودی"
+                    cfg.variant.allowsPass -> "پاس آزاد"
+                    else -> "بدون پاس"
+                }
             }
             GolYaPoochConstants.GAME_ID -> {
                 val cfg = GolYaPoochRulesConfig.fromRawConfigMap(clean).getOrElse { GolYaPoochRulesConfig() }
                 chips += cfg.variant.titleFa
+                chips += "تا ${PersianDigits.format(cfg.variant.targetScore)} امتیاز"
+                chips += when {
+                    cfg.variant.isTeamMode -> "${PersianDigits.format(cfg.sanitizedTeamSize)}×${PersianDigits.format(cfg.sanitizedTeamSize)}"
+                    cfg.variant.hasTakZarb -> "تک‌ضرب ×۲"
+                    else -> "دوئل ۲ نفره"
+                }
             }
             DabernaConstants.GAME_ID -> {
                 val cfg = DabernaRulesConfig.fromRawConfigMap(clean).getOrElse { DabernaRulesConfig() }
                 chips += cfg.variant.titleFa
                 chips += cfg.daubMode.titleFa
+                when {
+                    cfg.variant == com.example.game.daberna.DabernaVariant.MULTI_CARD_90 ->
+                        chips += "${PersianDigits.format(cfg.cardsPerPlayer)} کارت"
+                    cfg.partyCallerMode ->
+                        chips += "مجری"
+                    cfg.autoDrawEnabled ->
+                        chips += "کشش خودکار"
+                }
             }
             KahrobaConstants.GAME_ID -> {
                 val cfg = KahrobaRulesConfig.fromRawConfigMap(clean).getOrElse { KahrobaRulesConfig() }
                 chips += cfg.variant.titleFa
                 chips += "۹۰ کارتی"
+                chips += when {
+                    cfg.variant.usesCities -> "فتح شهرها"
+                    cfg.variant.isMarketExhaustion -> "تخلیه میز"
+                    else -> "تا ${PersianDigits.format(cfg.variant.targetPoints)} امتیاز"
+                }
             }
             TriviaConstants.GAME_ID -> {
                 val cfg = TriviaRulesConfig.fromRawConfigMap(clean).getOrElse { TriviaRulesConfig() }
@@ -360,6 +388,7 @@ object SavedTableSummaryBuilder {
                 val cfg = SnakesAndLaddersRulesConfig.fromRawConfigMap(clean).getOrElse { SnakesAndLaddersRulesConfig() }
                 chips += cfg.mode.titleFa
                 chips += cfg.finishRule.titleFa
+                chips += "۱۰۰ خانه"
             }
             SherYadetNareConstants.GAME_ID -> {
                 val cfg = SherYadetNareRulesConfig.fromRawConfigMap(clean).getOrElse { SherYadetNareRulesConfig() }

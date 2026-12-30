@@ -3,12 +3,16 @@ package com.example.ui.bluff
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -143,6 +147,55 @@ fun SoloBluffSetupDialog(
                             label = { Text(level.titleFa) },
                             modifier = Modifier.testTag("solo_bluff_diff_${level.name}")
                         )
+                    }
+                }
+                Text(
+                    text = "چیدمان‌های محبوب:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val presets = listOf(
+                        Triple("کلاسیک", "classic", Triple(BluffVariant.CLASSIC_IRANIAN, 3, BotDifficulty.MEDIUM)),
+                        Triple("صعودی", "ascending", Triple(BluffVariant.ASCENDING_SEQUENCE, 3, BotDifficulty.HARD)),
+                        Triple("سریع ۳۲", "fast32", Triple(BluffVariant.FAST_32_DECK, 2, BotDifficulty.MEDIUM))
+                    )
+                    presets.forEach { (label, key, values) ->
+                        val (variant, bots, diff) = values
+                        val active = selectedVariant == variant && botCount == bots && difficulty == diff
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                width = if (active) 1.6.dp else 1.dp,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    selectedVariant = variant
+                                    botCount = bots
+                                    difficulty = diff
+                                }
+                                .testTag("solo_bluff_preset_$key")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }

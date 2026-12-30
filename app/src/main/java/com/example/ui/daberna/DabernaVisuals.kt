@@ -32,11 +32,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,17 +45,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.Image
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,6 +72,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.GameAnimationSpeed
 import com.example.game.daberna.DabernaCard
@@ -209,11 +211,10 @@ fun VelvetDrawPouchBadge(
 
     Surface(
         modifier = modifier
-            .shadow(if (compact) 4.dp else 6.dp, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFF350A14).copy(alpha = 0.92f),
-        border = BorderStroke(1.3.dp, DabernaPalette.GoldAmber.copy(alpha = 0.78f))
+        border = BorderStroke(1.3.dp, DabernaPalette.GoldAmber.copy(alpha = 0.82f))
     ) {
         Row(
             modifier = Modifier.padding(
@@ -223,96 +224,11 @@ fun VelvetDrawPouchBadge(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(pouchSize)
-                    .drawWithCache {
-                        val w = size.width
-                        val h = size.height
-                        val pouch = Path().apply {
-                            moveTo(w * 0.28f, h * 0.27f)
-                            quadraticTo(w * 0.20f, h * 0.08f, w * 0.40f, h * 0.14f)
-                            quadraticTo(w * 0.50f, h * 0.05f, w * 0.60f, h * 0.14f)
-                            quadraticTo(w * 0.80f, h * 0.08f, w * 0.72f, h * 0.27f)
-                            quadraticTo(w * 0.94f, h * 0.62f, w * 0.78f, h * 0.89f)
-                            quadraticTo(w * 0.50f, h * 0.99f, w * 0.22f, h * 0.89f)
-                            quadraticTo(w * 0.06f, h * 0.62f, w * 0.28f, h * 0.27f)
-                            close()
-                        }
-                        val velvetBrush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFD9264B),
-                                DabernaPalette.VelvetTop,
-                                DabernaPalette.VelvetDeep
-                            ),
-                            center = Offset(w * 0.38f, h * 0.48f),
-                            radius = w * 0.62f
-                        )
-                        val shadowBrush = Brush.radialGradient(
-                            colors = listOf(Color(0x88000000), Color.Transparent),
-                            center = Offset(w * 0.5f, h * 0.94f),
-                            radius = w * 0.44f
-                        )
-                        val sheenBrush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.Transparent
-                            ),
-                            start = Offset(w * 0.25f, h * 0.32f),
-                            end = Offset(w * 0.55f, h * 0.72f)
-                        )
-                        val cordStroke = 2.dp.toPx()
-                        val outlineStroke = 1.1.dp.toPx()
-                        onDrawBehind {
-                            drawCircle(
-                                brush = shadowBrush,
-                                radius = w * 0.42f,
-                                center = Offset(w * 0.5f, h * 0.93f)
-                            )
-                            drawPath(path = pouch, brush = velvetBrush)
-                            drawPath(path = pouch, brush = sheenBrush)
-                            drawPath(
-                                path = pouch,
-                                color = Color(0xFF2B0710),
-                                style = Stroke(width = outlineStroke)
-                            )
-                            // Velvet crease lines
-                            drawLine(
-                                color = Color(0x442B0710),
-                                start = Offset(w * 0.42f, h * 0.30f),
-                                end = Offset(w * 0.34f, h * 0.76f),
-                                strokeWidth = 1.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = Color(0x442B0710),
-                                start = Offset(w * 0.58f, h * 0.30f),
-                                end = Offset(w * 0.66f, h * 0.76f),
-                                strokeWidth = 1.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            // Gold drawstring cord & tassel
-                            drawLine(
-                                color = DabernaPalette.GoldBright,
-                                start = Offset(w * 0.25f, h * 0.29f),
-                                end = Offset(w * 0.75f, h * 0.29f),
-                                strokeWidth = cordStroke,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = DabernaPalette.GoldAmber,
-                                start = Offset(w * 0.65f, h * 0.29f),
-                                end = Offset(w * 0.72f, h * 0.45f),
-                                strokeWidth = 1.2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawCircle(
-                                color = DabernaPalette.GoldBright,
-                                radius = 2.1.dp.toPx(),
-                                center = Offset(w * 0.72f, h * 0.46f)
-                            )
-                        }
-                    }
+            Image(
+                painter = painterResource(id = R.drawable.ic_daberna_velvet_pouch),
+                contentDescription = "کیسه مهره‌های دبرنا",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(pouchSize)
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
@@ -599,7 +515,6 @@ fun RecentTilesStrip(
                     modifier = Modifier
                         .size(tokenSize)
                         .graphicsLayer { alpha = tokenAlpha }
-                        .shadow(if (isLatest) 3.dp else 1.dp, CircleShape)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
@@ -677,20 +592,12 @@ fun DabernaPrizeTrackerRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    if (award != null) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = DabernaPalette.GoldBright,
-                            modifier = Modifier.size(if (compact) 11.dp else 12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                    } else if (ready) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = DabernaPalette.GoldBright,
-                            modifier = Modifier.size(if (compact) 11.dp else 12.dp)
+                    if (award != null || ready) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_daberna_prize_ribbon),
+                            contentDescription = prize.titleFa,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (compact) 14.dp else 16.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                     }
@@ -825,21 +732,26 @@ fun DabernaParchmentCardView(
     modifier: Modifier = Modifier
 ) {
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val animSpeed = LocalGameAnimationSpeed.current
     val animateHint = isManualMode && animationsEnabled && !GamePacingConfig.instantForTests
-    val shimmerAlpha = if (animateHint) {
+    val shimmerAlphaState: State<Float> = if (animateHint) {
         val shimmerTransition = rememberInfiniteTransition(label = "daberna_hint")
-        val value by shimmerTransition.animateFloat(
+        val duration = when (animSpeed) {
+            GameAnimationSpeed.SLOW -> 920
+            GameAnimationSpeed.NORMAL -> 740
+            GameAnimationSpeed.FAST -> 520
+        }
+        shimmerTransition.animateFloat(
             initialValue = 0.35f,
             targetValue = 0.96f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 740, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = duration, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "daberna_hint_alpha"
         )
-        value
     } else {
-        0.78f
+        remember { mutableFloatStateOf(0.80f) }
     }
 
     val theme = remember(card.cardIndex) { ticketThemeFor(card.cardIndex) }
@@ -856,7 +768,6 @@ fun DabernaParchmentCardView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(if (compact) 8.dp else 14.dp, ticketShape)
             .clip(ticketShape)
             .drawWithCache {
                 val paperBrush = Brush.verticalGradient(
@@ -1068,7 +979,7 @@ fun DabernaParchmentCardView(
                                     isDrawnHint = isManualMode && isDrawnUnmarked,
                                     isCurrentMatch = isCurrentMatch,
                                     useAlternateChipTint = (r + c) % 2 == 1,
-                                    shimmerAlpha = shimmerAlpha,
+                                    shimmerAlphaState = shimmerAlphaState,
                                     isNineCol = card.cols >= 9,
                                     compact = compact,
                                     isInteractive = isInteractive,
@@ -1112,7 +1023,7 @@ private fun DabernaCardCell(
     isDrawnHint: Boolean,
     isCurrentMatch: Boolean,
     useAlternateChipTint: Boolean,
-    shimmerAlpha: Float,
+    shimmerAlphaState: State<Float>,
     isNineCol: Boolean,
     compact: Boolean,
     isInteractive: Boolean,
@@ -1165,18 +1076,29 @@ private fun DabernaCardCell(
                 }
             )
             .border(
-                width = when {
-                    isDrawnHint && isCurrentMatch -> 2.dp
-                    isDrawnHint -> 1.5.dp
-                    else -> 0.75.dp
-                },
-                color = when {
-                    isDrawnHint && isCurrentMatch -> DabernaPalette.CrimsonInk.copy(alpha = shimmerAlpha)
-                    isDrawnHint -> DabernaPalette.GoldAmber.copy(alpha = shimmerAlpha)
-                    else -> theme.inkColor.copy(alpha = 0.34f)
-                },
+                width = 0.75.dp,
+                color = theme.inkColor.copy(alpha = 0.34f),
                 shape = RoundedCornerShape(5.dp)
             )
+            .drawWithContent {
+                drawContent()
+                if (isDrawnHint) {
+                    val alpha = shimmerAlphaState.value
+                    val strokeW = if (isCurrentMatch) 2.dp.toPx() else 1.5.dp.toPx()
+                    val rimColor = if (isCurrentMatch) {
+                        DabernaPalette.CrimsonInk.copy(alpha = alpha)
+                    } else {
+                        DabernaPalette.GoldAmber.copy(alpha = alpha)
+                    }
+                    drawRoundRect(
+                        color = rimColor,
+                        topLeft = Offset(strokeW / 2f, strokeW / 2f),
+                        size = Size((size.width - strokeW).coerceAtLeast(0f), (size.height - strokeW).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                        style = Stroke(width = strokeW)
+                    )
+                }
+            }
             .clickable(enabled = canTap) {
                 if (isDrawn) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1336,7 +1258,6 @@ fun DabernaMasterBoardGrid(
             modifier = modifier
                 .fillMaxWidth()
                 .then(if (fillAvailableHeight) Modifier.fillMaxSize() else Modifier)
-                .shadow(10.dp, trayShape)
                 .clip(trayShape)
                 .background(
                     Brush.verticalGradient(
@@ -1447,8 +1368,7 @@ fun DabernaMasterBoardSheet(
                     .testTag("daberna_master_board_dialog"),
                 shape = RoundedCornerShape(20.dp),
                 color = Color(0xFF2D1409),
-                border = BorderStroke(2.dp, DabernaPalette.GoldAmber),
-                shadowElevation = 16.dp
+                border = BorderStroke(2.dp, DabernaPalette.GoldAmber)
             ) {
                 Column(
                     modifier = Modifier
@@ -1550,8 +1470,7 @@ fun DabernaResultOverlay(
                     .testTag("daberna_result_overlay"),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF2B1309),
-                border = BorderStroke(2.dp, DabernaPalette.GoldBright),
-                shadowElevation = 18.dp
+                border = BorderStroke(2.dp, DabernaPalette.GoldBright)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1563,11 +1482,11 @@ fun DabernaResultOverlay(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = null,
-                            tint = DabernaPalette.GoldBright,
-                            modifier = Modifier.size(26.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_daberna_prize_ribbon),
+                            contentDescription = "نشان قهرمانی دبرنا",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(30.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(

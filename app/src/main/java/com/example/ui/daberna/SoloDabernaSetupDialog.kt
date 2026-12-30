@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.example.core.util.PersianDigits
 import com.example.domain.model.BotDifficulty
@@ -64,6 +67,95 @@ fun SoloDabernaSetupDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val quickPresets = listOf(
+                        Triple("کلاسیک", "solo_daberna_preset_classic") {
+                            selectedVariant = DabernaVariant.CLASSIC_90
+                            selectedCardsCount = 1
+                            selectedDaubMode = DabernaDaubMode.MANUAL
+                            selectedBotCount = 3
+                            selectedDifficulty = BotDifficulty.MEDIUM
+                        },
+                        Triple("سریع ۶۰", "solo_daberna_preset_fast60") {
+                            selectedVariant = DabernaVariant.FAST_60
+                            selectedCardsCount = 1
+                            selectedDaubMode = DabernaDaubMode.AUTO
+                            selectedBotCount = 3
+                            selectedDifficulty = BotDifficulty.MEDIUM
+                        },
+                        Triple("دوکارته", "solo_daberna_preset_multi_pro") {
+                            selectedVariant = DabernaVariant.MULTI_CARD_90
+                            selectedCardsCount = 2
+                            selectedDaubMode = DabernaDaubMode.MANUAL
+                            selectedBotCount = 4
+                            selectedDifficulty = BotDifficulty.HARD
+                        }
+                    )
+                    quickPresets.forEach { (label, tag, applyPreset) ->
+                        val isActive = when (tag) {
+                            "solo_daberna_preset_classic" ->
+                                selectedVariant == DabernaVariant.CLASSIC_90 &&
+                                    selectedDaubMode == DabernaDaubMode.MANUAL &&
+                                    selectedBotCount == 3 &&
+                                    selectedDifficulty == BotDifficulty.MEDIUM
+                            "solo_daberna_preset_fast60" ->
+                                selectedVariant == DabernaVariant.FAST_60 &&
+                                    selectedDaubMode == DabernaDaubMode.AUTO &&
+                                    selectedBotCount == 3 &&
+                                    selectedDifficulty == BotDifficulty.MEDIUM
+                            else ->
+                                selectedVariant == DabernaVariant.MULTI_CARD_90 &&
+                                    selectedCardsCount == 2 &&
+                                    selectedDaubMode == DabernaDaubMode.MANUAL &&
+                                    selectedBotCount == 4 &&
+                                    selectedDifficulty == BotDifficulty.HARD
+                        }
+                        Surface(
+                            selected = isActive,
+                            onClick = applyPreset,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag(tag),
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isActive) {
+                                DabernaPalette.GoldAmber.copy(alpha = 0.24f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                width = if (isActive) 1.5.dp else 1.dp,
+                                color = if (isActive) DabernaPalette.GoldAmber else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isActive) FontWeight.Black else FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Text(
                     text = "گونه بازی:",
                     style = MaterialTheme.typography.labelLarge,

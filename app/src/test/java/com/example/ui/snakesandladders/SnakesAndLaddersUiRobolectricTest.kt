@@ -1,10 +1,13 @@
 package com.example.ui.snakesandladders
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
 import com.example.core.gameapi.DefaultGameRegistry
 import com.example.domain.model.BotDifficulty
 import com.example.domain.model.MatchOutcomeAttribution
@@ -530,5 +535,80 @@ class SnakesAndLaddersUiRobolectricTest {
         composeRule.onNodeWithTag("snakes_exit_button").assertIsDisplayed().performClick()
         assertEquals(1, rematched)
         assertEquals(1, exited)
+    }
+
+    @Test
+    fun phase112_snakesWebpAssetsDecodeWithinSizeBudgets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.bg_snakes_garden_table, opts)
+        assertTrue("bg_snakes_garden_table must decode", opts.outWidth > 0 && opts.outHeight > 0)
+        val (bgW, bgH) = readWebpDimensions(context, R.drawable.bg_snakes_garden_table)
+        assertEquals("bg_snakes_garden_table width", 960, bgW)
+        assertEquals("bg_snakes_garden_table height", 540, bgH)
+
+        listOf(
+            R.drawable.ic_sal_ladder_emblem,
+            R.drawable.ic_sal_snake_emblem,
+            R.drawable.ic_sal_shield_charm,
+            R.drawable.ic_sal_crown_finish
+        ).forEach { resId ->
+            val spriteOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, spriteOpts)
+            assertTrue("Sprite $resId must decode", spriteOpts.outWidth > 0 && spriteOpts.outHeight > 0)
+            val (w, h) = readWebpDimensions(context, resId)
+            assertEquals("Expected sprite width 144", 144, w)
+            assertEquals("Expected sprite height 144", 144, h)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h470dp-mdpi")
+    fun phase112_soloSnakesQuickPresetAppliesConfigAndMeetsTouchTarget() {
+        var capturedBots = -1
+        var capturedConfig: SnakesAndLaddersRulesConfig? = null
+        var capturedDiff: BotDifficulty? = null
+
+        renderRtl {
+            SoloSnakesAndLaddersSetupDialog(
+                onStartSoloMatch = { bots, cfg, diff ->
+                    capturedBots = bots
+                    capturedConfig = cfg
+                    capturedDiff = diff
+                },
+                onDismiss = {}
+            )
+        }
+
+        val presetNode = composeRule.onNodeWithTag("solo_snakes_preset_party").performScrollTo()
+        presetNode.assertIsDisplayed()
+        val bounds = presetNode.getUnclippedBoundsInRoot()
+        assertTrue("Expected preset height >= 48dp, got ${bounds.bottom - bounds.top}", (bounds.bottom - bounds.top).value >= 47.5f)
+
+        presetNode.performClick()
+        composeRule.onNodeWithTag("solo_snakes_start_button").performClick()
+
+        assertEquals(2, capturedBots)
+        assertEquals(SnakesAndLaddersMode.PARTY_CHALLENGE, capturedConfig?.mode)
+        assertEquals(SnakesAndLaddersFinishRule.BOUNCE_BACK, capturedConfig?.finishRule)
+        assertEquals(BotDifficulty.MEDIUM, capturedDiff)
+    }
+
+    private fun readWebpDimensions(context: Context, resId: Int): Pair<Int, Int> {
+        val header = context.resources.openRawResource(resId).use { it.readNBytes(30) }
+        val fourcc = String(header, 12, 4, Charsets.US_ASCII)
+        return when (fourcc) {
+            "VP8X" -> {
+                val w = 1 + ((header[24].toInt() and 0xFF) or ((header[25].toInt() and 0xFF) shl 8) or ((header[26].toInt() and 0xFF) shl 16))
+                val h = 1 + ((header[27].toInt() and 0xFF) or ((header[28].toInt() and 0xFF) shl 8) or ((header[29].toInt() and 0xFF) shl 16))
+                w to h
+            }
+            "VP8 " -> {
+                val w = ((header[26].toInt() and 0xFF) or ((header[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val h = ((header[28].toInt() and 0xFF) or ((header[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                w to h
+            }
+            else -> error("Unsupported WebP chunk $fourcc")
+        }
     }
 }

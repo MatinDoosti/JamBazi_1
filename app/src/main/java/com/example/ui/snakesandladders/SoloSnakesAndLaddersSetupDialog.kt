@@ -82,6 +82,62 @@ fun SoloSnakesAndLaddersSetupDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SelectionChipSurface(
+                        label = "کلاسیک",
+                        selected = botCount == 1 &&
+                            selectedMode == SnakesAndLaddersMode.CLASSIC &&
+                            selectedFinishRule == SnakesAndLaddersFinishRule.EXACT_STAY &&
+                            difficulty == BotDifficulty.EASY,
+                        onClick = {
+                            botCount = 1
+                            selectedMode = SnakesAndLaddersMode.CLASSIC
+                            selectedFinishRule = SnakesAndLaddersFinishRule.EXACT_STAY
+                            difficulty = BotDifficulty.EASY
+                        },
+                        testTag = "solo_snakes_preset_classic",
+                        modifier = Modifier.weight(1f)
+                    )
+                    SelectionChipSurface(
+                        label = "دورهمی چالشی",
+                        selected = botCount == 2 &&
+                            selectedMode == SnakesAndLaddersMode.PARTY_CHALLENGE &&
+                            selectedFinishRule == SnakesAndLaddersFinishRule.BOUNCE_BACK &&
+                            difficulty == BotDifficulty.MEDIUM,
+                        onClick = {
+                            botCount = 2
+                            selectedMode = SnakesAndLaddersMode.PARTY_CHALLENGE
+                            selectedFinishRule = SnakesAndLaddersFinishRule.BOUNCE_BACK
+                            difficulty = BotDifficulty.MEDIUM
+                        },
+                        testTag = "solo_snakes_preset_party",
+                        modifier = Modifier.weight(1f)
+                    )
+                    SelectionChipSurface(
+                        label = "دوئل حرفه‌ای",
+                        selected = botCount == 1 &&
+                            selectedMode == SnakesAndLaddersMode.PARTY_CHALLENGE &&
+                            selectedFinishRule == SnakesAndLaddersFinishRule.EXACT_STAY &&
+                            difficulty == BotDifficulty.HARD,
+                        onClick = {
+                            botCount = 1
+                            selectedMode = SnakesAndLaddersMode.PARTY_CHALLENGE
+                            selectedFinishRule = SnakesAndLaddersFinishRule.EXACT_STAY
+                            difficulty = BotDifficulty.HARD
+                        },
+                        testTag = "solo_snakes_preset_duel_pro",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(
                     text = "تعداد بازیکنان",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary

@@ -98,6 +98,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.domain.model.GameAnimationSpeed
+import com.example.domain.model.TableThemeOverride
 import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaCity
 import com.example.game.kahroba.KahrobaConstants
@@ -110,6 +112,9 @@ import com.example.game.kahroba.KahrobaPlayerState
 import com.example.game.kahroba.KahrobaRulesEngine
 import com.example.game.kahroba.KahrobaSubPhase
 import com.example.governance.PlayerId
+import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalJamBaziTableVisualPrefs
+import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.BeveledGameButton
 import com.example.ui.motion.Card3DFlip
 import com.example.ui.motion.ConfettiCannonOverlay
@@ -119,6 +124,8 @@ import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
 import com.example.ui.motion.ImpactBurstEffect
 import com.example.ui.motion.ImpactBurstStyle
+import com.example.ui.theme.GameSurfaceTheme
+import com.example.ui.theme.GameTableBackground
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -265,13 +272,33 @@ fun KahrobaGameplayScreen(
 
     val cardGlideProgress = remember { Animatable(1f) }
     val chipProgressMap = remember { mutableStateMapOf<String, Float>() }
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animSpeed = LocalGameAnimationSpeed.current
+    val bannerDurationMs = when (animSpeed) {
+        GameAnimationSpeed.SLOW -> 2100L
+        GameAnimationSpeed.NORMAL -> 1600L
+        GameAnimationSpeed.FAST -> 1050L
+    }
+    var hasAnnouncedFinalRound by remember { mutableStateOf(false) }
 
-    // Dedicated monotonic-sequence auto-dismiss timer so Noble Banner NEVER lingers across turns!
+    // Dedicated monotonic-sequence auto-dismiss timer so Noble / Final-Round Banner NEVER lingers across turns!
     LaunchedEffect(nobleBanner?.sequence) {
         val currentSeq = nobleBanner?.sequence ?: return@LaunchedEffect
-        delay(if (GamePacingConfig.instantForTests) 0L else 1600L)
+        delay(if (GamePacingConfig.instantForTests || !animationsEnabled) 0L else bannerDurationMs)
         if (nobleBanner?.sequence == currentSeq) {
             nobleBanner = null
+        }
+    }
+
+    LaunchedEffect(state.isFinalRound, state.phase) {
+        if (state.isFinalRound && state.phase == KahrobaPhase.PLAYING && !hasAnnouncedFinalRound) {
+            hasAnnouncedFinalRound = true
+            if (nobleBanner == null) {
+                nobleBanner = KahrobaNobleBannerEvent(
+                    sequence = state.sequenceNumber + 100_000L,
+                    text = "دور آخر!"
+                )
+            }
         }
     }
 
@@ -432,9 +459,9 @@ fun KahrobaGameplayScreen(
                 }
                 KahrobaEventKind.NOBLE_VISITED -> {
                     GameSfxSynthesizer.play(GameSfxCue.NOBLE_VISIT_FANFARE, soundEffectsEnabled)
-                    nobleBanner = KahrobaNobleBannerEvent(ev.sequence, "اشراف‌زاده آمد \u2066+3\u2069")
+                    nobleBanner = KahrobaNobleBannerEvent(ev.sequence, "اشراف‌زاده وارد شد! \u2066+۳\u2069 اعتبار")
                     burstTrigger = ev.sequence
-                    popupText = "\u2066+3\u2069 اشراف‌زاده"
+                    popupText = "\u2066+۳\u2069 اشراف‌زاده"
                     popupTrigger = ev.sequence
                 }
                 KahrobaEventKind.CITY_CLAIMED -> {
@@ -655,30 +682,40 @@ fun KahrobaGameplayScreen(
         )
     }
 
+    val tableThemeOverride = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF14181D))
+            .background(Color(0xFF0B1420))
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.bg_table_stone),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Black.copy(alpha = 0.06f),
-                            0.65f to Color.Black.copy(alpha = 0.28f),
-                            1.0f to Color.Black.copy(alpha = 0.58f)
+        if (tableThemeOverride != TableThemeOverride.AUTO) {
+            GameTableBackground(
+                theme = GameSurfaceTheme.PERSIAN_TERMEH_NAVY,
+                respectTableThemeOverride = true,
+                showInnerTrim = true,
+                modifier = Modifier.fillMaxSize()
+            ) {}
+        } else {
+            Image(
+                painter = painterResource(id = R.drawable.bg_kahroba_gem_atelier),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.08f),
+                                0.65f to Color(0xFF090E1A).copy(alpha = 0.30f),
+                                1.0f to Color(0xFF050811).copy(alpha = 0.60f)
+                            )
                         )
                     )
-                )
-        )
+            )
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -790,6 +827,21 @@ fun KahrobaGameplayScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val myBonuses = localPlayer?.cardBonuses.orEmpty()
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xB80E1726),
+                                    border = BorderStroke(1.dp, Color(0x88FDE047)),
+                                    modifier = Modifier.size(width = 28.dp, height = 42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.ic_kahroba_crown_noble),
+                                            contentDescription = "تاج اشراف‌زادگان",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                                 if (state.variant.usesCities) {
                                     state.availableCities.forEach { city ->
                                         KahrobaCityTileView(
@@ -947,6 +999,12 @@ fun KahrobaGameplayScreen(
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_kahroba_gem_cluster),
+                                    contentDescription = "بانک جواهرات",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(20.dp)
+                                )
                                 BANK_RAIL_ORDER.forEach { gem ->
                                     val qty = state.bankCount(gem)
                                     val canDouble = !gem.isWild && qty >= KahrobaConstants.MIN_BANK_FOR_DOUBLE_PICK
@@ -1044,17 +1102,28 @@ fun KahrobaGameplayScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xE8B45309),
-                    border = BorderStroke(1.5.dp, Color(0xFFFEF08A)),
-                    shadowElevation = 6.dp
+                    color = Color(0xF078350F),
+                    border = BorderStroke(1.6.dp, Color(0xFFFEF08A)),
+                    modifier = Modifier.testTag("kahroba_ceremonial_banner")
                 ) {
-                    Text(
-                        text = nobleBanner?.text.orEmpty(),
-                        color = Color(0xFFFFFBEB),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_kahroba_crown_noble),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = nobleBanner?.text.orEmpty(),
+                            color = Color(0xFFFFFBEB),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
                 }
             }
 
@@ -1330,8 +1399,7 @@ fun KahrobaGameplayScreen(
                         .testTag("kahroba_victory_dialog"),
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFF111827),
-                    border = BorderStroke(1.5.dp, Color(0xFFFDE047)),
-                    shadowElevation = 12.dp
+                    border = BorderStroke(1.8.dp, Color(0xFFFDE047))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1502,12 +1570,15 @@ private fun KahrobaLandscapeTopBar(
     onOpenQuickSettings: () -> Unit,
     onExit: () -> Unit
 ) {
-    val pulseAlpha by rememberInfiniteTransition(label = "turn_dot").animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "turn_dot_alpha"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val pulseAlphaState = if (animationsEnabled) {
+        rememberInfiniteTransition(label = "turn_dot").animateFloat(
+            initialValue = 0.4f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+            label = "turn_dot_alpha"
+        )
+    } else null
     val bgColor = if (hasPendingBar) Color(0xF0111827) else Color(0xC80B1220)
     val borderCol = if (hasPendingBar) Color(0xFFFDE047) else Color(0x55FBBF24)
 
@@ -1640,7 +1711,7 @@ private fun KahrobaLandscapeTopBar(
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
-                                .alpha(pulseAlpha)
+                                .graphicsLayer { alpha = pulseAlphaState?.value ?: 1f }
                                 .clip(CircleShape)
                                 .background(if (isMyTurn) Color(0xFF34D399) else Color(0xFFFDE047))
                         )

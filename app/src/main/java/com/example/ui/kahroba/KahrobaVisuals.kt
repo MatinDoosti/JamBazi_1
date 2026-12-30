@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -59,11 +60,15 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.domain.model.GameAnimationSpeed
 import com.example.game.kahroba.KahrobaCard
 import com.example.game.kahroba.KahrobaCity
 import com.example.game.kahroba.KahrobaGem
 import com.example.game.kahroba.KahrobaNoble
 import com.example.game.kahroba.KahrobaPaymentBreakdown
+import com.example.ui.components.LocalGameAnimationSpeed
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.VazirmatnFontFamily
 
 /**
@@ -589,21 +594,31 @@ fun KahrobaDevelopmentCardView(
         return
     }
 
-    val pulseAlpha by rememberInfiniteTransition(label = "card_pulse").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "card_pulse_alpha"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val animSpeed = LocalGameAnimationSpeed.current
+    val pulseDurMs = when (animSpeed) {
+        GameAnimationSpeed.SLOW -> 1150
+        GameAnimationSpeed.NORMAL -> 900
+        GameAnimationSpeed.FAST -> 600
+    }
+    val shouldPulse = animationsEnabled && (isReserveTarget || isAffordable) && !isSelected
+    val pulseAlphaState = if (shouldPulse) {
+        rememberInfiniteTransition(label = "card_pulse").animateFloat(
+            initialValue = 0.42f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = pulseDurMs, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "card_pulse_alpha"
+        )
+    } else null
 
     val corner = if (isCompact) 7.dp else 14.dp
-    val borderColor = when {
+    val baseBorderColor = when {
         isSelected -> Color(0xFFFDE047)
-        isReserveTarget -> Color(0xFFFBBF24).copy(alpha = pulseAlpha)
-        isAffordable -> Color(0xFF34D399).copy(alpha = pulseAlpha)
+        isReserveTarget -> Color(0xFFFBBF24).copy(alpha = 0.55f)
+        isAffordable -> Color(0xFF34D399).copy(alpha = 0.45f)
         else -> Color(0xFFF8FAFC).copy(alpha = 0.90f)
     }
     val borderWidth = when {
@@ -611,6 +626,11 @@ fun KahrobaDevelopmentCardView(
         isReserveTarget -> 2.0.dp
         isAffordable -> 1.9.dp
         else -> 1.2.dp
+    }
+    val rimPulseColor = when {
+        isReserveTarget -> Color(0xFFFBBF24)
+        isAffordable -> Color(0xFFFDE047)
+        else -> Color.Transparent
     }
 
     val costEntries = KahrobaGem.STANDARD_GEMS
@@ -634,7 +654,18 @@ fun KahrobaDevelopmentCardView(
                 .offset(y = if (isSelected) (-2).dp else 0.dp)
                 .clip(RoundedCornerShape(corner))
                 .background(Color(0xFF0F172A))
-                .border(borderWidth, borderColor, RoundedCornerShape(corner))
+                .border(borderWidth, baseBorderColor, RoundedCornerShape(corner))
+                .drawWithContent {
+                    drawContent()
+                    if (shouldPulse && pulseAlphaState != null) {
+                        val cr = CornerRadius(corner.toPx(), corner.toPx())
+                        drawRoundRect(
+                            color = rimPulseColor.copy(alpha = pulseAlphaState.value * 0.85f),
+                            cornerRadius = cr,
+                            style = Stroke(width = borderWidth.toPx())
+                        )
+                    }
+                }
                 .then(interactionModifier)
         ) {
             val totalH = maxHeight
@@ -853,24 +884,38 @@ fun KahrobaDeckBackView(
         return
     }
 
-    val pulseAlpha by rememberInfiniteTransition(label = "deck_pulse").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "deck_pulse_alpha"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val shouldPulseDeck = animationsEnabled && isReserveTarget
+    val pulseAlphaState = if (shouldPulseDeck) {
+        rememberInfiniteTransition(label = "deck_pulse").animateFloat(
+            initialValue = 0.50f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "deck_pulse_alpha"
+        )
+    } else null
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))
             .border(
                 width = if (isReserveTarget) 2.dp else 1.2.dp,
-                color = if (isReserveTarget) Color(0xFFFDE047).copy(alpha = pulseAlpha) else Color(0xB8FDE68A),
+                color = if (isReserveTarget) Color(0xFFFDE047).copy(alpha = 0.6f) else Color(0xB8FDE68A),
                 shape = RoundedCornerShape(7.dp)
             )
+            .drawWithContent {
+                drawContent()
+                if (shouldPulseDeck && pulseAlphaState != null) {
+                    drawRoundRect(
+                        color = Color(0xFFFDE047).copy(alpha = pulseAlphaState.value * 0.9f),
+                        cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         contentAlignment = Alignment.Center
     ) {
@@ -943,18 +988,22 @@ fun KahrobaNobleTileView(
     val missingCards = reqList.sumOf { (g, req) -> (req - (playerBonuses[g] ?: 0)).coerceAtLeast(0) }
     val oneAway = missingCards == 1
 
-    val pulseAlpha by rememberInfiniteTransition(label = "noble_pulse").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "noble_pulse_alpha"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val shouldPulseNoble = animationsEnabled && isHighlighted
+    val pulseAlphaState = if (shouldPulseNoble) {
+        rememberInfiniteTransition(label = "noble_pulse").animateFloat(
+            initialValue = 0.50f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "noble_pulse_alpha"
+        )
+    } else null
 
     val borderCol = when {
-        isHighlighted -> Color(0xFFFDE047).copy(alpha = pulseAlpha)
+        isHighlighted -> Color(0xFFFDE047).copy(alpha = 0.65f)
         missingCards == 0 -> Color(0xFF34D399)
         oneAway -> Color(0xFFF59E0B)
         else -> Color(0xFFE5C07B)
@@ -964,6 +1013,16 @@ fun KahrobaNobleTileView(
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))
             .border(if (isHighlighted) 2.4.dp else if (oneAway) 1.8.dp else 1.1.dp, borderCol, RoundedCornerShape(7.dp))
+            .drawWithContent {
+                drawContent()
+                if (shouldPulseNoble && pulseAlphaState != null) {
+                    drawRoundRect(
+                        color = Color(0xFFFDE047).copy(alpha = pulseAlphaState.value),
+                        cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                        style = Stroke(width = 2.4.dp.toPx())
+                    )
+                }
+            }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
         Image(
@@ -1231,15 +1290,19 @@ fun KahrobaPlayerColorColumn(
             .thenByDescending { it.tier }
             .thenBy { it.id }
     )
-    val pulseAlpha by rememberInfiniteTransition(label = "discard_pulse").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "discard_pulse_alpha"
-    )
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current && !GamePacingConfig.instantForTests
+    val shouldPulseDiscard = animationsEnabled && isDiscardMode && tokenCount > 0 && stagedReturnCount == 0
+    val pulseAlphaState = if (shouldPulseDiscard) {
+        rememberInfiniteTransition(label = "discard_pulse").animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "discard_pulse_alpha"
+        )
+    } else null
 
     BoxWithConstraints(
         modifier = modifier
@@ -1250,11 +1313,21 @@ fun KahrobaPlayerColorColumn(
                 width = if (isDiscardMode && tokenCount > 0) 1.5.dp else 0.7.dp,
                 color = when {
                     stagedReturnCount > 0 -> Color(0xFFEF4444)
-                    isDiscardMode && tokenCount > 0 -> Color(0xFFFDE047).copy(alpha = pulseAlpha)
+                    isDiscardMode && tokenCount > 0 -> Color(0xFFFDE047).copy(alpha = 0.55f)
                     else -> gc.primary.copy(alpha = 0.40f)
                 },
                 shape = RoundedCornerShape(6.dp)
             )
+            .drawWithContent {
+                drawContent()
+                if (shouldPulseDiscard && pulseAlphaState != null) {
+                    drawRoundRect(
+                        color = Color(0xFFFDE047).copy(alpha = pulseAlphaState.value * 0.9f),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                }
+            }
             .let {
                 if (isDiscardMode && tokenCount > 0 && onTapChipsToReturn != null) {
                     it.clickable(onClick = onTapChipsToReturn)
