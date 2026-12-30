@@ -406,4 +406,83 @@ class ChessUiRobolectricTest {
         assertEquals(1, rematched)
         assertEquals(1, exited)
     }
+
+    @Test
+    fun phase108_allThirteenRoyalStauntonDrawablesDecodeCleanly() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals(13, CHESS_ROYAL_STAUNTON_DRAWABLES.size)
+        CHESS_ROYAL_STAUNTON_DRAWABLES.forEach { resId ->
+            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeResource(context.resources, resId, opts)
+            org.junit.Assert.assertTrue("Drawable $resId width must be > 0", opts.outWidth > 0)
+            org.junit.Assert.assertTrue("Drawable $resId height must be > 0", opts.outHeight > 0)
+            if (resId == com.example.R.drawable.bg_chess_royal_table) {
+                org.junit.Assert.assertTrue("Backdrop width <= 960, got ${opts.outWidth}", opts.outWidth <= 960)
+                org.junit.Assert.assertTrue("Backdrop height <= 540, got ${opts.outHeight}", opts.outHeight <= 540)
+            } else {
+                org.junit.Assert.assertTrue("Sprite width <= 160, got ${opts.outWidth}", opts.outWidth <= 160)
+                org.junit.Assert.assertTrue("Sprite height <= 160, got ${opts.outHeight}", opts.outHeight <= 160)
+            }
+        }
+    }
+
+    @Test
+    fun phase108_soloChessPresetsApplyBlitzHardAndMeetMinTouchTargets() {
+        var captured: Pair<ChessRulesConfig, BotDifficulty>? = null
+        composeRule.setContent {
+            JamBaziTheme {
+                SoloChessSetupDialog(
+                    onStartSoloMatch = { cfg, diff -> captured = cfg to diff },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val density = composeRule.density.density
+        listOf("solo_chess_preset_blitz", "solo_chess_preset_rapid", "solo_chess_preset_chess960").forEach { tag ->
+            val node = composeRule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
+            val heightDp = node.boundsInRoot.height / density
+            org.junit.Assert.assertTrue("Preset $tag height ($heightDp dp) must be >= 47.5dp", heightDp >= 47.5f)
+        }
+
+        composeRule.onNodeWithTag("solo_chess_preset_blitz").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("solo_chess_start_button").performClick()
+        composeRule.waitForIdle()
+
+        val result = requireNotNull(captured)
+        assertEquals(ChessVariant.BLITZ_3_2, result.first.variant)
+        assertEquals(BotDifficulty.HARD, result.second)
+    }
+
+    @Test
+    fun phase108_savedTableSummaryChips_emitConciseChessBadges() {
+        val blitzChips = com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.chess.ChessConstants.GAME_ID,
+            rawEntries = ChessRulesConfig(variant = ChessVariant.BLITZ_3_2, firstPlayerColor = ChessColorPreference.BLACK).toRawConfigMap(),
+            botDifficulty = BotDifficulty.HARD,
+            botCount = 1
+        )
+        org.junit.Assert.assertTrue("Expected Blitz title chip in $blitzChips", blitzChips.contains("بلیتس سریع"))
+        org.junit.Assert.assertTrue("Expected 3+2 chip in $blitzChips", blitzChips.contains("۳+۲ دقیقه"))
+        org.junit.Assert.assertTrue("Expected Black color chip in $blitzChips", blitzChips.contains("رنگ سیاه"))
+        org.junit.Assert.assertTrue("Chips must be bounded <= 4, got $blitzChips", blitzChips.size <= 4)
+
+        val rapidChips = com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.chess.ChessConstants.GAME_ID,
+            rawEntries = ChessRulesConfig(variant = ChessVariant.RAPID_10_0).toRawConfigMap(),
+            botDifficulty = BotDifficulty.MEDIUM,
+            botCount = 1
+        )
+        org.junit.Assert.assertTrue("Expected 10m chip in $rapidChips", rapidChips.contains("۱۰ دقیقه"))
+
+        val fischerChips = com.example.domain.model.SavedTableSummaryBuilder.ruleSummaryChips(
+            gameId = com.example.game.chess.ChessConstants.GAME_ID,
+            rawEntries = ChessRulesConfig(variant = ChessVariant.CHESS960).toRawConfigMap(),
+            botDifficulty = BotDifficulty.MEDIUM,
+            botCount = 0
+        )
+        org.junit.Assert.assertTrue("Expected Chess960 chip in $fischerChips", fischerChips.contains("چیدمان تصادفی"))
+    }
 }

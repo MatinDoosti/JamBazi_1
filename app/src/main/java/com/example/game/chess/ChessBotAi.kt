@@ -15,14 +15,22 @@ import kotlin.random.Random
 
 /**
  * هوش مصنوعی قدرتمند و آفلاین شطرنج (خالص Kotlin) با:
- * - Negamax + هرس Alpha-Beta
- * - جستجوی Iterative Deepening با سقف زمانی قطعی (`<= 1200ms`)
- * - مرتب‌سازی حرکات MVV-LVA + Killer Moves + Promotion + Castling
+ * - Negamax + هرس Alpha-Beta + جدول انتقال محدود Zobrist (Transposition Table)
+ * - جستجوی Iterative Deepening با سقف زمانی و سقفی گره‌های قطعی (`<= 1200ms`)
+ * - مرتب‌سازی حرکات TT-Best-Move + MVV-LVA + Killer Moves + Promotion + Castling
  * - Quiescence Search روی زدن مهره‌ها و ترفیع‌ها برای حذف افق تاکتیکی
  * - جداول Piece-Square Table تفکیک‌شده برای میانه بازی و آخر بازی شاه
  * - پاداش جفت فیل، کنترل مرکز، ایمنی شاه، سپر سربازی و سرباز رونده
  */
 object ChessBotAi {
+
+    internal data class ChessSearchResult(
+        val move: ChessMove?,
+        val nodes: Long,
+        val ttHits: Long,
+        val ttStores: Long,
+        val depthReached: Int
+    )
 
     private const val INF = 1_000_000
     private const val MATE_SCORE = 100_000
@@ -115,17 +123,25 @@ object ChessBotAi {
     )
 
     private class SearchContext(
+        val startMs: Long,
         val deadlineMs: Long,
+        val maxNodes: Long,
         val maxQuiescenceDepth: Int,
-        val baseHistory: Map<Long, Int>
+        val baseHistory: Map<Long, Int>,
+        val tt: ChessTranspositionTable?
     ) {
         var nodes: Long = 0L
         var aborted: Boolean = false
         val killers = Array(64) { IntArray(2) }
         val repStack = LongArray(128)
         var repSp: Int = 0
+        val ttMoveBuf = Array(64) { IntArray(1) }
 
         fun checkTime() {
+            if (nodes >= maxNodes) {
+                aborted = true
+                return
+            }
             if ((nodes and 1023L) == 0L && System.currentTimeMillis() >= deadlineMs) {
                 aborted = true
             }
@@ -156,42 +172,69 @@ object ChessBotAi {
         difficulty: BotDifficulty = BotDifficulty.MEDIUM,
         maxTimeMs: Long = 1_100L,
         seed: Long = 0L
-    ): ChessMove? {
+    ): ChessMove? = chooseBestMoveWithStats(state, difficulty, maxTimeMs, seed).move
+
+    internal fun chooseBestMoveWithStats(
+        state: ChessBoardState,
+        difficulty: BotDifficulty = BotDifficulty.MEDIUM,
+        maxTimeMs: Long = 1_100L,
+        seed: Long = 0L
+    ): ChessSearchResult {
         val legalMoves = ChessRulesEngine.generateLegalMoves(state)
-        if (legalMoves.isEmpty()) return null
-        if (legalMoves.size == 1) return legalMoves.first()
+        if (legalMoves.isEmpty()) return ChessSearchResult(null, 0L, 0L, 0L, 0)
+        if (legalMoves.size == 1) return ChessSearchResult(legalMoves.first(), 1L, 0L, 0L, 0)
 
         // Always take an immediate forced checkmate-in-1 if present!
-        legalMoves.firstOrNull { it.isCheckmate }?.let { return it }
+        legalMoves.firstOrNull { it.isCheckmate }?.let {
+            return ChessSearchResult(it, legalMoves.size.toLong(), 0L, 0L, 1)
+        }
 
         val fb = FastBoard.from(state)
         val clampedBudget = maxTimeMs.coerceIn(100L, 1_150L)
         val startMs = System.currentTimeMillis()
 
-        val (targetDepth, qDepth) = when (difficulty) {
-            BotDifficulty.EASY -> 2 to 1
-            BotDifficulty.MEDIUM -> 3 to 4
-            BotDifficulty.HARD -> 4 to 6
+        val (targetDepth, qDepth, maxNodes) = when (difficulty) {
+            BotDifficulty.EASY -> Triple(2, 1, 20_000L)
+            BotDifficulty.MEDIUM -> Triple(3, 4, 65_000L)
+            BotDifficulty.HARD -> Triple(5, 6, 180_000L)
+        }
+        val tt = if (difficulty == BotDifficulty.HARD) {
+            ChessTranspositionTable(ChessTranspositionTable.DEFAULT_CAPACITY)
+        } else if (difficulty == BotDifficulty.MEDIUM) {
+            ChessTranspositionTable(1 shl 14)
+        } else {
+            null
         }
 
         val ctx = SearchContext(
+            startMs = startMs,
             deadlineMs = startMs + clampedBudget,
+            maxNodes = maxNodes,
             maxQuiescenceDepth = qDepth,
-            baseHistory = state.positionHistory
+            baseHistory = state.positionHistory,
+            tt = tt
         )
 
         val rootMoves = IntArray(256)
         val rootCount = fb.generateLegalMoves(rootMoves)
-        if (rootCount == 0) return legalMoves.first()
+        if (rootCount == 0) return ChessSearchResult(legalMoves.first(), ctx.nodes, tt?.hits ?: 0L, tt?.stores ?: 0L, 0)
 
         val scoredMoves = ArrayList<Pair<Int, Int>>(rootCount)
         var bestPack = rootMoves[0]
         var bestScoreOverall = -INF
+        var depthReached = 0
 
         for (depth in 1..targetDepth) {
             if (ctx.aborted) break
+            // For depth 5 on HARD, only launch if plenty of budget remains
+            if (difficulty == BotDifficulty.HARD && depth == 5) {
+                val elapsed = System.currentTimeMillis() - startMs
+                if (elapsed > clampedBudget / 3L || ctx.nodes > maxNodes / 2L) break
+            }
             val iterScores = ArrayList<Pair<Int, Int>>(rootCount)
-            sortMoves(fb, rootMoves, rootCount, bestPack, ctx, ply = 0)
+            val ttRootBest = tt?.probeBestMove(fb.zobristHash) ?: 0
+            val preferred = if (bestPack != 0) bestPack else ttRootBest
+            sortMoves(fb, rootMoves, rootCount, preferred, ctx, ply = 0)
 
             val poolMargin = when (difficulty) {
                 BotDifficulty.EASY -> 160
@@ -233,8 +276,17 @@ object ChessBotAi {
             if (!ctx.aborted && iterScores.isNotEmpty()) {
                 bestPack = iterBestMove
                 bestScoreOverall = iterBestScore
+                depthReached = depth
                 scoredMoves.clear()
                 scoredMoves.addAll(iterScores)
+                tt?.store(
+                    hash = fb.zobristHash,
+                    depth = depth,
+                    score = iterBestScore,
+                    flag = ChessTranspositionTable.FLAG_EXACT,
+                    bestMove = iterBestMove,
+                    ply = 0
+                )
                 if (bestScoreOverall >= MATE_SCORE - 20) break
             }
         }
@@ -254,9 +306,16 @@ object ChessBotAi {
             5 -> ChessPieceType.QUEEN
             else -> null
         }
-        return legalMoves.firstOrNull {
+        val move = legalMoves.firstOrNull {
             it.from == from && it.to == to && it.promotion == promo
         } ?: legalMoves.first()
+        return ChessSearchResult(
+            move = move,
+            nodes = ctx.nodes,
+            ttHits = tt?.hits ?: 0L,
+            ttStores = tt?.stores ?: 0L,
+            depthReached = depthReached
+        )
     }
 
     private fun selectEasyMove(scored: List<Pair<Int, Int>>, fallback: Int, seed: Long): Int {
@@ -302,7 +361,8 @@ object ChessBotAi {
         ctx.checkTime()
         if (ctx.aborted) return 0
 
-        if (fb.halfMoveClock >= 100 || ctx.isRepeated(fb.zobristHash)) {
+        val posHash = fb.zobristHash
+        if (fb.halfMoveClock >= 100 || ctx.isRepeated(posHash)) {
             return 0
         }
 
@@ -312,16 +372,30 @@ object ChessBotAi {
             return quiescence(fb, alphaIn, beta, qPly = 0, ctx = ctx)
         }
 
+        val tt = ctx.tt
+        var ttPreferred = 0
+        if (tt != null && ply in 0..63) {
+            val buf = ctx.ttMoveBuf[ply]
+            val ttScore = tt.probeScore(posHash, effectiveDepth, alphaIn, beta, ply, buf)
+            if (ttScore != ChessTranspositionTable.NO_HIT) {
+                return ttScore
+            }
+            ttPreferred = buf[0]
+        }
+
         val moves = IntArray(256)
         val count = fb.generateLegalMoves(moves)
         if (count == 0) {
-            return if (inCheck) -MATE_SCORE + ply else 0
+            val terminal = if (inCheck) -MATE_SCORE + ply else 0
+            tt?.store(posHash, effectiveDepth, terminal, ChessTranspositionTable.FLAG_EXACT, 0, ply)
+            return terminal
         }
 
-        sortMoves(fb, moves, count, preferred = 0, ctx = ctx, ply = ply)
+        sortMoves(fb, moves, count, preferred = ttPreferred, ctx = ctx, ply = ply)
 
         var alpha = alphaIn
         var best = -INF
+        var bestMove = moves[0]
         for (i in 0 until count) {
             val mv = moves[i]
             val undo = fb.makeMove(mv)
@@ -331,7 +405,10 @@ object ChessBotAi {
             fb.unmakeMove(undo)
 
             if (ctx.aborted) return 0
-            if (score > best) best = score
+            if (score > best) {
+                best = score
+                bestMove = mv
+            }
             if (score > alpha) {
                 alpha = score
                 if (alpha >= beta) {
@@ -339,6 +416,15 @@ object ChessBotAi {
                     break
                 }
             }
+        }
+
+        if (tt != null) {
+            val boundFlag = when {
+                best <= alphaIn -> ChessTranspositionTable.FLAG_UPPER
+                best >= beta -> ChessTranspositionTable.FLAG_LOWER
+                else -> ChessTranspositionTable.FLAG_EXACT
+            }
+            tt.store(posHash, effectiveDepth, best, boundFlag, bestMove, ply)
         }
         return best
     }

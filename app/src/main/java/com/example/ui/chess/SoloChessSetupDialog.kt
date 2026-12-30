@@ -108,6 +108,51 @@ fun SoloChessSetupDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = SaffronGoldLight
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ChessSetupChoiceChip(
+                        title = "بلیتس ۳+۲",
+                        subtitle = null,
+                        selected = selectedVariant == ChessVariant.BLITZ_3_2 && difficulty == BotDifficulty.HARD,
+                        onClick = {
+                            selectedVariant = ChessVariant.BLITZ_3_2
+                            difficulty = BotDifficulty.HARD
+                        },
+                        testTag = "solo_chess_preset_blitz",
+                        modifier = Modifier.weight(1f)
+                    )
+                    ChessSetupChoiceChip(
+                        title = "رپید ۱۰'",
+                        subtitle = null,
+                        selected = selectedVariant == ChessVariant.RAPID_10_0 && difficulty == BotDifficulty.MEDIUM,
+                        onClick = {
+                            selectedVariant = ChessVariant.RAPID_10_0
+                            difficulty = BotDifficulty.MEDIUM
+                        },
+                        testTag = "solo_chess_preset_rapid",
+                        modifier = Modifier.weight(1f)
+                    )
+                    ChessSetupChoiceChip(
+                        title = "فیشر ۹۶۰",
+                        subtitle = null,
+                        selected = selectedVariant == ChessVariant.CHESS960 && selectedColor == ChessColorPreference.RANDOM,
+                        onClick = {
+                            selectedVariant = ChessVariant.CHESS960
+                            selectedColor = ChessColorPreference.RANDOM
+                        },
+                        testTag = "solo_chess_preset_chess960",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(
                     text = "گونه بازی",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -254,7 +299,7 @@ private fun ChessSetupChoiceChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier
-            .heightIn(min = if (subtitle != null) 54.dp else 44.dp)
+            .heightIn(min = if (subtitle != null) 54.dp else 48.dp)
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Color(0xFF4A2E1A) else Color(0xFF28211D),

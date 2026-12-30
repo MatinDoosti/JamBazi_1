@@ -248,7 +248,15 @@ object SavedTableSummaryBuilder {
             ChessConstants.GAME_ID -> {
                 val cfg = ChessRulesConfig.fromRawConfigMap(clean).getOrElse { ChessRulesConfig() }
                 chips += cfg.variant.titleFa
-                chips += cfg.variant.subtitleFa
+                chips += when (cfg.variant) {
+                    com.example.game.chess.ChessVariant.CLASSIC -> "بدون زمان"
+                    com.example.game.chess.ChessVariant.BLITZ_3_2 -> "۳+۲ دقیقه"
+                    com.example.game.chess.ChessVariant.RAPID_10_0 -> "۱۰ دقیقه"
+                    com.example.game.chess.ChessVariant.CHESS960 -> "چیدمان تصادفی"
+                }
+                if (cfg.firstPlayerColor != com.example.game.chess.ChessColorPreference.WHITE) {
+                    chips += "رنگ ${cfg.firstPlayerColor.labelFa}"
+                }
             }
             BattleshipConstants.GAME_ID -> {
                 val cfg = BattleshipRulesConfig.fromRawConfigMap(clean).getOrElse { BattleshipRulesConfig() }

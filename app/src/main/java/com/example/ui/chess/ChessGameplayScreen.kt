@@ -111,7 +111,9 @@ import com.example.ui.motion.ImpactBurstEffect
 import com.example.ui.motion.ImpactBurstStyle
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * صفحه اصلی و کاملاً غیرقابل‌اسکرول (Zero-Scroll) بازی «شطرنج» نسخه تورنمنت چوب گردو و افرا:
@@ -151,6 +153,8 @@ fun ChessGameplayScreen(
     var pendingPromotion by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var lastBurstSeq by remember { mutableIntStateOf(0) }
     var lastBurstSquare by remember { mutableIntStateOf(ChessSquare.NONE) }
+    var ceremonialEvent by remember { mutableStateOf<ChessCeremonialEvent?>(null) }
+    var ceremonialSeq by remember { mutableIntStateOf(0) }
 
     val animationsEnabled = LocalTabletopAnimationsEnabled.current
     val animationSpeed = LocalGameAnimationSpeed.current
@@ -191,14 +195,25 @@ fun ChessGameplayScreen(
                 state.phase == ChessPhase.MATCH_FINISHED && state.endReason == ChessEndReason.CHECKMATE -> {
                     GameSfxSynthesizer.play(GameSfxCue.VICTORY_FANFARE, enabled = soundEnabled)
                     haptics.accentPulse()
+                    ceremonialEvent = ChessCeremonialEvent.CHECKMATE
+                    ceremonialSeq++
+                }
+                state.phase == ChessPhase.MATCH_FINISHED && state.endReason == ChessEndReason.STALEMATE -> {
+                    haptics.accentPulse()
+                    ceremonialEvent = ChessCeremonialEvent.STALEMATE
+                    ceremonialSeq++
                 }
                 animMove.isCheck -> {
                     GameSfxSynthesizer.play(GameSfxCue.CHESS_CHECK, enabled = soundEnabled)
                     haptics.accentPulse()
+                    ceremonialEvent = ChessCeremonialEvent.CHECK
+                    ceremonialSeq++
                 }
                 animMove.promotion != null -> {
                     GameSfxSynthesizer.play(GameSfxCue.CHESS_CAPTURE, enabled = soundEnabled)
                     haptics.accentPulse()
+                    ceremonialEvent = ChessCeremonialEvent.PROMOTION
+                    ceremonialSeq++
                 }
                 animMove.isCapture -> {
                     GameSfxSynthesizer.play(GameSfxCue.CHESS_CAPTURE, enabled = soundEnabled)
@@ -213,10 +228,15 @@ fun ChessGameplayScreen(
                 lastBurstSquare = animMove.to
                 lastBurstSeq++
             }
+            val baseMs = when {
+                animMove.movedPiece == ChessPieceType.KNIGHT -> 360
+                animMove.isCastle -> 380
+                else -> 290
+            }
             val durationMs = if (!animationsEnabled || GamePacingConfig.instantForTests) {
                 0
             } else {
-                animationSpeed.scaleDurationMs(300).coerceAtLeast(110)
+                animationSpeed.scaleDurationMs(baseMs).coerceAtLeast(100)
             }
             if (durationMs > 0) {
                 glideProgress.snapTo(0f)
@@ -229,6 +249,7 @@ fun ChessGameplayScreen(
             }
         } else if (state.moveSequenceNumber < lastAnimatedSeq) {
             lastAnimatedSeq = state.moveSequenceNumber
+            ceremonialEvent = null
             glideProgress.snapTo(1f)
         }
     }
@@ -247,19 +268,25 @@ fun ChessGameplayScreen(
     val inCheckKingSq = remember(state.board, state.inCheckColor) {
         state.inCheckColor?.let { state.board.kingSquare(it) } ?: ChessSquare.NONE
     }
-    val checkPulseAlpha = if (inCheckKingSq != ChessSquare.NONE && animationsEnabled && !GamePacingConfig.instantForTests) {
+    val checkPulseState = if (inCheckKingSq != ChessSquare.NONE && animationsEnabled && !GamePacingConfig.instantForTests) {
         val inf = rememberInfiniteTransition(label = "chess_check_pulse")
-        val a by inf.animateFloat(
-            initialValue = 0.42f,
-            targetValue = 0.92f,
-            animationSpec = infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        inf.animateFloat(
+            initialValue = 0.40f,
+            targetValue = 0.94f,
+            animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "chess_check_alpha"
         )
-        a
-    } else if (inCheckKingSq != ChessSquare.NONE) {
-        0.78f
     } else {
-        0f
+        null
+    }
+    val checkPulseProvider: () -> Float = remember(checkPulseState, inCheckKingSq) {
+        {
+            when {
+                inCheckKingSq == ChessSquare.NONE -> 0f
+                checkPulseState != null -> checkPulseState.value
+                else -> 0.78f
+            }
+        }
     }
 
     val latestBoard by rememberUpdatedState(state.board)
@@ -360,7 +387,7 @@ fun ChessGameplayScreen(
                             selectedSquare = selectedSquare,
                             legalTargets = legalTargetsBySquare.keys,
                             inCheckKingSq = inCheckKingSq,
-                            checkPulseAlpha = checkPulseAlpha,
+                            checkPulseProvider = checkPulseProvider,
                             animMove = animMove,
                             glideProgress = glideProgress.value,
                             lastBurstSquare = lastBurstSquare,
@@ -504,7 +531,7 @@ fun ChessGameplayScreen(
                             selectedSquare = selectedSquare,
                             legalTargets = legalTargetsBySquare.keys,
                             inCheckKingSq = inCheckKingSq,
-                            checkPulseAlpha = checkPulseAlpha,
+                            checkPulseProvider = checkPulseProvider,
                             animMove = animMove,
                             glideProgress = glideProgress.value,
                             lastBurstSquare = lastBurstSquare,
@@ -603,6 +630,15 @@ fun ChessGameplayScreen(
                     )
                 }
             }
+
+            // بنر تشریفاتی غیرمسدودکننده برای کیش، ترفیع، مات و پات
+            ChessCeremonialBanner(
+                event = ceremonialEvent,
+                triggerSeq = ceremonialSeq,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .zIndex(15.5f)
+            )
 
             // جشن کیش و مات
             ConfettiCannonOverlay(
@@ -902,7 +938,7 @@ private fun ChessBoardContainer(
     selectedSquare: Int?,
     legalTargets: Set<Int>,
     inCheckKingSq: Int,
-    checkPulseAlpha: Float,
+    checkPulseProvider: () -> Float,
     animMove: ChessMove?,
     glideProgress: Float,
     lastBurstSquare: Int,
@@ -916,20 +952,51 @@ private fun ChessBoardContainer(
 
     // قفل کامل فضای مختصات LTR برای تخته شطرنج (`a–h` از چپ به راست برای سفید)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Surface(
-            shape = RoundedCornerShape(if (compactBoard) 12.dp else 15.dp),
-            color = Color(palette.frameOuterHex),
-            border = BorderStroke(
-                width = 2.dp,
-                brush = Brush.linearGradient(
-                    listOf(ChessPalette.BrassBright, ChessPalette.BrassMid, ChessPalette.BrassDeep, ChessPalette.BrassMid)
-                )
-            ),
-            shadowElevation = 14.dp,
+        val cornerDp = if (compactBoard) 12.dp else 15.dp
+        val lipDp = if (compactBoard) 4.dp else 5.dp
+        Box(
             modifier = modifier
                 .aspectRatio(1f)
-                .testTag("chess_board_frame")
+                .padding(bottom = lipDp),
+            contentAlignment = Alignment.Center
         ) {
+            Box(
+                modifier = Modifier
+                    .aspectRatio(1f)
+                    .drawWithCache {
+                        val corner = androidx.compose.ui.geometry.CornerRadius(cornerDp.toPx())
+                        val lipPx = lipDp.toPx()
+                        val slabColor = Color(0xFF1E0F07)
+                        val ambientShadow = Color(0x66000000)
+                        onDrawBehind {
+                            drawRoundRect(
+                                color = ambientShadow,
+                                topLeft = Offset(0f, lipPx + 1.5f),
+                                size = androidx.compose.ui.geometry.Size(size.width, size.height),
+                                cornerRadius = corner
+                            )
+                            drawRoundRect(
+                                color = slabColor,
+                                topLeft = Offset(0f, lipPx * 0.72f),
+                                size = androidx.compose.ui.geometry.Size(size.width, size.height),
+                                cornerRadius = corner
+                            )
+                        }
+                    }
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(cornerDp),
+                    color = Color(palette.frameOuterHex),
+                    border = BorderStroke(
+                        width = 2.dp,
+                        brush = Brush.linearGradient(
+                            listOf(ChessPalette.BrassBright, ChessPalette.BrassMid, ChessPalette.BrassDeep, ChessPalette.BrassMid)
+                        )
+                    ),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("chess_board_frame")
+                ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1037,7 +1104,7 @@ private fun ChessBoardContainer(
                         selectedSquare = selectedSquare,
                         legalTargets = legalTargets,
                         inCheckKingSq = inCheckKingSq,
-                        checkPulseAlpha = checkPulseAlpha,
+                        checkPulseProvider = checkPulseProvider,
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -1077,21 +1144,25 @@ private fun ChessBoardContainer(
                         }
                     }
 
-                    // لایه ۴: مهره‌های برداری استانتون با انیمیشن نرم سر خوردن
+                    // لایه ۴: مهره‌های مجسمه‌ای استانتون با سر خوردن نرم، پرش کمانی اسب و حرکت همزمان قلعه
                     val isGliding = animMove != null && glideProgress < 0.999f
+                    val arcSin = if (isGliding) sin(glideProgress * PI).toFloat() else 0f
                     for (sq in 0..63) {
                         val piece = state.board.pieceAt(sq) ?: continue
                         val row = ranksOrder.indexOf(ChessSquare.rank(sq))
                         val col = filesOrder.indexOf(ChessSquare.file(sq))
                         if (row !in 0..7 || col !in 0..7) continue
 
-                        val (drawX, drawY) = if (isGliding && sq == animMove.to) {
+                        val isMovedPiece = isGliding && sq == animMove.to
+                        val isCastledRook = isGliding && animMove.isCastle && sq == animMove.castleRookTo
+
+                        val (drawX, drawY) = if (isMovedPiece) {
                             val fromRow = ranksOrder.indexOf(ChessSquare.rank(animMove.from))
                             val fromCol = filesOrder.indexOf(ChessSquare.file(animMove.from))
                             val ix = fromCol + (col - fromCol) * glideProgress
                             val iy = fromRow + (row - fromRow) * glideProgress
                             (ix * squarePx) to (iy * squarePx)
-                        } else if (isGliding && animMove.isCastle && sq == animMove.castleRookTo) {
+                        } else if (isCastledRook) {
                             val fromRow = ranksOrder.indexOf(ChessSquare.rank(animMove.castleRookFrom))
                             val fromCol = filesOrder.indexOf(ChessSquare.file(animMove.castleRookFrom))
                             val ix = fromCol + (col - fromCol) * glideProgress
@@ -1101,11 +1172,26 @@ private fun ChessBoardContainer(
                             (col * squarePx) to (row * squarePx)
                         }
 
+                        val hopLift = when {
+                            isMovedPiece && animMove.movedPiece == ChessPieceType.KNIGHT -> arcSin
+                            isCastledRook -> arcSin * 0.22f
+                            else -> 0f
+                        }
+                        val captureScale = if (isMovedPiece && animMove.isCapture) {
+                            1f + arcSin * 0.10f
+                        } else {
+                            1f
+                        }
+                        val pieceZ = if (isMovedPiece) 2f else if (isCastledRook) 1.5f else 0f
+
                         ChessPieceVector(
                             piece = piece,
                             showShadow = true,
+                            hopLiftFraction = hopLift,
+                            scaleMultiplier = captureScale,
                             modifier = Modifier
                                 .size(squareSize)
+                                .zIndex(pieceZ)
                                 .offset { IntOffset(drawX.roundToInt(), drawY.roundToInt()) }
                         )
                     }
@@ -1135,6 +1221,8 @@ private fun ChessBoardContainer(
                     }
                 }
             }
+        }
+        }
         }
     }
 }
@@ -1378,7 +1466,6 @@ private fun CompactTactileActionButton(
         shape = RoundedCornerShape(11.dp),
         color = bg,
         border = BorderStroke(1.dp, if (enabled) Color(0x55FFF8E1) else Color(0x28FFFFFF)),
-        shadowElevation = if (enabled) 3.dp else 0.dp,
         modifier = modifier.heightIn(min = 48.dp, max = 48.dp)
     ) {
         Column(
@@ -1417,7 +1504,6 @@ private fun DrawOfferBanner(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xF5241710),
         border = BorderStroke(1.5.dp, SaffronGoldLight),
-        shadowElevation = 10.dp,
         modifier = modifier.testTag("chess_draw_offer_banner")
     ) {
         Row(

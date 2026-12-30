@@ -1,7 +1,12 @@
 package com.example.ui.chess
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -39,8 +44,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,11 +83,15 @@ import com.example.game.chess.ChessEndReason
 import com.example.game.chess.ChessMatchState
 import com.example.game.chess.ChessPieceType
 import com.example.game.chess.ChessSquare
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalJamBaziTableVisualPrefs
+import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
+import kotlinx.coroutines.delay
 
 /**
  * پالت میز تورنمنت چوب گردوی «شطرنج»:
@@ -102,9 +114,9 @@ internal object ChessPalette {
     val SelectHaloStroke = Color(0xFFFDE68A)
     val CrimsonCheck = Color(0xFFEF4444)
     val CrimsonCheckDeep = Color(0xFFB91C1C)
-    val LegalDotOuter = Color(0x8A16120C)
-    val LegalDotInner = Color(0xE8F6D574)
-    val CaptureRing = Color(0xD9D97706)
+    val LegalDotOuter = Color(0x6B043A28)
+    val LegalDotInner = Color(0xE834D399)
+    val CaptureRing = Color(0xE0DC2626)
     val CaptureRingBright = Color(0xFFFDE68A)
 }
 
@@ -191,7 +203,7 @@ fun ChessWoodTableShell(
             .background(ChessPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_chess_royal_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -405,10 +417,11 @@ internal fun ChessDynamicHighlightsCanvas(
     selectedSquare: Int?,
     legalTargets: Set<Int>,
     inCheckKingSq: Int,
-    checkPulseAlpha: Float,
+    checkPulseProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
+        val checkPulseAlpha = checkPulseProvider()
         val sqW = size.width / 8f
         val sqH = size.height / 8f
         val lastFrom = state.lastMove?.from ?: ChessSquare.NONE
@@ -563,7 +576,6 @@ internal fun ChessPlayerCard(
         shape = RoundedCornerShape(if (compact) 10.dp else 13.dp),
         color = bg,
         border = BorderStroke(if (isActive || isInCheck) 1.6.dp else 1.dp, borderColor),
-        shadowElevation = if (isActive) 6.dp else 2.dp,
         modifier = modifier.heightIn(max = if (compact) 38.dp else 54.dp)
     ) {
         Row(
@@ -782,7 +794,6 @@ internal fun ChessPromotionDialog(
             width = 1.8.dp,
             brush = Brush.linearGradient(listOf(ChessPalette.BrassBright, ChessPalette.BrassMid, ChessPalette.BrassDeep))
         ),
-        shadowElevation = 18.dp,
         modifier = modifier
             .widthIn(max = if (compact) 304.dp else 360.dp)
             .testTag("chess_promotion_picker")
@@ -811,7 +822,6 @@ internal fun ChessPromotionDialog(
                         shape = RoundedCornerShape(if (compact) 12.dp else 14.dp),
                         color = Color(0xFF3A2416),
                         border = BorderStroke(1.3.dp, SaffronGoldLight.copy(alpha = 0.78f)),
-                        shadowElevation = 4.dp,
                         modifier = Modifier
                             .size(if (compact) 60.dp else 68.dp)
                             .testTag("chess_promo_${pieceType.name.lowercase()}")
@@ -884,7 +894,6 @@ internal fun ChessVictoryDrawDialog(
                 listOf(ChessPalette.BrassBright, ChessPalette.BrassMid, ChessPalette.BrassDeep, ChessPalette.BrassMid)
             )
         ),
-        shadowElevation = 18.dp,
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = if (compact) 310.dp else 390.dp)
@@ -1048,6 +1057,81 @@ internal fun ChessVictoryDrawDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+internal enum class ChessCeremonialEvent(
+    val titleFa: String,
+    val accentHex: Long,
+    val bgHex: Long,
+    val baseDurationMs: Int
+) {
+    CHECK("کیش!", 0xFFFCA5A5L, 0xEC450A0AL, 1150),
+    PROMOTION("ترفیع سرباز!", 0xFFFDE68AL, 0xEC3B2308L, 1200),
+    CHECKMATE("کیش و مات!", 0xFFFDE68AL, 0xF02B1805L, 1550),
+    STALEMATE("پات!", 0xFFE2E8F0L, 0xEC1E293BL, 1450)
+}
+
+/**
+ * بنر تشریفاتی برنجی و پارشمنت غیرمسدودکننده برای رخدادهای مهم شطرنج
+ * (کیش، کیش و مات، پات، ترفیع سرباز) — کاملاً مقیاس‌پذیر با سرعت بازی و فوری در تست‌ها.
+ */
+@Composable
+internal fun ChessCeremonialBanner(
+    event: ChessCeremonialEvent?,
+    triggerSeq: Int,
+    modifier: Modifier = Modifier
+) {
+    val animationsEnabled = LocalTabletopAnimationsEnabled.current
+    val speed = LocalGameAnimationSpeed.current
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(triggerSeq, event, animationsEnabled) {
+        if (event == null || triggerSeq <= 0 || !animationsEnabled || GamePacingConfig.instantForTests) {
+            visible = false
+            return@LaunchedEffect
+        }
+        visible = true
+        val holdMs = speed.scaleDurationMs(event.baseDurationMs).coerceIn(380, 2600).toLong()
+        delay(holdMs)
+        visible = false
+    }
+
+    val accent = Color(event?.accentHex ?: 0xFFFDE68AL)
+    val bg = Color(event?.bgHex ?: 0xEC28180BL)
+
+    AnimatedVisibility(
+        visible = visible && event != null,
+        enter = fadeIn(tween(speed.scaleDurationMs(160).coerceAtLeast(60))) +
+            scaleIn(tween(speed.scaleDurationMs(220).coerceAtLeast(80)), initialScale = 0.86f),
+        exit = fadeOut(tween(speed.scaleDurationMs(220).coerceAtLeast(80))) +
+            scaleOut(tween(speed.scaleDurationMs(180).coerceAtLeast(60)), targetScale = 1.04f),
+        modifier = modifier
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = bg,
+            border = BorderStroke(
+                width = 1.6.dp,
+                brush = Brush.linearGradient(
+                    listOf(ChessPalette.BrassBright, accent, ChessPalette.BrassDeep)
+                )
+            ),
+            modifier = Modifier.testTag("chess_ceremonial_banner")
+        ) {
+            Text(
+                text = event?.titleFa.orEmpty(),
+                style = chessTightTextStyle(
+                    base = MaterialTheme.typography.titleMedium,
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp
+                ),
+                fontWeight = FontWeight.Black,
+                color = accent,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 9.dp)
+            )
         }
     }
 }
