@@ -497,8 +497,8 @@ class YogiUiRobolectricTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithTag("yg_pose_timer_chip").assertTextContains("۷ ث", substring = true)
 
-        // ورود به ۳ ثانیه پایانی (هشدار قرمز) + بررسی نوار پیشرفت
-        repeat(23) {
+        // ورود به ۳ ثانیه پایانی (هشدار قرمز) + بررسی نوار پیشرفت (جمع ۷.۴ ثانیه -> ۲.۶ ثانیه باقی‌مانده = ۳ ث)
+        repeat(19) {
             composeRule.mainClock.advanceTimeBy(200L)
         }
         composeRule.mainClock.advanceTimeByFrame()
@@ -507,9 +507,9 @@ class YogiUiRobolectricTest {
             .performScrollToNode(hasTestTag("yg_pose_timer_progress_bar"))
         composeRule.onNodeWithTag("yg_pose_timer_progress_bar").assertIsDisplayed()
 
-        // تغییر نقش به بازیکن فعال روی همان وضعیت — تایمر بدون توقف در حال شمارش است
+        // تغییر نقش به بازیکن فعال روی همان وضعیت — تایمر بدون توقف در حال شمارش است (جمع ۹.۶ ثانیه -> ۰.۴ ثانیه باقی‌مانده = ۱ ث)
         composeRule.runOnIdle { localViewer = p1 }
-        repeat(7) {
+        repeat(11) {
             composeRule.mainClock.advanceTimeBy(200L)
         }
         composeRule.mainClock.advanceTimeByFrame()

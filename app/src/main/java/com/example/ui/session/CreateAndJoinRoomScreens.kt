@@ -86,12 +86,15 @@ import com.example.transport.TransportMode
 import com.example.transport.relay.RelayEndpointConfig
 import com.example.transport.relay.RelayProtocolCodec
 import com.example.ui.components.AppShellSalonMood
-import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarPickerCard
 import com.example.ui.components.RoomInviteQrPayload
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
 import com.example.ui.components.shellTightTextStyle
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
 
@@ -126,7 +129,10 @@ fun CreateRoomScreen(
         }
     }
 
-    val salonColorScheme = remember { shellSalonDarkColorScheme() }
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val salonColorScheme = remember(isDark) { shellSalonColorScheme(isDark) }
+    val primaryText = shellPrimaryTextColor()
+    val panelColor = shellPanelColor()
     val haptics = rememberTabletopHaptics()
 
     MaterialTheme(
@@ -136,6 +142,7 @@ fun CreateRoomScreen(
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.LAN_LOBBY,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -148,23 +155,23 @@ fun CreateRoomScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText,
-                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText,
+                            navigationIconContentColor = primaryText
                         ),
                         title = {
                             Text(
                                 text = if (isOnlineMode) "ساخت اتاق آنلاین" else "ساخت اتاق آفلاین",
                                 style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                                 fontWeight = FontWeight.Black,
-                                color = AppShellSalonPalette.IvoryText,
+                                color = primaryText,
                                 modifier = Modifier.testTag("create_room_title")
                             )
                         },
                         navigationIcon = {
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
-                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                color = panelColor,
+                                border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                                 modifier = Modifier.padding(start = 6.dp)
                             ) {
                                 IconButton(
@@ -176,7 +183,7 @@ fun CreateRoomScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "بازگشت",
-                                        tint = AppShellSalonPalette.IvoryText
+                                        tint = primaryText
                                     )
                                 }
                             }
@@ -610,7 +617,10 @@ fun JoinRoomScreen(
 
     val discoveredRooms = uiState.liveSnapshot?.discoveredRooms.orEmpty()
 
-    val salonColorScheme = remember { shellSalonDarkColorScheme() }
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val salonColorScheme = remember(isDark) { shellSalonColorScheme(isDark) }
+    val primaryText = shellPrimaryTextColor()
+    val panelColor = shellPanelColor()
 
     MaterialTheme(
         colorScheme = salonColorScheme,
@@ -619,6 +629,7 @@ fun JoinRoomScreen(
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.LAN_LOBBY,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -631,23 +642,23 @@ fun JoinRoomScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText,
-                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText,
+                            navigationIconContentColor = primaryText
                         ),
                         title = {
                             Text(
                                 text = if (isOnlineMode) "پیوستن به اتاق آنلاین" else "پیوستن به اتاق آفلاین",
                                 style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                                 fontWeight = FontWeight.Black,
-                                color = AppShellSalonPalette.IvoryText,
+                                color = primaryText,
                                 modifier = Modifier.testTag("join_room_title")
                             )
                         },
                         navigationIcon = {
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
-                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                color = panelColor,
+                                border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                                 modifier = Modifier.padding(start = 6.dp)
                             ) {
                                 IconButton(
@@ -659,7 +670,7 @@ fun JoinRoomScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "بازگشت",
-                                        tint = AppShellSalonPalette.IvoryText
+                                        tint = primaryText
                                     )
                                 }
                             }

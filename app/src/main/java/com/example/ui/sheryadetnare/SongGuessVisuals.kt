@@ -321,8 +321,7 @@ internal fun GameShowMarqueeHeader(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = SherSalonPalette.WalnutCard.copy(alpha = 0.94f),
-        border = BorderStroke(2.dp, synBrassBorderBrush()),
-        shadowElevation = 8.dp
+        border = BorderStroke(2.dp, synBrassBorderBrush())
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Top marquee lights strip
@@ -366,11 +365,11 @@ internal fun GameShowMarqueeHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_song_vinyl_note),
                         contentDescription = null,
-                        tint = VinylGoldLight,
-                        modifier = Modifier.size(16.dp)
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.size(22.dp)
                     )
                     Text(
                         text = challengeTitleFa,
@@ -492,7 +491,6 @@ internal fun SpinningVinylDiscCard(
                 .size(discSize * 0.87f)
                 .graphicsLayer {
                     rotationZ = effectiveAngle
-                    shadowElevation = if (isPlaying) 24f else 12f
                     shape = CircleShape
                     clip = true
                 }
@@ -832,7 +830,6 @@ internal fun PlaybackControlChipRow(
             shape = RoundedCornerShape(16.dp),
             color = StageGlassCardAlt.copy(alpha = 0.94f),
             border = BorderStroke(1.5.dp, VinylGold.copy(alpha = 0.72f)),
-            shadowElevation = 6.dp,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("song_replay_clip_button")
@@ -1388,8 +1385,7 @@ internal fun GameShowScoreRibbon(
                 isLeader -> VinylGold.copy(alpha = 0.6f)
                 else -> Color.White.copy(alpha = 0.16f)
             }
-        ),
-        shadowElevation = if (isActive) 8.dp else 2.dp
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1455,8 +1451,7 @@ internal fun SongAnswerRevealFlipCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = StageGlassCard.copy(alpha = 0.94f),
-                border = BorderStroke(1.5.dp, VinylTurquoise.copy(alpha = 0.55f)),
-                shadowElevation = 6.dp
+                border = BorderStroke(1.5.dp, VinylTurquoise.copy(alpha = 0.55f))
             ) {
                 Column(
                     modifier = Modifier
@@ -1486,8 +1481,7 @@ internal fun SongAnswerRevealFlipCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = StageGlassCardAlt,
-                border = BorderStroke(2.5.dp, VinylGold),
-                shadowElevation = 10.dp
+                border = BorderStroke(2.5.dp, VinylGold)
             ) {
                 Column(
                     modifier = Modifier

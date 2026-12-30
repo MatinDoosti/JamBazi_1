@@ -159,6 +159,8 @@ class SessionViewModel(
     private val playerStatsMutex = Mutex()
     private val recordedMatchKeys = mutableSetOf<String>()
     private val recordedPlayerMatchIds = mutableSetOf<String>()
+    private val lanTournamentMutex = Mutex()
+    private val lanTournamentRecordedKeys = mutableSetOf<String>()
     private var currentBotDifficulty: BotDifficulty = BotDifficulty.MEDIUM
 
     private val _uiState = MutableStateFlow(
@@ -265,6 +267,51 @@ class SessionViewModel(
                                         throw ce
                                     } catch (_: Throwable) {
                                         // Leave matchId unmarked so a future emission can retry persistence.
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val lanTour = snap.activeLanTournament
+                    if (lanTour != null && !lanTour.isFinished && !snap.isSoloAiSession) {
+                        val canCommit = when (snap.roomState.mode) {
+                            RoomGovernanceMode.PLAYER_HOST ->
+                                snap.roomState.humanHostPlayerId == snap.localPlayerId
+                            RoomGovernanceMode.HOSTLESS_READY_LOCK ->
+                                snap.technicalRaftLeaderId?.value == snap.localPeerId.value || snap.verifiedPeers.isEmpty()
+                        }
+                        val finished = if (canCommit) {
+                            CompletedMatchRecordExtractor.extractFinishedStandings(snap)
+                        } else null
+                        if (finished != null &&
+                            finished.gameId == lanTour.currentGameId &&
+                            !lanTour.isCurrentLegCompleted
+                        ) {
+                            val dedupKey = "${lanTour.tournamentId}:${lanTour.currentGameIndex}:${finished.matchKey}"
+                            viewModelScope.launch {
+                                lanTournamentMutex.withLock {
+                                    if (dedupKey in lanTournamentRecordedKeys) return@withLock
+                                    val updatedTour = com.example.domain.model.LanTournamentEngine.recordMatchResult(
+                                        state = lanTour,
+                                        legIndex = lanTour.currentGameIndex,
+                                        gameId = finished.gameId,
+                                        matchKey = finished.matchKey,
+                                        standings = finished.standings,
+                                        participants = finished.participants,
+                                        roomParticipants = snap.roomState.participants.values
+                                    )
+                                    if (updatedTour != lanTour) {
+                                        val existingSettings = snap.roomState.settings ?: return@withLock
+                                        val nextOptions = com.example.domain.model.LanTournamentCodec.putIntoOptions(
+                                            existingSettings.customOptions,
+                                            updatedTour
+                                        )
+                                        val res = sessionGateway.updateLobbySettings(
+                                            existingSettings.copy(customOptions = nextOptions)
+                                        )
+                                        if (res.isSuccess) {
+                                            lanTournamentRecordedKeys.add(dedupKey)
+                                        }
                                     }
                                 }
                             }
@@ -709,7 +756,10 @@ class SessionViewModel(
         if (existingSettings.selectedGameId == gameId) return
         val updated = existingSettings.copy(
             selectedGameId = gameId,
-            customOptions = plugin?.defaultConfig().orEmpty()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = plugin?.defaultConfig().orEmpty()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -800,7 +850,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = EsmFamilConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -829,7 +882,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = DotsAndBoxesConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -869,7 +925,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = SpyConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -962,7 +1021,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = MafiaConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1055,7 +1117,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = CodenamesConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1151,7 +1216,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = UnoConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1307,7 +1375,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = HaftKhabisConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1428,7 +1499,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = ChaharBargConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1492,7 +1566,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = HokmConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1554,7 +1631,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = MenschConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1623,7 +1703,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = KhafashiConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -1713,7 +1796,10 @@ class SessionViewModel(
         )
         val updated = existingSettings.copy(
             selectedGameId = YogiConstants.GAME_ID,
-            customOptions = config.toRawConfigMap()
+            customOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+                existingOptions = existingSettings.customOptions,
+                newGameOptions = config.toRawConfigMap()
+            )
         )
         viewModelScope.launch {
             val res = sessionGateway.updateLobbySettings(updated)
@@ -2301,6 +2387,177 @@ class SessionViewModel(
         }
     }
 
+    /**
+     * ساخت مستقیم یک اتاق واقعی LAN در حالت «جام شبکه محلی» با بازی اول چیدمان.
+     */
+    fun createLanTournamentRoom(
+        tournament: com.example.domain.model.LanTournamentState,
+        onEnteredSession: () -> Unit
+    ) {
+        val firstGameId = tournament.gameIds.firstOrNull() ?: return
+        val current = _uiState.value
+        val displayName = current.displayNameInput.trim().ifEmpty { "میزبان" }
+        val catalog = gameRegistry.catalogGames()
+        val recommendedMax = com.example.domain.model.LanTournamentEngine.recommendedRoomMaxPlayers(
+            gameIds = tournament.gameIds,
+            availableGames = catalog,
+            defaultMax = current.selectedMaxPlayers
+        )
+        val minRequired = catalog.firstOrNull { it.id == firstGameId }?.playerLimit?.minPlayers ?: RoomGovernanceConstants.MIN_ROOM_PLAYERS
+        val baseConfig = gameRegistry.findById(firstGameId)?.defaultConfig().orEmpty()
+        val mergedOptions = com.example.domain.model.LanTournamentCodec.putIntoOptions(
+            options = baseConfig,
+            tournament = tournament.copy(currentGameIndex = 0)
+        )
+        val settings = LobbySettings(
+            selectedGameId = firstGameId,
+            maxPlayers = recommendedMax,
+            minPlayersToStart = minRequired.coerceIn(RoomGovernanceConstants.MIN_ROOM_PLAYERS, recommendedMax),
+            customOptions = mergedOptions
+        )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, localErrorFa = null, selectedGameId = firstGameId) }
+            val avatarToken = currentAvatarToken()
+            persistProfile(displayName, avatarToken)
+            val result = sessionGateway.createRoom(
+                displayName = displayName,
+                mode = RoomGovernanceMode.PLAYER_HOST,
+                settings = settings,
+                avatarToken = avatarToken
+            )
+            if (result.isSuccess) {
+                val createdSnap = sessionGateway.snapshot.value
+                val hostId = createdSnap?.localPlayerId?.value
+                if (hostId != null && createdSnap.activeLanTournament?.hostPlayerId == null) {
+                    val stamped = tournament.copy(hostPlayerId = hostId, currentGameIndex = 0)
+                    val curSettings = createdSnap.roomState.settings ?: settings
+                    sessionGateway.updateLobbySettings(
+                        curSettings.copy(
+                            customOptions = com.example.domain.model.LanTournamentCodec.putIntoOptions(
+                                curSettings.customOptions,
+                                stamped
+                            )
+                        )
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        localErrorFa = null,
+                        statusMessageFa = "اتاق «${tournament.titleFa}» ساخته شد."
+                    )
+                }
+                onEnteredSession()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        localErrorFa = result.exceptionOrNull()?.message
+                            ?: "امکان ساخت اتاق جام روی این شبکه محلی وجود ندارد."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * حرکت یک‌تپ میزبان به بازی بعدی چیدمان «جام شبکه محلی» با حفظ تمام اعضای اتاق.
+     */
+    fun advanceLanTournamentToNextGame() {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val currentTour = snap.activeLanTournament ?: return
+        if (currentTour.isFinished || !currentTour.hasNextGame) return
+        val advanced = com.example.domain.model.LanTournamentEngine.advanceToNextGame(currentTour)
+        val nextGameId = advanced.currentGameId ?: return
+        val plugin = gameRegistry.findById(nextGameId)
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = nextGameId,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updatedOptions = com.example.domain.model.LanTournamentCodec.putIntoOptions(
+            options = plugin?.defaultConfig().orEmpty(),
+            tournament = advanced
+        )
+        val updatedSettings = existingSettings.copy(
+            selectedGameId = nextGameId,
+            customOptions = updatedOptions
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updatedSettings)
+            if (snap.roomState.phase == RoomPhase.IN_MATCH) {
+                sessionGateway.completeMatchReturnToLobby(null)
+            }
+            if (res.isSuccess) {
+                val gameTitle = plugin?.metadata?.titleFa ?: nextGameId
+                _uiState.update {
+                    it.copy(
+                        selectedGameId = nextGameId,
+                        localErrorFa = null,
+                        statusMessageFa = "مرحله بعدی جام: «$gameTitle»"
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        localErrorFa = res.exceptionOrNull()?.message
+                            ?: "امکان رفتن به بازی بعدی جام وجود ندارد."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * شروع یک جام شبکه محلی تازه در همان اتاق فعلی با حفظ تمام دوستان متصل.
+     */
+    fun startNewLanTournamentInSameRoom(customTournament: com.example.domain.model.LanTournamentState? = null) {
+        val snap = _uiState.value.liveSnapshot ?: return
+        val prev = snap.activeLanTournament
+        val catalog = gameRegistry.catalogGames()
+        val freshGames = customTournament?.gameIds
+            ?: com.example.domain.model.LanTournamentEngine.generateRecommendedLineup(
+                availableGames = catalog,
+                legCount = prev?.gameIds?.size ?: 3
+            )
+        val freshTour = customTournament?.copy(hostPlayerId = snap.localPlayerId.value, currentGameIndex = 0)
+            ?: com.example.domain.model.LanTournamentEngine.createTournament(
+                titleFa = prev?.titleFa ?: com.example.domain.model.LanTournamentState.DEFAULT_TITLE_FA,
+                gameIds = freshGames,
+                scoringPreset = prev?.scoringPreset ?: com.example.domain.model.TournamentScoringPreset.CLASSIC_PODIUM,
+                tournamentId = "lantour_${java.util.UUID.randomUUID().toString().take(8)}",
+                hostPlayerId = snap.localPlayerId.value
+            )
+        val firstGameId = freshTour.gameIds.firstOrNull() ?: return
+        val plugin = gameRegistry.findById(firstGameId)
+        val existingSettings = snap.roomState.settings ?: LobbySettings(
+            selectedGameId = firstGameId,
+            maxPlayers = _uiState.value.selectedMaxPlayers
+        )
+        val updatedSettings = existingSettings.copy(
+            selectedGameId = firstGameId,
+            customOptions = com.example.domain.model.LanTournamentCodec.putIntoOptions(
+                options = plugin?.defaultConfig().orEmpty(),
+                tournament = freshTour
+            )
+        )
+        viewModelScope.launch {
+            val res = sessionGateway.updateLobbySettings(updatedSettings)
+            if (snap.roomState.phase == RoomPhase.IN_MATCH) {
+                sessionGateway.completeMatchReturnToLobby(null)
+            }
+            if (res.isSuccess) {
+                lanTournamentRecordedKeys.clear()
+                _uiState.update {
+                    it.copy(
+                        selectedGameId = firstGameId,
+                        localErrorFa = null,
+                        statusMessageFa = "جام جدید در همین اتاق شروع شد."
+                    )
+                }
+            }
+        }
+    }
+
     fun proposeEarlyTermination() {
         val snap = _uiState.value.liveSnapshot ?: return
         if (snap.roomState.phase != RoomPhase.IN_MATCH) return
@@ -2492,7 +2749,10 @@ class SessionViewModel(
             maxPlayers = _uiState.value.selectedMaxPlayers
         )
         val cleanEntries = SavedTablePreset.stripTableMetadata(table.gameConfigEntries)
-        val mergedOptions = plugin?.defaultConfig().orEmpty() + cleanEntries
+        val mergedOptions = com.example.domain.model.LanTournamentCodec.mergePreservingTournament(
+            existingOptions = existingSettings.customOptions,
+            newGameOptions = plugin?.defaultConfig().orEmpty() + cleanEntries
+        )
         val updated = existingSettings.copy(
             selectedGameId = table.gameId,
             customOptions = mergedOptions

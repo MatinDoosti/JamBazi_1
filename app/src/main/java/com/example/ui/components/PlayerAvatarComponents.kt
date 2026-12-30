@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.core.profile.PlayerAvatarCatalog
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.core.profile.PlayerAvatarSpec
 
 private fun iconForAvatarId(avatarId: String): ImageVector = when (avatarId) {
@@ -83,7 +83,7 @@ fun PlayerAvatarBadge(
         isTurn -> 3.dp
         else -> 2.5.dp
     }
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val frameBrush = Brush.linearGradient(
         colors = listOf(Color(frame.primaryColorHex), Color(frame.secondaryColorHex))
     )
@@ -162,7 +162,7 @@ fun PlayerAvatarPickerCard(
                 }
             }
 
-            val isDark = isSystemInDarkTheme()
+            val isDark = LocalJamBaziIsDarkTheme.current
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(start = 2.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)

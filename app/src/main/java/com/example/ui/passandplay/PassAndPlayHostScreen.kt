@@ -144,8 +144,16 @@ import com.example.ui.components.AppShellSiblingModalOverlay
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.GameQuickGuideSheet
 import com.example.ui.components.LocalTabletopAnimationsEnabled
+import com.example.ui.components.shellAccentColor
 import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellInnerColor
+import com.example.ui.components.shellOverlayColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.GameSfxCue
 import com.example.ui.motion.GameSfxSynthesizer
@@ -240,8 +248,8 @@ fun PassDeviceHandoffOverlay(
                 // دکمه خروج امن همواره با لمس ≥48dp در گوشه بالا
                 Surface(
                     shape = CircleShape,
-                    color = AppShellSalonPalette.WalnutPanel,
-                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                    color = shellPanelColor(),
+                    border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = if (isCompactPortrait) 2.dp else 4.dp)
@@ -255,13 +263,13 @@ fun PassDeviceHandoffOverlay(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = "خروج به خانه",
-                            tint = AppShellSalonPalette.IvoryText.copy(alpha = 0.90f),
+                            tint = shellPrimaryTextColor().copy(alpha = 0.90f),
                             modifier = Modifier.size(22.dp)
                         )
                     }
                 }
 
-                // کارت پاکت محرمانه چوب گردو و زه برنجی دوبل
+                // کارت پاکت محرمانه
                 val cardShape = RoundedCornerShape(if (isCompactPortrait) 22.dp else 26.dp)
                 Surface(
                     modifier = Modifier
@@ -270,8 +278,8 @@ fun PassDeviceHandoffOverlay(
                         .padding(top = if (isLandscape) 0.dp else 52.dp)
                         .verticalScroll(rememberScrollState()),
                     shape = cardShape,
-                    color = AppShellSalonPalette.WalnutOverlay,
-                    contentColor = AppShellSalonPalette.IvoryText,
+                    color = shellOverlayColor(),
+                    contentColor = shellPrimaryTextColor(),
                     border = BorderStroke(1.5.dp, shellBrassBorderBrush(0.92f)),
                     shadowElevation = 18.dp
                 ) {
@@ -326,7 +334,7 @@ fun PassDeviceHandoffOverlay(
                                             fontSize = 12.sp,
                                             lineHeight = 18.sp
                                         ),
-                                        color = AppShellSalonPalette.MutedCream,
+                                        color = shellSecondaryTextColor(),
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -339,7 +347,7 @@ fun PassDeviceHandoffOverlay(
                                             Brush.verticalGradient(
                                                 colors = listOf(
                                                     Color.Transparent,
-                                                    AppShellSalonPalette.BrassMid.copy(alpha = 0.55f),
+                                                    shellBrassBorderColor(0.55f),
                                                     Color.Transparent
                                                 )
                                             )
@@ -359,7 +367,7 @@ fun PassDeviceHandoffOverlay(
                                             lineHeight = 29.sp
                                         ),
                                         fontWeight = FontWeight.Black,
-                                        color = AppShellSalonPalette.IvoryText,
+                                        color = shellPrimaryTextColor(),
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.testTag("pnp_handoff_title")
                                     )
@@ -385,7 +393,7 @@ fun PassDeviceHandoffOverlay(
                                         lineHeight = if (isCompactPortrait) 26.sp else 30.sp
                                     ),
                                     fontWeight = FontWeight.Black,
-                                    color = AppShellSalonPalette.IvoryText,
+                                    color = shellPrimaryTextColor(),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.testTag("pnp_handoff_title")
                                 )
@@ -396,7 +404,7 @@ fun PassDeviceHandoffOverlay(
                                         fontSize = if (isCompactPortrait) 12.sp else 13.5.sp,
                                         lineHeight = if (isCompactPortrait) 18.sp else 20.sp
                                     ),
-                                    color = AppShellSalonPalette.MutedCream,
+                                    color = shellSecondaryTextColor(),
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(if (isCompactPortrait) 2.dp else 4.dp))
@@ -447,8 +455,8 @@ private fun SealedWaxLockMedallion(sizeDp: Int) {
 private fun SealedModeBadge(modeLabelFa: String) {
     Surface(
         shape = CircleShape,
-        color = AppShellSalonPalette.WalnutInner,
-        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.65f))
+        color = shellInnerColor(),
+        border = BorderStroke(1.dp, shellBrassBorderColor(0.65f))
     ) {
         Text(
             text = modeLabelFa,
@@ -458,7 +466,7 @@ private fun SealedModeBadge(modeLabelFa: String) {
                 lineHeight = 16.sp
             ),
             fontWeight = FontWeight.Bold,
-            color = AppShellSalonPalette.BrassBright,
+            color = shellAccentColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -988,7 +996,7 @@ fun PassAndPlayHostScreen(
                     text = if (isTournamentLeg) "بازگشت به جدول جام؟" else "خروج از دورهمی تک‌گوشی؟",
                     style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.Black,
-                    color = AppShellSalonPalette.IvoryText
+                    color = shellPrimaryTextColor()
                 )
                 Text(
                     text = if (isTournamentLeg && uiState.isMatchFinished) {
@@ -999,7 +1007,7 @@ fun PassAndPlayHostScreen(
                         "با خروج، پیشرفت این دست ذخیره نمی‌شود و به صفحه خانه بازمی‌گردید."
                     },
                     style = shellTightTextStyle(MaterialTheme.typography.bodyMedium, lineHeight = 20.sp),
-                    color = AppShellSalonPalette.MutedCream
+                    color = shellSecondaryTextColor()
                 )
                 Row(
                     modifier = Modifier
@@ -1010,7 +1018,7 @@ fun PassAndPlayHostScreen(
                     TextButton(
                         onClick = { showExitConfirm = false },
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = AppShellSalonPalette.MutedCream
+                            contentColor = shellSecondaryTextColor()
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -1097,10 +1105,16 @@ private fun PassAndPlayTurnStrip(
     onRequestExit: () -> Unit,
     tournamentLegBadgeFa: String? = null
 ) {
+    val isDarkStrip = LocalJamBaziIsDarkTheme.current
+    val panelColor = shellPanelColor()
+    val innerColor = shellInnerColor()
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val accentColor = shellAccentColor()
     Surface(
-        color = AppShellSalonPalette.WalnutPanel,
-        contentColor = AppShellSalonPalette.IvoryText,
-        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.35f)),
+        color = panelColor,
+        contentColor = primaryText,
+        border = BorderStroke(1.dp, shellBrassBorderColor(0.35f)),
         shadowElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -1125,13 +1139,13 @@ private fun PassAndPlayTurnStrip(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = AppShellSalonPalette.WalnutInner,
-                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f))
+                        color = innerColor,
+                        border = BorderStroke(1.dp, shellBrassBorderColor(0.55f))
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PhoneAndroid,
                             contentDescription = null,
-                            tint = AppShellSalonPalette.BrassBright,
+                            tint = accentColor,
                             modifier = Modifier
                                 .padding(6.dp)
                                 .size(16.dp)
@@ -1141,14 +1155,14 @@ private fun PassAndPlayTurnStrip(
                         text = gameTitleFa,
                         style = shellTightTextStyle(MaterialTheme.typography.titleSmall),
                         fontWeight = FontWeight.Black,
-                        color = AppShellSalonPalette.IvoryText,
+                        color = primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Surface(
                         shape = CircleShape,
-                        color = AppShellSalonPalette.WalnutInner,
-                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.45f))
+                        color = innerColor,
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -1159,13 +1173,13 @@ private fun PassAndPlayTurnStrip(
                                 imageVector = Icons.Filled.Person,
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp),
-                                tint = AppShellSalonPalette.BrassBright
+                                tint = accentColor
                             )
                             Text(
                                 text = "$modeLabelFa: $activePlayerName",
                                 style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
                                 fontWeight = FontWeight.Bold,
-                                color = AppShellSalonPalette.BrassBright,
+                                color = accentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("pnp_active_player_chip")
@@ -1183,7 +1197,7 @@ private fun PassAndPlayTurnStrip(
                         Icon(
                             imageVector = Icons.Filled.Tune,
                             contentDescription = "تنظیمات سریع بازی",
-                            tint = AppShellSalonPalette.IvoryText.copy(alpha = 0.9f)
+                            tint = primaryText.copy(alpha = 0.9f)
                         )
                     }
                     IconButton(
@@ -1195,7 +1209,7 @@ private fun PassAndPlayTurnStrip(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = "خروج از بازی",
-                            tint = AppShellSalonPalette.CrimsonAccent
+                            tint = if (isDarkStrip) AppShellSalonPalette.CrimsonAccent else Color(0xFFB3261E)
                         )
                     }
                 }
@@ -1215,16 +1229,16 @@ private fun PassAndPlayTurnStrip(
                             selected = isSelected,
                             onClick = { onSelectPlayer(pid) },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = AppShellSalonPalette.WalnutInner,
-                                labelColor = AppShellSalonPalette.MutedCream,
-                                selectedContainerColor = AppShellSalonPalette.BrassMid,
-                                selectedLabelColor = AppShellSalonPalette.WalnutDeep
+                                containerColor = innerColor,
+                                labelColor = secondaryText,
+                                selectedContainerColor = if (isDarkStrip) AppShellSalonPalette.BrassMid else Color(0xFFB37D16),
+                                selectedLabelColor = if (isDarkStrip) AppShellSalonPalette.WalnutDeep else Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = isSelected,
-                                borderColor = AppShellSalonPalette.BrassMid.copy(alpha = 0.35f),
-                                selectedBorderColor = AppShellSalonPalette.BrassBright
+                                borderColor = shellBrassBorderColor(0.35f),
+                                selectedBorderColor = accentColor
                             ),
                             label = {
                                 Text(
@@ -1245,15 +1259,15 @@ private fun PassAndPlayTurnStrip(
             if (!tournamentLegBadgeFa.isNullOrBlank()) {
                 Surface(
                     shape = CircleShape,
-                    color = AppShellSalonPalette.WalnutInner,
-                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                    color = innerColor,
+                    border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                     modifier = Modifier.testTag("pnp_tournament_leg_badge")
                 ) {
                     Text(
                         text = tournamentLegBadgeFa,
                         style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
                         fontWeight = FontWeight.Bold,
-                        color = AppShellSalonPalette.BrassBright,
+                        color = accentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)

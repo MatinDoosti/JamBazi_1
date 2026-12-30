@@ -5,7 +5,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -141,7 +141,7 @@ internal data class UnoVisualStyle(
 
 @Composable
 internal fun unoColorStyle(color: UnoCardColor?): UnoVisualStyle {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     return remember(color, isDark) {
         when (color) {
             UnoCardColor.RED -> UnoVisualStyle(
@@ -600,6 +600,7 @@ internal fun MattelUnoCardBack(
     val globalBackTheme = LocalJamBaziTableVisualPrefs.current.cardBackTheme
     val outerWhiteFrame = when {
         isDarkFlipSide -> Color(0xFFDDE2EC)
+        globalBackTheme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> Color(0xFFF3F7EE)
         globalBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFFFFF3D4)
         globalBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFFE6EEFF)
         globalBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFFFDECEF)
@@ -607,6 +608,7 @@ internal fun MattelUnoCardBack(
     }
     val backBg = when {
         isDarkFlipSide -> UnoFlipDarkArenaBack
+        globalBackTheme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> Color(0xFF0A3125)
         globalBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFF1D1810)
         globalBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFF0E1730)
         globalBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFF2B0B17)
@@ -614,6 +616,7 @@ internal fun MattelUnoCardBack(
     }
     val ovalBg = when {
         isDarkFlipSide -> UnoPurpleVivid
+        globalBackTheme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> Color(0xFF0E5A43)
         globalBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFF8C6214)
         globalBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFF1E3E7A)
         globalBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFF8F162E)
@@ -621,6 +624,7 @@ internal fun MattelUnoCardBack(
     }
     val ovalBorder = when {
         isDarkFlipSide -> UnoTealVivid
+        globalBackTheme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> Color(0xFFE9C46A)
         globalBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFFFFD873)
         globalBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFF8EB8FF)
         globalBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFFE6B767)

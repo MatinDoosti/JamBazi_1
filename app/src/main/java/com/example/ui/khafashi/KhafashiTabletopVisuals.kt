@@ -69,6 +69,7 @@ import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * حالات اتمسفر سالن شبانه‌ی بازی «خفاشی» متناسب با فاز جاری بازی.
@@ -90,6 +91,10 @@ internal object KhafashiSalonPalette {
     val WalnutCard = Color(0xF416131C)
     val WalnutHud = Color(0xE814121C)
     val WalnutInner = Color(0xEC0E0C14)
+    val LightCard = Color(0xFAF6F4FA)
+    val LightInk = Color(0xFF1D1826)
+    val LightMuted = Color(0xFF59526A)
+    val LightAccent = Color(0xFF8C631E)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -298,12 +303,12 @@ internal fun KhafashiSalonTableShell(
             .background(KhafashiSalonPalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_party_circle_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.72f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -337,7 +342,11 @@ internal fun KhafashiSalonTableShell(
                         (size.height - innerPad * 2f).coerceAtLeast(1f),
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.34f),
+                            feltMid.copy(alpha = 0.44f),
+                            feltEdge.copy(alpha = 0.56f),
+                        ),
                         center = Offset(size.width * 0.5f, size.height * 0.44f),
                         radius = maxOf(size.width, size.height) * 0.86f,
                     )
@@ -546,6 +555,8 @@ internal fun KhafashiSiblingModalOverlay(
     maxHeight: Dp = 350.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val cardColor = if (isDark) KhafashiSalonPalette.WalnutCard else KhafashiSalonPalette.LightCard
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -555,7 +566,7 @@ internal fun KhafashiSiblingModalOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.70f))
+                .background(Color.Black.copy(alpha = if (isDark) 0.70f else 0.48f))
                 .pointerInput(onDismiss) {
                     detectTapGestures(onTap = { onDismiss() })
                 },
@@ -567,9 +578,8 @@ internal fun KhafashiSiblingModalOverlay(
                 .heightIn(max = maxHeight)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            color = KhafashiSalonPalette.WalnutCard,
+            color = cardColor,
             border = BorderStroke(1.8.dp, khBrassBorderBrush()),
-            shadowElevation = 14.dp,
         ) {
             Box(content = content)
         }
@@ -584,6 +594,11 @@ internal fun KhafashiRulesModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val headingColor = if (isDark) KhafashiSalonPalette.BrassBright else KhafashiSalonPalette.LightAccent
+    val bodyColor = if (isDark) KhafashiSalonPalette.IvoryCream else KhafashiSalonPalette.LightInk
+    val accentBody = if (isDark) KhafashiSalonPalette.MoonCyan else Color(0xFF0E7490)
+    val mutedColor = if (isDark) KhafashiSalonPalette.TextMuted else KhafashiSalonPalette.LightMuted
     KhafashiSiblingModalOverlay(
         onDismiss = onDismiss,
         modifier = modifier.testTag("khafashi_rules_modal"),
@@ -605,14 +620,14 @@ internal fun KhafashiRulesModal(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.MenuBook,
                         contentDescription = null,
-                        tint = KhafashiSalonPalette.BrassBright,
+                        tint = headingColor,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
                         text = "راهنمای خفاشی (۱ تا ۲۰)",
                         style = khTightTextStyle(MaterialTheme.typography.titleMedium, 16.sp, 20.sp),
                         fontWeight = FontWeight.Black,
-                        color = KhafashiSalonPalette.BrassBright,
+                        color = headingColor,
                     )
                 }
                 IconButton(
@@ -622,7 +637,7 @@ internal fun KhafashiRulesModal(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "بستن راهنما",
-                        tint = KhafashiSalonPalette.IvoryCream,
+                        tint = bodyColor,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -637,22 +652,22 @@ internal fun KhafashiRulesModal(
                 Text(
                     text = "۱. ابتدا جای دو عدد برای کل مسابقه جابه‌جا می‌شود؛ آن‌ها را به خاطر بسپارید.",
                     style = khTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = KhafashiSalonPalette.IvoryCream,
+                    color = bodyColor,
                 )
                 Text(
                     text = "۲. بازیکنان به‌نوبت از ۱ تا ۲۰ می‌شمارند. با رسیدن به ۲۰، یک جنگولک/قانون جدید باز می‌شود.",
                     style = khTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = KhafashiSalonPalette.IvoryCream,
+                    color = bodyColor,
                 )
                 Text(
                     text = "۳. محرمانگی حافظه: فقط آخرین قانون آشکار می‌ماند و قوانین قبلی به‌صورت رو به پایین پنهان می‌شوند.",
                     style = khTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = KhafashiSalonPalette.MoonCyan,
+                    color = accentBody,
                 )
                 Text(
                     text = "۴. اگر کسی اشتباه گفت، دکمه «خطا!» را بزنید تا داوری روی قانون همان شماره باز شود.",
                     style = khTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = KhafashiSalonPalette.TextMuted,
+                    color = mutedColor,
                 )
             }
         }

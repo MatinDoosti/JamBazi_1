@@ -92,10 +92,18 @@ fun PartyTournamentHubScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     pendingLegReturn: PendingTournamentLegReturn? = null,
-    onConsumePendingLegReturn: () -> Unit = {}
+    onConsumePendingLegReturn: () -> Unit = {},
+    initialModeTab: TournamentModeTab = TournamentModeTab.LOCAL,
+    lanAvailableGames: List<com.example.core.gameapi.GameMetadata> = remember { com.example.core.gameapi.DefaultGameRegistry.create().catalogGames() },
+    onCreateLanTournamentRoom: (com.example.domain.model.LanTournamentState) -> Unit = {},
+    onJoinLanTournamentRoom: () -> Unit = {},
+    lanErrorMessageFa: String? = null,
+    lanIsBusy: Boolean = false
 ) {
     BackHandler(onBack = onNavigateBack)
 
+    val surfaceColors = rememberTournamentSurfaceColors()
+    var selectedModeTab by remember { mutableStateOf(initialModeTab) }
     val active = archive.activeTournament
     var showAbandonConfirm by remember { mutableStateOf(false) }
     var showManualRecordDialog by remember { mutableStateOf(false) }
@@ -126,29 +134,41 @@ fun PartyTournamentHubScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("tournament_hub_screen"),
-        containerColor = TournamentPalette.ObsidianDeep,
+        containerColor = surfaceColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = TournamentPalette.ObsidianDeep,
-                    titleContentColor = TournamentPalette.OnObsidianPrimary
+                    containerColor = surfaceColors.background,
+                    titleContentColor = surfaceColors.primaryText
                 ),
                 title = {
                     Column {
                         Text(
-                            text = active?.titleFa ?: "جام دورهمی",
+                            text = if (selectedModeTab == TournamentModeTab.LAN) {
+                                "جام شبکه محلی"
+                            } else {
+                                active?.titleFa ?: "جام دورهمی"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("tournament_hub_title")
                         )
-                        if (active != null && !active.isFinished) {
+                        if (selectedModeTab == TournamentModeTab.LAN) {
+                            Text(
+                                text = "تورنمنت چندبازی روی وای‌فای / هات‌اسپات",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = surfaceColors.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else if (active != null && !active.isFinished) {
                             Text(
                                 text = "مرحله ${PersianDigits.format((completedCount + 1).coerceAtMost(active.legs.size))} از ${PersianDigits.format(active.legs.size)}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TournamentPalette.GoldAccent,
+                                color = surfaceColors.goldAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -156,14 +176,14 @@ fun PartyTournamentHubScreen(
                             Text(
                                 text = "پایان‌یافته • ${PersianDigits.format(active.players.size)} بازیکن",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TournamentPalette.EmeraldAccent,
+                                color = surfaceColors.emeraldAccent,
                                 maxLines = 1
                             )
                         } else {
                             Text(
                                 text = "تاریخچه و شروع تورنمنت جدید",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TournamentPalette.OnObsidianSecondary,
+                                color = surfaceColors.secondaryText,
                                 maxLines = 1
                             )
                         }
@@ -179,12 +199,12 @@ fun PartyTournamentHubScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "بازگشت",
-                            tint = TournamentPalette.OnObsidianPrimary
+                            tint = surfaceColors.primaryText
                         )
                     }
                 },
                 actions = {
-                    if (active != null && !active.isFinished) {
+                    if (selectedModeTab == TournamentModeTab.LOCAL && active != null && !active.isFinished) {
                         TextButton(
                             onClick = { showAbandonConfirm = true },
                             modifier = Modifier
@@ -218,7 +238,24 @@ fun PartyTournamentHubScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (active != null) {
+                item(key = "mode_switcher") {
+                    TournamentModeSwitcher(
+                        selectedTab = selectedModeTab,
+                        onSelectTab = { selectedModeTab = it }
+                    )
+                }
+
+                if (selectedModeTab == TournamentModeTab.LAN) {
+                    item(key = "lan_setup_panel") {
+                        LanTournamentSetupContent(
+                            availableGames = lanAvailableGames,
+                            onCreateLanTournamentRoom = onCreateLanTournamentRoom,
+                            onJoinLanTournamentRoom = onJoinLanTournamentRoom,
+                            errorMessageFa = lanErrorMessageFa,
+                            isBusy = lanIsBusy
+                        )
+                    }
+                } else if (active != null) {
                     if (active.isFinished) {
                         item(key = "podium_section") {
                             ChampionPodiumCard(
@@ -321,7 +358,7 @@ fun PartyTournamentHubScreen(
                     }
                 }
 
-                if (archive.completedHistory.isNotEmpty()) {
+                if (selectedModeTab == TournamentModeTab.LOCAL && archive.completedHistory.isNotEmpty()) {
                     item(key = "history_section") {
                         PastTournamentsSection(history = archive.completedHistory)
                     }

@@ -48,7 +48,7 @@ class DataStoreAppPreferencesRepositoryTest {
             val initial = withTimeout(5_000L) { repo.preferences.first() }
             assertEquals(
                 AppPreferences(
-                    themeMode = AppThemeMode.SYSTEM,
+                    themeMode = AppThemeMode.DARK,
                     soundEffectsEnabled = true,
                     hapticsEnabled = true
                 ),
@@ -67,7 +67,13 @@ class DataStoreAppPreferencesRepositoryTest {
             val repo = DataStoreAppPreferencesRepository(createDataStore(file, scope))
 
             val initial = withTimeout(5_000L) { repo.preferences.first() }
-            assertEquals(AppThemeMode.SYSTEM, initial.themeMode)
+            assertEquals(AppThemeMode.DARK, initial.themeMode)
+
+            repo.setThemeMode(AppThemeMode.LIGHT)
+            val afterLight = withTimeout(5_000L) {
+                repo.preferences.first { it.themeMode == AppThemeMode.LIGHT }
+            }
+            assertEquals(AppThemeMode.LIGHT, afterLight.themeMode)
 
             repo.setThemeMode(AppThemeMode.DARK)
             val afterTheme = withTimeout(5_000L) {
@@ -122,7 +128,7 @@ class DataStoreAppPreferencesRepositoryTest {
 
             val repo = DataStoreAppPreferencesRepository(dataStore)
             val resolved = withTimeout(5_000L) { repo.preferences.first() }
-            assertEquals(AppThemeMode.SYSTEM, resolved.themeMode)
+            assertEquals(AppThemeMode.DARK, resolved.themeMode)
         } finally {
             scope.cancel()
         }

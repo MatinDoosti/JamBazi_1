@@ -21,7 +21,7 @@ import com.example.ui.theme.AppThemeMode
  */
 data class HomeUiState(
     val catalogGames: List<GameMetadata> = emptyList(),
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val tabletopAnimationsEnabled: Boolean = true,

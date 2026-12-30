@@ -88,6 +88,7 @@ import com.example.game.uno.UnoPhase
 import com.example.game.yogi.YogiConfig
 import com.example.game.yogi.YogiPhase
 import com.example.governance.PlayerId
+import com.example.governance.RoomGovernanceMode
 import com.example.governance.RoomPhase
 import com.example.security.PeerId
 import com.example.ui.chaharbarg.ChaharBargDealingPendingScreen
@@ -278,6 +279,8 @@ fun LiveSessionScreen(
     onSelectLobbyGame: (String) -> Unit = {},
     onSaveCurrentAsTable: ((tableNameFa: String) -> Unit)? = null,
     onApplySavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
+    onAdvanceLanTournament: () -> Unit = {},
+    onStartNewLanTournament: () -> Unit = {},
     onSaveDotsAndBoxesConfig: (DotsAndBoxesConfig) -> Unit = {},
     onClaimDotsAndBoxesEdge: (BoardEdge) -> Unit = {},
     onSaveSpyConfig: (SpyConfig) -> Unit = {},
@@ -1543,6 +1546,9 @@ fun LiveSessionScreen(
             savedTables = uiState.allSavedTables,
             onSaveCurrentAsTable = onSaveCurrentAsTable,
             onApplySavedTable = onApplySavedTable,
+            onAdvanceLanTournament = onAdvanceLanTournament,
+            onStartNewLanTournament = onStartNewLanTournament,
+            onNavigateHomeFromTournament = onLeaveRoomGracefully,
             modifier = modifier
         )
     }
@@ -1570,12 +1576,40 @@ fun LiveSessionScreen(
     )
 
     if (showUnifiedPodiumModal && podiumPayload != null) {
+        val activeLanTour = snapshot.activeLanTournament
+        val canManageLanTour = when (room.mode) {
+            RoomGovernanceMode.PLAYER_HOST -> room.humanHostPlayerId == snapshot.localPlayerId
+            RoomGovernanceMode.HOSTLESS_READY_LOCK ->
+                snapshot.technicalRaftLeaderId?.value == snapshot.localPeerId.value || snapshot.verifiedPeers.isEmpty()
+        }
         UnifiedVictoryPodiumOverlayModal(
             payload = podiumPayload,
             returnButtonLabelFa = if (isSoloAiMode) "بازگشت به خانه" else "بازگشت به لابی",
-            onRematch = effectiveRematchAction,
+            onRematch = if (activeLanTour != null) null else effectiveRematchAction,
             onReturnToLobby = effectiveReturnToLobby,
-            onDismiss = { showUnifiedPodiumModal = false }
+            onDismiss = { showUnifiedPodiumModal = false },
+            extraFooterContent = activeLanTour?.let { tour ->
+                {
+                    com.example.ui.tournament.LanTournamentPostMatchCard(
+                        tournament = tour,
+                        roomParticipants = room.participants.values,
+                        availableGames = availableGames,
+                        canManageTournament = canManageLanTour,
+                        onAdvanceNextGame = {
+                            showUnifiedPodiumModal = false
+                            onAdvanceLanTournament()
+                        },
+                        onStartNewTournamentInRoom = {
+                            showUnifiedPodiumModal = false
+                            onStartNewLanTournament()
+                        },
+                        onNavigateHome = {
+                            showUnifiedPodiumModal = false
+                            onLeaveRoomGracefully()
+                        }
+                    )
+                }
+            }
         )
     }
     }

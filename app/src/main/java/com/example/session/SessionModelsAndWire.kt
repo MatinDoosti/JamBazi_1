@@ -261,7 +261,10 @@ data class LiveSessionUiSnapshot(
     val securityRejectionsCount: Long = 0L,
     val successfulReconnectionsCount: Long = 0L,
     val isSoloAiSession: Boolean = false
-)
+) {
+    val activeLanTournament: com.example.domain.model.LanTournamentState?
+        get() = com.example.domain.model.LanTournamentCodec.extractFromOptions(roomState.settings?.customOptions)
+}
 
 /**
  * ورودی فهرست همتایان تأییدشده برای ساخت مش کامل رمزنگاری‌شده (Full Mesh) میان اعضای رأی‌دهنده کلاستر.

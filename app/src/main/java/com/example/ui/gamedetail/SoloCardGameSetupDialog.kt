@@ -59,12 +59,16 @@ import com.example.game.haftkhabis.HaftKhabisMode
 import com.example.game.uno.UnoConfig
 import com.example.game.uno.UnoConstants
 import com.example.game.uno.UnoMode
-import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.shellBidiIsolate
 import com.example.ui.components.shellBrassBorderBrush
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellInnerColor
+import com.example.ui.components.shellOverlayColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
 import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * پنجره راه‌اندازی فوری بازی تک‌نفره با هوش مصنوعی برای «هفت خبیث»، «اونو» و «نقطه و خط»
@@ -97,11 +101,19 @@ fun SoloCardGameSetupDialog(
         else -> "solo_haft_khabis_dialog"
     }
 
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val dialogScheme = remember(isDark) { shellSalonColorScheme(isDark) }
+    val overlayColor = shellOverlayColor()
+    val innerColor = shellInnerColor()
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+
     MaterialTheme(
-        colorScheme = shellSalonDarkColorScheme(),
+        colorScheme = dialogScheme,
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes
     ) {
+        val accentColor = MaterialTheme.colorScheme.primary
         Dialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -113,9 +125,9 @@ fun SoloCardGameSetupDialog(
                     .widthIn(max = 460.dp)
                     .testTag(dialogTag),
                 shape = RoundedCornerShape(24.dp),
-                color = AppShellSalonPalette.WalnutOverlay,
-                contentColor = AppShellSalonPalette.IvoryText,
-                border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.90f)),
+                color = overlayColor,
+                contentColor = primaryText,
+                border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.85f)),
                 shadowElevation = 18.dp
             ) {
                 Column(
@@ -131,7 +143,7 @@ fun SoloCardGameSetupDialog(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = AppShellSalonPalette.WalnutInner,
+                            color = innerColor,
                             border = BorderStroke(1.dp, shellBrassBorderBrush(0.75f))
                         ) {
                             Box(
@@ -141,7 +153,7 @@ fun SoloCardGameSetupDialog(
                                 Icon(
                                     imageVector = Icons.Filled.SmartToy,
                                     contentDescription = null,
-                                    tint = AppShellSalonPalette.BrassBright
+                                    tint = accentColor
                                 )
                             }
                         }
@@ -154,7 +166,7 @@ fun SoloCardGameSetupDialog(
                             style = shellTightTextStyle(
                                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                             ),
-                            color = AppShellSalonPalette.BrassBright,
+                            color = accentColor,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -169,13 +181,13 @@ fun SoloCardGameSetupDialog(
                         Text(
                             text = "بدون نیاز به وای‌فای، بلوتوث یا هات‌اسپات؛ بلافاصله با هوش مصنوعی بازی کنید.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = AppShellSalonPalette.MutedCream
+                            color = secondaryText
                         )
 
                         Text(
                             text = "تعداد بازیکنان میز",
                             style = MaterialTheme.typography.titleSmall,
-                            color = AppShellSalonPalette.BrassBright
+                            color = accentColor
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -204,7 +216,7 @@ fun SoloCardGameSetupDialog(
                             Text(
                                 text = "اندازه تخته نقطه و خط",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AppShellSalonPalette.BrassBright
+                                color = accentColor
                             )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -244,7 +256,7 @@ fun SoloCardGameSetupDialog(
                             Text(
                                 text = "حالت بازی اونو",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AppShellSalonPalette.BrassBright
+                                color = accentColor
                             )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -281,7 +293,7 @@ fun SoloCardGameSetupDialog(
                             Text(
                                 text = "امتیاز پایان بازی",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AppShellSalonPalette.BrassBright
+                                color = accentColor
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -306,7 +318,7 @@ fun SoloCardGameSetupDialog(
                             Text(
                                 text = "قوانین هفت خبیث",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AppShellSalonPalette.BrassBright
+                                color = accentColor
                             )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -348,7 +360,7 @@ fun SoloCardGameSetupDialog(
                             Text(
                                 text = "سقف امتیاز باخت",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AppShellSalonPalette.BrassBright
+                                color = accentColor
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -419,13 +431,13 @@ fun SoloCardGameSetupDialog(
                             Icon(
                                 imageVector = Icons.Filled.BookmarkAdd,
                                 contentDescription = null,
-                                tint = AppShellSalonPalette.BrassBright,
+                                tint = accentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "ذخیره این میز در میزهای آماده",
-                                color = AppShellSalonPalette.BrassBright,
+                                color = accentColor,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -443,7 +455,7 @@ fun SoloCardGameSetupDialog(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                            Text("انصراف", color = secondaryText)
                         }
                         Button(
                             onClick = {
@@ -473,8 +485,8 @@ fun SoloCardGameSetupDialog(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AppShellSalonPalette.BrassBright,
-                                contentColor = AppShellSalonPalette.WalnutDeep
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -506,12 +518,12 @@ private fun SoloCardOptionChip(
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            AppShellSalonPalette.WalnutInner
+            shellInnerColor()
         },
         contentColor = if (selected) {
             MaterialTheme.colorScheme.onSecondaryContainer
         } else {
-            AppShellSalonPalette.MutedCream
+            shellSecondaryTextColor()
         },
         border = if (selected) {
             BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f))

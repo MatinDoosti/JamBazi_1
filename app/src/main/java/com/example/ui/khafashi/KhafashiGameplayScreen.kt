@@ -1,10 +1,15 @@
 package com.example.ui.khafashi
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,13 +66,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
+import kotlinx.coroutines.delay
 import com.example.game.khafashi.KhafashiConstants
 import com.example.game.khafashi.KhafashiMatchState
 import com.example.game.khafashi.KhafashiPhase
@@ -75,6 +86,7 @@ import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
 import com.example.ui.components.GameMomentBanner
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.RadialBurstEffectOverlay
@@ -161,9 +173,26 @@ fun KhafashiGameplayScreen(
             stepPopScale.snapTo(1f)
         }
     }
-    LaunchedEffect(khState.phase, animationsEnabled) {
+    val animSpeed = LocalGameAnimationSpeed.current
+    var ruleCeremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var ruleCeremonySeq by remember { mutableIntStateOf(0) }
+    LaunchedEffect(khState.phase, khState.unlockedMissionsCount, animationsEnabled) {
         if (animationsEnabled && (khState.phase == KhafashiPhase.NEW_RULE_REVEAL || khState.phase == KhafashiPhase.MISTAKE_REVIEW)) {
             haptics.accentPulse()
+        }
+        if (animationsEnabled && khState.phase == KhafashiPhase.NEW_RULE_REVEAL) {
+            ruleCeremonyBanner = (++ruleCeremonySeq) to "قانون جدید اضافه شد!"
+        }
+    }
+    LaunchedEffect(ruleCeremonyBanner?.first, animSpeed) {
+        val id = ruleCeremonyBanner?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            ruleCeremonyBanner = null
+            return@LaunchedEffect
+        }
+        delay(animSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (ruleCeremonyBanner?.first == id) {
+            ruleCeremonyBanner = null
         }
     }
     val mistakeTrigger = if (totalMistakes > 0) "kh_mistake:$totalMistakes" else null
@@ -215,6 +244,12 @@ fun KhafashiGameplayScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f),
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_khafashi_bat_crest),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(if (isCompact) 24.dp else 28.dp),
+                        )
                         KhafashiSalonPill(
                             text = if (isCompact) "خفاشی" else "خفاشی (۱ تا ۲۰)",
                             accentColor = KhafashiSalonPalette.BrassBright,
@@ -788,11 +823,11 @@ fun KhafashiGameplayScreen(
                                                         .heightIn(min = 120.dp),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.AutoAwesome,
+                                                    Image(
+                                                        painter = painterResource(id = R.drawable.ic_khafashi_bat_crest),
                                                         contentDescription = null,
-                                                        tint = KhafashiNocturnalPalette.MoonGold,
-                                                        modifier = Modifier.size(44.dp),
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(64.dp),
                                                     )
                                                 }
                                             }
@@ -1092,6 +1127,42 @@ fun KhafashiGameplayScreen(
                     },
                     onDismiss = { showLeaveDialog = false },
                 )
+            }
+        }
+        AnimatedVisibility(
+            visible = ruleCeremonyBanner != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                .zIndex(18f),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = KhafashiSalonPalette.RevealMid.copy(alpha = 0.96f),
+                border = BorderStroke(1.5.dp, KhafashiSalonPalette.BrassBright),
+                modifier = Modifier.testTag("khafashi_ceremony_banner"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_khafashi_bat_crest),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = ruleCeremonyBanner?.second.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = KhafashiSalonPalette.BrassBright,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         RadialBurstEffectOverlay(

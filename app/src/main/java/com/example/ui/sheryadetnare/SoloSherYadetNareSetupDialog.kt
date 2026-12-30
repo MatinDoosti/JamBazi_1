@@ -44,7 +44,12 @@ import com.example.game.sheryadetnare.PoetryCollection
 import com.example.game.sheryadetnare.SherYadetNareConstants
 import com.example.game.sheryadetnare.SherYadetNareMode
 import com.example.game.sheryadetnare.SherYadetNareRulesConfig
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import com.example.ui.session.BotDifficultyPillRow
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * پنجره راه‌اندازی فوری بازی تک‌نفره «شعر یادت نره» با هوش مصنوعی
@@ -64,17 +69,24 @@ fun SoloSherYadetNareSetupDialog(
     var difficulty by remember(initialDifficulty) { mutableStateOf(initialDifficulty) }
     var selectedCollections by remember { mutableStateOf(PoetryCollection.entries.toSet()) }
 
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val dialogBg = if (isDark) SherSalonPalette.WalnutCard else SherSalonPalette.LightCard
+    val headingColor = if (isDark) SherSalonPalette.BrassBright else androidx.compose.ui.graphics.Color(0xFF7A5319)
+    val bodyColor = if (isDark) SherSalonPalette.IvoryCream else SherSalonPalette.LightInk
+    val mutedColor = if (isDark) SherSalonPalette.TextMutedWarm else SherSalonPalette.LightMuted
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SherSalonPalette.WalnutCard,
-        titleContentColor = SherSalonPalette.IvoryCream,
-        textContentColor = SherSalonPalette.TextMutedWarm,
+        containerColor = dialogBg,
+        titleContentColor = bodyColor,
+        textContentColor = mutedColor,
         modifier = Modifier.testTag("solo_sher_dialog"),
         icon = {
-            Icon(
-                imageVector = Icons.Filled.SmartToy,
+            Image(
+                painter = painterResource(id = R.drawable.ic_poetry_divan_feather),
                 contentDescription = null,
-                tint = SherSalonPalette.BrassBright
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(38.dp)
             )
         },
         title = {
@@ -82,7 +94,7 @@ fun SoloSherYadetNareSetupDialog(
                 text = "بازی تک‌نفره شعر یادت نره با ربات",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = SherSalonPalette.BrassBright
+                color = headingColor
             )
         },
         text = {
@@ -92,6 +104,49 @@ fun SoloSherYadetNareSetupDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    text = "چیدمان‌های محبوب",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = headingColor,
+                    fontWeight = FontWeight.Bold
+                )
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("solo_sher_presets_row"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SherSetupChipSurface(
+                        label = "سریع ۲ دور",
+                        selected = roundsPerPlayer == 2 && selectedCollections.size == PoetryCollection.entries.size,
+                        onClick = {
+                            roundsPerPlayer = 2
+                            botCount = 1
+                            selectedCollections = PoetryCollection.entries.toSet()
+                        },
+                        testTag = "solo_sher_preset_quick"
+                    )
+                    SherSetupChipSurface(
+                        label = "کلاسیک حافظ و سعدی",
+                        selected = selectedCollections == setOf(PoetryCollection.HAFEZ, PoetryCollection.SAADI),
+                        onClick = {
+                            roundsPerPlayer = 3
+                            selectedCollections = setOf(PoetryCollection.HAFEZ, PoetryCollection.SAADI)
+                        },
+                        testTag = "solo_sher_preset_classic"
+                    )
+                    SherSetupChipSurface(
+                        label = "دورهمی ۴ نفره",
+                        selected = botCount == 3 && roundsPerPlayer == 4,
+                        onClick = {
+                            botCount = 3
+                            roundsPerPlayer = 4
+                            selectedCollections = PoetryCollection.entries.toSet()
+                        },
+                        testTag = "solo_sher_preset_party"
+                    )
+                }
                 if (onOpenAudioLocal != null || onOpenAudioOnline != null) {
                     Text(
                         text = "یا حالت‌های حدس آهنگ را امتحان کنید",
@@ -256,6 +311,7 @@ private fun SherSetupChipSurface(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
     Surface(
         selected = selected,
         onClick = onClick,
@@ -263,20 +319,22 @@ private fun SherSetupChipSurface(
             .heightIn(min = 48.dp)
             .testTag(testTag),
         shape = MaterialTheme.shapes.small,
-        color = if (selected) {
-            SherSalonPalette.PlumCenter
-        } else {
-            SherSalonPalette.WalnutCardInner
+        color = when {
+            selected && isDark -> SherSalonPalette.PlumCenter
+            selected -> androidx.compose.ui.graphics.Color(0xFFE7EEF9)
+            isDark -> SherSalonPalette.WalnutCardInner
+            else -> SherSalonPalette.LightCardInner
         },
-        contentColor = if (selected) {
-            SherSalonPalette.IvoryCream
-        } else {
-            SherSalonPalette.TextMutedWarm
+        contentColor = when {
+            selected && isDark -> SherSalonPalette.IvoryCream
+            selected -> androidx.compose.ui.graphics.Color(0xFF1A2540)
+            isDark -> SherSalonPalette.TextMutedWarm
+            else -> SherSalonPalette.LightInk
         },
         border = if (selected) {
-            BorderStroke(1.5.dp, SherSalonPalette.BrassBright)
+            BorderStroke(1.5.dp, if (isDark) SherSalonPalette.BrassBright else androidx.compose.ui.graphics.Color(0xFF7A5319))
         } else {
-            BorderStroke(1.dp, SherSalonPalette.BrassMid.copy(alpha = 0.32f))
+            BorderStroke(1.dp, if (isDark) SherSalonPalette.BrassMid.copy(alpha = 0.32f) else SherSalonPalette.LightBorder)
         }
     ) {
         Box(

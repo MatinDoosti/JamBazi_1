@@ -117,7 +117,8 @@ fun UnifiedVictoryPodiumOverlayModal(
     onRematch: (() -> Unit)?,
     onReturnToLobby: (() -> Unit)?,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extraFooterContent: (@Composable () -> Unit)? = null
 ) {
     Box(
         modifier = modifier
@@ -147,7 +148,7 @@ fun UnifiedVictoryPodiumOverlayModal(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -189,6 +190,8 @@ fun UnifiedVictoryPodiumOverlayModal(
                 },
                 compact = false
             )
+
+            extraFooterContent?.invoke()
         }
     }
 }

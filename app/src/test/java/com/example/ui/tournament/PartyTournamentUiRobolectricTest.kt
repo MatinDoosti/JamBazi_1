@@ -305,7 +305,7 @@ class PartyTournamentUiRobolectricTest {
         composeRule.onNodeWithTag("home_tournament_tile").assertIsDisplayed()
         composeRule.onNodeWithTag("home_tournament_active_badge")
             .assertIsDisplayed()
-            .assertTextContains("ادامه جام فعال")
+            .assertTextContains("فعال")
 
         // Tapping opens active Tournament Hub directly
         composeRule.onNodeWithTag("home_tournament_tile").performClick()

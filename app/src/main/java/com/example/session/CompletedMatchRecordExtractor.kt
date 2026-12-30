@@ -68,6 +68,27 @@ import com.example.governance.PlayerId
  */
 object CompletedMatchRecordExtractor {
 
+    data class FinishedMatchStandings(
+        val gameId: String,
+        val matchKey: String,
+        val standings: List<PlayerMatchStanding>,
+        val participants: Map<PlayerId, GameParticipantSnapshot>
+    )
+
+    fun extractFinishedStandings(snapshot: LiveSessionUiSnapshot): FinishedMatchStandings? {
+        val room = snapshot.roomState
+        val roomId = (snapshot.roomId ?: room.roomId)?.value ?: return null
+        val extracted = extractGameStandings(snapshot) ?: return null
+        val (gameId, standings, participants) = extracted
+        if (standings.isEmpty()) return null
+        return FinishedMatchStandings(
+            gameId = gameId,
+            matchKey = "$roomId:$gameId:m${room.completedMatchCount}",
+            standings = standings,
+            participants = participants
+        )
+    }
+
     fun extractIfFinished(
         snapshot: LiveSessionUiSnapshot,
         gameRegistry: GameRegistry,
@@ -76,86 +97,7 @@ object CompletedMatchRecordExtractor {
         val room = snapshot.roomState
         val roomId = (snapshot.roomId ?: room.roomId)?.value ?: return null
 
-        val extracted: Triple<String, List<PlayerMatchStanding>, Map<PlayerId, GameParticipantSnapshot>>? = when {
-            snapshot.activeEsmFamilState?.phase == EsmFamilRoundPhase.MATCH_FINISHED ->
-                Triple(EsmFamilConstants.GAME_ID, snapshot.activeEsmFamilState.standings, snapshot.activeEsmFamilState.participants)
-            snapshot.activeDotsAndBoxesState?.phase == DotsAndBoxesPhase.MATCH_FINISHED ->
-                Triple(DotsAndBoxesConstants.GAME_ID, snapshot.activeDotsAndBoxesState.standings, snapshot.activeDotsAndBoxesState.participants)
-            snapshot.activeSpyState?.phase == SpyRoundPhase.MATCH_FINISHED ->
-                Triple(SpyConstants.GAME_ID, snapshot.activeSpyState.standings, snapshot.activeSpyState.participants)
-            snapshot.activeCodenamesState?.phase == CodenamesPhase.MATCH_FINISHED ->
-                Triple(CodenamesConstants.GAME_ID, snapshot.activeCodenamesState.standings, snapshot.activeCodenamesState.participants)
-            snapshot.activeUnoState?.phase == UnoPhase.MATCH_FINISHED ->
-                Triple(UnoConstants.GAME_ID, snapshot.activeUnoState.standings, emptyMap())
-            snapshot.activeHaftKhabisState?.phase == HaftKhabisPhase.MATCH_FINISHED ->
-                Triple(HaftKhabisConstants.GAME_ID, snapshot.activeHaftKhabisState.standings, emptyMap())
-            snapshot.activeChaharBargState?.phase == ChaharBargPhase.MATCH_FINISHED ->
-                Triple(ChaharBargConstants.GAME_ID, snapshot.activeChaharBargState.standings, emptyMap())
-            snapshot.activeHokmState?.phase == HokmPhase.MATCH_FINISHED ->
-                Triple(HokmConstants.GAME_ID, snapshot.activeHokmState.standings, emptyMap())
-            snapshot.activeKhafashiState?.phase == KhafashiPhase.MATCH_FINISHED ->
-                Triple(KhafashiConstants.GAME_ID, snapshot.activeKhafashiState.standings, snapshot.activeKhafashiState.participants)
-            snapshot.activeYogiState?.phase == YogiPhase.MATCH_FINISHED ->
-                Triple(YogiConstants.GAME_ID, snapshot.activeYogiState.standings, snapshot.activeYogiState.participants)
-            snapshot.activeMenschState?.phase == MenschPhase.MATCH_OVER ->
-                Triple(MenschConstants.GAME_ID, snapshot.activeMenschState.standings, snapshot.activeMenschState.participants)
-            snapshot.activeMafiaState?.phase == MafiaPhase.FINISHED ->
-                Triple(MafiaConstants.GAME_ID, snapshot.activeMafiaState.standings, snapshot.activeMafiaState.participants)
-            snapshot.activePantomimeState?.phase == PantomimePhase.MATCH_FINISHED ->
-                Triple(PantomimeConstants.GAME_ID, snapshot.activePantomimeState.playerStandings, snapshot.activePantomimeState.participants)
-            snapshot.activeSnakesAndLaddersState?.phase == SnakesAndLaddersPhase.MATCH_FINISHED ->
-                Triple(SnakesAndLaddersConstants.GAME_ID, snapshot.activeSnakesAndLaddersState.standings, snapshot.activeSnakesAndLaddersState.participants)
-            snapshot.activeSherYadetNareState?.phase == SherYadetNarePhase.MATCH_FINISHED ->
-                Triple(SherYadetNareConstants.GAME_ID, snapshot.activeSherYadetNareState.standings, snapshot.activeSherYadetNareState.participants)
-            snapshot.activeTajerShahrState?.phase == TajerTurnPhase.MATCH_FINISHED ->
-                Triple(TajerShahrConstants.GAME_ID, snapshot.activeTajerShahrState.toPlayerMatchStandings(), snapshot.activeTajerShahrState.participants)
-            snapshot.activeChessState?.phase == ChessPhase.MATCH_FINISHED ->
-                Triple(ChessConstants.GAME_ID, snapshot.activeChessState.standings, snapshot.activeChessState.participants)
-            snapshot.activeBattleshipState?.phase == BattleshipPhase.MATCH_FINISHED ->
-                Triple(
-                    BattleshipConstants.GAME_ID,
-                    snapshot.activeBattleshipState.standings,
-                    snapshot.activeBattleshipState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeFootballState?.phase == FootballPhase.MATCH_FINISHED ->
-                Triple(
-                    FootballConstants.GAME_ID,
-                    snapshot.activeFootballState.standings,
-                    snapshot.activeFootballState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeBluffState?.phase == BluffPhase.MATCH_FINISHED ->
-                Triple(
-                    BluffConstants.GAME_ID,
-                    snapshot.activeBluffState.standings,
-                    snapshot.activeBluffState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeTriviaState?.phase == TriviaPhase.MATCH_FINISHED ->
-                Triple(
-                    TriviaConstants.GAME_ID,
-                    TriviaRulesEngine.toPlayerMatchStandings(snapshot.activeTriviaState.standings),
-                    snapshot.activeTriviaState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeGolYaPoochState?.phase == GolYaPoochPhase.MATCH_FINISHED ->
-                Triple(
-                    GolYaPoochConstants.GAME_ID,
-                    snapshot.activeGolYaPoochState.standings,
-                    snapshot.activeGolYaPoochState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeDabernaState?.phase == DabernaPhase.MATCH_FINISHED ->
-                Triple(
-                    DabernaConstants.GAME_ID,
-                    snapshot.activeDabernaState.standings,
-                    snapshot.activeDabernaState.participants.associateBy { it.playerId }
-                )
-            snapshot.activeKahrobaState?.phase == KahrobaPhase.MATCH_FINISHED ->
-                Triple(
-                    KahrobaConstants.GAME_ID,
-                    snapshot.activeKahrobaState.standings,
-                    snapshot.activeKahrobaState.participants.associateBy { it.playerId }
-                )
-            else -> null
-        }
-
+        val extracted = extractGameStandings(snapshot)
         val (gameId, standings, participants) = extracted ?: return null
         if (standings.isEmpty()) return null
 

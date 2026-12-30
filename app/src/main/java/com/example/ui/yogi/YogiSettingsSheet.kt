@@ -145,6 +145,81 @@ fun YogiSettingsSheet(
                         }
                     }
                 }
+                item(key = "yg_quick_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "چیدمان‌های محبوب",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("yogi_presets_row"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = config.mode == YogiMode.PARTY_LIVES && config.livesPerPlayer == 2 && config.poseAdoptTimerSeconds == 15,
+                                    onClick = {
+                                        config = config.copy(
+                                            mode = YogiMode.PARTY_LIVES,
+                                            livesPerPlayer = 2,
+                                            poseAdoptTimerSeconds = 15,
+                                            includePhysicalCardChallenges = true
+                                        )
+                                    },
+                                    label = { Text("جمع خانوادگی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("yg_preset_family")
+                                )
+                                FilterChip(
+                                    selected = !config.includePhysicalCardChallenges && config.mode == YogiMode.CLASSIC_ELIMINATION && config.poseAdoptTimerSeconds == 15,
+                                    onClick = {
+                                        config = config.copy(
+                                            mode = YogiMode.CLASSIC_ELIMINATION,
+                                            livesPerPlayer = 1,
+                                            poseAdoptTimerSeconds = 15,
+                                            includePhysicalCardChallenges = false
+                                        )
+                                    },
+                                    label = { Text("فقط با گوشی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("yg_preset_no_props")
+                                )
+                                FilterChip(
+                                    selected = config.mode == YogiMode.GURU_DOUBLE && config.livesPerPlayer == 1 && config.poseAdoptTimerSeconds == 10,
+                                    onClick = {
+                                        config = config.copy(
+                                            mode = YogiMode.GURU_DOUBLE,
+                                            livesPerPlayer = 1,
+                                            poseAdoptTimerSeconds = 10,
+                                            includePhysicalCardChallenges = false
+                                        )
+                                    },
+                                    label = { Text("چالش سرعتی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("yg_preset_speed")
+                                )
+                            }
+                        }
+                    }
+                }
                 item(key = "yg_mode_card") {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),

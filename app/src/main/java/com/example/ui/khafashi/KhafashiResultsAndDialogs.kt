@@ -140,7 +140,6 @@ fun KhafashiResultsScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = KhafashiSalonPalette.WalnutCard,
                     border = BorderStroke(2.dp, khBrassBorderBrush()),
-                    shadowElevation = 10.dp,
                 ) {
                     Column(
                         modifier = Modifier

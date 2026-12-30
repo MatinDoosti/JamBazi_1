@@ -76,13 +76,20 @@ import com.example.domain.model.SavedTablePreset
 import com.example.domain.model.SavedTableSummaryBuilder
 import com.example.governance.ParticipantStatus
 import com.example.governance.RoomParticipant
-import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.SafeGameArtworkImage
+import com.example.ui.components.shellAccentColor
 import com.example.ui.components.shellBidiIsolate
 import com.example.ui.components.shellBrassBorderBrush
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellInnerColor
+import com.example.ui.components.shellOverlayColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * کارت ویژه بازی فعال در لابی (طراحی میز گردو و برنج):
@@ -117,18 +124,27 @@ fun LobbyActiveGameSpotlightCard(
         )
     }
 
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val panelColor = shellPanelColor()
+    val innerColor = shellInnerColor()
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val accentColor = shellAccentColor()
+
     MaterialTheme(
-        colorScheme = shellSalonDarkColorScheme(),
+        colorScheme = remember(isDark) { shellSalonColorScheme(isDark) },
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes
     ) {
+    val badgeBg = if (isDark) Color(0xFF140D09).copy(alpha = 0.72f) else innerColor
+    val pillBg = if (isDark) Color(0xFF140D09).copy(alpha = 0.65f) else innerColor
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("lobby_active_game_spotlight"),
         shape = RoundedCornerShape(22.dp),
-        color = AppShellSalonPalette.WalnutPanel,
-        contentColor = AppShellSalonPalette.IvoryText,
+        color = panelColor,
+        contentColor = primaryText,
         border = BorderStroke(1.3.dp, shellBrassBorderBrush(0.86f)),
         shadowElevation = 6.dp
     ) {
@@ -137,10 +153,7 @@ fun LobbyActiveGameSpotlightCard(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            AppShellSalonPalette.WalnutPanel,
-                            AppShellSalonPalette.WalnutInner
-                        )
+                        colors = listOf(panelColor, innerColor)
                     )
                 )
                 .padding(14.dp),
@@ -154,7 +167,7 @@ fun LobbyActiveGameSpotlightCard(
                 if (gameMeta != null) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = AppShellSalonPalette.WalnutDeep,
+                        color = innerColor,
                         border = BorderStroke(1.2.dp, shellBrassBorderBrush(0.75f)),
                         modifier = Modifier.size(66.dp)
                     ) {
@@ -167,7 +180,7 @@ fun LobbyActiveGameSpotlightCard(
                 } else {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = AppShellSalonPalette.WalnutDeep,
+                        color = innerColor,
                         border = BorderStroke(1.2.dp, shellBrassBorderBrush(0.75f)),
                         modifier = Modifier.size(66.dp)
                     ) {
@@ -175,7 +188,7 @@ fun LobbyActiveGameSpotlightCard(
                             Icon(
                                 imageVector = Icons.Filled.Groups,
                                 contentDescription = null,
-                                tint = AppShellSalonPalette.BrassBright,
+                                tint = accentColor,
                                 modifier = Modifier.size(30.dp)
                             )
                         }
@@ -194,13 +207,13 @@ fun LobbyActiveGameSpotlightCard(
                         if (gameMeta != null) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = AppShellSalonPalette.BrassMid.copy(alpha = 0.22f),
-                                border = BorderStroke(0.8.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.45f))
+                                color = accentColor.copy(alpha = if (isDark) 0.18f else 0.14f),
+                                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.45f))
                             ) {
                                 Text(
                                     text = gameMeta.category.titleFa,
                                     style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
-                                    color = AppShellSalonPalette.BrassBright,
+                                    color = accentColor,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -209,13 +222,13 @@ fun LobbyActiveGameSpotlightCard(
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = AppShellSalonPalette.WalnutDeep.copy(alpha = 0.72f),
-                            border = BorderStroke(0.8.dp, AppShellSalonPalette.MutedCream.copy(alpha = 0.28f))
+                            color = badgeBg,
+                            border = BorderStroke(0.8.dp, secondaryText.copy(alpha = 0.28f))
                         ) {
                             Text(
                                 text = "${shellBidiIsolate(PersianDigits.format(seatedCount))}/${shellBidiIsolate(PersianDigits.format(maxPlayers))} نفر",
                                 style = shellTightTextStyle(MaterialTheme.typography.labelSmall, tabularNums = true),
-                                color = AppShellSalonPalette.IvoryText,
+                                color = primaryText,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -225,7 +238,7 @@ fun LobbyActiveGameSpotlightCard(
                         text = titleFa,
                         style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Black,
-                        color = AppShellSalonPalette.IvoryText,
+                        color = primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -243,13 +256,13 @@ fun LobbyActiveGameSpotlightCard(
                     ruleChips.forEach { chip ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = AppShellSalonPalette.WalnutDeep.copy(alpha = 0.65f),
-                            border = BorderStroke(0.8.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.42f))
+                            color = pillBg,
+                            border = BorderStroke(0.8.dp, shellBrassBorderColor(0.42f))
                         ) {
                             Text(
                                 text = chip,
                                 style = shellTightTextStyle(MaterialTheme.typography.labelSmall, tabularNums = true),
-                                color = AppShellSalonPalette.MutedCream,
+                                color = secondaryText,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
@@ -268,10 +281,10 @@ fun LobbyActiveGameSpotlightCard(
                         onClick = onOpenGameSettings,
                         enabled = canEditSettings,
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = AppShellSalonPalette.BrassBright,
-                            contentColor = AppShellSalonPalette.WalnutDeep,
-                            disabledContainerColor = AppShellSalonPalette.WalnutDeep.copy(alpha = 0.45f),
-                            disabledContentColor = AppShellSalonPalette.MutedCream.copy(alpha = 0.5f)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            disabledContentColor = secondaryText.copy(alpha = 0.6f)
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -293,9 +306,9 @@ fun LobbyActiveGameSpotlightCard(
                     OutlinedButton(
                         onClick = onChangeGameClick,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = AppShellSalonPalette.IvoryText
+                            contentColor = primaryText
                         ),
-                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.6f)),
+                        border = BorderStroke(1.dp, shellBrassBorderColor(0.6f)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -315,9 +328,9 @@ fun LobbyActiveGameSpotlightCard(
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = AppShellSalonPalette.BrassBright
+                            contentColor = accentColor
                         ),
-                        border = BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.65f)),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -363,11 +376,16 @@ private fun SaveRoomAsTableDialog(
     var nameInput by remember(defaultNameFa) { mutableStateOf(defaultNameFa) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
+    val overlayColor = shellOverlayColor()
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val accentColor = shellAccentColor()
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AppShellSalonPalette.WalnutOverlay,
-        titleContentColor = AppShellSalonPalette.BrassBright,
-        textContentColor = AppShellSalonPalette.IvoryText,
+        containerColor = overlayColor,
+        titleContentColor = accentColor,
+        textContentColor = primaryText,
         modifier = Modifier.testTag("lobby_save_table_dialog"),
         title = { Text("ذخیره به‌عنوان میز آماده", fontWeight = FontWeight.Bold) },
         text = {
@@ -375,7 +393,7 @@ private fun SaveRoomAsTableDialog(
                 Text(
                     text = "این تنظیمات در بخش «میزهای آماده من» صفحه اصلی برای شروع تک‌لمسی ذخیره می‌شود.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppShellSalonPalette.MutedCream
+                    color = secondaryText
                 )
                 OutlinedTextField(
                     value = nameInput,
@@ -410,8 +428,8 @@ private fun SaveRoomAsTableDialog(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AppShellSalonPalette.BrassBright,
-                    contentColor = AppShellSalonPalette.WalnutDeep
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -425,7 +443,7 @@ private fun SaveRoomAsTableDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                Text("انصراف", color = secondaryText)
             }
         }
     )
@@ -598,7 +616,7 @@ fun LobbyOccupiedSeatCard(
 ) {
     val participant = seat.participant
     val accentBorder = when {
-        seat.isHumanHost -> AppShellSalonPalette.BrassBright.copy(alpha = 0.85f)
+        seat.isHumanHost -> shellAccentColor().copy(alpha = 0.85f)
         seat.isYou -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
         participant.isReady -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)
         else -> MaterialTheme.colorScheme.outlineVariant
@@ -798,7 +816,7 @@ fun LobbyEmptySeatCard(
     onInviteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dashColor = AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)
+    val dashColor = shellBrassBorderColor(0.55f)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -828,13 +846,13 @@ fun LobbyEmptySeatCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(AppShellSalonPalette.BrassMid.copy(alpha = 0.16f)),
+                    .background(shellAccentColor().copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.QrCode2,
                     contentDescription = "دعوت با QR",
-                    tint = AppShellSalonPalette.BrassBright,
+                    tint = shellAccentColor(),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -866,7 +884,7 @@ fun LobbyOverflowSeatCard(
         onClick = onInviteClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, shellBrassBorderColor(0.45f)),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 96.dp)

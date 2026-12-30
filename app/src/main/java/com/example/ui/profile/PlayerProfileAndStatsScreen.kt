@@ -97,11 +97,20 @@ import com.example.ui.components.AppShellSiblingModalOverlay
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.PlayerAvatarPickerCard
+import com.example.ui.components.shellAccentColor
 import com.example.ui.components.shellBidiIsolate
 import com.example.ui.components.shellBrassBorderBrush
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellCardColor
+import com.example.ui.components.shellInnerColor
+import com.example.ui.components.shellOverlayColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
 import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.SaffronGold
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -152,14 +161,20 @@ fun PlayerProfileAndStatsScreen(
     val hasAnyData = stats.totalMatches > 0 || archive.records.isNotEmpty()
 
     val haptics = rememberTabletopHaptics()
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val panelColor = shellPanelColor()
+    val accentColor = shellAccentColor()
 
     MaterialTheme(
-        colorScheme = shellSalonDarkColorScheme(),
+        colorScheme = remember(isDark) { shellSalonColorScheme(isDark) },
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.ROYAL_PARLOR,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -172,9 +187,9 @@ fun PlayerProfileAndStatsScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText,
-                            navigationIconContentColor = AppShellSalonPalette.IvoryText,
-                            actionIconContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText,
+                            navigationIconContentColor = primaryText,
+                            actionIconContentColor = primaryText
                         ),
                         title = {
                             Column {
@@ -183,7 +198,7 @@ fun PlayerProfileAndStatsScreen(
                                     style = shellTightTextStyle(
                                         MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                                     ),
-                                    color = AppShellSalonPalette.IvoryText,
+                                    color = primaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("profile_screen_title")
@@ -194,14 +209,14 @@ fun PlayerProfileAndStatsScreen(
                                         MaterialTheme.typography.labelSmall,
                                         tabularNums = true
                                     ),
-                                    color = AppShellSalonPalette.MutedCream
+                                    color = secondaryText
                                 )
                             }
                         },
                         navigationIcon = {
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
+                                color = panelColor,
                                 border = BorderStroke(1.dp, shellBrassBorderBrush(0.65f)),
                                 modifier = Modifier.padding(start = 8.dp)
                             ) {
@@ -217,7 +232,7 @@ fun PlayerProfileAndStatsScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "بازگشت",
-                                        tint = AppShellSalonPalette.BrassBright
+                                        tint = accentColor
                                     )
                                 }
                             }
@@ -226,8 +241,8 @@ fun PlayerProfileAndStatsScreen(
                             if (hasAnyData) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = AppShellSalonPalette.CrimsonSealDeep.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.55f)),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                                     modifier = Modifier.padding(end = 8.dp)
                                 ) {
                                     IconButton(
@@ -242,7 +257,7 @@ fun PlayerProfileAndStatsScreen(
                                         Icon(
                                             imageVector = Icons.Filled.DeleteOutline,
                                             contentDescription = "پاک کردن آمار و تاریخچه",
-                                            tint = AppShellSalonPalette.CrimsonAccent
+                                            tint = MaterialTheme.colorScheme.error
                                         )
                                     }
                                 }
@@ -377,12 +392,12 @@ fun PlayerProfileAndStatsScreen(
                             style = shellTightTextStyle(
                                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                             ),
-                            color = AppShellSalonPalette.BrassBright
+                            color = accentColor
                         )
                         Text(
                             text = "تمام آمار، نوار پیروزی، دستاوردها و تاریخچه مسابقات ذخیره‌شده روی این گوشی پاک می‌شود. نام و آواتار شما حفظ خواهد شد.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = AppShellSalonPalette.IvoryText
+                            color = primaryText
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -396,7 +411,7 @@ fun PlayerProfileAndStatsScreen(
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                                Text("انصراف", color = secondaryText)
                             }
                             Button(
                                 onClick = {
@@ -444,6 +459,21 @@ private fun ProfileHeroCard(
     totalAchievements: Int,
     onEditClick: () -> Unit
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val innerColor = shellInnerColor()
+    val accentColor = shellAccentColor()
+    val heroColors = if (isDark) {
+        listOf(AppShellSalonPalette.ParlorCenter.copy(alpha = 0.94f), AppShellSalonPalette.WalnutCard)
+    } else {
+        listOf(Color(0xFFFAF3E6), Color(0xFFF2E6D2))
+    }
+    val rankBg = if (unlockedCount >= 4) {
+        if (isDark) Color(0xFF3A2910) else Color(0xFFF6E0A6)
+    } else {
+        innerColor
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -456,14 +486,7 @@ private fun ProfileHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            AppShellSalonPalette.ParlorCenter.copy(alpha = 0.94f),
-                            AppShellSalonPalette.WalnutCard
-                        )
-                    )
-                )
+                .background(Brush.linearGradient(colors = heroColors))
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -488,24 +511,20 @@ private fun ProfileHeroCard(
                             style = shellTightTextStyle(
                                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                             ),
-                            color = AppShellSalonPalette.IvoryText,
+                            color = primaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("profile_display_name")
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (unlockedCount >= 4) {
-                                Color(0xFF3A2910)
-                            } else {
-                                AppShellSalonPalette.WalnutInner
-                            },
+                            color = rankBg,
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (unlockedCount >= 4) {
-                                    AppShellSalonPalette.BrassBright.copy(alpha = 0.85f)
+                                    accentColor.copy(alpha = 0.85f)
                                 } else {
-                                    AppShellSalonPalette.BrassMid.copy(alpha = 0.45f)
+                                    shellBrassBorderColor(0.45f)
                                 }
                             )
                         ) {
@@ -517,18 +536,14 @@ private fun ProfileHeroCard(
                                 Icon(
                                     imageVector = Icons.Filled.MilitaryTech,
                                     contentDescription = null,
-                                    tint = AppShellSalonPalette.BrassBright,
+                                    tint = accentColor,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = rankTitleFa,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (unlockedCount >= 4) {
-                                        AppShellSalonPalette.BrassBright
-                                    } else {
-                                        AppShellSalonPalette.IvoryText
-                                    },
+                                    color = if (unlockedCount >= 4) accentColor else primaryText,
                                     modifier = Modifier.testTag("profile_rank_badge")
                                 )
                             }
@@ -537,7 +552,7 @@ private fun ProfileHeroCard(
 
                     Surface(
                         shape = CircleShape,
-                        color = AppShellSalonPalette.WalnutInner,
+                        color = innerColor,
                         border = BorderStroke(1.dp, shellBrassBorderBrush(0.6f))
                     ) {
                         IconButton(
@@ -549,7 +564,7 @@ private fun ProfileHeroCard(
                             Icon(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = "ویرایش نام و آواتار",
-                                tint = AppShellSalonPalette.BrassBright,
+                                tint = accentColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -565,7 +580,7 @@ private fun ProfileHeroCard(
                         Text(
                             text = "پیشرفت دستاوردها",
                             style = MaterialTheme.typography.labelMedium,
-                            color = AppShellSalonPalette.MutedCream
+                            color = secondaryText
                         )
                         Text(
                             text = "${PersianDigits.format(unlockedCount)} از ${PersianDigits.format(totalAchievements)} دستاورد",
@@ -573,7 +588,7 @@ private fun ProfileHeroCard(
                                 MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 tabularNums = true
                             ),
-                            color = AppShellSalonPalette.BrassBright,
+                            color = accentColor,
                             modifier = Modifier.testTag("profile_achievement_counter")
                         )
                     }
@@ -587,7 +602,7 @@ private fun ProfileHeroCard(
                             .height(8.dp)
                             .clip(CircleShape),
                         color = SaffronGold,
-                        trackColor = AppShellSalonPalette.WalnutInner,
+                        trackColor = innerColor,
                         strokeCap = StrokeCap.Round
                     )
                 }
@@ -743,9 +758,9 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = if (unlocked) {
-                Color(0xFF2D210E)
+                if (LocalJamBaziIsDarkTheme.current) Color(0xFF2D210E) else Color(0xFFFFF4D6)
             } else {
-                AppShellSalonPalette.WalnutCard
+                shellCardColor()
             }
         ),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (unlocked) 3.dp else 1.dp)
@@ -796,7 +811,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                             text = progress.id.titleFa,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (unlocked) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurface,
+                            color = if (unlocked) shellAccentColor() else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -805,7 +820,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = "باز شده",
-                                tint = AppShellSalonPalette.BrassBright,
+                                tint = shellAccentColor(),
                                 modifier = Modifier.size(18.dp)
                             )
                         } else {
@@ -822,7 +837,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                         text = progress.id.descriptionFa,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (unlocked) {
-                            AppShellSalonPalette.IvoryText.copy(alpha = 0.85f)
+                            shellPrimaryTextColor().copy(alpha = 0.85f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -842,7 +857,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                                 .height(6.dp)
                                 .clip(CircleShape),
                             color = if (unlocked) SaffronGold else MaterialTheme.colorScheme.primary,
-                            trackColor = AppShellSalonPalette.WalnutInner,
+                            trackColor = shellInnerColor(),
                             strokeCap = StrokeCap.Round
                         )
                         Text(
@@ -851,7 +866,7 @@ private fun AchievementProgressCard(progress: AchievementProgress) {
                                 MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 tabularNums = true
                             ),
-                            color = if (unlocked) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (unlocked) shellAccentColor() else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -984,18 +999,20 @@ private fun UnifiedMatchHistoryRow(
                 )
                 val isSharedGroup = record.isSharedGroupMatch
                 val isPersonalWin = record.isPersonalWin
+                val isDarkBadge = LocalJamBaziIsDarkTheme.current
+                val accentBadge = shellAccentColor()
                 val badgeBg = when {
-                    isPersonalWin -> Color(0xFF3A2910)
+                    isPersonalWin -> if (isDarkBadge) Color(0xFF3A2910) else Color(0xFFF6E0A6)
                     isSharedGroup -> MaterialTheme.colorScheme.primaryContainer
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 }
                 val badgeBorder = when {
-                    isPersonalWin -> BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.85f))
+                    isPersonalWin -> BorderStroke(1.dp, accentBadge.copy(alpha = 0.85f))
                     isSharedGroup -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                     else -> null
                 }
                 val badgeFg = when {
-                    isPersonalWin -> AppShellSalonPalette.BrassBright
+                    isPersonalWin -> accentBadge
                     isSharedGroup -> MaterialTheme.colorScheme.onPrimaryContainer
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
@@ -1183,8 +1200,8 @@ private fun EditLocalProfileDialog(
                 .widthIn(max = 460.dp)
                 .testTag("profile_edit_dialog"),
             shape = RoundedCornerShape(24.dp),
-            color = AppShellSalonPalette.WalnutOverlay,
-            contentColor = AppShellSalonPalette.IvoryText,
+            color = shellOverlayColor(),
+            contentColor = shellPrimaryTextColor(),
             border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.88f)),
             shadowElevation = 18.dp
         ) {
@@ -1199,7 +1216,7 @@ private fun EditLocalProfileDialog(
                     style = shellTightTextStyle(
                         MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     ),
-                    color = AppShellSalonPalette.BrassBright
+                    color = shellAccentColor()
                 )
                 LazyColumn(
                     modifier = Modifier

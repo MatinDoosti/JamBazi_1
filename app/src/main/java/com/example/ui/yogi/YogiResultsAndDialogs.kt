@@ -139,7 +139,6 @@ fun YogiResultsScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = YogiSalonPalette.WalnutCard,
                     border = BorderStroke(2.dp, ygBrassBorderBrush()),
-                    shadowElevation = 10.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -246,7 +245,6 @@ fun YogiResultsScreen(
                     shape = RoundedCornerShape(18.dp),
                     color = YogiSalonPalette.WalnutCard,
                     border = BorderStroke(1.4.dp, YogiSalonPalette.BrassMid.copy(alpha = 0.52f)),
-                    shadowElevation = 6.dp,
                 ) {
                     Column(
                         modifier = Modifier

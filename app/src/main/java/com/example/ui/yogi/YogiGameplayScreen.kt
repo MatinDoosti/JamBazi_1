@@ -1,7 +1,12 @@
 package com.example.ui.yogi
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,19 +60,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
+import kotlinx.coroutines.delay
 import com.example.game.yogi.YogiCardColor
 import com.example.game.yogi.YogiMatchState
 import com.example.game.yogi.YogiPhase
 import com.example.governance.PlayerId
 import com.example.session.LiveSessionUiSnapshot
 import com.example.session.SyncedTimerKeys
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.SyncedCountdownPill
@@ -150,10 +161,31 @@ fun YogiGameplayScreen(
         }
     }
 
+    val animSpeed = LocalGameAnimationSpeed.current
+    var yogiCeremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var yogiCeremonySeq by remember { mutableIntStateOf(0) }
     var skipInitialPoseFlip by remember { mutableStateOf(ygState.phase == YogiPhase.POSE_ADOPT) }
-    LaunchedEffect(ygState.phase) {
+    LaunchedEffect(ygState.phase, ygState.turnSequenceNumber, animationsEnabled) {
         if (ygState.phase != YogiPhase.POSE_ADOPT) {
             skipInitialPoseFlip = false
+        }
+        if (animationsEnabled) {
+            when (ygState.phase) {
+                YogiPhase.POSE_ADOPT -> yogiCeremonyBanner = (++yogiCeremonySeq) to "ژست جدید!"
+                YogiPhase.SUDDEN_DEATH_HOLD -> yogiCeremonyBanner = (++yogiCeremonySeq) to "حالت مرگ ناگهانی!"
+                else -> Unit
+            }
+        }
+    }
+    LaunchedEffect(yogiCeremonyBanner?.first, animSpeed) {
+        val id = yogiCeremonyBanner?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            yogiCeremonyBanner = null
+            return@LaunchedEffect
+        }
+        delay(animSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (yogiCeremonyBanner?.first == id) {
+            yogiCeremonyBanner = null
         }
     }
 
@@ -192,7 +224,6 @@ fun YogiGameplayScreen(
                     shape = RoundedCornerShape(14.dp),
                     color = YogiSalonPalette.WalnutHud,
                     border = BorderStroke(1.2.dp, ygBrassBorderBrush()),
-                    shadowElevation = 4.dp,
                 ) {
                     Row(
                         modifier = Modifier
@@ -209,6 +240,12 @@ fun YogiGameplayScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_yogi_balance_lotus),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(if (isCompactPortrait) 20.dp else 24.dp),
+                                )
                                 Text(
                                     text = "یوگی",
                                     style = ygTightTextStyle(
@@ -340,7 +377,6 @@ fun YogiGameplayScreen(
                         shape = RoundedCornerShape(16.dp),
                         color = YogiSalonPalette.WalnutCard,
                         border = BorderStroke(1.2.dp, YogiSalonPalette.BrassMid.copy(alpha = 0.45f)),
-                        shadowElevation = 4.dp,
                     ) {
                         Column(
                             modifier = Modifier
@@ -627,6 +663,46 @@ fun YogiGameplayScreen(
                 )
             }
         }
+        AnimatedVisibility(
+            visible = yogiCeremonyBanner != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                .zIndex(18f),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (ygState.phase == YogiPhase.SUDDEN_DEATH_HOLD) {
+                    YogiSalonPalette.SuddenMid.copy(alpha = 0.96f)
+                } else {
+                    YogiSalonPalette.EmeraldLip.copy(alpha = 0.96f)
+                },
+                border = BorderStroke(1.5.dp, YogiSalonPalette.BrassBright),
+                modifier = Modifier.testTag("yogi_ceremony_banner"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_yogi_balance_lotus),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = yogiCeremonyBanner?.second.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = YogiSalonPalette.IvoryCream,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -657,7 +733,6 @@ private fun YogiPhaseStagePanel(
                 shape = RoundedCornerShape(18.dp),
                 color = YogiSalonPalette.WalnutCard,
                 border = BorderStroke(1.6.dp, ygBrassBorderBrush()),
-                shadowElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -776,7 +851,6 @@ private fun YogiPhaseStagePanel(
                         width = 1.5.dp,
                         color = if (isMyTurn) YogiGreenVivid else YogiOrangeVivid,
                     ),
-                    shadowElevation = 4.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -788,11 +862,11 @@ private fun YogiPhaseStagePanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Style,
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_yogi_balance_lotus),
                                 contentDescription = null,
-                                tint = if (isMyTurn) Color(0xFF6EE7B7) else Color(0xFFFDBA74),
-                                modifier = Modifier.size(18.dp),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(24.dp),
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -950,7 +1024,6 @@ private fun YogiPhaseStagePanel(
                     shape = RoundedCornerShape(16.dp),
                     color = YogiSalonPalette.WalnutCard,
                     border = BorderStroke(1.6.dp, YogiViolationCrimson),
-                    shadowElevation = 6.dp,
                 ) {
                     Column(
                         modifier = Modifier
@@ -1039,7 +1112,6 @@ private fun YogiPhaseStagePanel(
                 shape = RoundedCornerShape(18.dp),
                 color = YogiSalonPalette.WalnutCard,
                 border = BorderStroke(1.8.dp, ygBrassBorderBrush()),
-                shadowElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -1051,11 +1123,11 @@ private fun YogiPhaseStagePanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_yogi_balance_lotus),
                             contentDescription = null,
-                            tint = YogiSalonPalette.BrassBright,
-                            modifier = Modifier.size(22.dp),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp),
                         )
                         Text(
                             text = "چالش پایداری نهایی (دسته‌کارت تمام شد!)",

@@ -142,6 +142,81 @@ fun KhafashiSettingsSheet(
                         }
                     }
                 }
+                item(key = "kh_quick_presets_card") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "چیدمان‌های محبوب",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("khafashi_presets_row"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = config.difficulty == KhafashiDifficulty.NAGHI_MAMOOLI && config.turnTimerSeconds == 5 && config.mistakeLimit == 3,
+                                    onClick = {
+                                        config = config.copy(
+                                            difficulty = KhafashiDifficulty.NAGHI_MAMOOLI,
+                                            mistakeLimit = 3,
+                                            turnTimerSeconds = 5,
+                                            scoringMode = KhafashiScoringMode.FRIENDLY
+                                        )
+                                    },
+                                    label = { Text("دوستانه متعادل") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("kh_preset_classic")
+                                )
+                                FilterChip(
+                                    selected = config.difficulty == KhafashiDifficulty.BACHE_SHODI && config.turnTimerSeconds == 3,
+                                    onClick = {
+                                        config = config.copy(
+                                            difficulty = KhafashiDifficulty.BACHE_SHODI,
+                                            mistakeLimit = 4,
+                                            turnTimerSeconds = 3,
+                                            scoringMode = KhafashiScoringMode.FRIENDLY
+                                        )
+                                    },
+                                    label = { Text("سریع و پرهیجان") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("kh_preset_blitz")
+                                )
+                                FilterChip(
+                                    selected = config.difficulty == KhafashiDifficulty.MARD_AFKAN && config.mistakeLimit == 3 && config.turnTimerSeconds == 3,
+                                    onClick = {
+                                        config = config.copy(
+                                            difficulty = KhafashiDifficulty.MARD_AFKAN,
+                                            mistakeLimit = 3,
+                                            turnTimerSeconds = 3,
+                                            scoringMode = KhafashiScoringMode.COMPETITIVE
+                                        )
+                                    },
+                                    label = { Text("حرفه‌ای رقابتی") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("kh_preset_hardcore")
+                                )
+                            }
+                        }
+                    }
+                }
                 item(key = "kh_difficulty_card") {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),

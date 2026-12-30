@@ -11,7 +11,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +57,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,7 +177,7 @@ internal data class CodenamesCardPalette(
 
 @Composable
 internal fun codenamesCardPalette(): CodenamesCardPalette {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val cs = MaterialTheme.colorScheme
     return remember(isDark, cs) {
         if (isDark) {

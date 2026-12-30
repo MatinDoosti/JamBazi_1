@@ -48,6 +48,7 @@ import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -122,6 +123,12 @@ internal object SherSalonPalette {
 
     val TurquoiseAccent = Color(0xFF2DD4BF)
     val AmberUrgent = Color(0xFFF59E0B)
+
+    val LightCard = Color(0xFFFBF7EF)
+    val LightCardInner = Color(0xFFF2EADF)
+    val LightInk = Color(0xFF231A10)
+    val LightMuted = Color(0xFF5D5040)
+    val LightBorder = Color(0xFFCBB894)
 }
 
 /** ایزوله‌سازی BiDi برای نمایش دقیق اعداد، نسبت دور، تایمر و امتیاز درون متن فارسی RTL. */
@@ -265,12 +272,12 @@ internal fun SherSalonTableShell(
             .background(SherSalonPalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_poetry_persian_salon),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.74f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -306,7 +313,11 @@ internal fun SherSalonTableShell(
                     )
                     val stageCenter = Offset(size.width * 0.5f, size.height * 0.44f)
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.34f),
+                            feltMid.copy(alpha = 0.42f),
+                            feltEdge.copy(alpha = 0.54f),
+                        ),
                         center = stageCenter,
                         radius = maxOf(size.width, size.height) * 0.80f,
                     )
@@ -394,15 +405,15 @@ internal fun SherSalonSiblingModalOverlay(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val isDark = LocalJamBaziIsDarkTheme.current
         Surface(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
                 .heightIn(max = 370.dp),
             shape = RoundedCornerShape(22.dp),
-            color = SherSalonPalette.WalnutCard,
+            color = if (isDark) SherSalonPalette.WalnutCard else SherSalonPalette.LightCard,
             border = BorderStroke(2.dp, synBrassBorderBrush()),
-            shadowElevation = 14.dp,
         ) {
             Box(
                 modifier = Modifier

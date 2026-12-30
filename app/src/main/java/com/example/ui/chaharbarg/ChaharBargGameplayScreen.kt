@@ -2445,100 +2445,97 @@ private fun ChaharBargOpponentSeatChip(
     Column(
         modifier = modifier.padding(top = if (showCardBacks) 2.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Box(contentAlignment = Alignment.BottomCenter) {
-            if (visibleBacks > 0) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-topCardW.value * 0.34f).dp),
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    ) {
-                        repeat(visibleBacks) {
-                            StandardPlayingCardBack(
-                                cardWidth = topCardW,
-                                cardHeight = topCardH,
-                                backStyle = backStyle
-                            )
-                        }
+        if (visibleBacks > 0) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy((-topCardW.value * 0.34f).dp)
+                ) {
+                    repeat(visibleBacks) {
+                        StandardPlayingCardBack(
+                            cardWidth = topCardW,
+                            cardHeight = topCardH,
+                            backStyle = backStyle
+                        )
                     }
                 }
             }
+        }
 
-            Surface(
-                shape = RoundedCornerShape(7.dp),
-                color = if (isTurn) Color(0xEB2E230B) else CbPalette.ObsidianPlaque,
-                border = BorderStroke(
-                    width = if (isTurn) 1.5.dp else 0.8.dp,
-                    color = if (isTurn) SaffronGold else CbPalette.BrassMid.copy(alpha = 0.55f)
-                ),
-                modifier = Modifier
-                    .activeTurnGlow(isTurn = isTurn, glowColor = SaffronGold, cornerRadius = 7.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "$shortName، ${PersianDigits.format(count)} برگ" +
-                            if (isTurn) "، نوبت" else ""
-                    }
-                    .testTag("cb_opponent_chip_${pid.value}")
+        Surface(
+            shape = RoundedCornerShape(7.dp),
+            color = if (isTurn) Color(0xEB2E230B) else CbPalette.ObsidianPlaque,
+            border = BorderStroke(
+                width = if (isTurn) 1.5.dp else 0.8.dp,
+                color = if (isTurn) SaffronGold else CbPalette.BrassMid.copy(alpha = 0.55f)
+            ),
+            modifier = Modifier
+                .activeTurnGlow(isTurn = isTurn, glowColor = SaffronGold, cornerRadius = 7.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "$shortName، ${PersianDigits.format(count)} برگ" +
+                        if (isTurn) "، نوبت" else ""
+                }
+                .testTag("cb_opponent_chip_${pid.value}")
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compactViewport) 3.dp else 4.dp),
+                modifier = Modifier.padding(
+                    horizontal = if (compactViewport) 6.dp else 8.dp,
+                    vertical = if (compactViewport) 2.5.dp else 3.dp
+                )
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compactViewport) 3.dp else 4.dp),
-                    modifier = Modifier.padding(
-                        horizontal = if (compactViewport) 6.dp else 8.dp,
-                        vertical = if (compactViewport) 2.5.dp else 3.dp
+                if (isBot) {
+                    Icon(
+                        imageVector = Icons.Filled.SmartToy,
+                        contentDescription = null,
+                        tint = if (isTurn) SaffronGold else CbPalette.TextMutedWarm,
+                        modifier = Modifier.size(if (compactViewport) 10.dp else 11.dp)
                     )
-                ) {
-                    if (isBot) {
-                        Icon(
-                            imageVector = Icons.Filled.SmartToy,
-                            contentDescription = null,
-                            tint = if (isTurn) SaffronGold else CbPalette.TextMutedWarm,
-                            modifier = Modifier.size(if (compactViewport) 10.dp else 11.dp)
+                }
+                Text(
+                    text = shortName,
+                    style = cbTightTextStyle(
+                        MaterialTheme.typography.labelSmall,
+                        if (compactViewport) 9.5.sp else 11.sp,
+                        if (compactViewport) 11.5.sp else 13.sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = if (isTurn) SaffronGold else CbPalette.IvoryCream,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!showCardBacks) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = cbBidiIsolate(PersianDigits.format(count)),
+                            style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
+                            fontWeight = FontWeight.Black,
+                            color = CbPalette.BrassBright,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
                     }
-                    Text(
-                        text = shortName,
-                        style = cbTightTextStyle(
-                            MaterialTheme.typography.labelSmall,
-                            if (compactViewport) 9.5.sp else 11.sp,
-                            if (compactViewport) 11.5.sp else 13.sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isTurn) SaffronGold else CbPalette.IvoryCream,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!showCardBacks) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = cbBidiIsolate(PersianDigits.format(count)),
-                                style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
-                                fontWeight = FontWeight.Black,
-                                color = CbPalette.BrassBright,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                    if (isPartner) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0x33D9B25F)
-                        ) {
-                            Text(
-                                text = "یار",
-                                style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SaffronGold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
-                            )
-                        }
+                }
+                if (isPartner) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = Color(0x33D9B25F)
+                    ) {
+                        Text(
+                            text = "یار",
+                            style = cbTightTextStyle(MaterialTheme.typography.labelSmall, 8.5.sp, 10.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = SaffronGold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
+                        )
                     }
                 }
             }

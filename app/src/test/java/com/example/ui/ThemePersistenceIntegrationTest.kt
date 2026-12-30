@@ -59,9 +59,7 @@ class ThemePersistenceIntegrationTest {
             }
             composeRule.waitForIdle()
 
-            composeRule.onNodeWithTag("settings_button").performClick()
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("theme_option_dark").performClick()
+            composeRule.onNodeWithTag("home_theme_toggle_button").performClick()
             composeRule.waitForIdle()
 
             var persistedTheme: AppThemeMode? = null
@@ -72,16 +70,16 @@ class ThemePersistenceIntegrationTest {
                         prefsRepo.preferences.first().themeMode
                     }
                 }
-                persistedTheme == AppThemeMode.DARK
+                persistedTheme == AppThemeMode.LIGHT
             }
-            assertEquals(AppThemeMode.DARK, persistedTheme)
+            assertEquals(AppThemeMode.LIGHT, persistedTheme)
 
             val restoredViewModel = HomeViewModel(registry, prefsRepo)
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                restoredViewModel.uiState.value.themeMode == AppThemeMode.DARK
+                restoredViewModel.uiState.value.themeMode == AppThemeMode.LIGHT
             }
-            assertEquals(AppThemeMode.DARK, restoredViewModel.uiState.value.themeMode)
+            assertEquals(AppThemeMode.LIGHT, restoredViewModel.uiState.value.themeMode)
         } finally {
             scope.cancel()
         }

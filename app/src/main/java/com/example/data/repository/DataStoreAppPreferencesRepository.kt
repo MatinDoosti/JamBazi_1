@@ -308,8 +308,8 @@ class DataStoreAppPreferencesRepository(
 
     companion object {
         internal fun parseThemeMode(rawValue: String?): AppThemeMode {
-            if (rawValue.isNullOrBlank()) return AppThemeMode.SYSTEM
-            return AppThemeMode.entries.firstOrNull { it.name == rawValue } ?: AppThemeMode.SYSTEM
+            if (rawValue.isNullOrBlank()) return AppThemeMode.DARK
+            return AppThemeMode.entries.firstOrNull { it.name == rawValue } ?: AppThemeMode.DARK
         }
     }
 }

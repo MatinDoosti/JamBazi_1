@@ -31,11 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Vibration
@@ -81,15 +78,17 @@ import com.example.domain.model.ChaharBargTableStyle
 import com.example.domain.model.GameAnimationSpeed
 import com.example.ui.carddeck.CardBackPatternCanvas
 import com.example.ui.components.AppShellSalonMood
-import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.shellBidiIsolate
-import com.example.ui.components.shellBrassBorderBrush
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
 import com.example.ui.components.shellTightTextStyle
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.PlayingCardIvoryFace
 import com.example.ui.theme.PlayingCardIvoryRim
 import kotlin.math.roundToInt
@@ -122,7 +121,10 @@ fun SettingsScreen(
 ) {
     BackHandler(onBack = onNavigateBack)
     val haptics = rememberTabletopHaptics(enabled = hapticsEnabled)
-    val salonColorScheme = remember { shellSalonDarkColorScheme() }
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val salonColorScheme = remember(isDark) { shellSalonColorScheme(isDark) }
+    val primaryText = shellPrimaryTextColor()
+    val panelColor = shellPanelColor()
 
     MaterialTheme(
         colorScheme = salonColorScheme,
@@ -131,6 +133,7 @@ fun SettingsScreen(
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.ROYAL_PARLOR,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -141,23 +144,23 @@ fun SettingsScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText,
-                            navigationIconContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText,
+                            navigationIconContentColor = primaryText
                         ),
                         title = {
                             Text(
                                 text = stringResource(R.string.settings_title),
                                 style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                                 fontWeight = FontWeight.Black,
-                                color = AppShellSalonPalette.IvoryText,
+                                color = primaryText,
                                 modifier = Modifier.testTag("settings_screen_title")
                             )
                         },
                         navigationIcon = {
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
-                                border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                color = panelColor,
+                                border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                                 modifier = Modifier.padding(start = 6.dp)
                             ) {
                                 IconButton(
@@ -169,7 +172,7 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.settings_back_cd),
-                                        tint = AppShellSalonPalette.IvoryText
+                                        tint = primaryText
                                     )
                                 }
                             }
@@ -197,81 +200,7 @@ fun SettingsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
                     ) {
-                        item(key = "appearance_section") {
-                            Text(
-                                text = stringResource(R.string.settings_appearance_section),
-                                style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
-                                fontWeight = FontWeight.Bold,
-                                color = AppShellSalonPalette.BrassBright
-                            )
-                        }
-
-                        item(key = "theme_card") {
-                            ElevatedCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(
-                                        width = 1.dp,
-                                        brush = shellBrassBorderBrush(0.60f),
-                                        shape = MaterialTheme.shapes.large
-                                    ),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.elevatedCardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(if (compactPortrait) 12.dp else 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_theme_label),
-                                        style = shellTightTextStyle(MaterialTheme.typography.titleSmall),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        ThemeChoiceChip(
-                                            label = stringResource(R.string.settings_theme_system),
-                                            icon = Icons.Filled.PhoneAndroid,
-                                            selected = themeMode == AppThemeMode.SYSTEM,
-                                            onClick = {
-                                                haptics.lightTap()
-                                                onThemeModeSelected(AppThemeMode.SYSTEM)
-                                            },
-                                            testTag = "theme_option_system",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ThemeChoiceChip(
-                                            label = stringResource(R.string.settings_theme_light),
-                                            icon = Icons.Filled.LightMode,
-                                            selected = themeMode == AppThemeMode.LIGHT,
-                                            onClick = {
-                                                haptics.lightTap()
-                                                onThemeModeSelected(AppThemeMode.LIGHT)
-                                            },
-                                            testTag = "theme_option_light",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ThemeChoiceChip(
-                                            label = stringResource(R.string.settings_theme_dark),
-                                            icon = Icons.Filled.DarkMode,
-                                            selected = themeMode == AppThemeMode.DARK,
-                                            onClick = {
-                                                haptics.lightTap()
-                                                onThemeModeSelected(AppThemeMode.DARK)
-                                            },
-                                            testTag = "theme_option_dark",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        // پوسته نمایشی (تیره/روشن) در نوار بالای صفحه خانه با دکمه خورشید/ماه مدیریت می‌شود.
 
                 item(key = "feedback_section") {
                     Text(
@@ -380,75 +309,85 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                CardBackStyle.entries.forEach { style ->
-                                    val selected = style == cardBackStyle
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                        },
-                                        border = BorderStroke(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outlineVariant
-                                            }
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                haptics.lightTap()
-                                                onCardBackStyleSelected(style)
-                                            }
-                                            .testTag("settings_card_back_${style.wireCode}")
+                                CardBackStyle.entries.chunked(3).forEach { rowStyles ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
-                                        ) {
-                                            Box(
+                                        rowStyles.forEach { style ->
+                                            val selected = style == cardBackStyle
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                },
+                                                border = BorderStroke(
+                                                    width = if (selected) 2.dp else 1.dp,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    }
+                                                ),
                                                 modifier = Modifier
-                                                    .size(width = 42.dp, height = 60.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(PlayingCardIvoryFace)
-                                                    .border(
-                                                        1.dp,
-                                                        PlayingCardIvoryRim,
-                                                        RoundedCornerShape(8.dp)
-                                                    )
-                                                    .padding(2.5.dp)
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable {
+                                                        haptics.lightTap()
+                                                        onCardBackStyleSelected(style)
+                                                    }
+                                                    .testTag("settings_card_back_${style.wireCode}")
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .clip(RoundedCornerShape(6.dp))
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                                                 ) {
-                                                    CardBackPatternCanvas(style = style)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(width = 44.dp, height = 62.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(PlayingCardIvoryFace)
+                                                            .border(
+                                                                1.dp,
+                                                                PlayingCardIvoryRim,
+                                                                RoundedCornerShape(8.dp)
+                                                            )
+                                                            .padding(2.5.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .clip(RoundedCornerShape(6.dp))
+                                                        ) {
+                                                            CardBackPatternCanvas(style = style)
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = style.titleFa,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (selected) {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        textAlign = TextAlign.Center,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
-                                            Text(
-                                                text = style.titleFa,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        }
+                                        repeat(3 - rowStyles.size) {
+                                            Box(modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
@@ -596,39 +535,6 @@ fun SettingsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun ThemeChoiceChip(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .testTag(testTag),
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
-            )
-        },
-        label = {
-            Text(
-                text = label,
-                style = shellTightTextStyle(MaterialTheme.typography.labelMedium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    )
 }
 
 @Composable

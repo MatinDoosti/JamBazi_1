@@ -43,22 +43,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,14 +118,22 @@ import com.example.game.tajershahr.TajerShahrConstants
 import com.example.game.uno.UnoConstants
 import com.example.game.yogi.YogiConstants
 import com.example.ui.chaharbarg.SoloChaharBargSetupDialog
+import com.example.ui.components.AppShellLightPalette
 import com.example.ui.components.AppShellSalonMood
 import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.SafeGameArtworkImage
+import com.example.ui.components.shellAccentColor
 import com.example.ui.components.shellBidiIsolate
 import com.example.ui.components.shellBrassBorderBrush
+import com.example.ui.components.shellCardColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.GameCategoryRibbonBadge
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.SaffronGold
 import com.example.ui.theme.SaffronGoldLight
 
@@ -229,10 +235,14 @@ fun HomeScreen(
     activeTournamentSubtitleFa: String? = null,
     onLaunchSavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
     onDeleteSavedTable: ((Long) -> Unit)? = null,
-    onSaveStarterTemplate: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null
+    onSaveStarterTemplate: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
+    themeMode: AppThemeMode = AppThemeMode.DARK,
+    onToggleThemeMode: (() -> Unit)? = null
 ) {
     var showSoloDialog by remember { mutableStateOf(false) }
     var selectedCategoryFilter by remember { mutableStateOf(HomeCatalogCategoryFilter.ALL) }
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val effectiveIsDark = themeMode == AppThemeMode.DARK || (themeMode == AppThemeMode.SYSTEM && isDark)
     val sortedAllGames = remember(uiState.catalogGames) {
         sortGamesByHomePopularity(uiState.catalogGames)
     }
@@ -250,6 +260,7 @@ fun HomeScreen(
 
     AppShellTabletopSurface(
         mood = AppShellSalonMood.ROYAL_PARLOR,
+        respectTableThemeOverride = false,
         modifier = modifier.fillMaxSize()
     ) {
         Scaffold(
@@ -257,97 +268,12 @@ fun HomeScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                CenterAlignedTopAppBar(
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = AppShellSalonPalette.IvoryText
-                    ),
-                    title = {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = AppShellSalonPalette.WalnutPanel,
-                            border = BorderStroke(1.3.dp, shellBrassBorderBrush(0.88f)),
-                            shadowElevation = 0.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(
-                                                AppShellSalonPalette.BrassMid.copy(alpha = 0.16f),
-                                                Color.Transparent,
-                                                AppShellSalonPalette.BrassMid.copy(alpha = 0.16f)
-                                            )
-                                        )
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Casino,
-                                    contentDescription = null,
-                                    tint = AppShellSalonPalette.BrassBright,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = stringResource(R.string.app_name),
-                                        style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
-                                        fontWeight = FontWeight.Black,
-                                        color = AppShellSalonPalette.IvoryText,
-                                        modifier = Modifier.testTag("home_title")
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.app_tagline),
-                                        style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
-                                        color = AppShellSalonPalette.MutedCream,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    actions = {
-                        Surface(
-                            shape = CircleShape,
-                            color = AppShellSalonPalette.WalnutPanel,
-                            border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.65f)),
-                            modifier = Modifier.padding(end = 4.dp)
-                        ) {
-                            IconButton(
-                                onClick = onOpenPartyStats,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("home_party_stats_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.EmojiEvents,
-                                    contentDescription = "جام دورهمی و آمار",
-                                    tint = AppShellSalonPalette.BrassBright
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = AppShellSalonPalette.WalnutPanel,
-                            border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.45f)),
-                            modifier = Modifier.padding(end = 6.dp)
-                        ) {
-                            IconButton(
-                                onClick = onOpenSettings,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Settings,
-                                    contentDescription = stringResource(R.string.home_settings_cd),
-                                    tint = AppShellSalonPalette.IvoryText
-                                )
-                            }
-                        }
-                    }
+                HomeSymmetricTopBar(
+                    isDark = effectiveIsDark,
+                    onOpenPlayerProfile = onOpenPlayerProfile,
+                    onToggleThemeMode = { onToggleThemeMode?.invoke() },
+                    onOpenPartyStats = onOpenPartyStats,
+                    onOpenSettings = onOpenSettings
                 )
             }
         ) { innerPadding ->
@@ -375,49 +301,24 @@ fun HomeScreen(
                         .navigationBarsPadding()
                         .testTag("home_list"),
                     contentPadding = PaddingValues(
-                        horizontal = if (maxWidth <= 340.dp) 12.dp else 16.dp,
+                        horizontal = if (maxWidth <= 340.dp) 10.dp else 16.dp,
                         vertical = if (isLandscape) 8.dp else 10.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 12.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 14.dp)
                 ) {
-                    item(key = "hero_banner") {
-                        HeroBannerCard(
-                            isLandscape = isLandscape,
-                            onOpenPlayerProfile = onOpenPlayerProfile,
-                            onOpenPartyOrganizer = onOpenPartyOrganizer
-                        )
-                    }
-
                     item(key = "room_actions") {
                         RoomActionsGrid(
                             isLandscape = isLandscape,
+                            compactWidth = maxWidth <= 340.dp,
                             onCreateRoomClick = onCreateRoomClick,
                             onJoinRoomClick = onJoinRoomClick,
                             onSoloClick = resolvedSoloClick,
-                            onPassAndPlayClick = onOpenPassAndPlayPicker
+                            onPassAndPlayClick = onOpenPassAndPlayPicker,
+                            onOpenTournament = onOpenTournament,
+                            hasActiveTournament = hasActiveTournament,
+                            activeTournamentSubtitleFa = activeTournamentSubtitleFa,
+                            onOpenPartyOrganizer = onOpenPartyOrganizer
                         )
-                    }
-
-                    if (onLaunchSavedTable != null) {
-                        item(key = "saved_tables") {
-                            SavedTablesHomeSection(
-                                savedTables = uiState.savedTables,
-                                catalogGames = uiState.catalogGames,
-                                onLaunchTable = onLaunchSavedTable,
-                                onDeleteTable = { id -> onDeleteSavedTable?.invoke(id) },
-                                onSaveStarterTemplate = { tpl -> onSaveStarterTemplate?.invoke(tpl) }
-                            )
-                        }
-                    }
-
-                    if (onOpenTournament != null) {
-                        item(key = "tournament_entry") {
-                            TournamentEntryBannerTile(
-                                hasActiveTournament = hasActiveTournament,
-                                activeSubtitleFa = activeTournamentSubtitleFa,
-                                onClick = onOpenTournament
-                            )
-                        }
                     }
 
                     item(key = "catalog_header") {
@@ -493,379 +394,321 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * نوار بالای کاملاً متقارن ۵ بخشی صفحه خانه (RTL):
+ * - سمت راست دور: پروفایل و آمار (فقط آیکون ۴۸dp)
+ * - سمت راست داخل: تغییر حالت تیره/روشن ماه/خورشید (فقط آیکون ۴۸dp)
+ * - مرکز دقیق: تنها عنوان «جمع‌بازی» داخل قاب شیک جواهری/طلایی (بدون زیرعنوان و بدون آیکون)
+ * - سمت چپ داخل: جام و آمار دورهمی (فقط آیکون ۴۸dp)
+ * - سمت چپ دور: تنظیمات (فقط آیکون ۴۸dp)
+ */
 @Composable
-private fun HeroBannerCard(
-    isLandscape: Boolean = false,
-    onOpenPlayerProfile: () -> Unit = {},
-    onOpenPartyOrganizer: (() -> Unit)? = null
+private fun HomeSymmetricTopBar(
+    isDark: Boolean,
+    onOpenPlayerProfile: () -> Unit,
+    onToggleThemeMode: () -> Unit,
+    onOpenPartyStats: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
-    val heroMinHeight = if (isLandscape) 120.dp else 176.dp
-    ElevatedCard(
+    val panelColor = shellPanelColor()
+    val primaryText = shellPrimaryTextColor()
+    val accentColor = shellAccentColor()
+    val borderBrush = shellBrassBorderBrush(if (isDark) 0.88f else 0.72f)
+    val buttonBorderColor = AppShellSalonPalette.BrassMid.copy(alpha = if (isDark) 0.52f else 0.48f)
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                width = 1.4.dp,
-                brush = shellBrassBorderBrush(0.88f),
-                shape = RoundedCornerShape(24.dp)
-            )
-            .testTag("home_hero_card"),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp)
+            .padding(top = 6.dp, bottom = 4.dp)
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = heroMinHeight)
+                .padding(horizontal = 8.dp)
+                .heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_hub_hero),
-                contentDescription = stringResource(R.string.home_hero_image_cd),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
+            // RTL slot 1 (Far Right): Profile & Stats
+            HomeHeaderCircleIconButton(
+                icon = Icons.Filled.Person,
+                contentDescription = "پروفایل و آمار",
+                tint = primaryText,
+                containerColor = panelColor,
+                borderColor = buttonBorderColor,
+                testTag = "home_profile_stats_button",
+                onClick = onOpenPlayerProfile
             )
+
+            // RTL slot 2 (Inner Right): Moon / Sun Theme Toggle
+            HomeHeaderCircleIconButton(
+                icon = if (isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                contentDescription = if (isDark) "تغییر به حالت روشن" else "تغییر به حالت تیره",
+                tint = if (isDark) AppShellSalonPalette.BrassBright else Color(0xFFD97706),
+                containerColor = panelColor,
+                borderColor = buttonBorderColor,
+                testTag = "home_theme_toggle_button",
+                onClick = onToggleThemeMode
+            )
+
+            // Exact Center: Title plaque ONLY ("جمع‌بازی")
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.scrim.copy(alpha = 0.22f),
-                                MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
-                                MaterialTheme.colorScheme.scrim.copy(alpha = 0.86f)
-                            )
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-                            )
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = heroMinHeight)
-                    .padding(if (isLandscape) 14.dp else 16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.4.dp, borderBrush),
+                    shadowElevation = if (isDark) 4.dp else 2.dp
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.WifiOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.app_offline_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onOpenPlayerProfile,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_profile_stats_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = if (isDark) {
+                                        listOf(
+                                            Color(0xFF143C38),
+                                            Color(0xFF1D4F49),
+                                            Color(0xFF143C38)
+                                        )
+                                    } else {
+                                        listOf(
+                                            Color(0xFF0E6B53),
+                                            Color(0xFF138065),
+                                            Color(0xFF0E6B53)
+                                        )
+                                    }
                                 )
-                                Text(
-                                    text = "پروفایل و آمار",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        if (onOpenPartyOrganizer != null) {
-                            Surface(
-                                onClick = onOpenPartyOrganizer,
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("home_party_organizer_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Casino,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "ابزار دورهمی",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFFFFF8E8),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("home_title")
+                        )
                     }
-                }
-
-                Column(
-                    modifier = Modifier.padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_hero_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.home_hero_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
+
+            // RTL slot 4 (Inner Left): Tournament / Cup Stats
+            HomeHeaderCircleIconButton(
+                icon = Icons.Filled.EmojiEvents,
+                contentDescription = "جام دورهمی و آمار",
+                tint = accentColor,
+                containerColor = panelColor,
+                borderColor = buttonBorderColor,
+                testTag = "home_party_stats_button",
+                onClick = onOpenPartyStats
+            )
+
+            // RTL slot 5 (Far Left): Settings
+            HomeHeaderCircleIconButton(
+                icon = Icons.Outlined.Settings,
+                contentDescription = stringResource(R.string.home_settings_cd),
+                tint = primaryText,
+                containerColor = panelColor,
+                borderColor = buttonBorderColor,
+                testTag = "settings_button",
+                onClick = onOpenSettings
+            )
         }
     }
 }
 
+@Composable
+private fun HomeHeaderCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    containerColor: Color,
+    borderColor: Color,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 0.dp
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag(testTag)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+private data class BentoActionSpec(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val containerColor: Color,
+    val bottomLipColor: Color,
+    val borderColor: Color,
+    val testTag: String,
+    val onClick: () -> Unit,
+    val badgeText: String? = null
+)
+
 /**
- * شبکه اقدامات اصلی در صفحه خانه (RTL):
- * در پرتره دقیقاً ۲×۲ (ردیف اول: راست = ساخت اتاق، چپ = پیوستن به اتاق؛ ردیف دوم: راست = تک‌نفره، چپ = تک‌گوشی)
- * و در لنداسکیپ عریض یک ردیف ۴ستونه یکپارچه برای دید هم‌زمان بنر و کاتالوگ.
+ * شبکه متقارن ۶ کارت هم‌اندازه (۳×۲ در پرتره، ۲×۳ در لنداسکیپ عریض):
+ * ردیف ۱: ساخت اتاق | پیوستن به اتاق
+ * ردیف ۲: بازی تک‌نفره | بازی روی یک گوشی
+ * ردیف ۳: جام دورهمی | ابزار دورهمی
  */
 @Composable
 private fun RoomActionsGrid(
     isLandscape: Boolean = false,
+    compactWidth: Boolean = false,
     onCreateRoomClick: () -> Unit,
     onJoinRoomClick: () -> Unit,
     onSoloClick: (() -> Unit)? = null,
-    onPassAndPlayClick: (() -> Unit)? = null
+    onPassAndPlayClick: (() -> Unit)? = null,
+    onOpenTournament: (() -> Unit)? = null,
+    hasActiveTournament: Boolean = false,
+    activeTournamentSubtitleFa: String? = null,
+    onOpenPartyOrganizer: (() -> Unit)? = null
 ) {
-    val tileMinHeight = if (isLandscape) 94.dp else 112.dp
-    if (isLandscape && (onSoloClick != null || onPassAndPlayClick != null)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HomeActionTile(
+    val tileMinHeight = when {
+        isLandscape -> 96.dp
+        compactWidth -> 108.dp
+        else -> 114.dp
+    }
+    val cards = buildList {
+        add(
+            BentoActionSpec(
                 title = "ساخت اتاق",
-                subtitle = "شبکه محلی (آنلاین به‌زودی)",
+                subtitle = "شبکه محلی",
                 icon = Icons.Filled.AddCircle,
                 containerColor = Color(0xFF0E9F7D),
                 bottomLipColor = Color(0xFF065F46),
-                contentColor = Color.White,
-                iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, Color(0x886EE7B7)),
+                borderColor = Color(0x886EE7B7),
                 testTag = "create_room_button",
-                onClick = onCreateRoomClick,
-                minHeight = tileMinHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                onClick = onCreateRoomClick
             )
-            HomeActionTile(
+        )
+        add(
+            BentoActionSpec(
                 title = "پیوستن به اتاق",
                 subtitle = "وای‌فای یا کد محلی",
                 icon = Icons.AutoMirrored.Filled.Login,
                 containerColor = Color(0xFF246BCE),
                 bottomLipColor = Color(0xFF153E7E),
-                contentColor = Color.White,
-                iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, Color(0x8893C5FD)),
+                borderColor = Color(0x8893C5FD),
                 testTag = "join_room_button",
-                onClick = onJoinRoomClick,
-                minHeight = tileMinHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                onClick = onJoinRoomClick
             )
-            if (onSoloClick != null) {
-                HomeActionTile(
+        )
+        if (onSoloClick != null) {
+            add(
+                BentoActionSpec(
                     title = "بازی تک‌نفره",
                     subtitle = "رقابت با هوش مصنوعی",
                     icon = Icons.Filled.SmartToy,
-                    containerColor = Color(0xFFE08E1B),
-                    bottomLipColor = Color(0xFF8F5206),
-                    contentColor = Color(0xFFFFFDF7),
-                    iconBadgeColor = Color.White.copy(alpha = 0.24f),
-                    border = BorderStroke(1.dp, Color(0xAAFFE08A)),
+                    containerColor = Color(0xFFD98212),
+                    bottomLipColor = Color(0xFF8F4E04),
+                    borderColor = Color(0xAAFFE08A),
                     testTag = "solo_chahar_barg_button",
-                    onClick = onSoloClick,
-                    minHeight = tileMinHeight,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                    onClick = onSoloClick
                 )
-            }
-            if (onPassAndPlayClick != null) {
-                HomeActionTile(
+            )
+        }
+        if (onPassAndPlayClick != null) {
+            add(
+                BentoActionSpec(
                     title = "بازی روی یک گوشی",
                     subtitle = "دورهمی بدون نیاز به اتصال",
                     icon = Icons.Filled.PhoneAndroid,
                     containerColor = Color(0xFF7C3AED),
                     bottomLipColor = Color(0xFF4C1D95),
-                    contentColor = Color.White,
-                    iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                    iconTint = Color.White,
-                    border = BorderStroke(1.dp, Color(0x99C4B5FD)),
+                    borderColor = Color(0x99C4B5FD),
                     testTag = "home_pass_and_play_button",
-                    onClick = onPassAndPlayClick,
-                    minHeight = tileMinHeight,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                    onClick = onPassAndPlayClick
                 )
-            }
+            )
         }
-        return
+        if (onOpenTournament != null) {
+            add(
+                BentoActionSpec(
+                    title = "جام دورهمی",
+                    subtitle = activeTournamentSubtitleFa?.takeIf { it.isNotBlank() }
+                        ?: "تورنمنت چند بازی آفلاین",
+                    icon = Icons.Filled.EmojiEvents,
+                    containerColor = Color(0xFF145463),
+                    bottomLipColor = Color(0xFF0A2E38),
+                    borderColor = Color(0xCCFDE68A),
+                    testTag = "home_tournament_tile",
+                    onClick = onOpenTournament,
+                    badgeText = if (hasActiveTournament) "فعال" else null
+                )
+            )
+        }
+        if (onOpenPartyOrganizer != null) {
+            add(
+                BentoActionSpec(
+                    title = "ابزار دورهمی",
+                    subtitle = "پیشنهاد بازی، قرعه‌کشی و تیم‌بندی",
+                    icon = Icons.Filled.Build,
+                    containerColor = Color(0xFFAD2E56),
+                    bottomLipColor = Color(0xFF6B1531),
+                    borderColor = Color(0x99FDA4AF),
+                    testTag = "home_party_organizer_button",
+                    onClick = onOpenPartyOrganizer
+                )
+            )
+        }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ردیف ۱: ساخت اتاق (شروع/راست) | پیوستن به اتاق (پایان/چپ)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HomeActionTile(
-                title = "ساخت اتاق",
-                subtitle = "شبکه محلی (آنلاین به‌زودی)",
-                icon = Icons.Filled.AddCircle,
-                containerColor = Color(0xFF0E9F7D),
-                bottomLipColor = Color(0xFF065F46),
-                contentColor = Color.White,
-                iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, Color(0x886EE7B7)),
-                testTag = "create_room_button",
-                onClick = onCreateRoomClick,
-                minHeight = tileMinHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-            HomeActionTile(
-                title = "پیوستن به اتاق",
-                subtitle = "وای‌فای یا کد محلی",
-                icon = Icons.AutoMirrored.Filled.Login,
-                containerColor = Color(0xFF246BCE),
-                bottomLipColor = Color(0xFF153E7E),
-                contentColor = Color.White,
-                iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, Color(0x8893C5FD)),
-                testTag = "join_room_button",
-                onClick = onJoinRoomClick,
-                minHeight = tileMinHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-        }
+    val columns = if (isLandscape) 3 else 2
+    val rows = remember(cards, columns) { cards.chunked(columns) }
 
-        // ردیف ۲: بازی تک‌نفره (زیر ساخت اتاق) | بازی روی یک گوشی (زیر پیوستن به اتاق)
-        if (onSoloClick != null || onPassAndPlayClick != null) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        rows.forEach { rowSpecs ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (onSoloClick != null) {
+                rowSpecs.forEach { spec ->
                     HomeActionTile(
-                        title = "بازی تک‌نفره",
-                        subtitle = "رقابت با هوش مصنوعی",
-                        icon = Icons.Filled.SmartToy,
-                        containerColor = Color(0xFFE08E1B),
-                        bottomLipColor = Color(0xFF8F5206),
-                        contentColor = Color(0xFFFFFDF7),
-                        iconBadgeColor = Color.White.copy(alpha = 0.24f),
-                        border = BorderStroke(1.dp, Color(0xAAFFE08A)),
-                        testTag = "solo_chahar_barg_button",
-                        onClick = onSoloClick,
-                        minHeight = tileMinHeight,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-                if (onPassAndPlayClick != null) {
-                    HomeActionTile(
-                        title = "بازی روی یک گوشی",
-                        subtitle = "دورهمی بدون نیاز به اتصال",
-                        icon = Icons.Filled.PhoneAndroid,
-                        containerColor = Color(0xFF7C3AED),
-                        bottomLipColor = Color(0xFF4C1D95),
+                        title = spec.title,
+                        subtitle = spec.subtitle,
+                        icon = spec.icon,
+                        containerColor = spec.containerColor,
+                        bottomLipColor = spec.bottomLipColor,
                         contentColor = Color.White,
                         iconBadgeColor = Color.White.copy(alpha = 0.22f),
-                        iconTint = Color.White,
-                        border = BorderStroke(1.dp, Color(0x99C4B5FD)),
-                        testTag = "home_pass_and_play_button",
-                        onClick = onPassAndPlayClick,
+                        border = BorderStroke(1.dp, spec.borderColor),
+                        testTag = spec.testTag,
+                        onClick = spec.onClick,
+                        badgeText = spec.badgeText,
                         minHeight = tileMinHeight,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                     )
-                } else {
+                }
+                repeat(columns - rowSpecs.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -887,7 +730,8 @@ private fun HomeActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconTint: Color = contentColor,
-    minHeight: androidx.compose.ui.unit.Dp = 112.dp
+    badgeText: String? = null,
+    minHeight: androidx.compose.ui.unit.Dp = 114.dp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -899,9 +743,9 @@ private fun HomeActionTile(
     )
     val topHighlight = remember(containerColor) {
         Color(
-            red = (containerColor.red + (1f - containerColor.red) * 0.25f).coerceIn(0f, 1f),
-            green = (containerColor.green + (1f - containerColor.green) * 0.25f).coerceIn(0f, 1f),
-            blue = (containerColor.blue + (1f - containerColor.blue) * 0.25f).coerceIn(0f, 1f),
+            red = (containerColor.red + (1f - containerColor.red) * 0.22f).coerceIn(0f, 1f),
+            green = (containerColor.green + (1f - containerColor.green) * 0.22f).coerceIn(0f, 1f),
+            blue = (containerColor.blue + (1f - containerColor.blue) * 0.22f).coerceIn(0f, 1f),
             alpha = 1f
         )
     }
@@ -925,7 +769,7 @@ private fun HomeActionTile(
                 .padding(top = lipDepth)
                 .background(color = bottomLipColor, shape = shape)
         )
-        // Glossy raised arcade button face
+        // Raised tactile face
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -939,16 +783,15 @@ private fun HomeActionTile(
                 )
                 .let { if (border != null) it.border(border, shape) else it }
         ) {
-            // Top specular highlight sheen
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(22.dp)
+                    .height(20.dp)
                     .align(Alignment.TopCenter)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
                     .background(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
+                            colors = listOf(Color.White.copy(alpha = 0.24f), Color.Transparent)
                         ),
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
                     )
@@ -956,26 +799,50 @@ private fun HomeActionTile(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 13.dp, vertical = 11.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(iconBadgeColor)
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(iconBadgeColor)
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    if (!badgeText.isNullOrBlank()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = AppShellSalonPalette.BrassBright,
+                            contentColor = Color(0xFF1F1606),
+                            modifier = Modifier
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("home_tournament_active_badge")
+                        ) {
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Column(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
@@ -983,7 +850,7 @@ private fun HomeActionTile(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = contentColor,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -1000,109 +867,15 @@ private fun HomeActionTile(
 }
 
 @Composable
-private fun TournamentEntryBannerTile(
-    hasActiveTournament: Boolean,
-    activeSubtitleFa: String?,
-    onClick: () -> Unit
-) {
-    val obsidianDark = com.example.ui.theme.NightBackground
-    val obsidianDeep = com.example.ui.theme.NightSurface
-    val goldAccent = com.example.ui.theme.SaffronGoldLight
-    val emeraldTint = com.example.ui.theme.CardSelectionEmerald
-
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(
-            width = if (hasActiveTournament) 1.5.dp else 1.dp,
-            color = if (hasActiveTournament) goldAccent.copy(alpha = 0.8f) else goldAccent.copy(alpha = 0.35f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .testTag("home_tournament_tile")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            obsidianDark,
-                            obsidianDeep,
-                            emeraldTint.copy(alpha = 0.28f)
-                        )
-                    )
-                )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(goldAccent.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = null,
-                    tint = goldAccent,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "جام دورهمی",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = activeSubtitleFa?.takeIf { it.isNotBlank() }
-                        ?: "تورنمنت چندبازی با جدول امتیاز و سکوی قهرمانی",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = com.example.ui.theme.NightOnSurfaceSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (hasActiveTournament) {
-                Surface(
-                    shape = CircleShape,
-                    color = goldAccent.copy(alpha = 0.22f),
-                    border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .semantics(mergeDescendants = true) {}
-                        .testTag("home_tournament_active_badge")
-                ) {
-                    Text(
-                        text = "ادامه جام فعال",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = goldAccent,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun HomeCategoryFilterChipsRow(
     selected: HomeCatalogCategoryFilter,
     counts: Map<HomeCatalogCategoryFilter, Int>,
     onSelected: (HomeCatalogCategoryFilter) -> Unit
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val panelColor = shellPanelColor()
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -1117,17 +890,42 @@ private fun HomeCategoryFilterChipsRow(
             val isSelected = filter == selected
             val count = counts[filter] ?: 0
             val chipShape = RoundedCornerShape(50)
+            val chipBg = when {
+                isSelected && isDark -> Color(0xFF1A4B49)
+                isSelected -> Color(0xFF0E6B53)
+                else -> panelColor
+            }
+            val chipTextColor = when {
+                isSelected -> Color(0xFFFFF8EB)
+                else -> primaryText
+            }
+            val badgeBg = when {
+                isSelected && isDark -> AppShellSalonPalette.BrassMid.copy(alpha = 0.28f)
+                isSelected -> Color.White.copy(alpha = 0.22f)
+                isDark -> Color(0x28FFFFFF)
+                else -> Color(0xFFEDE2CE)
+            }
+            val badgeTextColor = when {
+                isSelected && isDark -> AppShellSalonPalette.BrassBright
+                isSelected -> Color(0xFFFFF8EB)
+                isDark -> Color(0xFFB5CBC5)
+                else -> secondaryText
+            }
             Surface(
                 onClick = { onSelected(filter) },
                 shape = chipShape,
-                color = if (isSelected) Color(0xFF1A4B49) else AppShellSalonPalette.WalnutPanel,
+                color = chipBg,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
                     brush = if (isSelected) {
                         shellBrassBorderBrush(0.95f)
                     } else {
                         Brush.verticalGradient(
-                            colors = listOf(Color(0x4DFFFFFF), AppShellSalonPalette.BrassMid.copy(alpha = 0.24f))
+                            colors = if (isDark) {
+                                listOf(Color(0x4DFFFFFF), AppShellSalonPalette.BrassMid.copy(alpha = 0.24f))
+                            } else {
+                                listOf(Color(0xFFCDB996), Color(0xFFB59F79))
+                            }
                         )
                     }
                 ),
@@ -1138,20 +936,21 @@ private fun HomeCategoryFilterChipsRow(
                     .testTag("home_category_chip_${filter.wireCode}")
             ) {
                 Box {
-                    // Glossy top specular sheen
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = if (isSelected) 0.22f else 0.10f),
-                                        Color.Transparent,
-                                        Color.Black.copy(alpha = 0.16f)
+                    if (isDark) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = if (isSelected) 0.22f else 0.10f),
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.16f)
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
                     Row(
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1161,16 +960,12 @@ private fun HomeCategoryFilterChipsRow(
                             text = filter.titleFa,
                             style = shellTightTextStyle(MaterialTheme.typography.labelLarge),
                             fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
-                            color = if (isSelected) AppShellSalonPalette.IvoryText else AppShellSalonPalette.MutedCream,
+                            color = chipTextColor,
                             maxLines = 1
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) {
-                                AppShellSalonPalette.BrassMid.copy(alpha = 0.28f)
-                            } else {
-                                Color(0x28FFFFFF)
-                            }
+                            color = badgeBg
                         ) {
                             Text(
                                 text = shellBidiIsolate(PersianDigits.format(count)),
@@ -1180,7 +975,7 @@ private fun HomeCategoryFilterChipsRow(
                                     tabularNums = true
                                 ),
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSelected) AppShellSalonPalette.BrassBright else Color(0xFFB5CBC5),
+                                color = badgeTextColor,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1197,13 +992,14 @@ private fun EmptyFilteredCatalogCard(
     filterTitleFa: String,
     onResetFilter: () -> Unit
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_filtered_empty_state"),
         shape = RoundedCornerShape(20.dp),
-        color = Color(0xCC112230),
-        border = BorderStroke(1.dp, SaffronGoldLight.copy(alpha = 0.35f))
+        color = if (isDark) Color(0xCC112230) else AppShellLightPalette.PanelSurface,
+        border = BorderStroke(1.dp, if (isDark) SaffronGoldLight.copy(alpha = 0.35f) else Color(0xFFC5B191))
     ) {
         Column(
             modifier = Modifier
@@ -1216,13 +1012,13 @@ private fun EmptyFilteredCatalogCard(
                 text = "هنوز بازی در دسته «$filterTitleFa» ثبت نشده است",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFF3D4)
+                color = if (isDark) Color(0xFFFFF3D4) else AppShellLightPalette.InkPrimary
             )
             Surface(
                 onClick = onResetFilter,
                 shape = CircleShape,
-                color = AppShellSalonPalette.BrassMid,
-                contentColor = AppShellSalonPalette.WalnutDeep,
+                color = if (isDark) AppShellSalonPalette.BrassMid else AppShellLightPalette.AccentEmerald,
+                contentColor = if (isDark) AppShellSalonPalette.WalnutDeep else Color.White,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Box(
@@ -1242,6 +1038,11 @@ private fun EmptyFilteredCatalogCard(
 
 @Composable
 private fun CatalogSectionHeader(gameCount: Int) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val badgeBg = shellPanelColor()
+    val badgeText = shellAccentColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1254,19 +1055,19 @@ private fun CatalogSectionHeader(gameCount: Int) {
                 text = stringResource(R.string.home_catalog_title),
                 style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                 fontWeight = FontWeight.Black,
-                color = AppShellSalonPalette.IvoryText
+                color = primaryText
             )
             Text(
                 text = "مرتب‌شده بر اساس محبوبیت دورهمی",
                 style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
-                color = AppShellSalonPalette.MutedCream
+                color = secondaryText
             )
         }
         Surface(
             shape = CircleShape,
-            color = AppShellSalonPalette.WalnutPanel,
-            contentColor = AppShellSalonPalette.BrassBright,
-            border = BorderStroke(1.dp, shellBrassBorderBrush(0.75f))
+            color = badgeBg,
+            contentColor = badgeText,
+            border = BorderStroke(1.dp, shellBrassBorderBrush(if (isDark) 0.75f else 0.65f))
         ) {
             Text(
                 text = stringResource(
@@ -1372,6 +1173,12 @@ private fun GameCatalogGridCard(
     )
     val tileShape = RoundedCornerShape(18.dp)
 
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val lipColor = if (isDark) AppShellSalonPalette.WalnutDeep else Color(0xFFD0C1A7)
+    val cardTopColor = if (isDark) Color(0xFF1F2B2E) else Color(0xFFFFFCF6)
+    val cardBottomColor = shellCardColor()
+    val cardTitleColor = if (isDark) Color(0xFFFFF8EE) else AppShellLightPalette.InkPrimary
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1387,17 +1194,17 @@ private fun GameCatalogGridCard(
             )
             .testTag("game_card_${game.id}")
     ) {
-        // 3D carved-walnut cartridge bottom lip
+        // 3D bottom lip
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = lipDepth)
                 .background(
-                    color = AppShellSalonPalette.WalnutDeep,
+                    color = lipColor,
                     shape = tileShape
                 )
         )
-        // Glossy board-box face
+        // Board-box face
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1406,19 +1213,23 @@ private fun GameCatalogGridCard(
                 .clip(tileShape)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFF1F2B2E), AppShellSalonPalette.WalnutCard)
+                        colors = listOf(cardTopColor, cardBottomColor)
                     )
                 )
                 .border(
                     width = if (isPopular) 1.5.dp else 1.dp,
                     brush = if (isPopular) {
-                        shellBrassBorderBrush(0.95f)
+                        shellBrassBorderBrush(if (isDark) 0.95f else 0.85f)
                     } else {
                         Brush.verticalGradient(
-                            colors = listOf(
-                                AppShellSalonPalette.BrassBright.copy(alpha = 0.34f),
-                                AppShellSalonPalette.BrassMid.copy(alpha = 0.18f)
-                            )
+                            colors = if (isDark) {
+                                listOf(
+                                    AppShellSalonPalette.BrassBright.copy(alpha = 0.34f),
+                                    AppShellSalonPalette.BrassMid.copy(alpha = 0.18f)
+                                )
+                            } else {
+                                listOf(Color(0xFFCBB896), Color(0xFFB8A37E))
+                            }
                         )
                     },
                     shape = tileShape
@@ -1441,8 +1252,8 @@ private fun GameCatalogGridCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.14f),
-                                    Color.Black.copy(alpha = 0.22f),
+                                    Color.Black.copy(alpha = 0.12f),
+                                    Color.Black.copy(alpha = 0.18f),
                                     Color(0xCC0D1824)
                                 )
                             )
@@ -1528,7 +1339,7 @@ private fun GameCatalogGridCard(
                     text = game.titleFa,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFFF8EE),
+                    color = cardTitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1541,22 +1352,22 @@ private fun GameCatalogGridCard(
                     if (supportsSoloAi) {
                         GameCapabilityChip(
                             label = "هوش مصنوعی",
-                            containerColor = Color(0x3BE08E1B),
-                            contentColor = SaffronGoldLight
+                            containerColor = if (isDark) Color(0x3BE08E1B) else Color(0xFFFBE9C6),
+                            contentColor = if (isDark) SaffronGoldLight else Color(0xFF7A4502)
                         )
                     }
                     if (supportsPassAndPlay) {
                         GameCapabilityChip(
                             label = "تک‌گوشی",
-                            containerColor = Color(0x3D10B981),
-                            contentColor = Color(0xFF86EFAC)
+                            containerColor = if (isDark) Color(0x3D10B981) else Color(0xFFD4EFE6),
+                            contentColor = if (isDark) Color(0xFF86EFAC) else Color(0xFF0A4E3B)
                         )
                     }
                     if (!supportsSoloAi && !supportsPassAndPlay) {
                         GameCapabilityChip(
                             label = game.category.titleFa,
-                            containerColor = Color(0x337DD3FC),
-                            contentColor = Color(0xFFBAE6FD)
+                            containerColor = if (isDark) Color(0x337DD3FC) else Color(0xFFD6E8F7),
+                            contentColor = if (isDark) Color(0xFFBAE6FD) else Color(0xFF0B3A5E)
                         )
                     }
                 }

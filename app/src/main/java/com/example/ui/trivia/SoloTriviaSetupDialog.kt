@@ -41,7 +41,14 @@ import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaPlayMode
 import com.example.game.trivia.TriviaRulesConfig
 import com.example.game.trivia.TriviaVariant
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import com.example.ui.motion.BeveledGameButton
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * پنجره راه‌اندازی مسابقه تک‌نفره «اطلاعات عمومی» با استایل چوب گردو و برنج استودیویی.
@@ -58,38 +65,48 @@ fun SoloTriviaSetupDialog(
     var botCount by remember { mutableIntStateOf(2) }
     var difficulty by remember { mutableStateOf(initialDifficulty) }
 
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val dialogBg = if (isDark) TriviaTablePalette.WalnutCard else TriviaTablePalette.LightCard
+    val headingColor = if (isDark) TriviaTablePalette.BrassBright else Color(0xFF7A5319)
+    val bodyColor = if (isDark) TriviaTablePalette.IvoryCream else TriviaTablePalette.LightInk
+    val mutedColor = if (isDark) TriviaTablePalette.TextMutedWarm else TriviaTablePalette.LightMuted
+    val chipBg = if (isDark) TriviaTablePalette.ObsidianPlaque else TriviaTablePalette.LightCardInner
+    val chipSelectedBg = if (isDark) TriviaTablePalette.BrassMid.copy(alpha = 0.30f) else Color(0xFFD4A24C).copy(alpha = 0.25f)
+    val chipBorderBase = if (isDark) TriviaTablePalette.BrassMid.copy(alpha = 0.34f) else TriviaTablePalette.LightBorder
+
     val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = TriviaTablePalette.ObsidianPlaque,
-        labelColor = TriviaTablePalette.IvoryCream,
-        selectedContainerColor = TriviaTablePalette.BrassMid.copy(alpha = 0.30f),
-        selectedLabelColor = TriviaTablePalette.BrassBright
+        containerColor = chipBg,
+        labelColor = bodyColor,
+        selectedContainerColor = chipSelectedBg,
+        selectedLabelColor = headingColor
     )
     val chipBorder = FilterChipDefaults.filterChipBorder(
         enabled = true,
         selected = false,
-        borderColor = TriviaTablePalette.BrassMid.copy(alpha = 0.34f),
-        selectedBorderColor = TriviaTablePalette.BrassBright
+        borderColor = chipBorderBase,
+        selectedBorderColor = headingColor
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = TriviaTablePalette.WalnutCard,
-        iconContentColor = TriviaTablePalette.BrassBright,
-        titleContentColor = TriviaTablePalette.BrassBright,
-        textContentColor = TriviaTablePalette.IvoryCream,
+        containerColor = dialogBg,
+        iconContentColor = headingColor,
+        titleContentColor = headingColor,
+        textContentColor = bodyColor,
         shape = RoundedCornerShape(22.dp),
         icon = {
-            Icon(
-                imageVector = Icons.Filled.Quiz,
+            Image(
+                painter = painterResource(id = R.drawable.ic_trivia_spotlight_trophy),
                 contentDescription = null,
-                tint = TriviaTablePalette.BrassBright
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(38.dp)
             )
         },
         title = {
             Text(
                 text = "اطلاعات عمومی تک‌نفره",
                 fontWeight = FontWeight.ExtraBold,
-                color = TriviaTablePalette.BrassBright
+                color = headingColor
             )
         },
         text = {
@@ -97,32 +114,85 @@ fun SoloTriviaSetupDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Text(
+                    text = "چیدمان‌های محبوب:",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = headingColor
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.testTag("solo_trivia_presets_row")
+                ) {
+                    FilterChip(
+                        selected = selectedVariant == TriviaVariant.CLASSIC_10 && selectedCategories.isEmpty(),
+                        onClick = {
+                            selectedVariant = TriviaVariant.CLASSIC_10
+                            selectedCategories = emptySet()
+                            botCount = 2
+                        },
+                        label = { Text("کلاسیک ۱۰ سؤالی") },
+                        colors = chipColors,
+                        border = chipBorder,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("solo_trivia_preset_classic")
+                    )
+                    FilterChip(
+                        selected = selectedVariant == TriviaVariant.SPEED_BLITZ,
+                        onClick = {
+                            selectedVariant = TriviaVariant.SPEED_BLITZ
+                            selectedCategories = emptySet()
+                            botCount = 2
+                            difficulty = BotDifficulty.HARD
+                        },
+                        label = { Text("رعدآسا") },
+                        colors = chipColors,
+                        border = chipBorder,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("solo_trivia_preset_blitz")
+                    )
+                    FilterChip(
+                        selected = selectedVariant == TriviaVariant.SURVIVAL_3_LIVES,
+                        onClick = {
+                            selectedVariant = TriviaVariant.SURVIVAL_3_LIVES
+                            selectedCategories = emptySet()
+                            botCount = 3
+                        },
+                        label = { Text("بقا ۳ جانه") },
+                        colors = chipColors,
+                        border = chipBorder,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("solo_trivia_preset_survival")
+                    )
+                }
                 Text(
                     text = "گونه مسابقه:",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = TriviaTablePalette.BrassBright
+                    color = headingColor
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TriviaVariant.entries.forEach { variant ->
                         val isSelected = variant == selectedVariant
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) {
-                                TriviaTablePalette.StageCenter
-                            } else {
-                                TriviaTablePalette.ObsidianPlaque
+                            color = when {
+                                isSelected && isDark -> TriviaTablePalette.StageCenter
+                                isSelected -> Color(0xFFE7EEF9)
+                                else -> chipBg
                             },
                             border = BorderStroke(
                                 width = if (isSelected) 1.6.dp else 1.dp,
                                 brush = if (isSelected) {
                                     tvBrassBorderBrush()
                                 } else {
-                                    androidx.compose.ui.graphics.SolidColor(
-                                        TriviaTablePalette.BrassMid.copy(alpha = 0.28f)
-                                    )
+                                    androidx.compose.ui.graphics.SolidColor(chipBorderBase)
                                 }
                             ),
                             modifier = Modifier
@@ -136,12 +206,12 @@ fun SoloTriviaSetupDialog(
                                     text = variant.titleFa,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) TriviaTablePalette.BrassBright else TriviaTablePalette.IvoryCream
+                                    color = if (isSelected) headingColor else bodyColor
                                 )
                                 Text(
                                     text = variant.subtitleFa,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TriviaTablePalette.TextMutedWarm
+                                    color = mutedColor
                                 )
                             }
                         }
@@ -279,7 +349,7 @@ fun SoloTriviaSetupDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("انصراف", color = TriviaTablePalette.TextMutedWarm)
+                Text("انصراف", color = mutedColor)
             }
         }
     )

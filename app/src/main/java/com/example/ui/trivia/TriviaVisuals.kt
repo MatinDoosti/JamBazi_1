@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -64,12 +65,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.trivia.TriviaCategory
 import com.example.game.trivia.TriviaConstants
@@ -229,8 +233,7 @@ fun TriviaMarqueeHeader(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = TriviaTablePalette.ObsidianPlaque,
-                border = BorderStroke(1.4.dp, tvBrassBorderBrush()),
-                shadowElevation = 4.dp
+                border = BorderStroke(1.4.dp, tvBrassBorderBrush())
             ) {
                 Row(
                     modifier = Modifier.padding(
@@ -240,6 +243,12 @@ fun TriviaMarqueeHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_trivia_spotlight_trophy),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(if (compact) 18.dp else 22.dp)
+                    )
                     Text(
                         text = "سوال ${tvBidiIsolate(PersianDigits.format(currentQuestionNumber))} از ${tvBidiIsolate(PersianDigits.format(totalQuestions))}",
                         style = tvTightTextStyle(
@@ -375,8 +384,7 @@ fun TriviaScoreboardStrip(
                 } else {
                     TriviaTablePalette.ObsidianPlaque
                 },
-                border = BorderStroke(if (isHighlighted) 1.5.dp else 1.dp, borderBrush),
-                shadowElevation = if (isHighlighted) 3.dp else 0.dp
+                border = BorderStroke(if (isHighlighted) 1.5.dp else 1.dp, borderBrush)
             ) {
                 Column(
                     modifier = Modifier.padding(
@@ -490,8 +498,7 @@ fun TriviaQuestionCard(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(cardRadius),
                 color = TriviaTablePalette.WalnutCard,
-                border = BorderStroke(2.dp, tvBrassBorderBrush()),
-                shadowElevation = 8.dp
+                border = BorderStroke(2.dp, tvBrassBorderBrush())
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -518,8 +525,7 @@ fun TriviaQuestionCard(
                             TriviaTablePalette.BrassBright
                         )
                     )
-                ),
-                shadowElevation = 10.dp
+                )
             ) {
                 Box(
                     modifier = Modifier
@@ -683,8 +689,7 @@ fun TriviaLifelineDock(
                 border = BorderStroke(
                     width = if (canTap) 1.4.dp else 1.dp,
                     color = if (canTap) accent.copy(alpha = 0.90f) else TriviaTablePalette.BrassMid.copy(alpha = 0.22f)
-                ),
-                shadowElevation = if (canTap) 3.dp else 0.dp
+                )
             ) {
                 Row(
                     modifier = Modifier
@@ -702,11 +707,20 @@ fun TriviaLifelineDock(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_trivia_lifeline_orb),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(if (compact) 16.dp else 18.dp)
+                            .alpha(if (available) 1f else 0.45f)
+                    )
+                    Spacer(Modifier.width(if (compact) 2.dp else 4.dp))
                     Icon(
                         imageVector = icon,
                         contentDescription = lifeline.titleFa,
                         tint = if (available) accent else Color.White.copy(alpha = 0.45f),
-                        modifier = Modifier.size(if (compact) 15.dp else 17.dp)
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp)
                     )
                     Spacer(Modifier.width(if (compact) 3.dp else 5.dp))
                     Text(
@@ -942,8 +956,7 @@ fun TriviaFunFactBanner(
             .testTag("trivia_fun_fact_banner"),
         shape = RoundedCornerShape(if (compact) 13.dp else 16.dp),
         color = bgColor,
-        border = BorderStroke(1.5.dp, borderColor),
-        shadowElevation = 6.dp
+        border = BorderStroke(1.5.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
@@ -1036,8 +1049,7 @@ fun TriviaCategoryPickerView(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = TriviaTablePalette.ObsidianPanel,
-            border = BorderStroke(1.5.dp, tvBrassBorderBrush()),
-            shadowElevation = 4.dp
+            border = BorderStroke(1.5.dp, tvBrassBorderBrush())
         ) {
             Text(
                 text = if (isMyTurnToPick) {
@@ -1076,8 +1088,7 @@ fun TriviaCategoryPickerView(
                             .testTag("trivia_pick_cat_${cat.wireCode}"),
                         shape = RoundedCornerShape(18.dp),
                         color = accent.copy(alpha = if (isMyTurnToPick) 0.90f else 0.50f),
-                        border = BorderStroke(1.8.dp, TriviaTablePalette.BrassBright.copy(alpha = 0.72f)),
-                        shadowElevation = 6.dp
+                        border = BorderStroke(1.8.dp, TriviaTablePalette.BrassBright.copy(alpha = 0.72f))
                     ) {
                         Column(
                             modifier = Modifier
@@ -1129,8 +1140,7 @@ fun TriviaCategoryPickerView(
                             .testTag("trivia_pick_cat_${cat.wireCode}"),
                         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
                         color = accent.copy(alpha = if (isMyTurnToPick) 0.90f else 0.50f),
-                        border = BorderStroke(1.8.dp, TriviaTablePalette.BrassBright.copy(alpha = 0.65f)),
-                        shadowElevation = 6.dp
+                        border = BorderStroke(1.8.dp, TriviaTablePalette.BrassBright.copy(alpha = 0.65f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -1202,8 +1212,7 @@ fun TriviaVictoryPodium(
             .padding(horizontal = if (compact) 2.dp else 8.dp),
         shape = RoundedCornerShape(if (compact) 18.dp else 24.dp),
         color = TriviaTablePalette.WalnutCard,
-        border = BorderStroke(2.dp, tvBrassBorderBrush()),
-        shadowElevation = 12.dp
+        border = BorderStroke(2.dp, tvBrassBorderBrush())
     ) {
         Column(
             modifier = Modifier
@@ -1345,11 +1354,11 @@ private fun TriviaTrophyCrest(sizeDp: Int) {
         modifier = Modifier.size(sizeDp.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.EmojiEvents,
+            Image(
+                painter = painterResource(id = R.drawable.ic_trivia_spotlight_trophy),
                 contentDescription = "قهرمان",
-                tint = TriviaTablePalette.BrassBright,
-                modifier = Modifier.size((sizeDp * 0.56f).dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size((sizeDp * 0.78f).dp)
             )
         }
     }

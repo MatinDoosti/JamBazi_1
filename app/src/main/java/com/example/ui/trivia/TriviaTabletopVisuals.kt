@@ -46,6 +46,7 @@ import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * حالات اتمسفر استودیوی کوییز میز «اطلاعات عمومی» متناسب با فاز بازی و نتیجه پاسخ بازیکن.
@@ -112,6 +113,12 @@ internal object TriviaTablePalette {
     val ObsidianPlaque = Color(0xEE0B0E1A)
     val IvoryCream = Color(0xFFFFF6E3)
     val TextMutedWarm = Color(0xFFD6CCBE)
+
+    val LightCard = Color(0xFFFBF7EF)
+    val LightCardInner = Color(0xFFF2EADF)
+    val LightInk = Color(0xFF1A1D2B)
+    val LightMuted = Color(0xFF5A564D)
+    val LightBorder = Color(0xFFCBB894)
 }
 
 /** ایزوله‌سازی BiDi برای نمایش دقیق اعداد، نسبت‌ها، تایمر و زنجیره درون متن فارسی RTL. */
@@ -252,12 +259,12 @@ internal fun TriviaTableShell(
             .background(TriviaTablePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_quiz_stage_studio),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.74f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -297,7 +304,11 @@ internal fun TriviaTableShell(
                     val stageRadius = size.minDimension * 0.44f
 
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.36f),
+                            feltMid.copy(alpha = 0.42f),
+                            feltEdge.copy(alpha = 0.52f),
+                        ),
                         center = Offset(cx, size.height * 0.45f),
                         radius = maxOf(size.width, size.height) * 0.80f,
                     )
@@ -307,7 +318,7 @@ internal fun TriviaTableShell(
                         radius = maxOf(size.width, size.height) * 0.58f,
                     )
                     val vignetteBrush = Brush.verticalGradient(
-                        colors = listOf(Color(0x52000000), Color.Transparent, Color(0x66000000)),
+                        colors = listOf(Color(0x38000000), Color.Transparent, Color(0x48000000)),
                     )
                     val rivets = listOf(
                         Offset(rivetInset, rivetInset),
@@ -401,15 +412,15 @@ internal fun TriviaSiblingModalOverlay(
             .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val isDark = LocalJamBaziIsDarkTheme.current
         Surface(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
             shape = RoundedCornerShape(18.dp),
-            color = TriviaTablePalette.WalnutCard,
+            color = if (isDark) TriviaTablePalette.WalnutCard else TriviaTablePalette.LightCard,
             border = BorderStroke(1.5.dp, tvBrassBorderBrush()),
-            shadowElevation = 10.dp,
         ) {
             Box(
                 modifier = Modifier

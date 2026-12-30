@@ -99,6 +99,12 @@ import com.example.core.gameapi.DefaultGameRegistry
 import com.example.core.gameapi.GameMetadata
 import com.example.core.util.PersianDigits
 import com.example.domain.model.BotDifficulty
+import com.example.ui.components.shellBrassBorderColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
+import com.example.ui.components.shellSecondaryTextColor
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.game.bot.BotPlayerCatalog
 import com.example.game.chaharbarg.ChaharBargConfig
 import com.example.game.chaharbarg.ChaharBargConstants
@@ -193,7 +199,10 @@ fun RoomLobbyScreen(
     onOpenQuickSettings: (() -> Unit)? = null,
     savedTables: List<com.example.domain.model.SavedTablePreset> = emptyList(),
     onSaveCurrentAsTable: ((tableNameFa: String) -> Unit)? = null,
-    onApplySavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null
+    onApplySavedTable: ((com.example.domain.model.SavedTablePreset) -> Unit)? = null,
+    onAdvanceLanTournament: () -> Unit = {},
+    onStartNewLanTournament: () -> Unit = {},
+    onNavigateHomeFromTournament: () -> Unit = onRequestLeaveRoom
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -310,34 +319,11 @@ fun RoomLobbyScreen(
             RoomGovernanceMode.PLAYER_HOST -> isLocalHumanHost
         }
 
-    val lobbyColorScheme = remember {
-        androidx.compose.material3.darkColorScheme(
-            primary = AppShellSalonPalette.BrassBright,
-            onPrimary = AppShellSalonPalette.WalnutDeep,
-            primaryContainer = Color(0xFF283A3B),
-            onPrimaryContainer = AppShellSalonPalette.BrassBright,
-            secondary = Color(0xFF6EE7B7),
-            onSecondary = Color(0xFF062C1E),
-            secondaryContainer = Color(0xFF163A30),
-            onSecondaryContainer = Color(0xFFA7F3D0),
-            tertiary = Color(0xFF7DD3FC),
-            onTertiary = Color(0xFF082230),
-            tertiaryContainer = Color(0xFF173140),
-            onTertiaryContainer = Color(0xFFBAE6FD),
-            background = AppShellSalonPalette.WalnutDeep,
-            onBackground = AppShellSalonPalette.IvoryText,
-            surface = AppShellSalonPalette.WalnutPanel,
-            onSurface = AppShellSalonPalette.IvoryText,
-            surfaceVariant = Color(0xFF282019),
-            onSurfaceVariant = AppShellSalonPalette.MutedCream,
-            outline = AppShellSalonPalette.BrassMid.copy(alpha = 0.55f),
-            outlineVariant = AppShellSalonPalette.BrassMid.copy(alpha = 0.28f),
-            error = AppShellSalonPalette.CrimsonAccent,
-            onError = Color(0xFF2B0608),
-            errorContainer = Color(0xFF4B1418),
-            onErrorContainer = Color(0xFFFECACA),
-        )
-    }
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val lobbyColorScheme = remember(isDark) { shellSalonColorScheme(isDark) }
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val panelColor = shellPanelColor()
 
     MaterialTheme(
         colorScheme = lobbyColorScheme,
@@ -346,6 +332,7 @@ fun RoomLobbyScreen(
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.LAN_LOBBY,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -359,7 +346,7 @@ fun RoomLobbyScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText
                         ),
                         title = {
                             Column {
@@ -367,7 +354,7 @@ fun RoomLobbyScreen(
                                     text = "لابی اتاق ${snapshot.roomId?.value ?: ""}",
                                     style = shellTightTextStyle(MaterialTheme.typography.titleLarge),
                                     fontWeight = FontWeight.Black,
-                                    color = AppShellSalonPalette.IvoryText,
+                                    color = primaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("lobby_room_title")
@@ -380,7 +367,7 @@ fun RoomLobbyScreen(
                                 Text(
                                     text = modeLabel,
                                     style = shellTightTextStyle(MaterialTheme.typography.labelSmall),
-                                    color = AppShellSalonPalette.MutedCream,
+                                    color = secondaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -391,8 +378,8 @@ fun RoomLobbyScreen(
                             if (onOpenPartyStats != null) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = AppShellSalonPalette.WalnutPanel,
-                                    border = BorderStroke(1.dp, AppShellSalonPalette.BrassMid.copy(alpha = 0.55f)),
+                                    color = panelColor,
+                                    border = BorderStroke(1.dp, shellBrassBorderColor(0.55f)),
                                     modifier = Modifier.padding(end = 4.dp)
                                 ) {
                                     IconButton(
@@ -404,15 +391,15 @@ fun RoomLobbyScreen(
                                         Icon(
                                             imageVector = Icons.Filled.EmojiEvents,
                                             contentDescription = "جام دورهمی و آمار",
-                                            tint = AppShellSalonPalette.BrassBright
+                                            tint = if (isDark) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.secondary
                                         )
                                     }
                                 }
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
-                                border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.5f)),
+                                color = panelColor,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                                 modifier = Modifier.padding(end = 6.dp)
                             ) {
                                 IconButton(
@@ -423,8 +410,8 @@ fun RoomLobbyScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                        contentDescription = "خروج امن از اتاق",
-                                        tint = AppShellSalonPalette.CrimsonAccent
+                                        contentDescription = "خروج از اتاق",
+                                        tint = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
@@ -473,6 +460,24 @@ fun RoomLobbyScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 14.dp)
                     ) {
+                val activeLanTournament = snapshot.activeLanTournament
+                if (activeLanTournament != null) {
+                    item(key = "lan_tournament_banner") {
+                        val canManageLanTour = when (room.mode) {
+                            RoomGovernanceMode.PLAYER_HOST -> isLocalHumanHost
+                            RoomGovernanceMode.HOSTLESS_READY_LOCK -> isLocalRaftLeader || snapshot.verifiedPeers.isEmpty()
+                        }
+                        com.example.ui.tournament.LanTournamentLobbyBanner(
+                            tournament = activeLanTournament,
+                            roomParticipants = room.participants.values,
+                            availableGames = availableGames,
+                            canManageTournament = canManageLanTour,
+                            onAdvanceNextGame = onAdvanceLanTournament,
+                            onStartNewTournamentInRoom = onStartNewLanTournament,
+                            onNavigateHome = onNavigateHomeFromTournament
+                        )
+                    }
+                }
                 // کارت هدر و کد پیوستن اتاق
                 item(key = "header_card") {
                     val headerPrimaryTint = MaterialTheme.colorScheme.primaryContainer
@@ -1771,12 +1776,12 @@ fun RoomLobbyScreen(
                         text = "خروج امن از اتاق",
                         style = shellTightTextStyle(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Black,
-                        color = AppShellSalonPalette.IvoryText
+                        color = primaryText
                     )
                     Text(
                         text = handoffNote,
                         style = shellTightTextStyle(MaterialTheme.typography.bodyMedium, lineHeight = 20.sp),
-                        color = AppShellSalonPalette.MutedCream
+                        color = secondaryText
                     )
                     Row(
                         modifier = Modifier
@@ -1787,7 +1792,7 @@ fun RoomLobbyScreen(
                         TextButton(
                             onClick = { showLeaveConfirm = false },
                             colors = ButtonDefaults.textButtonColors(
-                                contentColor = AppShellSalonPalette.MutedCream
+                                contentColor = secondaryText
                             ),
                             modifier = Modifier
                                 .weight(1f)

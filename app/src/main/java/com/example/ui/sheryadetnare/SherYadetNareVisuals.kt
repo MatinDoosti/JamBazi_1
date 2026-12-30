@@ -1,6 +1,7 @@
 package com.example.ui.sheryadetnare
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.sheryadetnare.PoetryCoupletEntry
 import com.example.game.sheryadetnare.PoetryDifficulty
@@ -84,7 +88,6 @@ internal fun SherYadetNareScoreboardStrip(
                     width = if (isActive) 1.6.dp else 1.dp,
                     color = if (isActive) SherSalonPalette.BrassBright else SherSalonPalette.BrassMid.copy(alpha = 0.34f)
                 ),
-                shadowElevation = if (isActive) 6.dp else 1.dp,
                 modifier = Modifier.semantics(mergeDescendants = true) {}
             ) {
                 Column(
@@ -301,8 +304,7 @@ internal fun IlluminatedCoupletCard(
             .testTag("sher_couplet_card"),
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
         color = paperBg,
-        border = BorderStroke(if (compact) 1.8.dp else 2.2.dp, synBrassBorderBrush()),
-        shadowElevation = 8.dp
+        border = BorderStroke(if (compact) 1.8.dp else 2.2.dp, synBrassBorderBrush())
     ) {
         Box(
             modifier = Modifier
@@ -375,11 +377,11 @@ internal fun IlluminatedCoupletCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = if (isRevealed) Icons.Filled.AutoAwesome else Icons.Filled.MusicNote,
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_poetry_divan_feather),
                                 contentDescription = null,
-                                tint = Color(0xFF0E6478),
-                                modifier = Modifier.size(12.dp)
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (compact) 16.dp else 20.dp)
                             )
                             Text(
                                 text = "${couplet.poetNameFa} • ${couplet.collection.labelFa}",

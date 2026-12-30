@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,7 +97,7 @@ fun GameBackdropScaffold(
     chaharBargTableStyle: ChaharBargTableStyle? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = com.example.ui.theme.LocalJamBaziIsDarkTheme.current
     val context = LocalContext.current
     val resolvedTableStyle = if (gameId == "chahar_barg" || gameId == "hokm" || gameId == "haft_khabis") {
         chaharBargTableStyle ?: LocalChaharBargTableStyle.current

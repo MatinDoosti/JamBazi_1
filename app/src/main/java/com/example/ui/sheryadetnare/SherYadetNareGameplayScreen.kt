@@ -1,6 +1,11 @@
 package com.example.ui.sheryadetnare
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +67,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
+import kotlinx.coroutines.delay
 import com.example.game.sheryadetnare.ReciteJudgeOutcome
 import com.example.game.sheryadetnare.SherYadetNareMode
 import com.example.game.sheryadetnare.SherYadetNareOutcome
@@ -114,6 +123,9 @@ fun SherYadetNareGameplayScreen(
         lastOutcome = state.lastTurnRecord?.outcome
     )
 
+    var revealBannerText by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var revealBannerSeq by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
     LaunchedEffect(state.phase, state.turnNumber) {
         when (state.phase) {
             SherYadetNarePhase.TURN_REVEAL -> {
@@ -121,6 +133,9 @@ fun SherYadetNareGameplayScreen(
                 if (ok) {
                     GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
                     haptics.accentPulse()
+                    if (!GamePacingConfig.instantForTests && animationsEnabled) {
+                        revealBannerText = (++revealBannerSeq) to "بیت کامل شد!"
+                    }
                 } else {
                     GameSfxSynthesizer.play(GameSfxCue.COIN_PAY)
                     haptics.accentPulse()
@@ -131,6 +146,18 @@ fun SherYadetNareGameplayScreen(
                 haptics.accentPulse()
             }
             SherYadetNarePhase.AWAITING_ANSWER -> Unit
+        }
+    }
+
+    LaunchedEffect(revealBannerText?.first, animationSpeed) {
+        val id = revealBannerText?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            revealBannerText = null
+            return@LaunchedEffect
+        }
+        delay(animationSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (revealBannerText?.first == id) {
+            revealBannerText = null
         }
     }
 
@@ -574,6 +601,43 @@ fun SherYadetNareGameplayScreen(
             }
         }
 
+        AnimatedVisibility(
+            visible = revealBannerText != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                .zIndex(18f)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = SherSalonPalette.VictoryMid.copy(alpha = 0.96f),
+                border = BorderStroke(1.5.dp, SherSalonPalette.BrassBright),
+                modifier = Modifier.testTag("sher_reveal_ceremony_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_poetry_divan_feather),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = revealBannerText?.second.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SherSalonPalette.IvoryCream,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         ConfettiCannonOverlay(
             active = isFinished && animationsEnabled && !GamePacingConfig.instantForTests,
             modifier = Modifier
@@ -597,7 +661,6 @@ private fun SherSalonTopHudBar(
         shape = RoundedCornerShape(14.dp),
         color = SherSalonPalette.WalnutCard,
         border = BorderStroke(1.2.dp, synBrassBorderBrush()),
-        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -986,7 +1049,6 @@ private fun SherOptionPlate(
                 SherSalonPalette.BrassMid.copy(alpha = 0.72f)
             }
         ),
-        shadowElevation = if (isEliminated) 0.dp else 4.dp,
         modifier = modifier.heightIn(min = if (compact) 48.dp else 52.dp)
     ) {
         Row(
@@ -1074,7 +1136,6 @@ private fun SherSalonVictoryView(
             shape = RoundedCornerShape(20.dp),
             color = SherSalonPalette.WalnutCard,
             border = BorderStroke(2.dp, synBrassBorderBrush()),
-            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

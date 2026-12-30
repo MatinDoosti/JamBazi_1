@@ -69,7 +69,7 @@ enum class TableThemeOverride(
     val wireCode: String,
     val titleFa: String
 ) {
-    AUTO("AUTO", "خودکار / مخمل زمردی"),
+    AUTO("AUTO", "خودکار (فرش سنتی)"),
     EMERALD_FELT("EMERALD_FELT", "فرش سنتی لاکی"),
     ROYAL_BURGUNDY("ROYAL_BURGUNDY", "زرشکی سلطنتی"),
     MIDNIGHT_TABLE("MIDNIGHT_TABLE", "ترمه لاجوردی"),
@@ -86,6 +86,7 @@ enum class GlobalCardBackTheme(
     val titleFa: String
 ) {
     CLASSIC_PERSIAN("CLASSIC_PERSIAN", "کلاسیک قرمز"),
+    PERSIAN_ROYAL_EMERALD("PERSIAN_ROYAL_EMERALD", "زمرد سلطنتی"),
     ROYAL_GOLD("ROYAL_GOLD", "طلایی سلطنتی"),
     MIDNIGHT_GEOMETRIC("MIDNIGHT_GEOMETRIC", "شمسه لاجوردی"),
     CRIMSON_VELVET("CRIMSON_VELVET", "فیروزه‌ای ایرانی");
@@ -101,6 +102,7 @@ enum class CardBackStyle(
     val titleFa: String
 ) {
     CLASSIC_RED("CLASSIC_RED", "کلاسیک قرمز"),
+    PERSIAN_ROYAL_EMERALD("PERSIAN_ROYAL_EMERALD", "زمرد سلطنتی"),
     NAVY_SHAMSEH("NAVY_SHAMSEH", "شمسه لاجوردی"),
     PERSIAN_TURQUOISE("PERSIAN_TURQUOISE", "فیروزه‌ای ایرانی"),
     ROYAL_GOLD("ROYAL_GOLD", "طلایی سلطنتی");
@@ -131,7 +133,7 @@ enum class ChaharBargTableStyle(
  * هیچ داده حساس بازی، کلید امنیتی یا راز اتاق در این مدل قرار نمی‌گیرد.
  */
 data class AppPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val tabletopAnimationsEnabled: Boolean = true,

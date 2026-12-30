@@ -118,7 +118,8 @@ data class SavedTablePreset(
             KEY_TABLE_MODE,
             KEY_TABLE_PLAYERS,
             KEY_TABLE_BOTS,
-            KEY_TABLE_DIFFICULTY
+            KEY_TABLE_DIFFICULTY,
+            LanTournamentState.KEY_LAN_TOURNAMENT
         )
 
         fun stripTableMetadata(entries: Map<String, String>): Map<String, String> {
@@ -329,7 +330,11 @@ object SavedTableSummaryBuilder {
             TriviaConstants.GAME_ID -> {
                 val cfg = TriviaRulesConfig.fromRawConfigMap(clean).getOrElse { TriviaRulesConfig() }
                 chips += cfg.variant.titleFa
-                chips += "۳۲۰ سؤال"
+                chips += "${PersianDigits.format(cfg.variant.totalQuestions)} سؤال"
+                chips += "${PersianDigits.format(cfg.variant.baseTimerSeconds)}ث"
+                if (cfg.focusCategories.isNotEmpty()) {
+                    chips += "${PersianDigits.format(cfg.focusCategories.size)} موضوع"
+                }
             }
             EsmFamilConstants.GAME_ID -> {
                 val cfg = EsmFamilConfig.fromRawConfigMap(clean).getOrElse { EsmFamilConfig() }
@@ -378,11 +383,23 @@ object SavedTableSummaryBuilder {
                 val cfg = KhafashiConfig.fromRawConfigMap(clean).getOrElse { KhafashiConfig() }
                 chips += cfg.difficulty.titleFa
                 chips += "${PersianDigits.format(cfg.mistakeLimit)} خطا"
+                chips += if (cfg.turnTimerSeconds > 0) {
+                    "${PersianDigits.format(cfg.turnTimerSeconds)}ث"
+                } else {
+                    "بدون تایمر"
+                }
+                chips += cfg.scoringMode.titleFa
             }
             YogiConstants.GAME_ID -> {
                 val cfg = YogiConfig.fromRawConfigMap(clean).getOrElse { YogiConfig() }
                 chips += cfg.mode.titleFa
                 chips += "${PersianDigits.format(cfg.livesPerPlayer)} جان"
+                chips += if (cfg.poseAdoptTimerSeconds > 0) {
+                    "${PersianDigits.format(cfg.poseAdoptTimerSeconds)}ث"
+                } else {
+                    "آزاد"
+                }
+                chips += if (cfg.includePhysicalCardChallenges) "کارت واقعی" else "فقط گوشی"
             }
             SnakesAndLaddersConstants.GAME_ID -> {
                 val cfg = SnakesAndLaddersRulesConfig.fromRawConfigMap(clean).getOrElse { SnakesAndLaddersRulesConfig() }
@@ -394,11 +411,15 @@ object SavedTableSummaryBuilder {
                 val cfg = SherYadetNareRulesConfig.fromRawConfigMap(clean).getOrElse { SherYadetNareRulesConfig() }
                 chips += cfg.mode.labelFa
                 chips += "${PersianDigits.format(cfg.roundsPerPlayer)} دور"
+                chips += "${PersianDigits.format(cfg.turnDurationSec)}ث"
+                chips += "${PersianDigits.format(cfg.hintsPerPlayer)} راهنما"
             }
             PantomimeConstants.GAME_ID -> {
                 val cfg = PantomimeRulesConfig.fromRawConfigMap(clean).getOrElse { PantomimeRulesConfig() }
+                chips += "${PersianDigits.format(cfg.teamCount)} تیم"
                 chips += "${PersianDigits.format(cfg.roundsPerTeam)} دور"
                 chips += "${PersianDigits.format(cfg.turnDurationSec)}ث"
+                chips += "${PersianDigits.format(cfg.maxFoulsPerTurn)} خطا"
             }
         }
 

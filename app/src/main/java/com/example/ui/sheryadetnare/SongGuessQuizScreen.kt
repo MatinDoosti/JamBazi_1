@@ -5,7 +5,12 @@ import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -77,14 +82,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.sheryadetnare.audio.LocalMusicScanner
 import com.example.game.sheryadetnare.audio.LrcLyricsParser
@@ -101,6 +109,7 @@ import com.example.game.sheryadetnare.audio.SongQuizState
 import com.example.game.sheryadetnare.audio.SongSourceType
 import com.example.game.sheryadetnare.audio.SongStructureAnalyzer
 import com.example.game.sheryadetnare.audio.SongTrackItem
+import com.example.ui.components.LocalGameAnimationSpeed
 import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.feedback.rememberTabletopHaptics
 import com.example.ui.motion.BeveledGameButton
@@ -188,7 +197,9 @@ fun SongGuessQuizScreen(
     var scorePopupText by remember { mutableStateOf("") }
     var scorePopupTrigger by remember { mutableStateOf<Int?>(null) }
     var celebrationTrigger by remember { mutableStateOf<Int?>(null) }
+    var songCeremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var eventCounter by remember { mutableIntStateOf(0) }
+    val animationSpeed = LocalGameAnimationSpeed.current
 
     var prepareRoundJob by remember { mutableStateOf<Job?>(null) }
     var prefetchNextJob by remember { mutableStateOf<Job?>(null) }
@@ -252,6 +263,21 @@ fun SongGuessQuizScreen(
         scorePopupText = "+${PersianDigits.format(points)} امتیاز!"
         scorePopupTrigger = eventCounter
         celebrationTrigger = eventCounter
+        if (!GamePacingConfig.instantForTests && animationsEnabled) {
+            songCeremonyBanner = eventCounter to "حدس درست آهنگ!"
+        }
+    }
+
+    LaunchedEffect(songCeremonyBanner?.first, animationSpeed) {
+        val id = songCeremonyBanner?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            songCeremonyBanner = null
+            return@LaunchedEffect
+        }
+        delay(animationSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (songCeremonyBanner?.first == id) {
+            songCeremonyBanner = null
+        }
     }
 
     fun launchSilentPrefetch(controller: SongGuessGameController) {
@@ -1510,7 +1536,7 @@ fun SongGuessQuizScreen(
                                                 },
                                                 shape = RoundedCornerShape(14.dp),
                                                 color = VinylEmerald,
-                                                shadowElevation = 4.dp,
+                                                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.28f)),
                                                 modifier = Modifier
                                                     .heightIn(min = 48.dp)
                                                     .testTag("song_award_player_$idx")
@@ -1654,6 +1680,44 @@ fun SongGuessQuizScreen(
                             }
                         }
 
+                        // Non-blocking ceremony banner for correct song guess
+                        AnimatedVisibility(
+                            visible = songCeremonyBanner != null,
+                            enter = fadeIn() + slideInVertically { -it / 2 },
+                            exit = fadeOut(),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                                .zIndex(7f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = VinylEmerald.copy(alpha = 0.96f),
+                                border = BorderStroke(1.5.dp, VinylGoldLight),
+                                modifier = Modifier.testTag("song_ceremony_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_song_vinyl_note),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Text(
+                                        text = songCeremonyBanner?.second.orEmpty(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
                         // Rising +100 / +125 score celebration popup
                         Box(
                             modifier = Modifier
@@ -1692,7 +1756,6 @@ private fun StageTogglePill(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) accentColor else Color.White.copy(alpha = 0.2f)
         ),
-        shadowElevation = if (selected) 6.dp else 0.dp,
         modifier = modifier.heightIn(min = 48.dp)
     ) {
         Row(
@@ -1771,8 +1834,7 @@ private fun SongQuizFinishedView(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = SherSalonPalette.WalnutCard,
-            border = BorderStroke(2.dp, synBrassBorderBrush()),
-            shadowElevation = 14.dp
+            border = BorderStroke(2.dp, synBrassBorderBrush())
         ) {
             Column(
                 modifier = Modifier

@@ -3,10 +3,20 @@ package com.example.ui.trivia
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
+import com.example.ui.components.LocalGameAnimationSpeed
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -109,6 +119,10 @@ fun TriviaGameplayScreen(
     var popupTrigger by remember { mutableIntStateOf(0) }
     var popupText by remember { mutableStateOf("") }
     var popupPositive by remember { mutableStateOf(true) }
+    var ceremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var ceremonyCounter by remember { mutableIntStateOf(0) }
+    val shakeProgress = remember { Animatable(0f) }
+    val animSpeed = LocalGameAnimationSpeed.current
 
     LaunchedEffect(questionKey, animationsEnabled) {
         if (state.currentQuestion != null) {
@@ -120,6 +134,22 @@ fun TriviaGameplayScreen(
             } else {
                 cardFaceUp = true
             }
+        }
+        if (state.phase == TriviaPhase.QUESTION_ACTIVE && state.isDoublePointsQuestion && !GamePacingConfig.instantForTests && animationsEnabled) {
+            val id = ++ceremonyCounter
+            ceremonyBanner = id to "امتیاز دوبرابر!"
+        }
+    }
+
+    LaunchedEffect(ceremonyBanner?.first, animSpeed) {
+        val currentId = ceremonyBanner?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            ceremonyBanner = null
+            return@LaunchedEffect
+        }
+        delay(animSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (ceremonyBanner?.first == currentId) {
+            ceremonyBanner = null
         }
     }
 
@@ -152,6 +182,15 @@ fun TriviaGameplayScreen(
                     popupText = "${tvBidiIsolate("+${PersianDigits.format(viewerAns.pointsAwarded)}")} امتیاز!"
                     popupPositive = true
                     popupTrigger++
+                    if (!GamePacingConfig.instantForTests && animationsEnabled) {
+                        val currentStreak = actingPlayer?.currentStreak ?: 0
+                        val bannerMsg = when {
+                            currentStreak >= 3 -> "سری پاسخ درست!"
+                            state.isDoublePointsQuestion -> "امتیاز دوبرابر!"
+                            else -> "پاسخ صحیح!"
+                        }
+                        ceremonyBanner = (++ceremonyCounter) to bannerMsg
+                    }
                     haptics.accentPulse()
                     GameSfxSynthesizer.play(GameSfxCue.COIN_GAIN)
                 } else {
@@ -160,6 +199,14 @@ fun TriviaGameplayScreen(
                     popupTrigger++
                     haptics.accentPulse()
                     GameSfxSynthesizer.play(GameSfxCue.COIN_PAY)
+                    if (!GamePacingConfig.instantForTests && animationsEnabled) {
+                        shakeProgress.snapTo(0f)
+                        shakeProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = animSpeed.scaleDurationMs(320).coerceAtLeast(120))
+                        )
+                        shakeProgress.snapTo(0f)
+                    }
                 }
             }
         } else if (state.phase == TriviaPhase.MATCH_FINISHED) {
@@ -200,6 +247,12 @@ fun TriviaGameplayScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .graphicsLayer {
+                    val t = shakeProgress.value
+                    if (t > 0f && t < 1f) {
+                        translationX = sin(t * 28f) * (1f - t) * 3.dp.toPx()
+                    }
+                }
         ) {
             val isLandscape = maxWidth >= maxHeight
             val isCompactPortrait = !isLandscape && (maxHeight < 560.dp || maxWidth < 360.dp)
@@ -495,6 +548,42 @@ fun TriviaGameplayScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = ceremonyBanner != null && !GamePacingConfig.instantForTests && animationsEnabled,
+                enter = revealEnter,
+                exit = revealExit,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = TriviaTablePalette.WalnutCard,
+                    border = BorderStroke(1.6.dp, tvBrassBorderBrush()),
+                    modifier = Modifier.testTag("trivia_ceremony_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_trivia_spotlight_trophy),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = ceremonyBanner?.second.orEmpty(),
+                            style = tvTightTextStyle(MaterialTheme.typography.titleSmall, 14.sp, 18.sp),
+                            fontWeight = FontWeight.Black,
+                            color = TriviaTablePalette.BrassBright
+                        )
                     }
                 }
             }

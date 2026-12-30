@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -63,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import androidx.compose.ui.zIndex
 import com.example.core.util.PersianDigits
 import com.example.game.bot.BotPlayerCatalog
@@ -103,7 +103,7 @@ fun PersianCarpetTableSurface(
     shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val glassFill = if (isDark) Color(0x520E1422) else Color(0x47FFFDF7)
     val goldThread = PersianCarpetGoldThread
     val ivoryThread = PersianCarpetIvoryThread
@@ -170,7 +170,7 @@ fun UnoRadialPartyTable(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val animatedCore by animateColorAsState(
         targetValue = if (isDarkFlipSide) UnoFlipDarkArenaBack else activeRingColor,
         animationSpec = tween(durationMillis = 320),

@@ -298,9 +298,17 @@ class HomeViewModel(
     }
 
     fun onCardBackStyleSelected(style: CardBackStyle) {
-        _uiState.update { it.copy(cardBackStyle = style) }
+        val syncedTheme = when (style) {
+            CardBackStyle.CLASSIC_RED -> GlobalCardBackTheme.CLASSIC_PERSIAN
+            CardBackStyle.PERSIAN_ROYAL_EMERALD -> GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD
+            CardBackStyle.ROYAL_GOLD -> GlobalCardBackTheme.ROYAL_GOLD
+            CardBackStyle.NAVY_SHAMSEH -> GlobalCardBackTheme.MIDNIGHT_GEOMETRIC
+            CardBackStyle.PERSIAN_TURQUOISE -> GlobalCardBackTheme.CRIMSON_VELVET
+        }
+        _uiState.update { it.copy(cardBackStyle = style, cardBackTheme = syncedTheme) }
         viewModelScope.launch {
             appPreferencesRepository.setCardBackStyle(style)
+            appPreferencesRepository.setCardBackTheme(syncedTheme)
         }
     }
 
@@ -326,9 +334,17 @@ class HomeViewModel(
     }
 
     fun onCardBackThemeSelected(theme: GlobalCardBackTheme) {
-        _uiState.update { it.copy(cardBackTheme = theme) }
+        val syncedStyle = when (theme) {
+            GlobalCardBackTheme.CLASSIC_PERSIAN -> CardBackStyle.CLASSIC_RED
+            GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> CardBackStyle.PERSIAN_ROYAL_EMERALD
+            GlobalCardBackTheme.ROYAL_GOLD -> CardBackStyle.ROYAL_GOLD
+            GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> CardBackStyle.NAVY_SHAMSEH
+            GlobalCardBackTheme.CRIMSON_VELVET -> CardBackStyle.PERSIAN_TURQUOISE
+        }
+        _uiState.update { it.copy(cardBackTheme = theme, cardBackStyle = syncedStyle) }
         viewModelScope.launch {
             appPreferencesRepository.setCardBackTheme(theme)
+            appPreferencesRepository.setCardBackStyle(syncedStyle)
         }
     }
 

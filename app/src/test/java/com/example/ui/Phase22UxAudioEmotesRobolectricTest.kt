@@ -263,7 +263,7 @@ class Phase22UxAudioEmotesRobolectricTest {
         assertEquals(false, hapticsState)
         assertEquals(false, animsState)
         assertEquals(CardBackStyle.ROYAL_GOLD, selectedBack)
-        assertEquals(ChaharBargTableStyle.EMERALD_CLASSIC, selectedTable)
+        assertEquals(ChaharBargTableStyle.CRIMSON_CARPET, selectedTable)
 
         composeRule.onNodeWithTag("quick_settings_close_button").performClick()
         composeRule.waitForIdle()

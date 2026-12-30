@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,17 +60,12 @@ import com.example.ui.theme.PlayingCardBackIndigo
 import com.example.ui.theme.PlayingCardBackIndigoInner
 import com.example.ui.theme.PlayingCardBlackSuit
 import com.example.ui.theme.PlayingCardGoldHighlight
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.PlayingCardIvoryFace
 import com.example.ui.theme.PlayingCardRedSuit
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-/**
- * فعال‌سازی پشت کارت سلطنتی فارسی (زمردی و طلایی) در اتاق‌های کارت لوکس (حکم و چهاربرگ)
- * در صورتی که کاربر تم پشت کارت دیگری را به‌صورت دستی انتخاب نکرده باشد.
- */
-val LocalUsePersianRoyalCardBack = compositionLocalOf { false }
 
 /**
  * نمایش کارت استاندارد ۵۲ برگی با گرافیک اصیل کلاسیک CC0 (چاپ واضح `A, 2..10, J, Q, K`)
@@ -265,35 +258,37 @@ fun CardBackPatternCanvas(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val useRoyalPersianBack = LocalUsePersianRoyalCardBack.current &&
-        LocalJamBaziTableVisualPrefs.current.cardBackTheme == GlobalCardBackTheme.CLASSIC_PERSIAN
-    val royalBackRes = PlayingCardAssetCatalog.persianRoyalBackDrawableRes
-    val hasRoyalBackAsset = remember(context, royalBackRes) {
-        runCatching { context.resources.getResourceName(royalBackRes) }.isSuccess
+    if (style == CardBackStyle.PERSIAN_ROYAL_EMERALD) {
+        val royalBackRes = PlayingCardAssetCatalog.persianRoyalBackDrawableRes
+        val hasRoyalBackAsset = remember(context, royalBackRes) {
+            runCatching { context.resources.getResourceName(royalBackRes) }.isSuccess
+        }
+        if (hasRoyalBackAsset) {
+            Image(
+                painter = painterResource(id = royalBackRes),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                colorFilter = if (isDimmed) ColorFilter.tint(Color(0xFFA09890), BlendMode.Multiply) else null,
+                modifier = modifier.fillMaxSize()
+            )
+            return
+        }
     }
-    if (useRoyalPersianBack && style == CardBackStyle.CLASSIC_RED && hasRoyalBackAsset) {
-        Image(
-            painter = painterResource(id = royalBackRes),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = if (isDimmed) ColorFilter.tint(Color(0xFFA09890), BlendMode.Multiply) else null,
-            modifier = modifier.fillMaxSize()
-        )
-        return
-    }
-    val redBackRes = PlayingCardAssetCatalog.classicRedBackDrawableRes
-    val hasClassicRedAsset = remember(context, redBackRes) {
-        runCatching { context.resources.getResourceName(redBackRes) }.isSuccess
-    }
-    if (style == CardBackStyle.CLASSIC_RED && hasClassicRedAsset) {
-        Image(
-            painter = painterResource(id = redBackRes),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = if (isDimmed) ColorFilter.tint(Color(0xFFA09890), BlendMode.Multiply) else null,
-            modifier = modifier.fillMaxSize()
-        )
-        return
+    if (style == CardBackStyle.CLASSIC_RED) {
+        val redBackRes = PlayingCardAssetCatalog.classicRedBackDrawableRes
+        val hasClassicRedAsset = remember(context, redBackRes) {
+            runCatching { context.resources.getResourceName(redBackRes) }.isSuccess
+        }
+        if (hasClassicRedAsset) {
+            Image(
+                painter = painterResource(id = redBackRes),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                colorFilter = if (isDimmed) ColorFilter.tint(Color(0xFFA09890), BlendMode.Multiply) else null,
+                modifier = modifier.fillMaxSize()
+            )
+            return
+        }
     }
 
     val (bg, line, accent) = when (style) {
@@ -301,6 +296,11 @@ fun CardBackPatternCanvas(
             if (isDimmed) Color(0xFF7D2E2E) else Color(0xFFB71C1C),
             Color(0xFFFDF7EC),
             Color(0xFFFFD580)
+        )
+        CardBackStyle.PERSIAN_ROYAL_EMERALD -> Triple(
+            if (isDimmed) Color(0xFF10382B) else Color(0xFF0E5A43),
+            Color(0xFFE9C46A),
+            Color(0xFF1E7B5B)
         )
         CardBackStyle.NAVY_SHAMSEH -> Triple(
             if (isDimmed) Color(0xFF1C2436) else PlayingCardBackIndigo,
@@ -359,6 +359,26 @@ fun CardBackPatternCanvas(
                 val r = minOf(w, h) * 0.22f
                 drawCircle(color = accent.copy(alpha = 0.9f), radius = r, center = Offset(cx, cy), style = Stroke(width = 1.2.dp.toPx()))
                 drawCircle(color = line.copy(alpha = 0.85f), radius = r * 0.45f, center = Offset(cx, cy))
+            }
+            CardBackStyle.PERSIAN_ROYAL_EMERALD -> {
+                val innerPad = 4.5.dp.toPx()
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.72f),
+                    topLeft = Offset(innerPad, innerPad),
+                    size = Size((w - innerPad * 2).coerceAtLeast(1f), (h - innerPad * 2).coerceAtLeast(1f)),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                val r = minOf(w, h) * 0.28f
+                val diamond = Path().apply {
+                    moveTo(cx, cy - r * 1.15f)
+                    lineTo(cx + r * 0.85f, cy)
+                    lineTo(cx, cy + r * 1.15f)
+                    lineTo(cx - r * 0.85f, cy)
+                    close()
+                }
+                drawPath(diamond, line.copy(alpha = 0.92f), style = Stroke(width = 1.2.dp.toPx()))
+                drawCircle(color = line, radius = r * 0.42f, center = Offset(cx, cy))
             }
             CardBackStyle.NAVY_SHAMSEH -> {
                 val r = minOf(w, h) * 0.28f
@@ -420,18 +440,21 @@ fun StandardPlayingCardBack(
     val cardShape = RoundedCornerShape(6.dp)
     val hairlineRim = when (cardBackTheme) {
         GlobalCardBackTheme.CLASSIC_PERSIAN -> BorderStroke(1.dp, Color(0xFF3E3E3E))
+        GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> BorderStroke(1.4.dp, Color(0xFFD9B25F))
         GlobalCardBackTheme.ROYAL_GOLD -> BorderStroke(1.6.dp, Color(0xFFE0B44A))
         GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> BorderStroke(1.4.dp, Color(0xFF6DA4FF))
         GlobalCardBackTheme.CRIMSON_VELVET -> BorderStroke(1.4.dp, Color(0xFFB3384F))
     }
     val outerFrameTint = when (cardBackTheme) {
         GlobalCardBackTheme.CLASSIC_PERSIAN -> Color.White
+        GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> Color(0xFFF3F7EE)
         GlobalCardBackTheme.ROYAL_GOLD -> Color(0xFFFFF3D4)
         GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> Color(0xFFE6EEFF)
         GlobalCardBackTheme.CRIMSON_VELVET -> Color(0xFFFDECEF)
     }
     val effectiveBackStyle = when {
         backStyle != CardBackStyle.CLASSIC_RED -> backStyle
+        cardBackTheme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> CardBackStyle.PERSIAN_ROYAL_EMERALD
         cardBackTheme == GlobalCardBackTheme.ROYAL_GOLD -> CardBackStyle.ROYAL_GOLD
         cardBackTheme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> CardBackStyle.NAVY_SHAMSEH
         cardBackTheme == GlobalCardBackTheme.CRIMSON_VELVET -> CardBackStyle.PERSIAN_TURQUOISE
@@ -534,7 +557,7 @@ fun PlayingSuitChipBadge(
     modifier: Modifier = Modifier,
     prefixFa: String = "خال فعال"
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val suitColor = if (suit.isRed) {
         if (isDark) Color(0xFFFF7B72) else PlayingCardRedSuit
     } else {

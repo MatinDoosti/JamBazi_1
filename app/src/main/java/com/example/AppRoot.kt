@@ -432,7 +432,16 @@ fun AppRoot(
                         }
                     },
                     onDeleteSavedTable = resolvedHomeViewModel::deleteSavedTable,
-                    onSaveStarterTemplate = { tpl -> resolvedHomeViewModel.saveTablePreset(tpl) }
+                    onSaveStarterTemplate = { tpl -> resolvedHomeViewModel.saveTablePreset(tpl) },
+                    themeMode = homeState.themeMode,
+                    onToggleThemeMode = {
+                        val nextMode = if (homeState.themeMode == com.example.ui.theme.AppThemeMode.LIGHT) {
+                            com.example.ui.theme.AppThemeMode.DARK
+                        } else {
+                            com.example.ui.theme.AppThemeMode.LIGHT
+                        }
+                        resolvedHomeViewModel.onThemeModeSelected(nextMode)
+                    }
                 )
             }
             AppDestination.PartyStats -> {
@@ -468,7 +477,17 @@ fun AppRoot(
                         resolvedHomeViewModel.onOpenTournamentHub()
                     },
                     onOpenHistory = resolvedHomeViewModel::onOpenTournamentHub,
-                    onNavigateBack = resolvedHomeViewModel::onNavigateHome
+                    onNavigateBack = resolvedHomeViewModel::onNavigateHome,
+                    lanAvailableGames = resolvedRegistry.catalogGames(),
+                    onCreateLanTournamentRoom = { lanTour ->
+                        resolvedSessionViewModel.createLanTournamentRoom(
+                            tournament = lanTour,
+                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                        )
+                    },
+                    onJoinLanTournamentRoom = resolvedHomeViewModel::onJoinRoomClicked,
+                    lanErrorMessageFa = sessionState.effectiveErrorFa,
+                    lanIsBusy = sessionState.isBusy
                 )
             }
             AppDestination.TournamentHub -> {
@@ -514,7 +533,17 @@ fun AppRoot(
                         pendingTournamentLegReturn = null
                         resolvedHomeViewModel.onOpenTournamentSetup()
                     },
-                    onNavigateBack = resolvedHomeViewModel::onNavigateHome
+                    onNavigateBack = resolvedHomeViewModel::onNavigateHome,
+                    lanAvailableGames = resolvedRegistry.catalogGames(),
+                    onCreateLanTournamentRoom = { lanTour ->
+                        resolvedSessionViewModel.createLanTournamentRoom(
+                            tournament = lanTour,
+                            onEnteredSession = resolvedHomeViewModel::onOpenLiveSession
+                        )
+                    },
+                    onJoinLanTournamentRoom = resolvedHomeViewModel::onJoinRoomClicked,
+                    lanErrorMessageFa = sessionState.effectiveErrorFa,
+                    lanIsBusy = sessionState.isBusy
                 )
             }
             AppDestination.Settings -> {
@@ -1329,6 +1358,8 @@ private fun LiveSessionScreenRoute(
             )
         },
         onApplySavedTable = resolvedSessionViewModel::applySavedTableToLobby,
+        onAdvanceLanTournament = resolvedSessionViewModel::advanceLanTournamentToNextGame,
+        onStartNewLanTournament = { resolvedSessionViewModel.startNewLanTournamentInSameRoom() },
         onSaveDotsAndBoxesConfig = resolvedSessionViewModel::saveDotsAndBoxesConfig,
         onClaimDotsAndBoxesEdge = resolvedSessionViewModel::claimDotsAndBoxesEdge,
         onSaveSpyConfig = resolvedSessionViewModel::saveSpyConfig,

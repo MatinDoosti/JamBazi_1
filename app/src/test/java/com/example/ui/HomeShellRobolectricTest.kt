@@ -130,12 +130,18 @@ class HomeShellRobolectricTest {
         composeRule.onNodeWithTag("settings_screen_title")
             .assertIsDisplayed()
             .assertTextContains("تنظیمات")
-        composeRule.onNodeWithTag("theme_option_dark").performClick()
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("theme_option_dark").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasTestTag("settings_card_back_section"))
+        composeRule.onNodeWithTag("settings_card_back_CLASSIC_RED").assertExists().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_card_back_PERSIAN_ROYAL_EMERALD").assertExists().assertIsDisplayed()
 
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_theme_toggle_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.example.ui.theme.AppThemeMode.LIGHT, viewModel.uiState.value.themeMode)
     }
 
     @Test
@@ -322,6 +328,9 @@ class HomeShellRobolectricTest {
         val joinBounds = composeRule.onNodeWithTag("join_room_button").getUnclippedBoundsInRoot()
         val soloBounds = composeRule.onNodeWithTag("solo_chahar_barg_button").getUnclippedBoundsInRoot()
         val passPlayBounds = composeRule.onNodeWithTag("home_pass_and_play_button").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_tournament_tile"))
+        val tourBounds = composeRule.onNodeWithTag("home_tournament_tile").getUnclippedBoundsInRoot()
+        val toolkitBounds = composeRule.onNodeWithTag("home_party_organizer_button").getUnclippedBoundsInRoot()
 
         // RTL Row 1: Join is to the LEFT of Create; both stay within 360dp width
         assertTrue("Expected join left of create: join=$joinBounds create=$createBounds", joinBounds.right <= createBounds.left)
@@ -332,6 +341,11 @@ class HomeShellRobolectricTest {
         assertTrue("Expected solo below create: solo=$soloBounds create=$createBounds", soloBounds.top >= createBounds.bottom)
         assertTrue("Expected pass&play below join: passPlay=$passPlayBounds join=$joinBounds", passPlayBounds.top >= joinBounds.bottom)
         assertTrue("Expected pass&play left of solo: passPlay=$passPlayBounds solo=$soloBounds", passPlayBounds.right <= soloBounds.left)
+
+        // RTL Row 3: Tournament is below Solo; Toolkit is below Pass & Play and left of Tournament
+        assertTrue("Expected tournament below solo: tour=$tourBounds solo=$soloBounds", tourBounds.top >= soloBounds.bottom)
+        assertTrue("Expected toolkit below pass&play: toolkit=$toolkitBounds passPlay=$passPlayBounds", toolkitBounds.top >= passPlayBounds.bottom)
+        assertTrue("Expected toolkit left of tournament: toolkit=$toolkitBounds tour=$tourBounds", toolkitBounds.right <= tourBounds.left)
 
         // Popularity-ordered 2x2 catalog grid top 4: Hokm, Mafia, ChaharBarg, Mensch
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("game_card_${HokmConstants.GAME_ID}"))
@@ -409,24 +423,42 @@ class HomeShellRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        val titleBounds = composeRule.onNodeWithTag("home_title").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val profileBounds = composeRule.onNodeWithTag("home_profile_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val themeBounds = composeRule.onNodeWithTag("home_theme_toggle_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val statsBounds = composeRule.onNodeWithTag("home_party_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val settingsBounds = composeRule.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("party stats width >= 48dp", statsBounds.right - statsBounds.left >= 47.dp)
-        assertTrue("party stats height >= 48dp", statsBounds.bottom - statsBounds.top >= 47.dp)
-        assertTrue("settings width >= 48dp", settingsBounds.right - settingsBounds.left >= 47.dp)
-        assertTrue("settings height >= 48dp", settingsBounds.bottom - settingsBounds.top >= 47.dp)
+        listOf(
+            "profile" to profileBounds,
+            "theme" to themeBounds,
+            "stats" to statsBounds,
+            "settings" to settingsBounds
+        ).forEach { (name, b) ->
+            assertTrue("$name width >= 47dp: $b", b.right - b.left >= 47.dp)
+            assertTrue("$name height >= 47dp: $b", b.bottom - b.top >= 47.dp)
+        }
+        // Symmetric 5-slot RTL top bar ordering (non-overlapping): settings | stats | title | theme | profile
+        assertTrue("settings left of stats", settingsBounds.right <= statsBounds.left)
+        assertTrue("stats left of title", statsBounds.right <= titleBounds.left)
+        assertTrue("title left of theme", titleBounds.right <= themeBounds.left)
+        assertTrue("theme left of profile", themeBounds.right <= profileBounds.left)
 
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("create_room_button"))
         val createBounds = composeRule.onNodeWithTag("create_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val joinBounds = composeRule.onNodeWithTag("join_room_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val soloBounds = composeRule.onNodeWithTag("solo_chahar_barg_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_pass_and_play_button"))
         val passPlayBounds = composeRule.onNodeWithTag("home_pass_and_play_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val tourBounds = composeRule.onNodeWithTag("home_tournament_tile").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val toolkitBounds = composeRule.onNodeWithTag("home_party_organizer_button").assertIsDisplayed().getUnclippedBoundsInRoot()
 
-        // Landscape wide row: all 4 action tiles sit horizontally side by side
-        assertTrue("Expected solo on same row as create in landscape", soloBounds.top < createBounds.bottom)
-        assertTrue("Expected pass&play on same row as join in landscape", passPlayBounds.top < joinBounds.bottom)
-        listOf(createBounds, joinBounds, soloBounds, passPlayBounds).forEach { b ->
+        // Landscape 2x3 symmetric bento grid: 3 per row, 2 rows
+        assertTrue("Row 1: join left of create", joinBounds.right <= createBounds.left)
+        assertTrue("Row 1: solo left of join", soloBounds.right <= joinBounds.left)
+        assertTrue("Row 2: tournament left of pass&play", tourBounds.right <= passPlayBounds.left)
+        assertTrue("Row 2: toolkit left of tournament", toolkitBounds.right <= tourBounds.left)
+        assertTrue("Row 2 sits below Row 1", passPlayBounds.top >= createBounds.bottom)
+        listOf(createBounds, joinBounds, soloBounds, passPlayBounds, tourBounds, toolkitBounds).forEach { b ->
             assertTrue("Action tile height >= 48dp: $b", b.bottom - b.top >= 48.dp)
             assertTrue("Action tile width >= 48dp: $b", b.right - b.left >= 48.dp)
         }
@@ -445,17 +477,32 @@ class HomeShellRobolectricTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        val titleBounds = composeRule.onNodeWithTag("home_title").assertIsDisplayed().getUnclippedBoundsInRoot()
         val settingsBounds = composeRule.onNodeWithTag("settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val statsBounds = composeRule.onNodeWithTag("home_party_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("settings touch target >= 48dp", settingsBounds.bottom - settingsBounds.top >= 47.dp)
-        assertTrue("stats touch target >= 48dp", statsBounds.bottom - statsBounds.top >= 47.dp)
+        val themeBounds = composeRule.onNodeWithTag("home_theme_toggle_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val profileBounds = composeRule.onNodeWithTag("home_profile_stats_button").assertIsDisplayed().getUnclippedBoundsInRoot()
+        listOf(
+            "settings" to settingsBounds,
+            "stats" to statsBounds,
+            "theme" to themeBounds,
+            "profile" to profileBounds
+        ).forEach { (name, b) ->
+            assertTrue("$name touch target >= 47dp: $b", b.bottom - b.top >= 47.dp)
+            assertTrue("$name within 320dp width: $b", b.left >= (-1).dp && b.right <= 321.dp)
+        }
+        assertTrue("320dp top bar no overlap: settings|stats", settingsBounds.right <= statsBounds.left + 1.dp)
+        assertTrue("320dp top bar no overlap: stats|title", statsBounds.right <= titleBounds.left + 1.dp)
+        assertTrue("320dp top bar no overlap: title|theme", titleBounds.right <= themeBounds.left + 1.dp)
+        assertTrue("320dp top bar no overlap: theme|profile", themeBounds.right <= profileBounds.left + 1.dp)
 
         listOf(
             "create_room_button",
             "join_room_button",
             "solo_chahar_barg_button",
-            "home_pass_and_play_button"
+            "home_pass_and_play_button",
+            "home_tournament_tile",
+            "home_party_organizer_button"
         ).forEach { tag ->
             composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag(tag))
             val b = composeRule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()

@@ -1645,82 +1645,79 @@ private fun HokmTopOpponentSeat(
     Column(
         modifier = Modifier.padding(top = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Box(contentAlignment = Alignment.BottomCenter) {
-            if (showCardBacks && visibleBacks > 0) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-topCardW.value * 0.36f).dp),
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    ) {
-                        repeat(visibleBacks) {
-                            StandardPlayingCardBack(
-                                cardWidth = topCardW,
-                                cardHeight = topCardH,
-                                backStyle = backStyle
-                            )
-                        }
+        if (showCardBacks && visibleBacks > 0) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy((-topCardW.value * 0.36f).dp)
+                ) {
+                    repeat(visibleBacks) {
+                        StandardPlayingCardBack(
+                            cardWidth = topCardW,
+                            cardHeight = topCardH,
+                            backStyle = backStyle
+                        )
                     }
                 }
             }
+        }
 
-            Surface(
-                shape = RoundedCornerShape(7.dp),
-                color = if (isTurn) Color(0xEB2E230B) else HokmPalette.ObsidianPlaque,
-                border = BorderStroke(
-                    width = if (isTurn) 1.6.dp else 0.8.dp,
-                    color = if (isTurn) SaffronGold else HokmPalette.BrassMid.copy(alpha = 0.42f)
-                ),
-                modifier = Modifier
-                    .activeTurnGlow(isTurn = isTurn, glowColor = SaffronGold, cornerRadius = 7.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "$shortName، ${PersianDigits.format(count)} برگ" +
-                            if (isHakem) "، حاکم" else ""
-                    }
-                    .testTag("hokm_opponent_chip_${pid.value}")
+        Surface(
+            shape = RoundedCornerShape(7.dp),
+            color = if (isTurn) Color(0xEB2E230B) else HokmPalette.ObsidianPlaque,
+            border = BorderStroke(
+                width = if (isTurn) 1.6.dp else 0.8.dp,
+                color = if (isTurn) SaffronGold else HokmPalette.BrassMid.copy(alpha = 0.42f)
+            ),
+            modifier = Modifier
+                .activeTurnGlow(isTurn = isTurn, glowColor = SaffronGold, cornerRadius = 7.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "$shortName، ${PersianDigits.format(count)} برگ" +
+                        if (isHakem) "، حاکم" else ""
+                }
+                .testTag("hokm_opponent_chip_${pid.value}")
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp, vertical = 3.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp, vertical = 3.dp)
-                ) {
-                    if (isHakem) {
-                        HokmHakemCrownBadge(compact = compactViewport)
-                    }
-                    if (isBot) {
-                        Icon(
-                            imageVector = Icons.Filled.SmartToy,
-                            contentDescription = null,
-                            tint = if (isTurn) SaffronGold else Color(0xFFB8C4D8),
-                            modifier = Modifier.size(11.dp)
-                        )
-                    }
-                    Text(
-                        text = shortName,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compactViewport) 10.sp else 11.sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isTurn) SaffronGold else Color.White,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                if (isHakem) {
+                    HokmHakemCrownBadge(compact = compactViewport)
+                }
+                if (isBot) {
+                    Icon(
+                        imageVector = Icons.Filled.SmartToy,
+                        contentDescription = null,
+                        tint = if (isTurn) SaffronGold else Color(0xFFB8C4D8),
+                        modifier = Modifier.size(11.dp)
                     )
-                    if (isPartner) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0x33D9B25F)
-                        ) {
-                            Text(
-                                text = "یار",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SaffronGold,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp)
-                            )
-                        }
+                }
+                Text(
+                    text = shortName,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (compactViewport) 10.sp else 11.sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = if (isTurn) SaffronGold else Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (isPartner) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = Color(0x33D9B25F)
+                    ) {
+                        Text(
+                            text = "یار",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = SaffronGold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp)
+                        )
                     }
                 }
             }

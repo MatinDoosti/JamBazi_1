@@ -75,6 +75,7 @@ import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -100,6 +101,10 @@ internal object YogiSalonPalette {
     val WalnutCard = Color(0xF51E1510)
     val WalnutHud = Color(0xEC1B130E)
     val WalnutInner = Color(0xEC140E0A)
+    val LightCard = Color(0xFAF7F4EE)
+    val LightInk = Color(0xFF1E1A14)
+    val LightMuted = Color(0xFF5D5446)
+    val LightAccent = Color(0xFF8C631E)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -322,12 +327,12 @@ internal fun YogiTabletopShell(
             .background(YogiSalonPalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_party_circle_table),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.76f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -361,7 +366,11 @@ internal fun YogiTabletopShell(
                         (size.height - innerPad * 2f).coerceAtLeast(1f),
                     )
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.34f),
+                            feltMid.copy(alpha = 0.44f),
+                            feltEdge.copy(alpha = 0.56f),
+                        ),
                         center = Offset(size.width * 0.5f, size.height * 0.44f),
                         radius = maxOf(size.width, size.height) * 0.86f,
                     )
@@ -667,6 +676,8 @@ internal fun YogiSiblingModalOverlay(
     maxHeight: Dp = 360.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val cardColor = if (isDark) YogiSalonPalette.WalnutCard else YogiSalonPalette.LightCard
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -676,7 +687,7 @@ internal fun YogiSiblingModalOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(Color.Black.copy(alpha = if (isDark) 0.72f else 0.48f))
                 .pointerInput(onDismiss) {
                     detectTapGestures(onTap = { onDismiss() })
                 },
@@ -688,9 +699,8 @@ internal fun YogiSiblingModalOverlay(
                 .heightIn(max = maxHeight)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            color = YogiSalonPalette.WalnutCard,
+            color = cardColor,
             border = BorderStroke(1.8.dp, ygBrassBorderBrush()),
-            shadowElevation = 14.dp,
         ) {
             Box(content = content)
         }
@@ -705,6 +715,12 @@ internal fun YogiRulesModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val headingColor = if (isDark) YogiSalonPalette.BrassBright else YogiSalonPalette.LightAccent
+    val bodyColor = if (isDark) YogiSalonPalette.IvoryCream else YogiSalonPalette.LightInk
+    val greenBody = if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+    val orangeBody = if (isDark) Color(0xFFFED7AA) else Color(0xFF9A3412)
+    val mutedColor = if (isDark) YogiSalonPalette.TextMuted else YogiSalonPalette.LightMuted
     YogiSiblingModalOverlay(
         onDismiss = onDismiss,
         modifier = modifier.testTag("yogi_rules_modal"),
@@ -726,14 +742,14 @@ internal fun YogiRulesModal(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.MenuBook,
                         contentDescription = null,
-                        tint = YogiSalonPalette.BrassBright,
+                        tint = headingColor,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
                         text = "راهنمای یوگی",
                         style = ygTightTextStyle(MaterialTheme.typography.titleMedium, 16.sp, 20.sp),
                         fontWeight = FontWeight.Black,
-                        color = YogiSalonPalette.BrassBright,
+                        color = headingColor,
                     )
                 }
                 IconButton(
@@ -743,7 +759,7 @@ internal fun YogiRulesModal(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "بستن راهنما",
-                        tint = YogiSalonPalette.IvoryCream,
+                        tint = bodyColor,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -758,7 +774,7 @@ internal fun YogiRulesModal(
                 Text(
                     text = "۱. در نوبت خود کارت حرکتی بکشید و تمام محدودیت‌های قبلی‌تان را هم‌زمان حفظ کنید.",
                     style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = YogiSalonPalette.IvoryCream,
+                    color = bodyColor,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -774,7 +790,7 @@ internal fun YogiRulesModal(
                     Text(
                         text = "کارت سبز (مثلث): وضعیت ثابت دست یا بدن بدون نیاز به کارت واقعی.",
                         style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 12.5.sp, 18.sp),
-                        color = Color(0xFFA7F3D0),
+                        color = greenBody,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -792,19 +808,19 @@ internal fun YogiRulesModal(
                     Text(
                         text = "کارت نارنجی (لوزی): تماس دو عضو بدن یا نگه داشتن تعادل کارت فیزیکی.",
                         style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 12.5.sp, 18.sp),
-                        color = Color(0xFFFED7AA),
+                        color = orangeBody,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Text(
                     text = "۳. اگر بازیکنی حرکتش را شکست، کارت او را لمس کنید و «خطا! وضعیتش شکست» را بزنید تا داوری باز شود.",
                     style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = YogiSalonPalette.TextMuted,
+                    color = mutedColor,
                 )
                 Text(
                     text = "۴. با پایان دسته‌کارت، بازماندگان وارد چالش پایداری نهایی می‌شوند و می‌توانند پیروزی مشترک ثبت کنند.",
                     style = ygTightTextStyle(MaterialTheme.typography.bodyMedium, 13.sp, 19.sp),
-                    color = YogiSalonPalette.TextMuted,
+                    color = mutedColor,
                 )
             }
         }

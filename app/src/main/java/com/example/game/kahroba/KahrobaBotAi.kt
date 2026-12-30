@@ -125,12 +125,12 @@ object KahrobaBotAi {
         // ۱) بررسی کارت‌های قابل خرید (روی میز + رزروشده)
         val affordablePurchases = collectAffordablePurchases(state, bot)
         if (affordablePurchases.isNotEmpty()) {
-            val best = if (difficulty == BotDifficulty.EASY && affordablePurchases.size > 1 && rng.nextDouble() < 0.35) {
+            val best = if (difficulty == BotDifficulty.EASY && affordablePurchases.size > 1 && rng.nextDouble() < 0.65) {
                 affordablePurchases[rng.nextInt(affordablePurchases.size)]
             } else {
                 affordablePurchases.maxByOrNull { scoreCardForPurchase(state, bot, it.card, difficulty, it.isReserved) }!!
             }
-            val shouldBuyNow = difficulty != BotDifficulty.EASY || best.card.prestigePoints > 0 || rng.nextDouble() < 0.85
+            val shouldBuyNow = difficulty != BotDifficulty.EASY || best.card.prestigePoints >= 2 || rng.nextDouble() < 0.72
             if (shouldBuyNow) {
                 return best.command(logicalMs)
             }
@@ -169,7 +169,7 @@ object KahrobaBotAi {
             // ۵) برداشت ۳ گوهر متفاوت (یا تمام رنگ‌های موجود اگر < 3)
             // در حالت تخلیه کامل میز، اگر کارت باقی مانده ولی توکن کم است و بازیکن سقف دارد، همچنان هدفمند توکن بردار.
             val pickCount = minOf(3, availableColors.size)
-            val rankedGems = if (difficulty == BotDifficulty.EASY && rng.nextDouble() < 0.45) {
+            val rankedGems = if (difficulty == BotDifficulty.EASY && rng.nextDouble() < 0.75) {
                 availableColors.shuffled(rng)
             } else {
                 val nobleNeed = computeNobleAndCityGemWeights(state, bot)
@@ -465,7 +465,7 @@ object KahrobaBotAi {
             row.forEachIndexed { slot, card ->
                 if (card != null && card.prestigePoints >= 3 && card.totalCost <= KahrobaConstants.MAX_TOKEN_LIMIT) {
                     for (opp in threats) {
-                        if (opp.canAfford(card) && (opp.prestigePoints + card.prestigePoints >= target || card.prestigePoints >= 4)) {
+                        if (opp.canAfford(card) && (opp.prestigePoints + card.prestigePoints >= target || card.prestigePoints >= 4) && bot.reservedCards.size < 2) {
                             val threatVal = card.prestigePoints * 10 + opp.prestigePoints
                             if (threatVal > bestScore) {
                                 bestScore = threatVal

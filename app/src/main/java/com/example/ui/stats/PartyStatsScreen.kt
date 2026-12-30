@@ -68,11 +68,17 @@ import com.example.ui.components.AppShellSalonPalette
 import com.example.ui.components.AppShellSiblingModalOverlay
 import com.example.ui.components.AppShellTabletopSurface
 import com.example.ui.components.PlayerAvatarBadge
+import com.example.ui.components.shellAccentColor
 import com.example.ui.components.shellBidiIsolate
 import com.example.ui.components.shellBrassBorderBrush
-import com.example.ui.components.shellSalonDarkColorScheme
+import com.example.ui.components.shellCardColor
+import com.example.ui.components.shellPanelColor
+import com.example.ui.components.shellPrimaryTextColor
+import com.example.ui.components.shellSalonColorScheme
+import com.example.ui.components.shellSecondaryTextColor
 import com.example.ui.components.shellTightTextStyle
 import com.example.ui.feedback.rememberTabletopHaptics
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.SaffronGold
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,14 +100,20 @@ fun PartyStatsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
 
     val haptics = rememberTabletopHaptics()
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val primaryText = shellPrimaryTextColor()
+    val secondaryText = shellSecondaryTextColor()
+    val panelColor = shellPanelColor()
+    val accentColor = shellAccentColor()
 
     MaterialTheme(
-        colorScheme = shellSalonDarkColorScheme(),
+        colorScheme = remember(isDark) { shellSalonColorScheme(isDark) },
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes
     ) {
         AppShellTabletopSurface(
             mood = AppShellSalonMood.ROYAL_PARLOR,
+            respectTableThemeOverride = false,
             modifier = modifier.fillMaxSize()
         ) {
             Scaffold(
@@ -114,9 +126,9 @@ fun PartyStatsScreen(
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            titleContentColor = AppShellSalonPalette.IvoryText,
-                            navigationIconContentColor = AppShellSalonPalette.IvoryText,
-                            actionIconContentColor = AppShellSalonPalette.IvoryText
+                            titleContentColor = primaryText,
+                            navigationIconContentColor = primaryText,
+                            actionIconContentColor = primaryText
                         ),
                         title = {
                             Column {
@@ -125,7 +137,7 @@ fun PartyStatsScreen(
                                     style = shellTightTextStyle(
                                         MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                                     ),
-                                    color = AppShellSalonPalette.IvoryText,
+                                    color = primaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("party_stats_title")
@@ -136,14 +148,14 @@ fun PartyStatsScreen(
                                         MaterialTheme.typography.labelSmall,
                                         tabularNums = true
                                     ),
-                                    color = AppShellSalonPalette.MutedCream
+                                    color = secondaryText
                                 )
                             }
                         },
                         navigationIcon = {
                             Surface(
                                 shape = CircleShape,
-                                color = AppShellSalonPalette.WalnutPanel,
+                                color = panelColor,
                                 border = BorderStroke(1.dp, shellBrassBorderBrush(0.65f)),
                                 modifier = Modifier.padding(start = 8.dp)
                             ) {
@@ -159,7 +171,7 @@ fun PartyStatsScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "بازگشت",
-                                        tint = AppShellSalonPalette.BrassBright
+                                        tint = accentColor
                                     )
                                 }
                             }
@@ -168,8 +180,8 @@ fun PartyStatsScreen(
                             if (matches.isNotEmpty()) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = AppShellSalonPalette.CrimsonSealDeep.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, AppShellSalonPalette.CrimsonAccent.copy(alpha = 0.55f)),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                                     modifier = Modifier.padding(end = 8.dp)
                                 ) {
                                     IconButton(
@@ -184,7 +196,7 @@ fun PartyStatsScreen(
                                         Icon(
                                             imageVector = Icons.Filled.DeleteOutline,
                                             contentDescription = "پاک کردن آمار محلی",
-                                            tint = AppShellSalonPalette.CrimsonAccent
+                                            tint = MaterialTheme.colorScheme.error
                                         )
                                     }
                                 }
@@ -218,12 +230,12 @@ fun PartyStatsScreen(
                             style = shellTightTextStyle(
                                 MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                             ),
-                            color = AppShellSalonPalette.BrassBright
+                            color = accentColor
                         )
                         Text(
                             text = "تمام امتیازات جدول برترین‌ها و تاریخچه مسابقات ذخیره‌شده روی این گوشی حذف می‌شود. ادامه می‌دهید؟",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = AppShellSalonPalette.IvoryText
+                            color = primaryText
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -237,7 +249,7 @@ fun PartyStatsScreen(
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("انصراف", color = AppShellSalonPalette.MutedCream)
+                                Text("انصراف", color = secondaryText)
                             }
                             Button(
                                 onClick = {
@@ -416,13 +428,17 @@ private fun LeaderboardRowCard(
     entry: PartyLeaderboardEntry
 ) {
     val isFirst = rank == 1
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val firstBg = if (isDark) Color(0xFF2D210E) else Color(0xFFFFF4D6)
+    val firstChipBg = if (isDark) Color(0xFF3A2910) else Color(0xFFF6E0A6)
+    val accentColor = shellAccentColor()
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("leaderboard_row_${entry.playerId}"),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isFirst) Color(0xFF2D210E) else AppShellSalonPalette.WalnutCard
+            containerColor = if (isFirst) firstBg else shellCardColor()
         )
     ) {
         Surface(
@@ -476,7 +492,7 @@ private fun LeaderboardRowCard(
                         text = entry.displayNameFa,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isFirst) AppShellSalonPalette.BrassBright else AppShellSalonPalette.IvoryText,
+                        color = if (isFirst) accentColor else shellPrimaryTextColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -492,8 +508,8 @@ private fun LeaderboardRowCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = if (isFirst) Color(0xFF3A2910) else MaterialTheme.colorScheme.secondaryContainer,
-                    border = if (isFirst) BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.75f)) else null
+                    color = if (isFirst) firstChipBg else MaterialTheme.colorScheme.secondaryContainer,
+                    border = if (isFirst) BorderStroke(1.dp, accentColor.copy(alpha = 0.75f)) else null
                 ) {
                     Text(
                         text = "${PersianDigits.format(entry.wins)} برد",
@@ -501,7 +517,7 @@ private fun LeaderboardRowCard(
                             MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             tabularNums = true
                         ),
-                        color = if (isFirst) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (isFirst) accentColor else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
@@ -598,10 +614,13 @@ private fun MatchHistoryCard(match: PartyMatchRecord) {
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 match.players.forEach { p ->
+                    val isDarkChip = LocalJamBaziIsDarkTheme.current
+                    val winnerBg = if (isDarkChip) Color(0xFF3A2910) else Color(0xFFF6E0A6)
+                    val winnerAccent = shellAccentColor()
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (p.isWinner) Color(0xFF3A2910) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (p.isWinner) BorderStroke(1.dp, AppShellSalonPalette.BrassBright.copy(alpha = 0.8f)) else null
+                        color = if (p.isWinner) winnerBg else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (p.isWinner) BorderStroke(1.dp, winnerAccent.copy(alpha = 0.8f)) else null
                     ) {
                         Text(
                             text = if (p.isWinner) {
@@ -613,7 +632,7 @@ private fun MatchHistoryCard(match: PartyMatchRecord) {
                                 MaterialTheme.typography.labelSmall,
                                 tabularNums = true
                             ),
-                            color = if (p.isWinner) AppShellSalonPalette.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (p.isWinner) winnerAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }

@@ -49,6 +49,7 @@ import com.example.ui.components.LocalTabletopAnimationsEnabled
 import com.example.ui.motion.GamePacingConfig
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * حالات اتمسفر صحنه تئاتر «پانتومیم» متناسب با فاز بازی، زمان باقی‌مانده و نتیجه هر نوبت.
@@ -69,6 +70,8 @@ internal object PantomimeStagePalette {
     val WalnutDeep = Color(0xFF140B06)
     val WalnutCard = Color(0xF61B110D)
     val WalnutCardInner = Color(0xED120B08)
+    val LightCard = Color(0xFAFAF5EA)
+    val LightBorder = Color(0xFFBA8D3A)
 
     val BrassBright = Color(0xFFFDE68A)
     val BrassMid = Color(0xFFD4A24C)
@@ -290,12 +293,12 @@ internal fun PantomimeStageTableShell(
             .background(PantomimeStagePalette.WalnutDeep),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_mp_wood_table),
+            painter = painterResource(id = R.drawable.bg_quiz_stage_studio),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.74f),
+                .alpha(0.92f),
         )
         Box(
             modifier = Modifier
@@ -330,7 +333,11 @@ internal fun PantomimeStageTableShell(
                     )
                     val stageCenter = Offset(size.width * 0.5f, size.height * 0.44f)
                     val feltBrush = Brush.radialGradient(
-                        colors = listOf(feltCenter, feltMid, feltEdge),
+                        colors = listOf(
+                            feltCenter.copy(alpha = 0.34f),
+                            feltMid.copy(alpha = 0.44f),
+                            feltEdge.copy(alpha = 0.56f),
+                        ),
                         center = stageCenter,
                         radius = maxOf(size.width, size.height) * 0.82f,
                     )
@@ -436,6 +443,19 @@ internal fun PantomimeSiblingModalOverlay(
     maxHeight: Dp = 360.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
+    val cardColor = if (isDark) PantomimeStagePalette.WalnutCard else PantomimeStagePalette.LightCard
+    val borderBrush = if (isDark) {
+        pmBrassBorderBrush()
+    } else {
+        Brush.linearGradient(
+            listOf(
+                PantomimeStagePalette.LightBorder,
+                PantomimeStagePalette.BrassMid,
+                PantomimeStagePalette.LightBorder,
+            )
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -445,7 +465,7 @@ internal fun PantomimeSiblingModalOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.68f))
+                .background(Color.Black.copy(alpha = if (isDark) 0.68f else 0.48f))
                 .pointerInput(onDismiss) {
                     detectTapGestures(onTap = { onDismiss() })
                 },
@@ -457,9 +477,8 @@ internal fun PantomimeSiblingModalOverlay(
                 .heightIn(max = maxHeight)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            color = PantomimeStagePalette.WalnutCard,
-            border = BorderStroke(1.8.dp, pmBrassBorderBrush()),
-            shadowElevation = 14.dp,
+            color = cardColor,
+            border = BorderStroke(1.8.dp, borderBrush),
         ) {
             Box(content = content)
         }

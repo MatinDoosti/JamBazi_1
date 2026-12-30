@@ -150,7 +150,7 @@ fun HaftKhabisWoodFeltTableShell(
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
     if (overridePref != TableThemeOverride.AUTO) {
         GameTableBackground(
-            theme = GameSurfaceTheme.CASINO_FELT_BURGUNDY,
+            theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
             respectTableThemeOverride = true,
             showInnerTrim = true,
             modifier = modifier.fillMaxSize()
@@ -192,7 +192,7 @@ fun HaftKhabisWoodFeltTableShell(
             .background(HkPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_uno_arena_table),
+            painter = painterResource(id = R.drawable.bg_chahar_barg_crimson_carpet),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

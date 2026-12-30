@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -61,7 +60,6 @@ fun KhafashiCardFrame(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = if (highlighted) 8.dp else 4.dp, shape = shape)
             .clip(shape)
             .drawWithCache {
                 val w = size.width

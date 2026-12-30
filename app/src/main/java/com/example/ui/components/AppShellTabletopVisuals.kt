@@ -37,6 +37,7 @@ import androidx.compose.ui.zIndex
 import com.example.domain.model.TableThemeOverride
 import com.example.ui.theme.GameSurfaceTheme
 import com.example.ui.theme.GameTableBackground
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 
 /**
  * حالات اتمسفر میز فیزیکی برای پوسته‌های ناوبری جمع‌بازی (خانه، لابی و پرده تحویل گوشی).
@@ -48,7 +49,7 @@ internal enum class AppShellSalonMood {
 }
 
 /**
- * پالت هماهنگ چوب گردوی کنده‌کاری‌شده، زه برنجی دوبل و مخمل سالن‌های جمع‌بازی.
+ * پالت هماهنگ چوب گردوی کنده‌کاری‌شده، زه برنجی دوبل و مخمل سالن‌های جمع‌بازی (حالت تیره).
  */
 internal object AppShellSalonPalette {
     val WalnutDeep = Color(0xFF140D09)
@@ -87,6 +88,86 @@ internal object AppShellSalonPalette {
     val DossierEdge = Color(0xFF080710)
     val DossierGlow = Color(0x3AD4A24C)
 }
+
+/**
+ * پالت روشن عاجی و کاغذ پوستی گرم برای سالن‌های جمع‌بازی (حالت روشن با کنتراست بالا).
+ */
+internal object AppShellLightPalette {
+    val BaseBackground = Color(0xFFF3ECE0)
+    val PanelSurface = Color(0xFFFFFBF4)
+    val CardSurface = Color(0xFFFCF7EE)
+    val InnerSurface = Color(0xFFEDE4D4)
+    val OverlaySurface = Color(0xFFFFFCF7)
+
+    val AccentGold = Color(0xFFB37D16)
+    val AccentGoldDeep = Color(0xFF7A5310)
+    val AccentEmerald = Color(0xFF0E6B53)
+    val AccentSapphire = Color(0xFF1F5D8C)
+
+    val InkPrimary = Color(0xFF231A12)
+    val InkSecondary = Color(0xFF5D4C3B)
+
+    // Royal Parlor (Home Screen Light)
+    val ParlorCenter = Color(0xFFFCF7EE)
+    val ParlorMid = Color(0xFFF3EADF)
+    val ParlorEdge = Color(0xFFE5D8C5)
+    val ParlorGlow = Color(0x33D4A24C)
+
+    // LAN Room Lobby Light
+    val LobbyCenter = Color(0xFFF5F8FA)
+    val LobbyMid = Color(0xFFE9EFF4)
+    val LobbyEdge = Color(0xFFD8E3EC)
+    val LobbyGlow = Color(0x261F5D8C)
+
+    // Sealed Dossier Light
+    val DossierCenter = Color(0xFFF4F1F9)
+    val DossierMid = Color(0xFFE9E4F2)
+    val DossierEdge = Color(0xFFDCD5E9)
+    val DossierGlow = Color(0x267C3AED)
+}
+
+/**
+ * رنگ‌های داینامیک پوسته بر اساس تم واقعی روشن/تیره برنامه.
+ */
+@Composable
+internal fun shellPanelColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.WalnutPanel else AppShellLightPalette.PanelSurface
+
+@Composable
+internal fun shellCardColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.WalnutCard else AppShellLightPalette.CardSurface
+
+@Composable
+internal fun shellPrimaryTextColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.IvoryText else AppShellLightPalette.InkPrimary
+
+@Composable
+internal fun shellSecondaryTextColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.MutedCream else AppShellLightPalette.InkSecondary
+
+@Composable
+internal fun shellInnerColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.WalnutInner else AppShellLightPalette.InnerSurface
+
+@Composable
+internal fun shellOverlayColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.WalnutOverlay else AppShellLightPalette.OverlaySurface
+
+@Composable
+internal fun shellAccentColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.BrassBright else AppShellLightPalette.AccentGold
+
+@Composable
+internal fun shellAccentDeepColor(): Color =
+    if (LocalJamBaziIsDarkTheme.current) AppShellSalonPalette.BrassMid else AppShellLightPalette.AccentGoldDeep
+
+@Composable
+internal fun shellBrassBorderColor(alpha: Float = 0.55f): Color =
+    if (LocalJamBaziIsDarkTheme.current) {
+        AppShellSalonPalette.BrassMid.copy(alpha = alpha)
+    } else {
+        AppShellLightPalette.AccentGold.copy(alpha = (alpha * 0.72f).coerceIn(0f, 1f))
+    }
 
 /**
  * ایزوله‌سازی عددی/کدی LTR درون متن فارسی RTL برای جلوگیری از به‌هم‌ریختگی ترتیب کاراکترها.
@@ -157,16 +238,52 @@ internal fun shellSalonDarkColorScheme(): androidx.compose.material3.ColorScheme
     )
 
 /**
- * پس‌زمینه میز فیزیکی چوب گردو، زه برنجی دوبل، پرچ گوشه و مخمل عمقی.
- * اگر کاربر تم میز سراسری را روی مقداری غیر از AUTO گذاشته باشد، به [GameTableBackground] واگذار می‌شود.
+ * پالت روشن عاجی و کاغذ پوستی گرم برای صفحات پوسته، لابی و تنظیمات.
+ */
+internal fun shellSalonLightColorScheme(): androidx.compose.material3.ColorScheme =
+    androidx.compose.material3.lightColorScheme(
+        primary = AppShellLightPalette.AccentEmerald,
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFD4EFE6),
+        onPrimaryContainer = Color(0xFF073B2D),
+        secondary = AppShellLightPalette.AccentGold,
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFF6E7C3),
+        onSecondaryContainer = Color(0xFF473004),
+        tertiary = AppShellLightPalette.AccentSapphire,
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFD6E8F7),
+        onTertiaryContainer = Color(0xFF0B2E4A),
+        background = AppShellLightPalette.BaseBackground,
+        onBackground = AppShellLightPalette.InkPrimary,
+        surface = AppShellLightPalette.PanelSurface,
+        onSurface = AppShellLightPalette.InkPrimary,
+        surfaceVariant = AppShellLightPalette.InnerSurface,
+        onSurfaceVariant = AppShellLightPalette.InkSecondary,
+        outline = Color(0xFFC5B191),
+        outlineVariant = Color(0xFFDCD0BA),
+        error = Color(0xFFB3261E),
+        onError = Color.White,
+        errorContainer = Color(0xFFF9DEDC),
+        onErrorContainer = Color(0xFF410E0B),
+    )
+
+internal fun shellSalonColorScheme(isDark: Boolean): androidx.compose.material3.ColorScheme =
+    if (isDark) shellSalonDarkColorScheme() else shellSalonLightColorScheme()
+
+/**
+ * پس‌زمینه ثابت و اختصاصی پوسته‌های ناوبری جمع‌بازی (خانه، لابی و تنظیمات).
+ * به‌صورت پیش‌فرض به [TableThemeOverride] داخل بازی وابسته نیست تا تغییر تم میز هرگز
+ * پس‌زمینه صفحه خانه یا لابی را دگرگون نکند.
  */
 @Composable
 internal fun AppShellTabletopSurface(
     mood: AppShellSalonMood,
     modifier: Modifier = Modifier,
-    respectTableThemeOverride: Boolean = true,
+    respectTableThemeOverride: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
     if (respectTableThemeOverride && overridePref != TableThemeOverride.AUTO) {
         GameTableBackground(
@@ -183,31 +300,74 @@ internal fun AppShellTabletopSurface(
         return
     }
 
-    val (center, mid, edge, glow) = when (mood) {
-        AppShellSalonMood.ROYAL_PARLOR -> QuadColors(
-            AppShellSalonPalette.ParlorCenter,
-            AppShellSalonPalette.ParlorMid,
-            AppShellSalonPalette.ParlorEdge,
-            AppShellSalonPalette.ParlorGlow
-        )
-        AppShellSalonMood.LAN_LOBBY -> QuadColors(
-            AppShellSalonPalette.LobbyCenter,
-            AppShellSalonPalette.LobbyMid,
-            AppShellSalonPalette.LobbyEdge,
-            AppShellSalonPalette.LobbyGlow
-        )
-        AppShellSalonMood.SEALED_DOSSIER -> QuadColors(
-            AppShellSalonPalette.DossierCenter,
-            AppShellSalonPalette.DossierMid,
-            AppShellSalonPalette.DossierEdge,
-            AppShellSalonPalette.DossierGlow
-        )
+    val (center, mid, edge, glow) = if (isDark) {
+        when (mood) {
+            AppShellSalonMood.ROYAL_PARLOR -> QuadColors(
+                AppShellSalonPalette.ParlorCenter,
+                AppShellSalonPalette.ParlorMid,
+                AppShellSalonPalette.ParlorEdge,
+                AppShellSalonPalette.ParlorGlow
+            )
+            AppShellSalonMood.LAN_LOBBY -> QuadColors(
+                AppShellSalonPalette.LobbyCenter,
+                AppShellSalonPalette.LobbyMid,
+                AppShellSalonPalette.LobbyEdge,
+                AppShellSalonPalette.LobbyGlow
+            )
+            AppShellSalonMood.SEALED_DOSSIER -> QuadColors(
+                AppShellSalonPalette.DossierCenter,
+                AppShellSalonPalette.DossierMid,
+                AppShellSalonPalette.DossierEdge,
+                AppShellSalonPalette.DossierGlow
+            )
+        }
+    } else {
+        when (mood) {
+            AppShellSalonMood.ROYAL_PARLOR -> QuadColors(
+                AppShellLightPalette.ParlorCenter,
+                AppShellLightPalette.ParlorMid,
+                AppShellLightPalette.ParlorEdge,
+                AppShellLightPalette.ParlorGlow
+            )
+            AppShellSalonMood.LAN_LOBBY -> QuadColors(
+                AppShellLightPalette.LobbyCenter,
+                AppShellLightPalette.LobbyMid,
+                AppShellLightPalette.LobbyEdge,
+                AppShellLightPalette.LobbyGlow
+            )
+            AppShellSalonMood.SEALED_DOSSIER -> QuadColors(
+                AppShellLightPalette.DossierCenter,
+                AppShellLightPalette.DossierMid,
+                AppShellLightPalette.DossierEdge,
+                AppShellLightPalette.DossierGlow
+            )
+        }
+    }
+
+    val baseBg = if (isDark) AppShellSalonPalette.WalnutDeep else AppShellLightPalette.BaseBackground
+    val trimOuterAlpha = if (isDark) 0.70f else 0.55f
+    val trimInnerColor = if (isDark) {
+        AppShellSalonPalette.BrassBright.copy(alpha = 0.22f)
+    } else {
+        AppShellLightPalette.AccentGold.copy(alpha = 0.26f)
+    }
+    val filigreeColor = if (isDark) {
+        AppShellSalonPalette.BrassBright.copy(alpha = 0.28f)
+    } else {
+        AppShellLightPalette.AccentGoldDeep.copy(alpha = 0.30f)
+    }
+    val topVignetteAlpha = if (isDark) 0.28f else 0.04f
+    val bottomVignetteAlpha = if (isDark) 0.36f else 0.08f
+    val rivetFill = if (isDark) {
+        AppShellSalonPalette.BrassBright.copy(alpha = 0.78f)
+    } else {
+        AppShellLightPalette.AccentGold.copy(alpha = 0.65f)
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(AppShellSalonPalette.WalnutDeep)
+            .background(baseBg)
     ) {
         Box(
             modifier = Modifier
@@ -235,15 +395,14 @@ internal fun AppShellTabletopSurface(
                     )
                     val outerBrassBrush = Brush.linearGradient(
                         colors = listOf(
-                            AppShellSalonPalette.BrassBright.copy(alpha = 0.70f),
-                            AppShellSalonPalette.BrassMid.copy(alpha = 0.42f),
-                            AppShellSalonPalette.BrassDeep.copy(alpha = 0.52f),
-                            AppShellSalonPalette.BrassMid.copy(alpha = 0.58f),
+                            AppShellSalonPalette.BrassBright.copy(alpha = trimOuterAlpha),
+                            AppShellSalonPalette.BrassMid.copy(alpha = trimOuterAlpha * 0.62f),
+                            AppShellSalonPalette.BrassDeep.copy(alpha = trimOuterAlpha * 0.72f),
+                            AppShellSalonPalette.BrassMid.copy(alpha = trimOuterAlpha * 0.82f),
                         ),
                         start = Offset.Zero,
                         end = Offset(w, h)
                     )
-                    val innerBrassColor = AppShellSalonPalette.BrassBright.copy(alpha = 0.22f)
                     val dashedSeal = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
                     val outerStroke = Stroke(width = 1.6.dp.toPx())
                     val innerStroke = Stroke(
@@ -252,28 +411,23 @@ internal fun AppShellTabletopSurface(
                     )
                     val vignetteBrush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.28f),
+                            Color.Black.copy(alpha = topVignetteAlpha),
                             Color.Transparent,
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.36f)
+                            Color.Black.copy(alpha = bottomVignetteAlpha)
                         )
                     )
                     val cornerPath = Path().apply {
-                        // Subtle geometric L-ticks inside corners
                         val inset = 15.dp.toPx()
-                        // Top-left
                         moveTo(inset, inset + filigreeLen)
                         lineTo(inset, inset)
                         lineTo(inset + filigreeLen, inset)
-                        // Top-right
                         moveTo(w - inset - filigreeLen, inset)
                         lineTo(w - inset, inset)
                         lineTo(w - inset, inset + filigreeLen)
-                        // Bottom-left
                         moveTo(inset, h - inset - filigreeLen)
                         lineTo(inset, h - inset)
                         lineTo(inset + filigreeLen, h - inset)
-                        // Bottom-right
                         moveTo(w - inset - filigreeLen, h - inset)
                         lineTo(w - inset, h - inset)
                         lineTo(w - inset, h - inset - filigreeLen)
@@ -298,7 +452,7 @@ internal fun AppShellTabletopSurface(
                                 style = outerStroke
                             )
                             drawRoundRect(
-                                color = innerBrassColor,
+                                color = trimInnerColor,
                                 topLeft = Offset(innerInset, innerInset),
                                 size = Size(w - innerInset * 2f, h - innerInset * 2f),
                                 cornerRadius = CornerRadius(innerRadius, innerRadius),
@@ -306,17 +460,17 @@ internal fun AppShellTabletopSurface(
                             )
                             drawPath(
                                 path = cornerPath,
-                                color = AppShellSalonPalette.BrassBright.copy(alpha = 0.28f),
+                                color = filigreeColor,
                                 style = Stroke(width = 1.1.dp.toPx())
                             )
                             rivets.forEach { centerOffset ->
                                 drawCircle(
-                                    color = AppShellSalonPalette.BrassDeep,
+                                    color = AppShellSalonPalette.BrassDeep.copy(alpha = if (isDark) 1f else 0.45f),
                                     radius = rivetRadius + 1.dp.toPx(),
                                     center = centerOffset
                                 )
                                 drawCircle(
-                                    color = AppShellSalonPalette.BrassBright.copy(alpha = 0.78f),
+                                    color = rivetFill,
                                     radius = rivetRadius,
                                     center = centerOffset
                                 )
@@ -350,6 +504,7 @@ internal fun AppShellSiblingModalOverlay(
     scrimAlpha: Float = 0.72f,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val isDark = LocalJamBaziIsDarkTheme.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -358,7 +513,7 @@ internal fun AppShellSiblingModalOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = scrimAlpha))
+                .background(Color.Black.copy(alpha = if (isDark) scrimAlpha else scrimAlpha * 0.65f))
                 .pointerInput(onDismiss) {
                     detectTapGestures(onTap = { onDismiss() })
                 }
@@ -372,9 +527,14 @@ internal fun AppShellSiblingModalOverlay(
                 .verticalScroll(rememberScrollState())
                 .testTag(testTag),
             shape = RoundedCornerShape(24.dp),
-            color = AppShellSalonPalette.WalnutOverlay,
-            contentColor = AppShellSalonPalette.IvoryText,
-            border = BorderStroke(1.4.dp, shellBrassBorderBrush(0.85f)),
+            color = if (isDark) AppShellSalonPalette.WalnutOverlay else AppShellLightPalette.OverlaySurface,
+            contentColor = if (isDark) AppShellSalonPalette.IvoryText else AppShellLightPalette.InkPrimary,
+            border = BorderStroke(
+                1.4.dp,
+                if (isDark) shellBrassBorderBrush(0.85f) else Brush.linearGradient(
+                    listOf(AppShellLightPalette.AccentGold, AppShellLightPalette.AccentGoldDeep.copy(alpha = 0.65f))
+                )
+            ),
             shadowElevation = 18.dp
         ) {
             Box(content = content)

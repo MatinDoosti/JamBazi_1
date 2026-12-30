@@ -21,6 +21,69 @@ All notable milestones and release changes for **JamBazi (`com.jambazi.app`)** a
   - Verified cold-start main-thread hygiene across `MainActivity`, `JamBaziApplication`, `AppContainer` (`by lazy` DI), and `JamBaziFeedbackController` (lazy `SoundPool` loading).
 - **Test Suite:** **985/985** unit & Robolectric tests passing across **195 suites** (`failures=0, errors=0, skipped=0`).
 
+## Phase 115 — Final Release Readiness, Extended Bot Benchmark & Asset Audit
+
+- **24/24 Visual Parity & Dual-Mode Tournament Locked In:** Verified all **24/24** games on the Wave 3 bespoke visual/animation/preset standard alongside the Dual-Mode Party Tournament (`جام روی یک گوشی` + `جام شبکه محلی`) and Phase 114 Home subtitle updates.
+- **Extended Bot Difficulty Benchmark (`ExtendedBotDifficultyStatisticalBenchmarkTest`, 284 seat-swapped matches in 10,489ms, 0 illegal moves):**
+  - Tuned `KahrobaBotAi.kt` (`EASY` stochastic suboptimal choices vs `HARD` strategic reservation, higher noble/prestige weights) → **`HARD` 57.1%** (`16/12/0`, `0` illegal).
+  - `battleship`: `40` games, `HARD` **`100.0%`** (`40/0/0`, `0` illegal) · `trivia`: `48` games, **`97.9%`** (`47/1/0`, `0` illegal) · `bluff`: `32` games, **`84.4%`** (`27/5/0`, `0` illegal) · `kahroba`: `28` games, **`57.1%`** (`16/12/0`, `0` illegal) · `snakes_ladders`: `48` games, **`56.3%`** (`27/21/0`, `0` illegal, dice-dominant) · `daberna`: `36` games, **`50.0%`** (`18/18/0`, `0` illegal) · `gol_ya_pooch`: `40` games, **`50.0%`** (`20/20/0`, `0` illegal, mind-game/mixed) · `football`: `6` games, **`100.0%`** (`2/0/4`, `0` illegal, bounded-physics) · `chess`: `6` games, **`50.0%`** (`0/0/6`, `0` illegal, bounded-40ply).
+  - Combined with `BotDifficultyStatisticalBenchmarkTest` (**2,160** matches in `7,830ms`, `0` illegal moves) = **2,444** total simulated matches, **0 illegal moves**.
+- **Asset & Repository Hygiene Audit:**
+  - **`260`** bespoke `.webp` drawables in `app/src/main/res/drawable-nodpi/` (`261` total across all `res/`, including `drawable/img_jambazi_icon_1797330130506.webp`), combined `drawable-nodpi` size **`5.08 MB`** (`5,201.0 KB` / `5,325,800` bytes; `VP8`: `72`, `VP8X`: `188`), **`0`** invalid `RIFF/WEBP` headers.
+  - **`0`** leftover temporary/stray files (`_tmp_*`, `*.tmp`, `*_check.png`, stray root scripts).
+- **Full Test Suite & Build Verification:**
+  - **Repository-wide XML results (`:app:testDebugUnitTest`):** **`1,097/1,097`** tests passing across **`206` suites** (`failures=0, errors=0, skipped=0`).
+  - **Compile & APK:** `:app:compileDebugKotlin`, `:app:compileDebugUnitTestKotlin`, and `:app:assembleDebug` passed cleanly with **`0` Kotlin compiler warnings**. Final `app/build/outputs/apk/debug/app-debug.apk` size: **`34.29 MiB` / `35.96 MB`** (`35,958,112` bytes).
+  - **Lint note:** `:app:lintDebug -x :app:lintAnalyzeDebugUnitTest` timed out inside `:app:lintAnalyzeDebug` under the `< 3 min` sandbox guard (`EXIT_CODE=124`), so main-code Lint could not complete in this container timeout window (previous Phase 96–97 baseline was `0` errors / `0` actionable warnings).
+
+## Phase 114 — Home Subtitles Polish & Dual-Mode Party Tournament (`جام روی یک گوشی` + `جام شبکه محلی`)
+
+- **Home Screen Subtitles Polish (`HomeScreen.kt`):**
+  - `ساخت اتاق` subtitle updated to **`شبکه محلی`** (removed `(آنلاین به‌زودی)` completely from Home; Online-tab `به‌زودی` badge inside `CreateAndJoinRoomScreens.kt` preserved).
+  - `جام دورهمی` default subtitle updated to **`تورنمنت چند بازی آفلاین`** (active resume subtitle preserved when a local tournament is active).
+  - `ابزار دورهمی` subtitle updated to **`پیشنهاد بازی، قرعه‌کشی و تیم‌بندی`**.
+- **Dual-Mode Party Tournament (`TournamentModeSwitcher`):**
+  - Added RTL two-tab switcher on both `PartyTournamentSetupScreen` and `PartyTournamentHubScreen` with Light/Dark theme support and zero `shadowElevation` on new components: **`جام روی یک گوشی`** (right/default tab, preserving 100% of existing single-device setup, hub, podium, and history) and **`جام شبکه محلی`** (left tab).
+  - LAN tab supports tournament title, `2..6` legs, scoring preset, smart shuffle, full **24-game LAN picker** (dialog list capped at `220.dp` for clean `390dp` landscape fit), and stacked **`ساخت اتاق جام`** above **`پیوستن به اتاق جام`** (`>= 48.dp` each).
+- **LAN Multi-Game Tournament Engine & Sync (`LanTournamentModels.kt`, `SessionViewModel.kt`):**
+  - Pure Kotlin `LanTournamentState`, `LanTournamentEngine`, and zero-dep `LanTournamentCodec` stored under reserved key `__jb_lan_tour` inside `LobbySettings.customOptions` — 100% backward-compatible with zero Room schema changes and zero per-game binary wire codec edits.
+  - Preserved across `selectLobbyGame`, all 12 `save*Config` methods, and `applySavedTableToLobby`; stripped by `SavedTablePreset.stripTableMetadata`.
+  - Automatic idempotent match recording on host/leader via `CompletedMatchRecordExtractor.extractFinishedStandings`, live `LanTournamentLobbyBanner` with collapsible standings in `RoomLobbyScreen`, `LanTournamentPostMatchCard` inside `UnifiedVictoryPodiumOverlayModal`, one-tap **`بازی بعدی جام`**, and celebratory **`GrandLanTournamentPodiumCard`** (`سکوی قهرمانی جام شبکه محلی`) with **`جام جدید در همین اتاق`** and **`بازگشت به خانه`**.
+- **Verification:** **83/83** targeted tests passing across **12 suites** (`failures=0, errors=0, skipped=0`), **0 Kotlin compiler warnings**, `:app:assembleDebug` succeeded.
+
+## Phase 113 — Home Card Polish (`ابزار دورهمی`) & Wave 3C Finale (24/24 Visual Overhaul Complete!)
+
+- **Home Screen Polish:** Renamed the 6th bento action card in `HomeScreen.kt` from `جعبه ابزار بازی` to **`ابزار دورهمی`** with subtitle **`تاس، قرعه‌کشی، تایمر و نریتور`**, preserving symmetric spacing and Light/Dark contrast across portrait and landscape.
+- **11 Bespoke Lightweight `.webp` Assets (`app/src/main/res/drawable-nodpi/`):**
+  - 3 opaque 8-bit sRGB backdrops (`960×540`): `bg_quiz_stage_studio.webp`, `bg_poetry_persian_salon.webp`, `bg_party_circle_table.webp`.
+  - 8 edge-decontaminated VP8X TrueColorAlpha sprites (`144×144`): `ic_trivia_spotlight_trophy.webp`, `ic_trivia_lifeline_orb.webp`, `ic_poetry_divan_feather.webp`, `ic_song_vinyl_note.webp`, `ic_pantomime_stage_mask.webp`, `ic_pantomime_clap_burst.webp`, `ic_khafashi_bat_crest.webp`, `ic_yogi_balance_lotus.webp`.
+- **Final 5 Games Overhauled — Wave 3 & 24/24 Visual Overhaul Complete!:**
+  - **Trivia (`ui/trivia/`):** Stage studio backdrop, spotlight trophy & lifeline orb sprites, speed-scaled `trivia_ceremony_banner`, damped `±3.dp` `graphicsLayer` micro-shake on wrong/timeout, Light/Dark overlays & setup dialog with `چیدمان‌های محبوب` presets.
+  - **Sher Yadet Nare & Song Guess (`ui/sheryadetnare/`):** Persian poetry salon backdrop, divan feather & vinyl note sprites, `sher_reveal_ceremony_banner` & `song_ceremony_banner`, Light/Dark setup dialog & presets; `SongAudioPlaybackManager` lifecycle and `redactedForViewer` preserved.
+  - **Pantomime (`ui/pantomime/`):** Quiz stage backdrop, mask & clap burst sprites, `pantomime_ceremony_banner`, damped `±3.dp` micro-shake on foul/timeout, Light/Dark modal overlay; non-actor redaction & privacy curtain preserved.
+  - **Khafashi (`ui/khafashi/`):** Party circle backdrop, bat crest sprite, `khafashi_ceremony_banner`, Light/Dark modal/rules overlays, and `kh_quick_presets_card` (`>= 48.dp`).
+  - **Yogi (`ui/yogi/`):** Party circle backdrop, balance lotus sprite, `yogi_ceremony_banner` (`POSE_ADOPT` / `SUDDEN_DEATH_HOLD`), Light/Dark modal/rules overlays, and `yg_quick_presets_card` (`>= 48.dp`).
+- **Performance & Shadows:** **0** executable `shadowElevation` or `.shadow(` occurrences across `ui/trivia/`, `ui/sheryadetnare/`, `ui/pantomime/`, `ui/khafashi/`, and `ui/yogi/`.
+- **Saved Table Summaries:** Enriched `SavedTableSummaryBuilder.ruleSummaryChips` (`<= 4` concise Persian chips) for `trivia`, `sher_yadet_nare`, `pantomime`, `khafashi`, and `yogi`.
+- **Test Timing Fix:** Aligned `YogiUiRobolectricTest.poseCountdownTimer_ticksSmoothlyOnBothObserverAndActivePlayer_downToUrgentRange` virtual-tick counts (`19` and `11` × `200ms`) to exact `10_000ms` countdown math (`7s` → `3s` urgent → `1s`).
+- **Verification:** **136/136** targeted tests passing across **24 suites** (`failures=0, errors=0, skipped=0`), **0 Kotlin compiler warnings**.
+
+## Phase 112B — Home Redesign, Fixed Shell Backdrop, Persian Carpet Default, Royal Emerald Card Back & True Light/Dark Theme
+
+- **Decoupled Home & Lobby Backdrop:** `AppShellTabletopSurface` now defaults to `respectTableThemeOverride = false`, keeping Home, Room Lobby, Create/Join Room, Settings, Profile, Party Stats, and Pass-and-Play curtains on their own dedicated Dark/Light backdrop independent of in-game `TableThemeOverride`.
+- **Card-Game Default Persian Carpet & Card-Back Fix:**
+  - Playing-card games (`Hokm`, `ChaharBarg`, `Haft Khabis`, `Bluff`) now default to **`فرش سنتی لاکی`** (`bg_chahar_barg_crimson_carpet`) when `TableThemeOverride.AUTO` is active, while keeping all 5 table themes intact and selectable.
+  - Removed the forced `LocalUsePersianRoyalCardBack` override; restored **`کلاسیک قرمز`** (`CLASSIC_RED` → `card_back_classic_red.webp`) and added **`زمرد سلطنتی`** (`PERSIAN_ROYAL_EMERALD` → `card_back_persian_royal.webp`) with preview thumbnails across both `SettingsScreen` and `InGameQuickSettingsSheet`.
+  - Fixed top-opponent card vs. teammate pill overlap in `Hokm` and `ChaharBarg`, balanced chip rows in `InGameQuickSettingsSheet` and `SettingsScreen`, and aligned the close button touch target to `48.dp`.
+- **Symmetric Home Screen Redesign:**
+  - 5-slot symmetric RTL top bar with `48.dp` icon-only buttons (`پروفایل`, `تغییر حالت روشن/تیره`, centered `جمع‌بازی` plaque without subtitle/dice icon, `جام دورهمی`, `تنظیمات`).
+  - Removed `HeroBannerCard` and `SavedTablesHomeSection` from `HomeScreen` (keeping `SavedTablesHomeSection.kt` and lobby table presets intact).
+  - Replaced the home actions with a uniform 6-card bento grid (3×2 portrait, 2×3 landscape): `ساخت اتاق`, `پیوستن به اتاق`, `بازی تک‌نفره`, `بازی روی یک گوشی`, `جام دورهمی`, `جعبه ابزار بازی`.
+- **Single Theme Switch (Default `DARK`) & True Light Mode:**
+  - Defaulted `AppThemeMode` to `DARK`, moved the single `DARK` ↔ `LIGHT` toggle to the Home top bar (Moon/Sun icon), and removed the duplicate `پوسته نمایشی` section from `SettingsScreen`.
+  - Replaced dark-only `shellSalonDarkColorScheme()`, hardcoded `lobbyColorScheme`, and `isSystemInDarkTheme()` calls with `LocalJamBaziIsDarkTheme` and `shellSalonColorScheme(isDark)` across Home, Lobby, Create/Join Room, Settings, Profile, Party Stats, `SoloCardGameSetupDialog`, `PassAndPlayHostScreen`, `InGameQuickSettingsSheet`, avatars, and board/card visuals.
+- **Verification:** **175/175** targeted Phase 112B/Home/Lobby/Card/Settings tests + **19/19** extra persistence/profile/organizer/customization tests passing (`failures=0, errors=0, skipped=0`), **0 Kotlin compiler warnings**.
+
 ## Phase 101 — Core Performance, Audio, Concurrency & Gameplay Hardening
 
 - **Decoupled Live Monotonic Clock:** Extracted `monotonicClockMs` out of `LiveSessionUiSnapshot` into a dedicated throttled `StateFlow<Long>` (`>= 150ms`) provided via `LocalSessionMonotonicClockMs`, stopping idle tick snapshot churn across `AppRoot` (`SessionClockDecouplingTest`).

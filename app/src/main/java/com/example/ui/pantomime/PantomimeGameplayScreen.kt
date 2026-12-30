@@ -1,6 +1,13 @@
 package com.example.ui.pantomime
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +39,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -50,20 +56,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.R
 import com.example.core.util.PersianDigits
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.game.pantomime.PantomimeCategory
 import com.example.game.pantomime.PantomimeConstants
 import com.example.game.pantomime.PantomimeDifficulty
@@ -122,6 +137,23 @@ fun PantomimeGameplayScreen(
         lastOutcome = state.lastTurnRecord?.outcome
     )
 
+    val scope = rememberCoroutineScope()
+    val foulShake = remember { Animatable(0f) }
+    var ceremonyBanner by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var ceremonySeq by remember { mutableIntStateOf(0) }
+
+    fun triggerFoulShake() {
+        if (!animationsEnabled || GamePacingConfig.instantForTests) return
+        scope.launch {
+            foulShake.snapTo(0f)
+            foulShake.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(animSpeed.scaleDurationMs(320).coerceAtLeast(90))
+            )
+            foulShake.snapTo(0f)
+        }
+    }
+
     // Haptics + SFX on major state transitions
     LaunchedEffect(state.phase, state.turnNumber) {
         when (state.phase) {
@@ -131,8 +163,31 @@ fun PantomimeGameplayScreen(
             }
             PantomimePhase.TURN_SUMMARY -> {
                 haptics.accentPulse()
+                val rec = state.lastTurnRecord
+                when (rec?.outcome) {
+                    PantomimeTurnOutcome.GUESSED_CORRECT -> {
+                        if (!GamePacingConfig.instantForTests && animationsEnabled) {
+                            ceremonyBanner = (++ceremonySeq) to "حدس درست! +${PersianDigits.format(rec.pointsAwarded)} امتیاز"
+                        }
+                    }
+                    PantomimeTurnOutcome.FAILED_FOULS,
+                    PantomimeTurnOutcome.TIME_EXPIRED -> triggerFoulShake()
+                    else -> Unit
+                }
             }
             else -> Unit
+        }
+    }
+
+    LaunchedEffect(ceremonyBanner?.first, animSpeed) {
+        val id = ceremonyBanner?.first ?: return@LaunchedEffect
+        if (GamePacingConfig.instantForTests || !animationsEnabled) {
+            ceremonyBanner = null
+            return@LaunchedEffect
+        }
+        delay(animSpeed.scaleDurationMs(1400).toLong().coerceAtLeast(400L))
+        if (ceremonyBanner?.first == id) {
+            ceremonyBanner = null
         }
     }
 
@@ -157,6 +212,14 @@ fun PantomimeGameplayScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    val t = foulShake.value
+                    translationX = if (t > 0f && t < 1f) {
+                        sin(t * 28f) * (1f - t) * 3.dp.toPx()
+                    } else {
+                        0f
+                    }
+                }
                 .navigationBarsPadding()
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
@@ -257,6 +320,7 @@ fun PantomimeGameplayScreen(
                         onRecordFoul = {
                             haptics.accentPulse()
                             GameSfxSynthesizer.play(GameSfxCue.HIT_EXPLOSION)
+                            triggerFoulShake()
                             onRecordFoul()
                         },
                         onSkipTurn = {
@@ -305,6 +369,43 @@ fun PantomimeGameplayScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = ceremonyBanner != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                .zIndex(18f)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = PantomimeStagePalette.EmeraldDeep.copy(alpha = 0.96f),
+                border = BorderStroke(1.5.dp, PantomimeStagePalette.BrassBright),
+                modifier = Modifier.testTag("pantomime_ceremony_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_pantomime_clap_burst),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = ceremonyBanner?.second.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         if (isFinished && animationsEnabled) {
             ConfettiCannonOverlay(
                 active = true,
@@ -337,7 +438,6 @@ private fun PantomimeTopHudBar(
         shape = RoundedCornerShape(14.dp),
         color = PantomimeStagePalette.WalnutCard,
         border = BorderStroke(1.2.dp, pmBrassBorderBrush()),
-        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -370,11 +470,11 @@ private fun PantomimeTopHudBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.TheaterComedy,
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_pantomime_stage_mask),
                         contentDescription = null,
-                        tint = PantomimeStagePalette.BrassBright,
-                        modifier = Modifier.size(13.dp)
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = roundLabel,
@@ -1660,8 +1760,7 @@ private fun PantomimeFinishedSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             color = PantomimeStagePalette.WalnutCard,
-            border = BorderStroke(2.dp, pmBrassBorderBrush()),
-            shadowElevation = 10.dp
+            border = BorderStroke(2.dp, pmBrassBorderBrush())
         ) {
             Column(
                 modifier = Modifier

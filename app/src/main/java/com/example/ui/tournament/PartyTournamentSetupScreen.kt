@@ -91,9 +91,18 @@ fun PartyTournamentSetupScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialPlayerNames: List<String> = emptyList(),
-    initialLineupSeed: Long? = null
+    initialLineupSeed: Long? = null,
+    initialModeTab: TournamentModeTab = TournamentModeTab.LOCAL,
+    lanAvailableGames: List<com.example.core.gameapi.GameMetadata> = remember { com.example.core.gameapi.DefaultGameRegistry.create().catalogGames() },
+    onCreateLanTournamentRoom: (com.example.domain.model.LanTournamentState) -> Unit = {},
+    onJoinLanTournamentRoom: () -> Unit = {},
+    lanErrorMessageFa: String? = null,
+    lanIsBusy: Boolean = false
 ) {
     BackHandler(onBack = onNavigateBack)
+
+    val surfaceColors = rememberTournamentSurfaceColors()
+    var selectedModeTab by remember { mutableStateOf(initialModeTab) }
 
     var title by remember { mutableStateOf(PartyTournamentState.DEFAULT_TITLE_FA) }
     val playerNames = remember {
@@ -170,13 +179,13 @@ fun PartyTournamentSetupScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("tournament_setup_screen"),
-        containerColor = TournamentPalette.ObsidianDeep,
+        containerColor = surfaceColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = TournamentPalette.ObsidianDeep,
-                    titleContentColor = TournamentPalette.OnObsidianPrimary
+                    containerColor = surfaceColors.background,
+                    titleContentColor = surfaceColors.primaryText
                 ),
                 title = {
                     Column {
@@ -188,9 +197,13 @@ fun PartyTournamentSetupScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "تورنمنت چندبازی آفلاین روی یک گوشی",
+                            text = if (selectedModeTab == TournamentModeTab.LAN) {
+                                "تورنمنت چندبازی روی شبکه محلی"
+                            } else {
+                                "تورنمنت چندبازی آفلاین روی یک گوشی"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = TournamentPalette.OnObsidianSecondary,
+                            color = surfaceColors.secondaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -206,12 +219,12 @@ fun PartyTournamentSetupScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "بازگشت",
-                            tint = TournamentPalette.OnObsidianPrimary
+                            tint = surfaceColors.primaryText
                         )
                     }
                 },
                 actions = {
-                    if (hasCompletedHistory) {
+                    if (hasCompletedHistory && selectedModeTab == TournamentModeTab.LOCAL) {
                         TextButton(
                             onClick = onOpenHistory,
                             modifier = Modifier
@@ -221,13 +234,13 @@ fun PartyTournamentSetupScreen(
                             Icon(
                                 imageVector = Icons.Filled.History,
                                 contentDescription = null,
-                                tint = TournamentPalette.GoldAccent,
+                                tint = surfaceColors.goldAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "پیشین",
-                                color = TournamentPalette.GoldAccent,
+                                color = surfaceColors.goldAccent,
                                 maxLines = 1
                             )
                         }
@@ -236,10 +249,10 @@ fun PartyTournamentSetupScreen(
             )
         },
         bottomBar = {
+            if (selectedModeTab == TournamentModeTab.LOCAL) {
             Surface(
                 color = TournamentPalette.ObsidianElevated,
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, TournamentPalette.ObsidianBorder)
             ) {
                 Column(
@@ -317,6 +330,7 @@ fun PartyTournamentSetupScreen(
                     }
                 }
             }
+            }
         }
     ) { innerPadding ->
         Box(
@@ -329,10 +343,30 @@ fun PartyTournamentSetupScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
+                    .let { if (selectedModeTab == TournamentModeTab.LAN) it.navigationBarsPadding() else it }
                     .testTag("tournament_setup_list"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item(key = "mode_switcher") {
+                    TournamentModeSwitcher(
+                        selectedTab = selectedModeTab,
+                        onSelectTab = { selectedModeTab = it }
+                    )
+                }
+
+                if (selectedModeTab == TournamentModeTab.LAN) {
+                    item(key = "lan_setup_panel") {
+                        LanTournamentSetupContent(
+                            availableGames = lanAvailableGames,
+                            onCreateLanTournamentRoom = onCreateLanTournamentRoom,
+                            onJoinLanTournamentRoom = onJoinLanTournamentRoom,
+                            errorMessageFa = lanErrorMessageFa,
+                            isBusy = lanIsBusy,
+                            initialLineupSeed = initialLineupSeed
+                        )
+                    }
+                } else {
                 item(key = "title_card") {
                     SetupSectionCard(title = "عنوان جام") {
                         OutlinedTextField(
@@ -732,6 +766,7 @@ fun PartyTournamentSetupScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

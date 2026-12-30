@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.domain.model.TableThemeOverride
-import com.example.ui.carddeck.LocalUsePersianRoyalCardBack
 import com.example.ui.carddeck.PlayingCardAssetCatalog
 import com.example.ui.carddeck.StandardPlayingCardBack
 import com.example.ui.components.LocalCardBackStyle
@@ -127,51 +126,49 @@ fun ChaharBargWoodCarpetTableShell(
     content: @Composable BoxScope.() -> Unit
 ) {
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
-    CompositionLocalProvider(LocalUsePersianRoyalCardBack provides true) {
-        if (overridePref != TableThemeOverride.AUTO) {
-            GameTableBackground(
-                theme = GameSurfaceTheme.CASINO_FELT_GREEN,
-                respectTableThemeOverride = true,
-                showInnerTrim = true,
-                modifier = modifier.fillMaxSize()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithCache {
-                            val inset = 7.dp.toPx()
-                            val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
-                            val brassStroke = Stroke(width = 1.dp.toPx())
-                            val brassColor = if (victoryGlow) {
-                                CbPalette.BrassBright.copy(alpha = 0.70f)
-                            } else {
-                                CbPalette.BrassMid.copy(alpha = 0.48f)
-                            }
-                            onDrawBehind {
-                                drawRoundRect(
-                                    color = brassColor,
-                                    topLeft = Offset(inset, inset),
-                                    size = Size(
-                                        (size.width - inset * 2f).coerceAtLeast(1f),
-                                        (size.height - inset * 2f).coerceAtLeast(1f)
-                                    ),
-                                    cornerRadius = corner,
-                                    style = brassStroke
-                                )
-                            }
-                        },
-                    content = content
-                )
-            }
-            return@CompositionLocalProvider
+    if (overridePref != TableThemeOverride.AUTO) {
+        GameTableBackground(
+            theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
+            respectTableThemeOverride = true,
+            showInnerTrim = true,
+            modifier = modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val inset = 7.dp.toPx()
+                        val corner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                        val brassStroke = Stroke(width = 1.dp.toPx())
+                        val brassColor = if (victoryGlow) {
+                            CbPalette.BrassBright.copy(alpha = 0.70f)
+                        } else {
+                            CbPalette.BrassMid.copy(alpha = 0.48f)
+                        }
+                        onDrawBehind {
+                            drawRoundRect(
+                                color = brassColor,
+                                topLeft = Offset(inset, inset),
+                                size = Size(
+                                    (size.width - inset * 2f).coerceAtLeast(1f),
+                                    (size.height - inset * 2f).coerceAtLeast(1f)
+                                ),
+                                cornerRadius = corner,
+                                style = brassStroke
+                            )
+                        }
+                    },
+                content = content
+            )
         }
-
-        ChaharBargEmeraldFeltWalnutFrame(
-            victoryGlow = victoryGlow,
-            modifier = modifier,
-            content = content
-        )
+        return
     }
+
+    ChaharBargEmeraldFeltWalnutFrame(
+        victoryGlow = victoryGlow,
+        modifier = modifier,
+        content = content
+    )
 }
 
 @Composable
@@ -181,7 +178,7 @@ private fun ChaharBargEmeraldFeltWalnutFrame(
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val feltBgRes = PlayingCardAssetCatalog.emeraldFeltBgDrawableRes
+    val feltBgRes = R.drawable.bg_chahar_barg_crimson_carpet
     val hasFeltBg = remember(context, feltBgRes) {
         runCatching { context.resources.getResourceName(feltBgRes) }.isSuccess
     }

@@ -184,6 +184,7 @@ private fun bluffCardBackStyleResolved(
     theme: GlobalCardBackTheme
 ): CardBackStyle = when {
     localStyle != CardBackStyle.CLASSIC_RED -> localStyle
+    theme == GlobalCardBackTheme.PERSIAN_ROYAL_EMERALD -> CardBackStyle.PERSIAN_ROYAL_EMERALD
     theme == GlobalCardBackTheme.ROYAL_GOLD -> CardBackStyle.ROYAL_GOLD
     theme == GlobalCardBackTheme.MIDNIGHT_GEOMETRIC -> CardBackStyle.NAVY_SHAMSEH
     theme == GlobalCardBackTheme.CRIMSON_VELVET -> CardBackStyle.PERSIAN_TURQUOISE
@@ -203,7 +204,7 @@ fun BluffCardTableShell(
     val overridePref = LocalJamBaziTableVisualPrefs.current.tableThemeOverride
     if (overridePref != TableThemeOverride.AUTO) {
         GameTableBackground(
-            theme = GameSurfaceTheme.CASINO_FELT_GREEN,
+            theme = GameSurfaceTheme.PERSIAN_CARPET_CRIMSON,
             respectTableThemeOverride = true,
             showInnerTrim = true,
             modifier = modifier.fillMaxSize()
@@ -253,7 +254,7 @@ fun BluffCardTableShell(
             .background(BluffPalette.WalnutDeep)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.bg_bluff_crimson_felt),
+            painter = painterResource(id = R.drawable.bg_chahar_barg_crimson_carpet),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

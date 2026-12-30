@@ -2,7 +2,6 @@ package com.example.ui.yogi
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -48,6 +46,7 @@ import com.example.core.util.PersianDigits
 import com.example.game.yogi.YogiCard
 import com.example.game.yogi.YogiCardColor
 import com.example.game.yogi.YogiPoseGraphic
+import com.example.ui.theme.LocalJamBaziIsDarkTheme
 import com.example.ui.theme.YogiCardOnVivid
 import com.example.ui.theme.YogiGreenBorderDark
 import com.example.ui.theme.YogiGreenDeep
@@ -98,7 +97,6 @@ fun YogiIllustratedCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = if (compact) 3.dp else 8.dp, shape = RoundedCornerShape(outerCr))
             .clip(RoundedCornerShape(outerCr))
             .drawWithCache {
                 val w = size.width
@@ -541,7 +539,7 @@ fun YogiPoseIllustration(
     modifier: Modifier = Modifier,
     onLightWell: Boolean = false
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalJamBaziIsDarkTheme.current
     val accent = if (onLightWell) {
         if (color == YogiCardColor.GREEN) YogiGreenVivid else YogiOrangeVivid
     } else if (color == YogiCardColor.GREEN) {

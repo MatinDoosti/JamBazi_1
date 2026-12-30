@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.util.PersianDigits
 import com.example.game.pantomime.PantomimeCategory
 import com.example.game.pantomime.PantomimeDifficulty
@@ -101,8 +105,7 @@ internal fun TheaterSpotlightCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerRadius),
         color = PantomimeStagePalette.WalnutCard,
-        border = BorderStroke(if (compact) 1.4.dp else 1.8.dp, highlightColor.copy(alpha = 0.62f)),
-        shadowElevation = if (compact) 4.dp else 8.dp
+        border = BorderStroke(if (compact) 1.4.dp else 1.8.dp, highlightColor.copy(alpha = 0.62f))
     ) {
         Box(
             modifier = Modifier
@@ -172,8 +175,7 @@ internal fun TheaterCueCard(
             .testTag("pantomime_cue_card"),
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
         color = PantomimeStagePalette.ParchmentBg,
-        border = BorderStroke(if (compact) 1.8.dp else 2.2.dp, pmBrassBorderBrush()),
-        shadowElevation = 6.dp
+        border = BorderStroke(if (compact) 1.8.dp else 2.2.dp, pmBrassBorderBrush())
     ) {
         Box(
             modifier = Modifier
@@ -315,8 +317,7 @@ internal fun TheaterMaskedWordCard(
             .testTag("pantomime_masked_word_card"),
         shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
         color = PantomimeStagePalette.ObsidianDeck,
-        border = BorderStroke(1.5.dp, PantomimeStagePalette.BrassMid.copy(alpha = 0.58f)),
-        shadowElevation = 4.dp
+        border = BorderStroke(1.5.dp, PantomimeStagePalette.BrassMid.copy(alpha = 0.58f))
     ) {
         Column(
             modifier = Modifier
@@ -325,19 +326,30 @@ internal fun TheaterMaskedWordCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = PantomimeStagePalette.CurtainCenter,
-                border = BorderStroke(1.2.dp, PantomimeStagePalette.BrassBright.copy(alpha = 0.72f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "کلمه مخفی است",
-                    tint = PantomimeStagePalette.BrassBright,
-                    modifier = Modifier
-                        .padding(if (compact) 8.dp else 10.dp)
-                        .size(if (compact) 22.dp else 28.dp)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_pantomime_stage_mask),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(if (compact) 30.dp else 36.dp)
                 )
+                Surface(
+                    shape = CircleShape,
+                    color = PantomimeStagePalette.CurtainCenter,
+                    border = BorderStroke(1.2.dp, PantomimeStagePalette.BrassBright.copy(alpha = 0.72f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "کلمه مخفی است",
+                        tint = PantomimeStagePalette.BrassBright,
+                        modifier = Modifier
+                            .padding(if (compact) 8.dp else 10.dp)
+                            .size(if (compact) 20.dp else 24.dp)
+                    )
+                }
             }
             Text(
                 text = "کلمه مخفی",
@@ -450,7 +462,6 @@ internal fun PantomimeScoreboardBar(
                         width = if (isActive) 1.8.dp else 1.dp,
                         color = if (isActive) PantomimeStagePalette.BrassBright else accent.copy(alpha = 0.45f)
                     ),
-                    shadowElevation = if (isActive) 5.dp else 1.dp,
                     modifier = Modifier.semantics(mergeDescendants = true) {}
                 ) {
                     Row(
